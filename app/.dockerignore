@@ -1,0 +1,7 @@
+node_modules
+.next
+coverage
+storybook-static
+*.log
+*.tsbuildinfo
+.env*

@@ -1,0 +1,90 @@
+# Weave local stack — the three externals from .SPEC.md §8 and nothing else:
+# DATABASE_URL (Postgres + pgvector), S3-compatible storage (MinIO), SMTP_URL (Mailpit).
+# Cloud swaps the endpoints, not the app. Redis and LocalStack were rejected on merit
+# (docs/orientation/architecture.md §7) — do not add a fourth external here.
+
+name: weave
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: weave
+      POSTGRES_PASSWORD: weave
+      POSTGRES_DB: weave
+    ports: ["5432:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weave -d weave"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: weave
+      MINIO_ROOT_PASSWORD: weavesecret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["minio-data:/data"]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: creates the export bucket so the P4 exporter has somewhere to land.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 weave weavesecret &&
+             mc mb --ignore-existing local/weave-exports"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"] # SMTP, web UI
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: applies app/migrations before the app boots. Built from the `migrator`
+  # stage because the Next standalone runtime does not carry `pg` until app code
+  # imports it (P2) — see app/Dockerfile.
+  migrate:
+    build:
+      context: ./app
+      target: migrator
+    environment:
+      DATABASE_URL: postgres://weave:weave@db:5432/weave
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    build:
+      context: ./app
+      target: runner
+    environment:
+      DATABASE_URL: postgres://weave:weave@db:5432/weave
+      SMTP_URL: smtp://mailpit:1025
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: weave-exports
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: weave
+      S3_SECRET_ACCESS_KEY: weavesecret
+      CHAOS: ${CHAOS:-off}
+      CHAOS_SEED: ${CHAOS_SEED:-}
+    ports: ["3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+
+volumes:
+  db-data:
+  minio-data:

@@ -21,8 +21,11 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      // Components only — the pipeline (and the CRAP score) measures src/ui.
-      include: ["src/ui/**/*.{ts,tsx}"],
+      // Components, BFF route handlers and the store/lib layer. src/lib was added
+      // when the real Postgres store landed: .SPEC.md §10 flagged that scoring only
+      // src/ui left route and store complexity contributing zero to the headline CRAP
+      // number, which made "never raise the threshold" true but meaningless.
+      include: ["src/ui/**/*.{ts,tsx}", "src/lib/**/*.ts", "src/app/**/*.ts"],
       exclude: ["src/ui/**/*.stories.tsx"],
       reporter: ["text", "json"],
       reportsDirectory: "coverage",
