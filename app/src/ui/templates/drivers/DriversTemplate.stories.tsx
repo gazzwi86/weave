@@ -73,7 +73,7 @@ export const Default: Story = {
     // Only "Loyalty growth initiative" matches /initiative|growth/ → 1 Driver, 3 Constraints.
     // "Driver" also renders as the GoalDrawer field label, so assert the unambiguous
     // Constraint pills (no drawer collision) + the driver card by name.
-    expect(canvas.getAllByText("Constraint").length).toBe(3);
+    expect(canvas.getAllByText("Constraint")).toHaveLength(3);
     expect(canvas.getAllByText("Loyalty growth initiative").length).toBeGreaterThan(0);
     // Goal from goals.json + its resolved chips.
     await expect(canvas.getByText("5,000 loyalty members by Q4")).toBeVisible();

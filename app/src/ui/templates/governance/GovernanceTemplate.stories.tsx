@@ -88,14 +88,14 @@ export const Documents: Story = {
     const brand = within(
       canvas.getByText("Brand Guidelines v3").closest("div[class*=rounded-lg]") as HTMLElement,
     );
-    expect(brand.getAllByText("5").length).toBe(2);
+    expect(brand.getAllByText("5")).toHaveLength(2);
     await expect(brand.getByText("0")).toBeVisible();
     // Food Safety Manual v2: 2 statements, 1 compiled, 1 annotation only.
     const food = within(
       canvas.getByText("Food Safety Manual v2").closest("div[class*=rounded-lg]") as HTMLElement,
     );
     await expect(food.getByText("2")).toBeVisible();
-    expect(food.getAllByText("1").length).toBe(2);
+    expect(food.getAllByText("1")).toHaveLength(2);
   },
 };
 
@@ -111,7 +111,7 @@ export const NamedGraphToggle: Story = {
     await expect(canvas.getByText("named graph · off")).toBeVisible();
     // Its statements now carry the sh:deactivated pill.
     await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
-    await expect(canvas.getAllByText("sh:deactivated").length).toBe(3);
+    await expect(canvas.getAllByText("sh:deactivated")).toHaveLength(3);
   },
 };
 
@@ -172,15 +172,15 @@ export const StatementFilters: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     // 12 statements in the slice (each card's q-src line carries the source).
-    expect(canvas.getAllByText(/· dcterms:source/).length).toBe(12);
+    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(12);
     // Filter to the Payments doc: only PAN masking remains.
     await userEvent.click(canvas.getByRole("button", { name: "Payments" }));
-    expect(canvas.getAllByText(/· dcterms:source/).length).toBe(1);
+    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(1);
     await expect(canvas.getByText("PAN masking")).toBeVisible();
     // Enforced filter drops recorded-only statements entirely.
     await userEvent.click(canvas.getByRole("button", { name: "All documents" }));
     await userEvent.click(canvas.getByRole("button", { name: "Enforced" }));
-    expect(canvas.getAllByText(/Enforced by/).length).toBe(3);
+    expect(canvas.getAllByText(/Enforced by/)).toHaveLength(3);
     // Recorded + Payments = nothing → empty state.
     await userEvent.click(canvas.getByRole("button", { name: "Recorded only" }));
     await userEvent.click(canvas.getByRole("button", { name: "Payments" }));

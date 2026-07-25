@@ -64,6 +64,18 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # One-shot: loads app/src/data into the migrated database. Idempotent, so it runs
+  # on every `up` and does nothing on the second — the JSON is seed input, never
+  # runtime state (.TASKS.md item 1).
+  seed:
+    build:
+      context: ./app
+      target: seeder
+    environment:
+      DATABASE_URL: postgres://weave:weave@db:5432/weave
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   app:
     build:
       context: ./app
@@ -89,6 +101,7 @@ services:
       db: { condition: service_healthy }
       mailpit: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+      seed: { condition: service_completed_successfully }
       minio-init: { condition: service_completed_successfully }
 
 volumes:

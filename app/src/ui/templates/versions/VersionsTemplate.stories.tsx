@@ -71,8 +71,8 @@ export const Default: Story = {
     // Compliance chips carry the derived warning count — on the current-version
     // card and frozen onto the latest timeline entry.
     expect(
-      canvas.getAllByText(`Rules pass (SHACL) · ${String(WARNINGS)} warnings`).length,
-    ).toBe(2);
+      canvas.getAllByText(`Rules pass (SHACL) · ${String(WARNINGS)} warnings`),
+    ).toHaveLength(2);
     await expect(canvas.getByText(/no unpublished changes/)).toBeVisible();
     // All three proposals render with their status pills ("draft" also labels
     // the DAG's draft stop inside the closed advanced drawer — hence getAll).

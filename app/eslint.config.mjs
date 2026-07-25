@@ -25,10 +25,10 @@ const eslintConfig = defineConfig([
   // typescript-eslint strict-type-checked, scoped to source (not config files).
   ...tseslint.configs.strictTypeChecked.map((c) => ({
     ...c,
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
   })),
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
     languageOptions: {
       parserOptions: {
         projectService: true,
