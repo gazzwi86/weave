@@ -4,7 +4,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const sendMailMock = vi.fn().mockResolvedValue(undefined);
-const createTransportMock = vi.fn(() => ({ sendMail: sendMailMock }));
+interface TransportOptions {
+  url?: string;
+  connectionTimeout?: number;
+  greetingTimeout?: number;
+  dnsTimeout?: number;
+}
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- typed for call-arg inference only
+const createTransportMock = vi.fn((options: string | TransportOptions) => ({
+  sendMail: sendMailMock,
+}));
 
 vi.mock("nodemailer", () => ({
   default: { createTransport: createTransportMock },
@@ -38,8 +47,27 @@ describe("sendMail", () => {
     const { sendMail } = await import("./index");
     const input = { to: "a@b.com", from: "c@d.com", subject: "hi", text: "hello" };
     await sendMail(input);
-    expect(createTransportMock).toHaveBeenCalledWith("smtp://mailpit:1025");
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "smtp://mailpit:1025" }),
+    );
     expect(sendMailMock).toHaveBeenCalledWith(input);
+  });
+
+  it("bounds connection/greeting/DNS timeouts so an unreachable host fails fast", async () => {
+    process.env.SMTP_URL = "smtp://mailpit:1025";
+    const { sendMail } = await import("./index");
+    await sendMail({ to: "a@b.com", from: "c@d.com", subject: "hi", text: "hello" });
+    const [[arg]] = createTransportMock.mock.calls;
+    if (typeof arg !== "object") throw new Error("expected an options object");
+    const options = arg;
+    // Nodemailer's own defaults (2 min connect, 30s greeting/DNS) are the exact
+    // hang this guards against — assert real bounded numbers, not just presence.
+    expect(options.connectionTimeout).toBeGreaterThan(0);
+    expect(options.connectionTimeout).toBeLessThan(120_000);
+    expect(options.greetingTimeout).toBeGreaterThan(0);
+    expect(options.greetingTimeout).toBeLessThan(30_000);
+    expect(options.dnsTimeout).toBeGreaterThan(0);
+    expect(options.dnsTimeout).toBeLessThan(30_000);
   });
 
   it("reuses the transport across calls (lazy singleton)", async () => {

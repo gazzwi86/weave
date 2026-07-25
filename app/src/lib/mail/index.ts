@@ -34,8 +34,24 @@ function getTransport(): Transporter {
   // sonarjs flags any nodemailer.createTransport call — transport security
   // here is whatever scheme SMTP_URL carries (smtp:// for local Mailpit,
   // smtps:// in cloud), which is the whole point of a generic SMTP transport.
+  //
+  // Explicit timeouts, not nodemailer's defaults: an unreachable host (SMTP_URL
+  // pointing at a stopped/black-holed container, e.g. `mailpit` down) otherwise
+  // hangs on connectionTimeout's 2-minute default before sendMail ever rejects.
+  // The caller (auth/index.ts's `deliver`) never awaits this, so during that
+  // 2-minute window a failed send looks indistinguishable from a successful one:
+  // no message arrives and nothing is logged yet, only *eventually*. Bounding it
+  // to 10s makes a broken SMTP host fail — and get logged — fast.
+  // ponytail: one fixed 10s figure, not env-configurable. Ceiling: a real host
+  // that's merely slow (not down) past 10s now errors where it used to succeed.
+  // Upgrade path: promote to an SMTP_TIMEOUT_MS env var if that ever bites.
   // eslint-disable-next-line sonarjs/no-clear-text-protocols
-  transport ??= nodemailer.createTransport(url);
+  transport ??= nodemailer.createTransport({
+    url,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    dnsTimeout: 10_000,
+  });
   return transport;
 }
 
