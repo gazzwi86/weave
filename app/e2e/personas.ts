@@ -89,16 +89,30 @@ export const PERSONA_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-person
  * `pnpm e2e:visual` runs the same setup as root inside a container, where a
  * written file would come back owned by root.
  */
+type Cookies = Parameters<BrowserContext["addCookies"]>[0];
+
+/**
+ * The cookies preflight captured for `email`, or `[]` if there are none yet.
+ *
+ * Non-throwing on purpose, unlike `restoreSession`: this is read at module scope
+ * by e2e/api/contracts.spec.ts to build a `storageState`, and Playwright loads
+ * test files once in the main process to collect them — BEFORE globalSetup has
+ * run and put anything in E2E_SESSIONS. Throwing there would abort collection.
+ * The worker re-loads the file after globalSetup with the environment inherited,
+ * so the workers see the real cookies; and if they somehow did not, an empty jar
+ * fails loudly as the 401s this file exists to prevent.
+ */
+export const sessionCookies = (email: string): Cookies =>
+  (JSON.parse(process.env.E2E_SESSIONS ?? "{}") as Record<string, Cookies | undefined>)[
+    email
+  ] ?? [];
+
 export async function restoreSession(
   context: BrowserContext,
   email: string,
 ): Promise<void> {
-  const sessions = JSON.parse(process.env.E2E_SESSIONS ?? "{}") as Record<
-    string,
-    Parameters<BrowserContext["addCookies"]>[0] | undefined
-  >;
-  const cookies = sessions[email];
-  if (cookies === undefined) {
+  const cookies = sessionCookies(email);
+  if (cookies.length === 0) {
     throw new Error(
       `No captured session for ${email}. e2e/preflight.ts creates one per persona — ` +
         `run the suite through \`pnpm e2e\` rather than a bare \`playwright test\`.`,

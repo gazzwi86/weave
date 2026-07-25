@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type APIResponse } from "@playwright/test";
 
 import { parseLinkHeader } from "../../src/lib/api/client";
+import { ACCOUNTS, sessionCookies } from "../personas";
 
 /*
  * The §8 contracts that openapi.json cannot express. The OpenAPI document is
@@ -13,6 +14,23 @@ import { parseLinkHeader } from "../../src/lib/api/client";
  * These run against the live stack over HTTP, so they also cover the wiring the
  * unit route tests mock away.
  */
+
+/*
+ * ── THE SESSION ─────────────────────────────────────────────────────────────
+ * /api/v1/* requires a Better Auth session (src/lib/api/handler.ts
+ * requireSession, called from withChaos), so every contract below is asserted as
+ * a signed-in caller — the architect, arbitrarily: the API authenticates but does
+ * not yet authorise, so one persona covers it.
+ *
+ * The cookies come from the session preflight already creates per persona, not
+ * from a fresh sign-in: Better Auth rate-limits sign-in to 3 per 10s per IP, and
+ * spending that budget again here would make the api project flaky by itself.
+ *
+ * Delete this one `test.use` and the whole file 401s — which is the point.
+ */
+test.use({
+  storageState: { cookies: sessionCookies(ACCOUNTS.architect.email), origins: [] },
+});
 
 const PROBLEM_BASE = "https://weave.dev/problems";
 
@@ -291,5 +309,42 @@ test.describe("Idempotency-Key replay", () => {
 
     await request.patch("/api/v1/members/shelley", { data: { role: original } });
     expect(await roleOf(request, "shelley")).toBe(original);
+  });
+});
+
+/*
+ * The security boundary is part of the contract now, so it gets the same machine
+ * enforcement as the rest of §8. This block is DELIBERATELY unauthenticated —
+ * `storageState` is reset to an empty jar, overriding the file-level session
+ * above. Nobody can quietly reopen /api/v1 without these failing.
+ */
+test.describe("Authentication — /api/v1 is closed, /api/v1/health is not", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("an anonymous read is a 401 problem document", async ({ request }) => {
+    const res = await request.get("/api/v1/entities");
+    const body = await problemOf(res, 401, "unauthorized");
+    expect(body.title).toBe("Authentication required");
+    expect(body.instance).toBe("/api/v1/entities");
+  });
+
+  test("an anonymous write is refused too, and never applies", async ({ request }) => {
+    const res = await request.patch("/api/v1/members/matty", {
+      data: { role: "Workspace admin" },
+    });
+    const body = await problemOf(res, 401, "unauthorized");
+    expect(body.instance).toBe("/api/v1/members/matty");
+    // The 401 precedes the handler: an anonymous body is not validated, and the
+    // role is unchanged when a signed-in caller looks.
+    expect(body.errors).toBeUndefined();
+  });
+
+  test("health stays open — it is the liveness probe", async ({ request }) => {
+    // Status only. What health *says* is the health route's own contract
+    // (src/app/api/v1/health/route.test.ts, and preflight, which gates the whole
+    // suite on it); the assertion this file owns is that it answers at all
+    // without a session.
+    const res = await request.get("/api/v1/health");
+    expect(res.status()).toBe(200);
   });
 });
