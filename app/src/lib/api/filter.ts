@@ -6,7 +6,7 @@
  *          | attr SP "pr"
  *
  * Examples:  kind eq "task"     name co "loyal" and status eq "draft"
- * `or`, grouping and nested attributes are out of scope for the mock BFF.
+ * `or`, grouping and nested attributes are out of scope for the BFF.
  */
 
 export interface FilterClause {

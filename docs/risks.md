@@ -41,7 +41,7 @@ at 5% of the RDF/OWL/SHACL complexity, the semantic stack has to earn its keep
 somewhere concrete, not just as elegant design.
 
 The counter-move already taken: edges now carry an optional `rationale` field
-(`app/src/data/graph.json`, added 2026-07-25, present on 23 of 60 edges, weighted
+(`app/seed/data/graph.json`, added 2026-07-25, present on 23 of 60 edges, weighted
 toward governance `influences` edges) — a typed relationship now carries
 retrievable justification independent of wiki prose. That is a real, first
 answer to the critique: an MCP agent asking "why must card data stay in

@@ -1,7 +1,7 @@
 # Weave — React prototype
 
 UI prototype of the Weave ontology-building workspace. All data comes from
-JSON under `src/data/`, served through a real in-process **BFF**
+Postgres via the store (`src/lib/store/`), served through a real in-process **BFF**
 (`/api/v1/*`, zod-validated, OpenAPI at `/api-docs` — see `../.SPEC.md`), and
 every displayed number is derived from that data (never hardcoded).
 
@@ -66,7 +66,7 @@ item and breadcrumb from the pathname via those exports.
 ## Architecture rules (lint-enforced where possible)
 
 1. **Containers only in `src/app/`.** Routes read params, hold state, derive
-   numbers from `src/data` JSON, and render ONE template from `@ui/templates`
+   numbers from the BFF response, and render ONE template from `@ui/templates`
    or `@ui/pages`. A `no-restricted-imports` rule blocks routes from importing
    atoms/molecules/organisms directly.
 2. **Data-derived numbers.** KPI tiles, counts, and metrics are computed from
@@ -82,7 +82,7 @@ item and breadcrumb from the pathname via those exports.
 2. Add a **page story** (`src/ui/pages/`) binding the template to realistic
    mock JSON — this is what gets design-reviewed in Storybook.
 3. Add the **route** (`src/app/…/foo/page.tsx`) as a thin container that
-   derives the same props from `src/data` JSON and renders the template.
+   derives the same props from the BFF response and renders the template.
 
 `src/app/(workspace)/explore/page.tsx` → `ExploreTemplate` is the working example.
 
@@ -240,7 +240,7 @@ above; short version, with what's actually machine-checked vs. convention:
   and **no barrel files** (`index.ts` re-exports) — conventions, not
   lint-enforced; followed throughout `src/ui/`.
 - **Derived numbers** — every KPI/count on screen is computed from the same
-  `src/data` JSON the surrounding view renders, never a hardcoded figure —
+  BFF response the surrounding view renders, never a hardcoded figure —
   also a convention, checked by review not lint.
 - Reference implementation for "containers thin, everything else from
   Storybook": [The container reference pattern (Explore)](#the-container-reference-pattern-explore)

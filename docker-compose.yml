@@ -91,9 +91,15 @@ services:
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       # Better Auth rejects a browser whose Origin is not BETTER_AUTH_URL — that is the
       # CSRF check doing its job, and it bites when the container is published on a
-      # different host port (`ports: !override ["3001:3000"]`) without moving
-      # BETTER_AUTH_URL with it. Set either variable for that case; empty is normal.
-      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      # different host port without moving BETTER_AUTH_URL with it.
+      #
+      # The two defaults below are the two origins the E2E suite drives the app from:
+      # http://localhost:3001 is the published host port (app/e2e/env.ts — an unrelated
+      # process owns 3000 on the dev machine), and http://app:3000 is the service name
+      # `pnpm e2e:visual` uses from inside the compose network. Without both, the suite
+      # only passes on a container someone started with the right flag by hand, which
+      # is not a regression net. Override the variable to replace the list wholesale.
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-http://localhost:3001,http://app:3000}
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: weave-exports
       S3_REGION: us-east-1
@@ -101,7 +107,10 @@ services:
       S3_SECRET_ACCESS_KEY: weavesecret
       CHAOS: ${CHAOS:-off}
       CHAOS_SEED: ${CHAOS_SEED:-}
-    ports: ["3000:3000"]
+    # 3001 on the host, matching app/e2e/env.ts's default: an unrelated process owns
+    # 3000 on the dev machine. The container port stays 3000, so BETTER_AUTH_URL and
+    # the compose-internal http://app:3000 are unaffected.
+    ports: ["${APP_PORT:-3001}:3000"]
     depends_on:
       db: { condition: service_healthy }
       mailpit: { condition: service_healthy }
