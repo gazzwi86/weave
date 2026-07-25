@@ -3,24 +3,27 @@
 import { useState } from "react";
 
 import { TextInput } from "@ui/atoms/TextInput";
-import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import { AuthScreen, emailLooksValid } from "./AuthScreen";
 
 /**
  * SignInTemplate — the mock's `#auth-signin` view: email + password with
- * inline validation, the standing bad-password error demo (password "wrong"),
- * SSO monogram buttons (Google / Microsoft / Okta) and the sign-up link.
- * Mock only — any other password "signs in" via `onSignIn`.
+ * inline validation, SSO monogram buttons (Google / Microsoft / Okta) and the
+ * sign-up link. Presentation only: the container calls Better Auth and hands
+ * back `error` / `pending`.
  */
 export type SsoProvider = "Google" | "Microsoft" | "Okta";
 
 export interface SignInTemplateProps {
-  /** Prefilled work email — the mock ships gareth@bellbird.coffee. */
+  /** Prefilled work email — e.g. remembered from a previous session. */
   defaultEmail?: string;
   /** Show the "You're signed out" note (arriving via Sign out). */
   signedOutNote?: boolean;
-  onSignIn: (email: string) => void;
+  /** Server-side failure to show — a rejected credential, or a provider that is off. */
+  error?: string;
+  /** A sign-in call is in flight: the submit button locks. */
+  pending?: boolean;
+  onSignIn: (email: string, password: string) => void;
   onSSO: (provider: SsoProvider) => void;
   onCreateAccount: () => void;
 }
@@ -75,11 +78,12 @@ function SsoRow({ onSSO }: Readonly<Pick<SignInTemplateProps, "onSSO">>) {
 function SignInForm({
   defaultEmail = "",
   signedOutNote = false,
+  error,
+  pending = false,
   onSignIn,
   onSSO,
   onCreateAccount,
 }: Readonly<SignInTemplateProps>) {
-  const { toast } = useToast();
   const [email, setEmail] = useState(defaultEmail);
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState<string>();
@@ -100,16 +104,7 @@ function SignInForm({
       ok = false;
     }
     if (!ok) return;
-    if (password === "wrong") {
-      /* The standing auth-error demo — type "wrong" to see the failure path. */
-      setPasswordError("That password doesn’t match this account.");
-      toast(
-        "error",
-        "Sign-in failed — check your password, or reset it from your identity provider.",
-      );
-      return;
-    }
-    onSignIn(email.trim());
+    onSignIn(email.trim(), password);
   };
 
   return (
@@ -126,6 +121,14 @@ function SignInForm({
           className="mb-4 rounded-md border border-border bg-raised px-3 py-2 text-[12.5px] text-text-muted"
         >
           You&rsquo;re signed out — your session has ended.
+        </p>
+      )}
+      {error !== undefined && (
+        <p
+          role="alert"
+          className="mb-4 rounded-md border border-danger bg-raised px-3 py-2 text-[12.5px] text-danger"
+        >
+          {error}
         </p>
       )}
       <TextInput
@@ -147,7 +150,6 @@ function SignInForm({
         className="mt-3"
         value={password}
         error={passwordError}
-        helperText="Demo — any password signs in; type “wrong” to see the error path."
         onChange={(e) => {
           setPassword(e.target.value);
           setPasswordError(undefined);
@@ -156,8 +158,13 @@ function SignInForm({
           if (e.key === "Enter") submit();
         }}
       />
-      <button type="button" className={`${BTN_PRIMARY} mt-4`} onClick={submit}>
-        Sign in
+      <button
+        type="button"
+        className={`${BTN_PRIMARY} mt-4 disabled:cursor-not-allowed disabled:opacity-60`}
+        disabled={pending}
+        onClick={submit}
+      >
+        {pending ? "Signing in…" : "Sign in"}
       </button>
       <SsoRow onSSO={onSSO} />
       <p className="mt-5 text-center text-[13px] text-text-muted">

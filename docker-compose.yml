@@ -64,7 +64,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  # One-shot: loads app/src/data into the migrated database. Idempotent, so it runs
+  # One-shot: loads app/seed/data into the migrated database. Idempotent, so it runs
   # on every `up` and does nothing on the second — the JSON is seed input, never
   # runtime state (.TASKS.md item 1).
   seed:
@@ -89,6 +89,11 @@ services:
       # (`openssl rand -base64 32`).
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-placeholder-not-for-deployment}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      # Better Auth rejects a browser whose Origin is not BETTER_AUTH_URL — that is the
+      # CSRF check doing its job, and it bites when the container is published on a
+      # different host port (`ports: !override ["3001:3000"]`) without moving
+      # BETTER_AUTH_URL with it. Set either variable for that case; empty is normal.
+      BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: weave-exports
       S3_REGION: us-east-1

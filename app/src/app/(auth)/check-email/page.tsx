@@ -2,8 +2,10 @@
 
 /*
  * ── CONTAINER ───────────────────────────────────────────────────────────────
- * Check-your-email route. The demo "Open the link" button completes the faked
- * session and hands off to /overview (in the real flow it lives in the inbox).
+ * Check-your-email route. Sign-up already left a real session behind
+ * (`requireEmailVerification` is off — see @/lib/auth), so the "Open the link"
+ * button is just "continue to the workspace"; the mail carries the verification
+ * link, and clicking it is not a precondition for getting in.
  * useSearchParams needs a Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */

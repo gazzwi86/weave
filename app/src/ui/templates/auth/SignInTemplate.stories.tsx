@@ -24,9 +24,13 @@ export const Default: Story = {
     await waitFor(async () => {
       await expect(canvas.getByText("Sign in to Weave")).toBeVisible();
     });
-    await userEvent.type(canvas.getByLabelText("Password"), "letmein");
+    await userEvent.type(canvas.getByLabelText("Password"), "letmein-please");
     await userEvent.click(canvas.getByRole("button", { name: "Sign in" }));
-    await expect(args.onSignIn).toHaveBeenCalledWith("gareth@bellbird.coffee");
+    // The credential goes to the container verbatim — Better Auth judges it, not us.
+    await expect(args.onSignIn).toHaveBeenCalledWith(
+      "gareth@bellbird.coffee",
+      "letmein-please",
+    );
   },
 };
 
@@ -44,21 +48,25 @@ export const ValidationErrors: Story = {
   },
 };
 
-/** The standing bad-password demo — password "wrong" shows the error path. */
-export const BadPassword: Story = {
-  play: async ({ args, canvasElement, userEvent }) => {
+/** A rejected credential — the server's own message, shown as-is. */
+export const ServerError: Story = {
+  args: { error: "Invalid email or password" },
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByLabelText("Password"), "wrong");
-    await userEvent.click(canvas.getByRole("button", { name: "Sign in" }));
     await waitFor(async () => {
-      await expect(
-        canvas.getByText("That password doesn’t match this account."),
-      ).toBeVisible();
+      await expect(canvas.getByRole("alert")).toHaveTextContent(
+        "Invalid email or password",
+      );
     });
-    await waitFor(async () => {
-      await expect(canvas.getByText(/Sign-in failed — check your password/)).toBeVisible();
-    });
-    await expect(args.onSignIn).not.toHaveBeenCalled();
+  },
+};
+
+/** A call in flight: submitting again would issue a second sign-in. */
+export const Pending: Story = {
+  args: { pending: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Signing in…" })).toBeDisabled();
   },
 };
 

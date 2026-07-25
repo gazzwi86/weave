@@ -10,7 +10,7 @@
  */
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   WorkspaceShell,
@@ -28,7 +28,7 @@ import {
 } from "@ui/templates/workspace-shell/workspaceNav";
 
 import { api } from "@/lib/api/client";
-import type { Member } from "@/lib/schemas/members";
+import { authClient } from "@/lib/auth/client";
 import type { Notification, NotificationsResponse } from "@/lib/schemas/notifications";
 
 /** Rail section for a pathname; everything not Activity/Settings is Constitution. */
@@ -84,15 +84,22 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname();
   const [allRead, setAllRead] = useState(false);
 
+  /*
+   * The AUTHORITATIVE session check. src/proxy.ts only sees whether a session
+   * cookie exists — this asks the server, so an expired, revoked or forged cookie
+   * still lands here as `null` and bounces. It also supplies the identity the
+   * topbar shows, which used to come from whichever /api/v1/members row was
+   * flagged `you` — a fixture, not a signed-in user.
+   */
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  useEffect(() => {
+    if (!sessionPending && session === null) router.replace("/sign-in");
+  }, [sessionPending, session, router]);
+
   const notifQuery = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api<NotificationsResponse>("/api/v1/notifications"),
   });
-  const membersQuery = useQuery({
-    queryKey: ["members"],
-    queryFn: () => api<Member[]>("/api/v1/members"),
-  });
-  const you = membersQuery.data?.data.find((m) => m.you === true);
 
   // Everything displayed is DERIVED: the unread count from the BFF's derived
   // field (zeroed by local mark-all-read), flyout groups from the item list,
@@ -122,7 +129,10 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
       activeItemId={activeItemId}
       sidebar={section.sidebar}
       breadcrumb={breadcrumb}
-      user={{ name: you?.name ?? "Workspace member", email: you?.email ?? "" }}
+      user={{
+        name: session?.user.name ?? "Workspace member",
+        email: session?.user.email ?? "",
+      }}
       unreadCount={unreadCount}
       notifications={groupNotifications(items, allRead)}
       onNavigateSection={(id) => {
@@ -152,7 +162,13 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         router.push("/settings/profile");
       }}
       onSignOut={() => {
-        router.push("/sign-in?signed-out=1");
+        // Await the revocation before navigating: sign out and route in parallel
+        // and the cookie can outlive the redirect, at which point the proxy waves
+        // the browser straight back into the workspace.
+        void authClient.signOut().then(() => {
+          router.refresh();
+          router.push("/sign-in?signed-out=1");
+        });
       }}
     >
       {children}
