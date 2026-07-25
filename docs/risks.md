@@ -148,3 +148,128 @@ looks at the containers or handlers at all. Neither finding is a defect in
 what was built; both are honest limits on how much the current gates actually
 guarantee, worth keeping visible so nobody mistakes "the gate is green" for
 "the whole system is covered."
+
+---
+
+## Pre-P5 council review (2026-07-25)
+
+Five reviewers — product sceptic, architecture sceptic, security/ops, UX/personas,
+semantics — read the repo and worked the running stack. Findings below are ranked by
+what they cost if ignored, with the orchestrator's verification noted. Two were checked
+and found **wrong**; they are recorded as such rather than quietly dropped, because the
+reasoning built on them was otherwise good.
+
+### Verified defects — fixed or in flight
+
+1. **`/api/v1/*` required no authentication, including writes.** Confirmed live:
+   `PATCH /api/v1/members/liam` with no session returned 200 and persisted;
+   `POST /api/v1/glossary/terms` returned 201 and wrote to the graph;
+   `GET /api/v1/interviews` returned verbatim SME transcripts. This was a deliberate
+   decision recorded in `src/proxy.ts` and it was wrong — it was argued as exposing
+   reads, and it exposed role escalation and arbitrary graph writes. Fix in flight.
+2. **The oxigraph watermark is shared but the store is per-process.** `projection_state`
+   is one row; the triples live in `globalThis`. A second process advances past rows it
+   never applied and serves stale SPARQL permanently, at 200 OK, silently. Two processes
+   occur during any rolling deploy. Fix in flight.
+3. **`/api/v1/health` cannot see any of this** — it returns `{status:"ok"}`
+   unconditionally, never touching Postgres or reporting projection lag. Every silent
+   divergence this architecture can produce is invisible to a load balancer or an
+   on-call human. Fix in flight.
+4. **RFC 9457 `internal` problems echo the raw `Error.message`** to unauthenticated
+   callers — a reconnaissance aid. Fix in flight.
+5. **`BETTER_AUTH_SECRET` ships a placeholder default in compose.** Nothing enforces an
+   override, so every careless self-host would share one session-signing secret
+   published in this repo. Fix in flight.
+
+### Verified gaps between the spec and what exists
+
+6. **There is no OWL/RDFS layer.** Zero `owl:` triples, zero `rdfs:range`, four
+   `rdfs:domain` triples total and none on the eight connectors. §6 claims RDFS/OWL 2
+   buys consistency checking, unsatisfiable-class detection and justifications for a
+   "Why?" panel. Nothing to reason over exists. What is stored is a property graph in
+   RDF serialisation.
+7. **Branch graphs contain no quads.** Proposals reference `urn:weave:branch:*`, but
+   only `urn:weave:graph:main` has rows. A branch is indistinguishable from a
+   nonexistent graph via SPARQL; SHACL cannot validate one (the validator needs class
+   definitions that live in main); the triple diffs in the UI are authored strings with
+   no graph backing. §7's named-graphs-as-branches is sound in principle and unbuilt.
+8. **PROV-O is not implemented.** `urn:weave:graph:prov` is empty and
+   `prov:Activity` / `prov:Agent` / `actedOnBehalfOf` / `hadPlan` appear nowhere in the
+   codebase. The relational hash-chained ledger is real; the graph-queryable provenance
+   §4 calls a core principle is not.
+9. **The shape vocabulary and the model vocabulary are disjoint.** Shapes validate
+   `dataClassification`, `riskClassification`, `allergenMatrix`, `masking`; the graph
+   contains none of those predicates. Nothing validates that a shape's path corresponds
+   to something the model writes, so a workspace can run a green-looking governance
+   layer forever while checking predicates nobody asserts. The live consequence is
+   visible on the governance page: `CardDataShape` reports `field/card-pan` failing
+   beside its own note reading "Passing — card_pan is tokenised".
+10. **The graph holds more presentation than knowledge.** Of 928 quads, 60 are domain
+    relationships and 139 are canvas coordinates, colours and SVG marker config. Gate 3
+    flagged this as "UI state wearing ontology clothing"; the seeded database is that
+    critique made numeric. 6 of 43 nodes carry a description; 2 carry any properties.
+11. **The seed violates the repo's own binding standard.** `semantic-web.md` mandates
+    class/concept punning — one URI that is both `owl:Class` and `skos:Concept`,
+    explicitly "do not introduce a separate linking property". The seed uses separate
+    URIs joined by `weave:describes`.
+12. **"Search Around"** — §5 calls it "the core pivot gesture" — does not exist in the
+    codebase. Zero matches.
+
+### Checked and found wrong
+
+- **"No write endpoint has ever existed."** False. `glossary/terms`, `members/[id]` and
+  `proposals/[id]/changes` all export writes, declared `export const POST = withChaos(…)`
+  rather than `export async function POST`, which is what the reviewer grepped for. Two
+  were executed by hand during this review. The *surviving* half of the point is real
+  and is item 7: staging a change works, merging one has never happened, because branch
+  graphs hold nothing.
+- **"The demo credentials do not work."** True at the moment it was checked, and
+  transient: a concurrent agent had run `migrate --reset && seed`, which drops
+  hand-created accounts. The E2E harness now provisions the four persona accounts on
+  first run. The underlying observation stands as item 13.
+
+### Open questions for a human
+
+13. **A fresh `docker compose up` produces no sign-in-able account.** The seeder has no
+    auth module, no secret, and runs before the app is up. Today the E2E harness creates
+    the personas. For a product evaluated on its first hour, the demo should be
+    reproducible without running the test suite.
+14. **Absence of record is indistinguishable from absence of fact.** "Which systems have
+    no owner" returns 6 of 9 components — every one of which obviously has an owner at a
+    real café. The graph reports its own incompleteness and calls it a governance
+    finding. For a new customer whose graph is empty, every dashboard reads as noise.
+15. **Nobody in the seeded organisation can perform the ceremony.** The reviewers are a
+    chef and an accounts clerk, adjudicating triple diffs on a POS integration and an
+    ArchiMate `Serving` edge. §3's two-tier framing is honest but concentrates all
+    judgement in one model owner, who becomes the throughput ceiling for every
+    contribution path. No artefact describes, budgets or staffs that role.
+16. **The self-drift detector still has no named owner** (`.think.md`, §10). Combined
+    with 14, the failure mode is concrete rather than folkloric.
+17. **Governance numbers: the fix is not to enrich the seed.** Real validation reports
+    11 violations and 3 warnings where the fixture authored 5 and 1. Two reviewers
+    independently argued that a governance product whose demo data conforms to its own
+    shapes proves nothing — showing real gaps is the value proposition. What must go is
+    the *contradiction*: authored pass/fail prose rendered beside computed results.
+
+### What the day's work did and did not buy
+
+`git diff --numstat 86b9408 HEAD` puts ~5,200 added lines into `app/src/lib` and ~180
+into `app/src/ui`. Absent from `package.json`: any MCP SDK, the Claude Agent SDK, and
+`pg-boss`. §1 says the MCP server is "the product surface rather than an integration";
+it has no dependency and no code, while the 3D canvas has three. The Postgres quad store
+is careful work whose feasibility was never in doubt. The product risk — does a typed
+graph beat retrieval, will anyone maintain the model — was not touched.
+
+### The two recommendations worth acting on before P5
+
+- **One end-to-end mutation round trip.** Open a proposal branch as a real named graph,
+  stage an ADD into it, have SHACL block it on a real violation, merge it, watch the
+  published graph change and the provenance chain extend. That single spike exercises
+  items 7, 8 and 9 at once and is worth more than the rest of the MVP list, because it
+  is the claim the product is sold on and it has never run.
+- **Design P5 to the review budget, not the extraction rate.** Ingest and Interviews
+  generate claims at machine speed into a queue with a human bottleneck and no named
+  owner. The predictable failure is that someone proposes a confidence threshold above
+  which claims land automatically. The moment that ships, the wedge is gone: the model
+  is no longer something agents can be trusted to act on, it is a wiki with an audit
+  trail saying an AI approved itself.
