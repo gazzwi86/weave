@@ -6,6 +6,12 @@
  * derived cache, so a failure is logged and the app serves on (see sparql/sync.ts).
  */
 export async function register(): Promise<void> {
+  // Boot-time refusal, not first-request: betterAuth() is built lazily, so a bad
+  // secret would otherwise surface as a 500 on someone's sign-in with no start-up
+  // signal. Before the runtime check — an unsafe secret is unsafe on any runtime.
+  const { assertAuthSecret } = await import("./lib/auth/secret");
+  assertAuthSecret();
+
   // pg and oxigraph are Node-only; the edge runtime has neither.
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { projectBoot } = await import("./lib/sparql/sync");

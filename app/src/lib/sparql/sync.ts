@@ -15,6 +15,22 @@ import { getPool } from "../db/pool";
 /** Milliseconds boot will wait for the cold load before letting the server serve. */
 const BOOT_BUDGET_MS = 10_000;
 
+/**
+ * How the cold load went, for `/api/v1/health`. Three states, not a boolean: the boot
+ * budget lets the server start while `bootstrap` is still loading, and `projectBoot`
+ * swallows failures, so "still filling" and "gave up, the store is whatever it is" are
+ * different answers and only one of them ever resolves itself.
+ */
+export type BootState = "loading" | "ready" | "failed";
+
+// globalThis, like the store and the pool: a dev hot reload must not reset this to
+// "loading" for a process that finished loading three edits ago.
+const globalForBoot = globalThis as { weaveBootState?: BootState };
+
+export function bootState(): BootState {
+  return globalForBoot.weaveBootState ?? "loading";
+}
+
 async function project(cold: boolean): Promise<void> {
   const { getStore } = await import("./store");
   const { bootstrap, tick } = await import("./projection");
@@ -47,9 +63,15 @@ export async function projectWrite(): Promise<void> {
  * background and the app starts serving with a store that is still filling.
  */
 export async function projectBoot(): Promise<void> {
-  const loaded = project(true).catch((error: unknown) => {
-    swallow("bootstrap", error);
-  });
+  const loaded = project(true).then(
+    () => {
+      globalForBoot.weaveBootState = "ready";
+    },
+    (error: unknown) => {
+      globalForBoot.weaveBootState = "failed";
+      swallow("bootstrap", error);
+    },
+  );
   const budget = new Promise<void>((resolve) => setTimeout(resolve, BOOT_BUDGET_MS));
   await Promise.race([loaded, budget]);
 }

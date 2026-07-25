@@ -125,7 +125,7 @@ volumes:
   is nothing to keep in parity separately — one image, one healthcheck, one volume.
 - **No standalone Oxigraph container.** SPARQL 1.1 support is the in-process `oxigraph` npm
   package running inside the `app` container, hydrated from Postgres via the watermarked
-  `change_log`/`projection_state` projection (`app/migrations/0001_init.sql`) — not a separate
+  `change_log` projection (`app/migrations/0001_init.sql`) — not a separate
   service to stand up, healthcheck, or keep in version-lockstep.
 - **`migrate` as a one-shot, not app-startup logic.** Building it from the Dockerfile's
   `migrator` stage (rather than running migrations inline in `app`) keeps `pg` out of the Next

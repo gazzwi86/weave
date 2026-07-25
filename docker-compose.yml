@@ -83,11 +83,16 @@ services:
     environment:
       DATABASE_URL: postgres://weave:weave@db:5432/weave
       SMTP_URL: smtp://mailpit:1025
-      # Required, unlike the OAuth vars: without a secret Better Auth builds fine and
-      # then throws on the FIRST request under NODE_ENV=production. The default below
-      # is a local-development placeholder — a real deployment sets its own
-      # (`openssl rand -base64 32`).
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-placeholder-not-for-deployment}
+      # Required, unlike the OAuth vars: this key signs every session cookie, so a
+      # default published in this repository would mean every install that never
+      # overrode it shares one — anyone could forge a session for anyone.
+      #
+      # `:?` and no default on purpose: compose refuses to start rather than hand out
+      # a known key, which is the enforcement a commented "please override" never was.
+      # `.env` next to this file is the intended home for it (compose loads it
+      # automatically and it is not in the repository); src/lib/auth/secret.ts refuses
+      # the old placeholder at boot as well, for deployments that don't use compose.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set it in .env — openssl rand -base64 32}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       # Better Auth rejects a browser whose Origin is not BETTER_AUTH_URL — that is the
       # CSRF check doing its job, and it bites when the container is published on a

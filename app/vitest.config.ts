@@ -22,6 +22,7 @@ const aliases = [
     find: /^@\/lib\/api\/idempotency$/,
     replacement: path.join(dirname, "test/idempotency-fixture.ts"),
   },
+  { find: /^@\/lib\/auth$/, replacement: path.join(dirname, "test/auth-fixture.ts") },
   { find: "@ui", replacement: path.join(dirname, "src/ui") },
   { find: "@seed", replacement: path.join(dirname, "seed") },
   { find: "@", replacement: path.join(dirname, "src") },

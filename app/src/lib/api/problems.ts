@@ -22,6 +22,11 @@ export const PROBLEM_TYPES = {
     title: "Invalid pagination parameters",
     status: 400,
   },
+  unauthorized: {
+    type: `${BASE}/unauthorized`,
+    title: "Authentication required",
+    status: 401,
+  },
   notFound: {
     type: `${BASE}/not-found`,
     title: "Resource not found",

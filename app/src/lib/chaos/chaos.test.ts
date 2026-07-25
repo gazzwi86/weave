@@ -1,13 +1,12 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { jsonOf } from "../api/test-utils";
+import { anonReq, expectProblem, jsonOf, req } from "../api/test-utils";
 
 import { resetChaos, withChaos } from "./index";
 
 const handler = withChaos(() => Response.json({ ok: true }));
-const call = (): Promise<Response> =>
-  Promise.resolve(handler(new Request("https://t/api/v1/x")));
+const call = (): Promise<Response> => Promise.resolve(handler(req("/api/v1/x")));
 
 async function faultSequence(n: number): Promise<string[]> {
   resetChaos();
@@ -22,6 +21,28 @@ async function faultSequence(n: number): Promise<string[]> {
 afterEach(() => {
   vi.unstubAllEnvs();
   resetChaos();
+});
+
+describe("authentication", () => {
+  it("refuses a request with no session with a 401 problem document", async () => {
+    const res = await handler(anonReq("/api/v1/x"));
+    const body = await expectProblem(res, 401, "https://weave.dev/problems/unauthorized");
+    expect(body.instance).toBe("/api/v1/x");
+  });
+
+  it("does not run the handler, or chaos, for an anonymous caller", async () => {
+    vi.stubEnv("CHAOS", "high");
+    vi.stubEnv("CHAOS_SEED", "weave-demo");
+    vi.stubEnv("CHAOS_MAX_DELAY_MS", "5");
+    const spy = vi.fn(() => Response.json({ ok: true }));
+    resetChaos();
+    for (let i = 0; i < 40; i++) {
+      const res = await withChaos(spy)(anonReq("/api/v1/x"));
+      expect(res.status).toBe(401);
+      expect(res.headers.get("x-chaos")).toBeNull();
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
 });
 
 describe("chaos middleware", () => {

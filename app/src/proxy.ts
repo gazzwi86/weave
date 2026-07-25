@@ -34,26 +34,16 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 /*
- * ponytail: /api/** is excluded from the matcher, so /api/v1/* stays reachable
- * with no session. This is a decision, not an oversight.
+ * /api/** stays out of the matcher, but /api/v1/* is NOT unauthenticated: the session
+ * check for it lives in withChaos (src/lib/chaos/index.ts), the wrapper every /api/v1
+ * route goes through, via requireSession() in src/lib/api/handler.ts.
  *
- * Protecting it is not a code change — it is a test change. e2e/api/contracts.spec.ts
- * (19 assertions) and the route tests under src/app/api/v1/** call these endpoints
- * with no session and would all start failing on a 401; both paths are owned by a
- * concurrent agent mid-way through replacing the data layer, so the "protect it and
- * update the tests to authenticate" half of the work cannot be done here. Shipping
- * the 401 without it is exactly the half-done state to avoid.
- *
- * public/openapi.json does not constrain the choice either way: it describes no 401
- * response, and adding one to the document is forbidden (byte-identical is a gate) —
- * an undocumented 401 is a behaviour change the tests catch and the contract does not.
- *
- * Ceiling: unauthenticated reads of the entire graph over /api/v1/*. Acceptable only
- * because §7 is one tenant per deployment behind the customer's own network boundary;
- * it is NOT acceptable on a public origin.
- * Upgrade path: a session assertion in the shared handler wrapper at
- * src/lib/api/handler.ts — one place, every route — landed together with an
- * authenticated Playwright storageState in e2e/, once that directory is free.
+ * It belongs there and not here. This proxy is the optimistic cookie-presence gate the
+ * Next docs prescribe — it would accept a forged or revoked cookie — and it answers
+ * with a redirect to an HTML page, where an API caller is owed an RFC 9457 document.
+ * Matching api/ here would also gate /api/auth/*, i.e. sign-in itself. The handler-side
+ * check is authoritative, returns problem+json, and is in the path of the route unit
+ * tests, which call handlers directly and never see a proxy.
  */
 /*
  * Everything except /api/**, Next's own assets, and anything with a file extension.

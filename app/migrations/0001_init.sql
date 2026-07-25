@@ -211,10 +211,11 @@ CREATE INDEX search_chunk_embedding ON search_chunk USING hnsw (embedding vector
 -- Postgres -> oxigraph watermarked projection (§7)
 -- ---------------------------------------------------------------------------
 -- oxigraph is a derived read cache and is NEVER authoritative. Every committed quad
--- change appends here with a monotonic version; the store records the last version it
--- applied and replays where version > applied_version on boot or on any detected gap.
--- A crash between the Postgres commit and the oxigraph apply self-heals on next start,
--- and a corrupted store can always be dropped and rebuilt from this log.
+-- change appends here with a monotonic version; each store PROCESS records the last
+-- version it applied (in memory — see 0005, which dropped the shared row this comment
+-- used to describe) and replays where version > that watermark. A crash between the
+-- Postgres commit and the oxigraph apply self-heals on next start, and a corrupted
+-- store can always be dropped and rebuilt from this log.
 --
 -- BIGSERIAL hands out versions before commit, so a slow writer can commit version 7
 -- after 8 is already visible, and taking max(version) would skip it forever.
@@ -241,6 +242,9 @@ CREATE TABLE change_log (
   committed_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- SUPERSEDED by 0005, which drops this table: the watermark is per-process, because the
+-- store it describes is per-process. Left standing because applied migrations are
+-- immutable — 0005's DROP has to have something to drop on a fresh database.
 CREATE TABLE projection_state (
   store            TEXT PRIMARY KEY, -- 'oxigraph'
   applied_version  BIGINT NOT NULL DEFAULT 0,

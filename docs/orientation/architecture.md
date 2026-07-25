@@ -90,12 +90,14 @@ Known limits, stated plainly rather than glossed over:
 - **Crash recovery — decided (`.SPEC.md` §7, 2026-07-25): watermarked
   projection.** Postgres→oxigraph is a derived read cache and is never
   authoritative. Every committed quad change appends to `change_log` with a
-  monotonic version; `projection_state` records the last version oxigraph
-  applied. On boot, or whenever a gap is detected, the store replays from
-  Postgres where `version > applied_version`. A crash between the Postgres
-  commit and the oxigraph apply self-heals on the next start; a corrupted
-  store can simply be dropped and rebuilt from the log. Implemented in
-  `app/migrations/0001_init.sql`.
+  monotonic version; each store PROCESS records the last version it applied.
+  On boot, or whenever a gap is detected, the store replays from Postgres
+  where `version >` that watermark. A crash between the Postgres commit and
+  the oxigraph apply self-heals on the next start; a corrupted store can
+  simply be dropped and rebuilt from the log. Implemented in
+  `app/migrations/0001_init.sql`; the watermark itself is per-process and in
+  memory (`app/src/lib/sparql/projection.ts`, migration 0005) because the
+  store is — a shared row would let one process skip changes another applied.
 
 ## 5. Files are an export artifact, not live storage
 

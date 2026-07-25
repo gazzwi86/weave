@@ -4,7 +4,7 @@
  * There is no "insert a quad" function. `addQuads`/`removeQuads` write the quad and
  * append to `change_log` in ONE statement, because a quad committed without its
  * change_log row is invisible to the oxigraph projection forever — the watermark
- * only ever replays `version > applied_version`. Making them one statement means
+ * only ever replays `version >` the last version that store applied. One statement means
  * they cannot be separated, cannot be reordered, and cannot straddle a transaction
  * boundary; there is no caller discipline to forget.
  */

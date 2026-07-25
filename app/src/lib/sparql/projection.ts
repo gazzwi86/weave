@@ -29,11 +29,29 @@
  * error, not a truncation (verified on PG17), so an unmasked cast would break the
  * projection outright after the first wraparound epoch.
  *
+ * THE WATERMARK IS PER-STORE, AND THE STORE IS PER-PROCESS. It is held in the
+ * `watermarks` WeakMap below, never in Postgres. A shared row is actively WRONG here:
+ * two app processes each hold their own in-memory store, so process B can be at
+ * version 100 while process A has applied 101 and advanced a shared row to 101 — B
+ * then asks for `version > 101`, never applies 101, and serves stale SPARQL forever
+ * with no error and no log. Two processes exist during any rolling deploy.
+ *
+ * Nothing is lost by dropping the durable row (migration 0005): the store is in-memory,
+ * so a crash takes it with the watermark and the next boot cold-loads from `quad`
+ * anyway — a durable watermark could only ever describe a store that no longer exists.
+ *
+ * ponytail: keyed by Store instance, so `dropStore()` and per-test stores get their
+ * own watermark for free, and a Next.js hot reload that keeps the globalThis store
+ * keeps its watermark with it. Ceiling: if the store ever becomes a shared Oxigraph
+ * server container (store.ts's upgrade path), the watermark becomes shared state again
+ * and belongs back in Postgres — keyed by store INSTANCE, not by the string 'oxigraph'.
+ *
  * ORDER OF OPERATIONS, both load-bearing:
- *   - apply to the store FIRST, advance `applied_version` SECOND. A crash in between
- *     replays the batch on next boot; the reverse order loses it forever. Replay is
- *     safe because RDF is set-based: re-adding a quad the store already has, or
- *     deleting one it no longer has, are both no-ops. The projection is at-least-once.
+ *   - apply to the store FIRST, advance the watermark SECOND. A crash in between costs
+ *     nothing (the store dies too), but a projection error mid-batch must not skip the
+ *     rows it never applied. Replay is safe because RDF is set-based: re-adding a quad
+ *     the store already has, or deleting one it no longer has, are both no-ops. The
+ *     projection is at-least-once.
  *   - on a cold start read the frontier BEFORE the full load, never after. A later
  *     snapshot is a superset, so anything committed in between is replayed (idempotent);
  *     the other order sets the watermark past changes the load never saw.
@@ -43,7 +61,12 @@ import type { Store } from "oxigraph";
 
 import { toOxiQuad, type ProjectedQuadRow } from "./terms";
 
-const STORE_KEY = "oxigraph";
+// Same globalThis trick as store.ts and db/pool.ts: a hot reload re-evaluates this
+// module while keeping the globalThis store, and a fresh WeakMap would forget the
+// watermark of a store that is still loaded (harmless — it would replay from 0 — but
+// pointlessly slow on every edit).
+const globalForWatermarks = globalThis as { weaveWatermarks?: WeakMap<Store, string> };
+const watermarks = (globalForWatermarks.weaveWatermarks ??= new WeakMap<Store, string>());
 
 // The oldest transaction still running, as a 32-bit xid (see the header on the mask).
 const SNAPSHOT_XMIN = `(pg_snapshot_xmin(pg_current_snapshot())::text::numeric % 4294967296)::text::xid`;
@@ -86,14 +109,6 @@ const SELECT_FRONTIER = `
          )::text AS frontier
   FROM change_log c`;
 
-const SELECT_APPLIED = `SELECT applied_version::text AS v FROM projection_state WHERE store = $1`;
-
-// `applied_version < $2` keeps the watermark monotonic: two projectors racing (or a
-// cold rebuild alongside a tick) can never wind it backwards.
-const ADVANCE = `
-  UPDATE projection_state SET applied_version = $2, updated_at = now()
-  WHERE store = $1 AND applied_version < $2`;
-
 interface PendingRow extends ProjectedQuadRow {
   version: string;
   op: number; // 0 add | 1 delete
@@ -122,13 +137,13 @@ export function settledBatch<T extends { version: string; settled: boolean }>(
   return { apply, watermark: apply.at(-1)?.version ?? applied };
 }
 
-async function appliedVersion(x: Executor): Promise<string> {
-  const { rows } = await x.query<{ v: string }>(SELECT_APPLIED, [STORE_KEY]);
-  return rows[0]?.v ?? "0";
-}
-
-async function advance(x: Executor, watermark: string): Promise<void> {
-  await x.query(ADVANCE, [STORE_KEY, watermark]);
+/**
+ * The highest `change_log.version` this store has applied. `"0"` for a store that has
+ * never been projected into — which replays the whole log, and is correct: the ops are
+ * applied in version order, so the end state is the same set of quads.
+ */
+export function appliedVersion(store: Store): string {
+  return watermarks.get(store) ?? "0";
 }
 
 /** Applies one change_log row. Set semantics make both directions idempotent. */
@@ -143,11 +158,11 @@ function applyRow(store: Store, row: PendingRow): void {
  * safe to call on a timer or after a write.
  */
 export async function tick(x: Executor, store: Store): Promise<TickResult> {
-  const applied = await appliedVersion(x);
+  const applied = appliedVersion(store);
   const { rows } = await x.query<PendingRow>(SELECT_PENDING, [applied]);
   const { apply, watermark } = settledBatch(applied, rows);
   for (const row of apply) applyRow(store, row);
-  if (watermark !== applied) await advance(x, watermark);
+  watermarks.set(store, watermark);
   return { applied: apply.length, watermark };
 }
 
@@ -183,6 +198,6 @@ export async function bootstrap(x: Executor, store: Store): Promise<TickResult> 
   const { rows } = await x.query<{ frontier: string }>(SELECT_FRONTIER);
   const frontier = rows[0]?.frontier ?? "0";
   const applied = await fullLoad(x, store);
-  await advance(x, frontier);
+  watermarks.set(store, frontier);
   return { applied, watermark: frontier };
 }

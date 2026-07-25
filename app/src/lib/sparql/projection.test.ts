@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 
 import { Store } from "oxigraph";
 import type { Quad } from "oxigraph";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPool } from "../db/pool";
 import { addQuads, removeQuads, type Triple } from "../db/quads";
 import type { Term } from "../db/terms";
-import { bootstrap, settledBatch, tick, type TickResult } from "./projection";
+import { appliedVersion, bootstrap, settledBatch, tick, type TickResult } from "./projection";
 import { query } from "./store";
 
 describe("settledBatch", () => {
@@ -52,22 +52,26 @@ describe("settledBatch", () => {
 
 // Integration — skipped (not failed) when there is no database, e.g. in CI.
 describe.skipIf(!process.env.DATABASE_URL)("projection (Postgres)", () => {
-  // Committed writes, not a rolled-back transaction: the watermark rule deliberately
-  // ignores rows whose inserting transaction is still open, so a test that never
-  // commits would project nothing and every assertion would pass vacuously.
-  const GRAPH = `urn:weave:test:sparql:${randomUUID()}`;
+  // Committed writes throughout, not a rolled-back transaction: the watermark rule
+  // deliberately ignores rows whose inserting transaction is still open, so a test that
+  // never commits would project nothing and every assertion would pass vacuously.
+  //
+  // One graph PER TEST. The watermark is per-store now, so a fresh `new Store()` starts
+  // at 0 and replays the whole log — which is correct, and means a test that asserts
+  // "this graph is empty" has to own a graph no other test wrote to.
+  const PREFIX = "urn:weave:test:sparql:";
+  let GRAPH = PREFIX;
+  beforeEach(() => {
+    GRAPH = `${PREFIX}${randomUUID()}`;
+  });
+
   const iri = (v: string): Term => ({ kind: "iri", value: v });
   const triple = (s: string, p: string, o: Term): Triple => ({ s: iri(s), p: iri(p), o });
 
   const ask = (pattern: string, store: Store): boolean =>
     query(`ASK { GRAPH <${GRAPH}> { ${pattern} } }`, store) === true;
 
-  const watermark = async (): Promise<bigint> => {
-    const { rows } = await getPool().query<{ v: string }>(
-      `SELECT applied_version::text AS v FROM projection_state WHERE store = 'oxigraph'`,
-    );
-    return BigInt(rows[0].v);
-  };
+  const watermark = (store: Store): bigint => BigInt(appliedVersion(store));
 
   // A projector polls; the settled rule can legitimately need another pass while some
   // unrelated transaction is still open, so converge rather than assert on one tick.
@@ -83,24 +87,39 @@ describe.skipIf(!process.env.DATABASE_URL)("projection (Postgres)", () => {
 
   afterAll(async () => {
     const pool = getPool();
-    const g = `(SELECT id FROM term WHERE kind = 0 AND lexical = $1)`;
-    await pool.query(`DELETE FROM change_log WHERE g = ${g}`, [GRAPH]);
-    await pool.query(`DELETE FROM quad WHERE g = ${g}`, [GRAPH]);
+    const g = `(SELECT id FROM term WHERE kind = 0 AND lexical LIKE $1)`;
+    await pool.query(`DELETE FROM change_log WHERE g IN ${g}`, [`${PREFIX}%`]);
+    await pool.query(`DELETE FROM quad WHERE g IN ${g}`, [`${PREFIX}%`]);
     await pool.end();
   });
 
   it("makes a committed quad visible to SPARQL and advances the watermark", async () => {
-    const before = await watermark();
     await addQuads(getPool(), GRAPH, [triple("urn:s1", "urn:p1", iri("urn:o1"))]);
 
     const store = new Store();
+    expect(watermark(store)).toBe(0n); // never projected into
     const result = await tickUntil(store, () => ask("<urn:s1> <urn:p1> <urn:o1>", store));
-    expect(BigInt(result.watermark)).toBeGreaterThan(before);
-    expect(await watermark()).toBe(BigInt(result.watermark));
+    expect(watermark(store)).toBe(BigInt(result.watermark));
 
     // A second tick is a no-op: nothing left above the watermark.
     const again = await tick(getPool(), store);
     expect(again).toEqual({ applied: 0, watermark: result.watermark });
+  });
+
+  // THE multi-process regression. Two stores stand in for two app containers: with a
+  // shared watermark row, A's tick advanced it past a change B never applied, and B
+  // served that gap as a 200 OK for the rest of its life.
+  it("never lets one store's progress skip work another store has not done", async () => {
+    const a = new Store();
+    const b = new Store();
+    await bootstrap(getPool(), a);
+    await bootstrap(getPool(), b);
+
+    await addQuads(getPool(), GRAPH, [triple("urn:s8", "urn:p8", iri("urn:o8"))]);
+    await tickUntil(a, () => ask("<urn:s8> <urn:p8> <urn:o8>", a));
+    expect(ask("<urn:s8> <urn:p8> <urn:o8>", b)).toBe(false); // b has not ticked yet
+
+    await tickUntil(b, () => ask("<urn:s8> <urn:p8> <urn:o8>", b));
   });
 
   it("steps over a version burned by a rolled-back transaction", async () => {
@@ -122,20 +141,28 @@ describe.skipIf(!process.env.DATABASE_URL)("projection (Postgres)", () => {
     // an older transaction still open, snapshot xmin sits at or below its xid, so a row
     // committed after it is NOT yet safe to step over. Deterministic — no polling —
     // because the holder's xid is always lower than the committing writer's.
-    const holder = await getPool().connect();
-    await holder.query("BEGIN");
-    // A read-only transaction has no xid and does not hold snapshot xmin down; without
-    // this the test would silently prove nothing.
-    await holder.query("SELECT pg_current_xact_id()");
-    await addQuads(getPool(), GRAPH, [triple("urn:s7", "urn:p7", iri("urn:o7"))]);
-
+    // Cold FIRST, so the store's watermark is the frontier and the tick below is the
+    // single held-back row rather than a replay of the whole log.
     const store = new Store();
-    const held = await tick(getPool(), store);
-    expect(ask("<urn:s7> <urn:p7> <urn:o7>", store)).toBe(false);
-    expect(held.applied).toBe(0);
+    await bootstrap(getPool(), store);
 
-    await holder.query("ROLLBACK");
-    holder.release();
+    const holder = await getPool().connect();
+    try {
+      await holder.query("BEGIN");
+      // A read-only transaction has no xid and does not hold snapshot xmin down; without
+      // this the test would silently prove nothing.
+      await holder.query("SELECT pg_current_xact_id()");
+      await addQuads(getPool(), GRAPH, [triple("urn:s7", "urn:p7", iri("urn:o7"))]);
+
+      const held = await tick(getPool(), store);
+      expect(ask("<urn:s7> <urn:p7> <urn:o7>", store)).toBe(false);
+      expect(held.applied).toBe(0);
+    } finally {
+      // In a `finally`: a failed assertion above used to leave this transaction open,
+      // which pins snapshot xmin and makes every LATER test in the file time out.
+      await holder.query("ROLLBACK");
+      holder.release();
+    }
     await tickUntil(store, () => ask("<urn:s7> <urn:p7> <urn:o7>", store));
   });
 

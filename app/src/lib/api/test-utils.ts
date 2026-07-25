@@ -1,6 +1,25 @@
 /** Shared helpers for BFF route tests (kept out of coverage — src/ui only). */
 
+/*
+ * Every /api/v1 route requires a session (withChaos → requireSession), so the request
+ * builders carry one by default and the tests read as "an authenticated caller does X".
+ * It is spread first: a caller passing its own headers still gets the cookie, and can
+ * still drop it with `{ cookie: "" }` to exercise the 401 (see anonReq).
+ * test/auth-fixture.ts is what turns the cookie into a session with no database.
+ */
+const SESSION_COOKIE = "better-auth.session_token=test-session";
+
+const authed = (init?: RequestInit): Headers => {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("cookie")) headers.set("cookie", SESSION_COOKIE);
+  return headers;
+};
+
 export const req = (path: string, init?: RequestInit): Request =>
+  new Request(`https://test.local${path}`, { ...init, headers: authed(init) });
+
+/** Same request with no session — for asserting the 401 problem document. */
+export const anonReq = (path: string, init?: RequestInit): Request =>
   new Request(`https://test.local${path}`, init);
 
 export const jsonReq = (
@@ -12,7 +31,7 @@ export const jsonReq = (
   new Request(`https://test.local${path}`, {
     method,
     body: JSON.stringify(body),
-    headers: { "content-type": "application/json", ...headers },
+    headers: authed({ headers: { "content-type": "application/json", ...headers } }),
   });
 
 export const jsonOf = async <T>(res: Response): Promise<T> => (await res.json()) as T;
@@ -26,6 +45,7 @@ export interface ProblemBody {
   title: string;
   status: number;
   detail?: string;
+  instance?: string;
   errors?: { path: string; message: string }[];
   chaos?: boolean;
 }

@@ -14,7 +14,7 @@
  * Every injected fault sets an `x-chaos: <fault>` response header.
  * GET /api/v1/health reports the active mode and rates.
  */
-import { apiError } from "../api/handler";
+import { apiError, requireSession } from "../api/handler";
 import { problem } from "../api/problems";
 
 export type ChaosMode = "off" | "low" | "high";
@@ -170,9 +170,29 @@ async function run<A extends unknown[]>(
   }
 }
 
-/** Wrap a route handler with per-request fault injection. */
+/**
+ * Wrap a route handler with authentication and per-request fault injection.
+ *
+ * This wrapper — not src/lib/api/handler.ts, which is a module of helpers — is what
+ * every /api/v1 route actually goes through, so it is the one place the session check
+ * belongs. The single route that does not use it is GET /api/v1/health, and that is
+ * the whole exception list: a liveness probe an orchestrator calls with no cookie must
+ * answer before anyone is signed in. Nothing else is exempt — /api/auth/* is Better
+ * Auth's own surface and outside /api/v1 entirely, and public/openapi.json is a static
+ * file served by the public/ path, not a route.
+ *
+ * The check runs before decideFault so an anonymous caller gets a 401 and never a chaos
+ * 500/504 (and never reaches the handler on the latency path); nextRng is not advanced,
+ * so a seeded fault sequence for authenticated traffic is unchanged.
+ *
+ * Failure direction: a new route that forgets withChaos is both unauthenticated and
+ * un-error-wrapped. That was already true of the error wrapping; nothing here makes it
+ * worse, and e2e/api/contracts.spec.ts is what catches it.
+ */
 export function withChaos<A extends unknown[]>(handler: Handler<A>): Handler<A> {
   return async (req: Request, ...args: A): Promise<Response> => {
+    const denied = await requireSession(req);
+    if (denied !== null) return denied;
     const url = new URL(req.url);
     const fault = decideFault(nextRng(url.pathname));
     if (fault === null) return run(handler, req, args);
