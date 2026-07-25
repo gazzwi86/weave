@@ -1,0 +1,5 @@
+app/.next/
+app/coverage/
+app/storybook-static/
+node_modules/
+refit-mock.html

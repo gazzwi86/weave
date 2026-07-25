@@ -24,7 +24,13 @@ export interface Executor {
 const globalForPg = globalThis as { weavePool?: Pool };
 
 export function getPool(): Pool {
-  globalForPg.weavePool ??= new Pool({ connectionString: process.env.DATABASE_URL });
+  // Without this guard `new Pool({ connectionString: undefined })` does not fail —
+  // pg falls back to libpq's PGHOST/PGUSER/$USER and silently connects somewhere
+  // else, surfacing much later as a confusing query error. DATABASE_URL is one of
+  // exactly three externals (.SPEC.md §8); a missing one should say so.
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL is not set");
+  globalForPg.weavePool ??= new Pool({ connectionString });
   return globalForPg.weavePool;
 }
 
@@ -40,7 +46,10 @@ export async function withTransaction<T>(
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK");
+    // A connection that died mid-transaction makes ROLLBACK throw too, and that
+    // second error would replace the real cause on the way out. Swallow it: the
+    // transaction is already doomed either way, and the caller needs the first error.
+    await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
     client.release();

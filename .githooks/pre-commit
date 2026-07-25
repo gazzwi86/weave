@@ -28,7 +28,23 @@ repo_root="$(git rev-parse --show-toplevel)"
 # "generated-code secret gate" (AWS keys, provider API keys, DB DSNs) plus
 # the PII shapes the intake scrubber covers (emails, phone numbers). Scans
 # the staged diff (added lines only), not the whole working tree.
-diff_content="$(git diff --cached -U0 --diff-filter=ACM -- . ':!**/pnpm-lock.yaml' | grep -E '^\+' || true)"
+# A staged binary file produces no +lines at all, so the scan below reads nothing
+# and waves it through — an AKIA key inside a .bin committed clean. Same hole for any
+# path marked -diff in .gitattributes. --numstat reports "-\t-\t<path>" for exactly
+# those files, so block them rather than pretend they were scanned.
+binary_staged="$(git diff --cached --numstat --diff-filter=ACM -- . ':!**/pnpm-lock.yaml' \
+  | grep -E '^-'$'\t''-'$'\t' | cut -f3 || true)"
+if [ -n "$binary_staged" ]; then
+  echo "pre-commit: BLOCKED — binary file staged, the secret scan cannot read it:" >&2
+  printf '  %s\n' $binary_staged >&2
+  echo "Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ..." >&2
+  exit 1
+fi
+
+# grep -v '^+++ ' drops the diff's own file headers: without it a *filename* can match
+# a secret pattern and block the commit, which is the cry-wolf failure this hook is
+# trying to avoid.
+diff_content="$(git diff --cached -U0 --diff-filter=ACM -- . ':!**/pnpm-lock.yaml' | grep -E '^\+' | grep -v '^+++ ' || true)"
 
 # Documented local-dev placeholders are in the repo on purpose (docker-compose.yml,
 # .env.example, the compose pattern doc) and are not secrets. Without this the DSN

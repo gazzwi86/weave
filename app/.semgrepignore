@@ -3,7 +3,12 @@
 # This file only scopes the scan away from generated/vendored output so
 # findings track real security issues, not noise. Add rules here (or a
 # dedicated semgrep-rules.yml) only if a specific false-positive class recurs.
-.next/
-coverage/
-storybook-static/
+#
+# Lives at the repo root, not in app/, because the scan covers the whole repo:
+# scoping it to app/src left .githooks/ and migrations/ unscanned, which is
+# exactly where a shell or SQL finding would hide.
+app/.next/
+app/coverage/
+app/storybook-static/
 node_modules/
+refit-mock.html

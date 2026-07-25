@@ -15,10 +15,14 @@ RUN pnpm install --frozen-lockfile
 # and the migrator needs it now.
 FROM base AS migrator
 WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./
-COPY scripts/migrate.mjs ./scripts/
-COPY migrations ./migrations
+RUN addgroup -S weave && adduser -S weave -G weave
+COPY --from=deps --chown=weave:weave /app/node_modules ./node_modules
+COPY --chown=weave:weave package.json ./
+COPY --chown=weave:weave scripts/migrate.mjs ./scripts/
+COPY --chown=weave:weave migrations ./migrations
+# Non-root, same as `runner`. The migrator holds DATABASE_URL, so it is the last
+# stage that should still be running as root.
+USER weave
 CMD ["node", "scripts/migrate.mjs"]
 
 FROM deps AS builder

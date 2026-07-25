@@ -10,6 +10,12 @@
  * the frozen BFF contract in public/openapi.json and Better Auth's routes are not
  * part of it.
  *
+ * Two settings are NOT optional, unlike the OAuth and SMTP config below.
+ * BETTER_AUTH_SECRET signs sessions: unset under NODE_ENV=production, betterAuth()
+ * still constructs, boot still succeeds, and the FIRST request throws — a 500 with
+ * no startup signal. BETTER_AUTH_URL only warns when unset, and callbacks then
+ * derive the origin from the request, which is wrong behind a proxy.
+ *
  * ponytail: authorisation is exactly what the organization plugin ships —
  * owner / admin / member, per organization. A bespoke RBAC matrix is an explicit
  * §2 non-goal. Ceiling: any permission that is not "who may administer this
