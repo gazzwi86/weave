@@ -216,11 +216,21 @@ CREATE INDEX search_chunk_embedding ON search_chunk USING hnsw (embedding vector
 -- A crash between the Postgres commit and the oxigraph apply self-heals on next start,
 -- and a corrupted store can always be dropped and rebuilt from this log.
 --
--- ponytail: BIGSERIAL hands out versions before commit, so a slow writer can commit
--- version 7 after 8 is already visible. The projector therefore advances its watermark
--- only across a CONTIGUOUS visible prefix (stop at the first gap, re-poll) rather than
--- taking max(version). Ceiling: that stalls behind one long transaction. Upgrade path
--- if it ever bites: assign versions inside the transaction under an advisory lock.
+-- BIGSERIAL hands out versions before commit, so a slow writer can commit version 7
+-- after 8 is already visible, and taking max(version) would skip it forever.
+--
+-- A contiguous-prefix rule ("stop at the first gap") does NOT work here: sequences are
+-- non-transactional, so every rolled-back transaction — including every test run —
+-- burns a version permanently and leaves a hole no writer will ever fill. The projector
+-- would stall on the first one.
+--
+-- So the watermark is snapshot-based: at each poll the projector takes
+-- pg_snapshot_xmin(pg_current_snapshot()); any transaction older than that xmin has
+-- already ended, so a gap below it will never be filled and is safe to step over.
+-- Versions at or above it may still be in flight and are left for the next poll.
+-- ponytail: this lags behind the oldest running transaction. Ceiling: one long-lived
+-- transaction delays projection for everyone. Upgrade path if it bites: assign versions
+-- inside the transaction under an advisory lock, making them gapless by construction.
 CREATE TABLE change_log (
   version      BIGSERIAL PRIMARY KEY,
   op           SMALLINT NOT NULL CHECK (op IN (0, 1)), -- 0 add | 1 delete
