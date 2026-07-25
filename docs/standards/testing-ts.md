@@ -83,32 +83,68 @@ describe('ComponentOrFunction', () => {
 - React component rendering
 - State management internals
 
-## E2E Test Patterns
+## E2E — the Playwright layer
 
-```typescript
-// Page Object Model for E2E tests
-class GraphExplorerPage {
-  constructor(private page: Page) {}
+Everything lives in `app/e2e/`, outside `src/`, so it never runs inside `pnpm test`
+(which runs in CI with no stack). Three projects, one config
+(`app/e2e/playwright.config.ts`):
 
-  async navigate() {
-    await this.page.goto('/graph');
-  }
+| Project | Runs | What it defends |
+|---------|------|-----------------|
+| `api` | `pnpm e2e` | `.SPEC.md` §8 contracts that `openapi.json` cannot express |
+| `app` | `pnpm e2e` | persona scenarios in Chromium against the running stack |
+| `visual` | `pnpm e2e:visual` (Docker only) | screenshot regression |
 
-  async clickEntity(id: string) {
-    await this.page.click(`[data-testid="entity-${id}"]`);
-  }
-
-  async getVisibleEntityLabels(): Promise<string[]> {
-    // ...
-  }
-}
+```bash
+docker compose up -d      # the suite drives the REAL stack, never a mock
+pnpm e2e                  # api + app
+pnpm e2e:visual           # screenshots, inside the Linux container
+pnpm e2e:update           # re-baseline screenshots, same container
+E2E_BASE_URL=… pnpm e2e   # default http://localhost:3001
 ```
 
-## Playwright E2E Best Practices
+**Run against the running stack, never a mocked one.** A mocked response cannot catch
+a broken query, a bad migration or an auth failure — the bugs the store swap actually
+introduces. `globalSetup` (`app/e2e/preflight.ts`) fails with one sentence when the
+stack is down, instead of a wall of identical timeouts.
 
-- **Screenshots**: Capture at key flow steps into `test-results/`. Use `await page.screenshot({ path: 'test-results/step-name.png' })` after significant interactions.
-- **Accessibility**: Run `axe-playwright` on each page: `expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])`. Zero violations required.
-- **Selectors**: `data-testid` only. Never select by class name, tag, or text content.
+**Chaos must be off.** `.SPEC.md` §8 forbids chaos injection during functional and
+integration runs; an injected 1% 504 is indistinguishable from a real regression.
+Preflight reads `GET /api/v1/health` and refuses to start the suite unless
+`chaos.mode` is `off`. This is asserted, not assumed.
+
+### Persona helpers, not page objects
+
+Scenarios are written as the `.SPEC.md` §3 personas doing things, so a spec reads like
+Given/When/Then without Cucumber's step-definition layer (which drifts from the code it
+describes) and without a page-object framework:
+
+```typescript
+const architect = asArchitect(page);
+await architect.opens("entities");
+await architect.inspects("Order placed");
+await architect.sees("Relations");
+```
+
+- Helpers live in `app/e2e/personas.ts` and **wrap** Playwright rather than hiding it —
+  a scenario can drop to raw `page` at any point, and a failure points at real code.
+- One `await` per line. A `.opens().inspects()` dot-chain needs a promise queue, and a
+  queue puts every stack trace inside the queue runner instead of on the line that broke.
+- Add a verb to the persona only when a second scenario needs it. No fixture DSL.
+
+### Selectors
+
+Query the way a user perceives the page — `getByRole`, `getByLabel`, `getByText`.
+This app carries **no `data-testid` attributes at all** and does not need them: every
+interactive element is already reachable by role and accessible name (`aria-label`
+on the canvas, `Pagination` on the paging strip, the table's `aria-label`). A test
+that cannot find its target by role is usually reporting an accessibility gap —
+fix the markup, don't add a test hook.
+
+### Accessibility
+
+Not yet wired (`.TASKS.md` §7). When it lands it belongs in this layer as its own
+project, asserting zero axe violations per surface.
 
 ## Mutation Testing
 
@@ -143,64 +179,52 @@ design tokens as CSS custom properties — never hard-coded values (see
 [`accessibility.md`](accessibility.md)) — a baseline diff is the cheapest signal that a token was
 bypassed or a token value regressed.
 
-Every UI component is captured in its **8 named visual states** and diffed against a
-stored baseline using Playwright.
+Whole product surfaces are captured against a committed baseline
+(`app/e2e/visual/surfaces.spec.ts`). Component-state coverage lives in Storybook, which
+already renders every state; duplicating it here would mean two places to update for one
+design change. Surfaces get added as features land — the first set is deliberately small.
 
-### The 8 states
+### Captures ALWAYS happen inside Linux/Docker
 
-Every interactive component MUST have a baseline screenshot for each applicable state. States
-that genuinely cannot occur for a component (e.g. a static label has no `loading`) are
-explicitly skipped with a one-line comment — never silently omitted.
+Locally and in CI alike:
 
-| State | Meaning |
-|-------|---------|
-| `default` | Initial render, no interaction |
-| `hover` | Pointer over the primary interactive target |
-| `focus` | Keyboard focus on the primary target |
-| `active` | Pressed / actuated (e.g. mid-click, toggled on) |
-| `disabled` | Non-interactive, `aria-disabled` / `disabled` set |
-| `loading` | Async work in flight (spinner / skeleton) |
-| `empty` | Valid render with no data (empty list, no results) |
-| `error` | Error boundary or failed-fetch presentation |
-
-### Capture convention
-
-- Capture file names are deterministic: `<Component>--<state>.png` under
-  `e2e/visual/__screenshots__/`. One state per assertion.
-- Use Playwright's snapshot assertion so the diff and baseline are managed by the runner:
-
-```typescript
-import { expect, test } from '@playwright/test';
-
-const STATES = [
-  'default', 'hover', 'focus', 'active',
-  'disabled', 'loading', 'empty', 'error',
-] as const;
-
-for (const state of STATES) {
-  test(`EntityCard — ${state} state matches baseline`, async ({ page }) => {
-    await page.goto(`/__visual__/EntityCard?state=${state}`);
-    const card = page.getByTestId('entity-card');
-    await expect(card).toHaveScreenshot(`EntityCard--${state}.png`, {
-      maxDiffPixelRatio: 0.01,
-    });
-  });
-}
+```bash
+pnpm e2e:visual    # compare against the baseline
+pnpm e2e:update    # re-baseline, same container
 ```
 
-- Determinism: disable animations and freeze time before capture (use
-  `page.clock` or CSS `prefers-reduced-motion`), so a diff only
-  ever signals a real visual change.
-- `maxDiffPixelRatio` is fixed at `0.01` (1%). A larger drift fails the test; do not raise it to
-  make a flaky capture pass — fix the non-determinism instead.
+Both wrap `docker run … mcr.microsoft.com/playwright:v<version>-noble`, joined to the
+compose network so the app is reachable at `http://app:3000`.
+
+- macOS and Linux hint fonts differently. A baseline captured on a Mac fails forever on
+  a Linux runner, so the visual project **skips itself unless `process.platform` is
+  `linux`** — a `-darwin` baseline cannot be committed by accident.
+- Architecture matters too. Baselines are stored under
+  `e2e/visual/__screenshots__/{platform}-{arch}/`, because the image runs arm64 on Apple
+  silicon and amd64 on most CI runners and those do not produce identical pixels.
+  Emulating amd64 on arm64 is not a fix — Chromium fails to make plain HTTP requests
+  under qemu.
+- The Playwright npm version and the image tag are pinned to the same version. They must
+  move together.
+
+### Determinism
+
+- Fixed viewport, `prefers-reduced-motion`, and `mask:` over any region rendering a
+  relative timestamp ("2h ago", "Yesterday") — those rot a baseline on their own
+  schedule.
+- **No `maxDiffPixelRatio`.** A clean run inside the pinned container diffs to exactly
+  zero pixels, so the tolerance is zero. A 1% ratio on a 1280x800 page silently tolerates
+  ~10,000 changed pixels; measured, a heading letter-spacing regression moves 965 of
+  them. A tolerance that large is not a gate.
+- Surfaces whose layout is non-deterministic (the force-directed Explore canvas) are
+  excluded rather than tolerated.
 
 ### CI screenshot-diff gate
 
-- The `e2e` CI job runs the visual suite after the functional Playwright suite.
-- Any unmatched baseline (new or drifted) **blocks merge**. The job uploads
-  `test-results/**/diff.png` as an artifact so the reviewer sees before/after/diff.
-- Baselines are updated only by an intentional `npx playwright test --update-snapshots` commit,
-  reviewed like any other code change. A drifted baseline is never auto-accepted in CI.
+- Any unmatched baseline (new or drifted) blocks merge. Upload `test-results/**` so the
+  reviewer sees before / after / diff.
+- Baselines change only through an intentional `pnpm e2e:update` commit, reviewed like
+  any other code change. A drifted baseline is never auto-accepted in CI.
 
 ## Performance / Load Testing
 

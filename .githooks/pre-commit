@@ -32,7 +32,12 @@ repo_root="$(git rev-parse --show-toplevel)"
 # and waves it through — an AKIA key inside a .bin committed clean. Same hole for any
 # path marked -diff in .gitattributes. --numstat reports "-\t-\t<path>" for exactly
 # those files, so block them rather than pretend they were scanned.
+#
+# Screenshot baselines are the one allowed exception: they are not hand-authored,
+# they are captures of this app's own UI produced by `pnpm e2e:update` inside a
+# pinned container, and the visual gate is worthless without them in the repo.
 binary_staged="$(git diff --cached --numstat --diff-filter=ACM -- . ':!**/pnpm-lock.yaml' \
+  ':!app/e2e/**/__screenshots__/**/*.png' \
   | grep -E '^-'$'\t''-'$'\t' | cut -f3 || true)"
 if [ -n "$binary_staged" ]; then
   echo "pre-commit: BLOCKED — binary file staged, the secret scan cannot read it:" >&2
