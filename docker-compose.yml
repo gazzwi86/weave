@@ -71,6 +71,12 @@ services:
     environment:
       DATABASE_URL: postgres://weave:weave@db:5432/weave
       SMTP_URL: smtp://mailpit:1025
+      # Required, unlike the OAuth vars: without a secret Better Auth builds fine and
+      # then throws on the FIRST request under NODE_ENV=production. The default below
+      # is a local-development placeholder — a real deployment sets its own
+      # (`openssl rand -base64 32`).
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-placeholder-not-for-deployment}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       S3_ENDPOINT: http://minio:9000
       S3_BUCKET: weave-exports
       S3_REGION: us-east-1

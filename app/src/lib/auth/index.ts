@@ -58,36 +58,51 @@ const deliver = (input: Omit<SendMailInput, "from">): Promise<void> => {
   return Promise.resolve();
 };
 
-export const auth = betterAuth({
-  // The one process-wide pool — Better Auth's Kysely adapter shares it with every
-  // other query in the app rather than opening a second pool against DATABASE_URL.
-  database: getPool(),
+// Built on first request, never at import. `next build` evaluates every route
+// module to collect page data, and constructing Better Auth here would call
+// getPool() — which correctly refuses to run without DATABASE_URL, breaking a
+// build that has no business needing a database.
+// buildAuth is a separate function so ReturnType keeps the options generic that
+// betterAuth() infers — annotating getAuth as ReturnType<typeof betterAuth> erases
+// it to BetterAuthOptions and stops type-checking.
+const buildAuth = () =>
+  betterAuth({
+    // The one process-wide pool — Better Auth's Kysely adapter shares it with every
+    // other query in the app rather than opening a second pool against DATABASE_URL.
+    database: getPool(),
 
-  // Always available, including on an install with no OAuth credentials at all.
-  emailAndPassword: {
-    enabled: true,
-    sendResetPassword: ({ user, url }) =>
-      deliver({
-        to: user.email,
-        subject: "Reset your Weave password",
-        text: `Reset your password: ${url}`,
-      }),
-  },
+    // Always available, including on an install with no OAuth credentials at all.
+    emailAndPassword: {
+      enabled: true,
+      sendResetPassword: ({ user, url }) =>
+        deliver({
+          to: user.email,
+          subject: "Reset your Weave password",
+          text: `Reset your password: ${url}`,
+        }),
+    },
 
-  // `requireEmailVerification` is deliberately left off: an install with no
-  // SMTP_URL still needs to be able to sign its first operator in.
-  emailVerification: {
-    sendOnSignUp: true,
-    sendVerificationEmail: ({ user, url }) =>
-      deliver({
-        to: user.email,
-        subject: "Verify your Weave email address",
-        text: `Verify your email address: ${url}`,
-      }),
-  },
+    // `requireEmailVerification` is deliberately left off: an install with no
+    // SMTP_URL still needs to be able to sign its first operator in.
+    emailVerification: {
+      sendOnSignUp: true,
+      sendVerificationEmail: ({ user, url }) =>
+        deliver({
+          to: user.email,
+          subject: "Verify your Weave email address",
+          text: `Verify your email address: ${url}`,
+        }),
+    },
 
-  socialProviders: socialProvidersFromEnv(process.env),
+    socialProviders: socialProvidersFromEnv(process.env),
 
-  // No `sendInvitationEmail` yet — there is no accept-invitation route to link to.
-  plugins: [organization()],
-});
+    // No `sendInvitationEmail` yet — there is no accept-invitation route to link to.
+    plugins: [organization()],
+  });
+
+let cached: ReturnType<typeof buildAuth> | undefined;
+
+export function getAuth(): ReturnType<typeof buildAuth> {
+  cached ??= buildAuth();
+  return cached;
+}
