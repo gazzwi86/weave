@@ -87,12 +87,15 @@ Known limits, stated plainly rather than glossed over:
   the plan is to move to an Oxigraph or Fuseki **server** container behind the
   same SPARQL client interface — the app code doesn't need to change, only the
   deployment topology.
-- **Open crash-recovery question:** if the process crashes between the Postgres
-  commit and the oxigraph apply, the in-memory store and Postgres can disagree
-  until the next boot-time reload. This is called out as an open item in
-  `.SPEC.md` §10 (deferred backlog) rather than treated as solved — reconciliation
-  logic (e.g. a write-ahead marker, or always reloading on any suspected skew) is
-  still to be designed.
+- **Crash recovery — decided (`.SPEC.md` §7, 2026-07-25): watermarked
+  projection.** Postgres→oxigraph is a derived read cache and is never
+  authoritative. Every committed quad change appends to `change_log` with a
+  monotonic version; `projection_state` records the last version oxigraph
+  applied. On boot, or whenever a gap is detected, the store replays from
+  Postgres where `version > applied_version`. A crash between the Postgres
+  commit and the oxigraph apply self-heals on the next start; a corrupted
+  store can simply be dropped and rebuilt from the log. Implemented in
+  `app/migrations/0001_init.sql`.
 
 ## 5. Files are an export artifact, not live storage
 
