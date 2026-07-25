@@ -38,7 +38,16 @@ test.describe("Signing in", () => {
     await page.getByLabel("Password").fill("wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
 
-    await architect.sees("That password doesn’t match this account.");
+    // The mock's authored copy ("That password doesn't match this account.") is
+    // gone: the form now shows Better Auth's own message, which is deliberately
+    // vague about WHICH half was wrong so it cannot be used to enumerate
+    // addresses. Assert the real one.
+    await architect.sees("Invalid email or password");
+    await expect(page).toHaveURL(/\/sign-in$/);
+
+    // "stays shut" is about more than the error text — no session was created, so
+    // src/proxy.ts still turns a workspace URL away.
+    await page.goto("/overview");
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 });

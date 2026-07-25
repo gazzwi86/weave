@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { ACCOUNTS, restoreSession } from "../personas";
+
 /*
  * Screenshot regression — a handful of key surfaces, not coverage. The point of
  * this file is that the mechanism works; surfaces get added as features land.
@@ -18,8 +20,18 @@ test.skip(
   "Screenshots are only captured inside Linux — run `pnpm e2e:visual`.",
 );
 
+/*
+ * Every workspace surface is behind src/proxy.ts now, so a screenshot taken with
+ * no session is a screenshot of /sign-in. The architect's session is restored for
+ * all three captures, including /sign-in itself — that route is public either
+ * way and renders the same form, so one beforeEach beats a per-test opt-in.
+ *
+ * The topbar renders the SESSION's name, so the identity in these baselines is
+ * whoever ACCOUNTS.architect is, not members.json's `you` row.
+ */
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await restoreSession(page.context(), ACCOUNTS.architect.email);
 });
 
 test("sign-in", async ({ page }) => {
