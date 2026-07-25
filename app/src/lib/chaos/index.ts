@@ -14,6 +14,7 @@
  * Every injected fault sets an `x-chaos: <fault>` response header.
  * GET /api/v1/health reports the active mode and rates.
  */
+import { apiError } from "../api/handler";
 import { problem } from "../api/problems";
 
 export type ChaosMode = "off" | "low" | "high";
@@ -151,15 +152,33 @@ type Handler<A extends unknown[]> = (
   ...args: A
 ) => Response | Promise<Response>;
 
+/**
+ * Every route goes through here, so this is also where a thrown error becomes the
+ * RFC 9457 document §8 requires — including the ones the store raises when Postgres
+ * is unreachable. Doing it per route was 19 copies of the same try/catch, and the
+ * copy someone forgot would answer an outage with Next's HTML error page.
+ */
+async function run<A extends unknown[]>(
+  handler: Handler<A>,
+  req: Request,
+  args: A,
+): Promise<Response> {
+  try {
+    return await handler(req, ...args);
+  } catch (e) {
+    return apiError(e, new URL(req.url).pathname);
+  }
+}
+
 /** Wrap a route handler with per-request fault injection. */
 export function withChaos<A extends unknown[]>(handler: Handler<A>): Handler<A> {
   return async (req: Request, ...args: A): Promise<Response> => {
     const url = new URL(req.url);
     const fault = decideFault(nextRng(url.pathname));
-    if (fault === null) return handler(req, ...args);
+    if (fault === null) return run(handler, req, args);
     if (fault.kind === "latency") {
       await sleep(clampDelay(fault.ms));
-      const res = await handler(req, ...args);
+      const res = await run(handler, req, args);
       const headers = new Headers(res.headers);
       headers.set("x-chaos", `latency;ms=${String(fault.ms)}`);
       return new Response(res.body, { status: res.status, headers });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import activityJson from "@/data/activity.json";
+import activityJson from "@seed/data/activity.json";
 import type { ProvAgent } from "@ui/organisms/ledger/LedgerTable";
 
 import {

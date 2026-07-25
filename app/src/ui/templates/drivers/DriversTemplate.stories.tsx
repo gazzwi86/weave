@@ -4,8 +4,8 @@ import { expect, waitFor, within } from "storybook/test";
 import type { EntityRef } from "@ui/molecules/goal-card/chips";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
-import goalsJson from "@/data/goals.json";
-import graphJson from "@/data/graph.json";
+import goalsJson from "@seed/data/goals.json";
+import graphJson from "@seed/data/graph.json";
 import { deriveDrivers } from "@/lib/schemas/drivers";
 import type { Goal } from "@/lib/schemas/drivers";
 import type { Graph } from "@/lib/schemas/graph";

@@ -1,0 +1,189 @@
+/**
+ * The graph slices — Explore canvas, Entities register, entity inspector — read
+ * back out of the quads that are their system of record. The pivot they read
+ * through lives in `triples.ts`; the shapes they rebuild are `lib/schemas/graph.ts`.
+ */
+import { queryPage, type Page } from "../db/page";
+import { getPool, type Executor } from "../db/pool";
+import type { FilterClause } from "../api/filter";
+import type {
+  EntityDetail,
+  ExploreGraphResponse,
+  Graph,
+  GraphNode,
+} from "../schemas/graph";
+import { governanceSlice, type ShaclValidator } from "./governance";
+import {
+  CONNECTORS,
+  EDGES,
+  GRAPH_PIVOT,
+  MAIN_GRAPH,
+  NODE_ORDER,
+  SKOS,
+  STRATA,
+  W,
+} from "./triples";
+
+const GRAPH_SQL = `
+  WITH ${GRAPH_PIVOT}, ${CONNECTORS}, ${EDGES}, ${STRATA}
+  SELECT jsonb_build_object(
+    'currentVersion', (SELECT id FROM model_version WHERE is_current),
+    'strata',     (SELECT jsonb_object_agg(id, stratum) FROM strata),
+    'kinds',      (SELECT jsonb_object_agg(id, kind) FROM kinds),
+    'connectors', (SELECT jsonb_object_agg(id, conn) FROM conns),
+    'nodes',      (SELECT jsonb_agg(node ORDER BY ${NODE_ORDER}) FROM nodes),
+    'edges',      (SELECT jsonb_agg(edge ORDER BY source, connector, target) FROM edges),
+    'versions',   (SELECT jsonb_agg(jsonb_build_object(
+                            'id', id, 'publishedAt', published_at_label,
+                            'by', published_by, 'current', is_current
+                          ) ORDER BY id DESC) FROM model_version)
+  ) AS graph`;
+
+/**
+ * The whole published graph, in the shape `GraphSchema` describes.
+ *
+ * ponytail: one statement, whole graph, no cache — 43 entities and 60 edges, and the
+ * Explore canvas renders all of them at once, so there is nothing to page. The
+ * ceiling is the canvas', not the query's. Upgrade path when a model outgrows one
+ * screen: a viewport-scoped variant of `nodes`/`edges`, a WHERE on the same CTEs.
+ */
+export async function loadGraph(
+  x: Executor = getPool(),
+  graph: string = MAIN_GRAPH,
+): Promise<Graph> {
+  const { rows } = await x.query<{ graph: Graph }>(GRAPH_SQL, [graph]);
+  return rows[0].graph;
+}
+
+/**
+ * Explore canvas: the graph plus its KPI strip.
+ *
+ * Every number is counted over rows in this same response — entities and relations
+ * off the arrays the canvas draws, violations and warnings off the governance rules
+ * (§4: no denormalised counts, and no second COUNT(*) that could disagree).
+ */
+export async function exploreSlice(
+  x: Executor = getPool(),
+  validate?: ShaclValidator,
+): Promise<ExploreGraphResponse> {
+  const [graph, governance] = await Promise.all([
+    loadGraph(x),
+    governanceSlice(x, validate),
+  ]);
+  return {
+    ...graph,
+    stats: {
+      entities: graph.nodes.length,
+      relations: graph.edges.length,
+      violations: governance.stats.violations,
+      warnings: governance.stats.warnings,
+    },
+  };
+}
+
+// Attribute -> column, frozen at module level: a request can pick a column from this
+// list but can never name one. Values always travel as parameters.
+const FILTERABLE = new Map<string, string>([
+  ["id", "id"],
+  ["kind", "kind"],
+  ["name", "name"],
+  ["status", "status"],
+  ["domain", "domain"],
+  ["updatedBy", `"updatedBy"`],
+  ["description", "description"],
+]);
+
+type Comparison = (col: string, param: string) => string;
+
+// Keyed by every comparison operator there is, so the lookup after the `pr` branch
+// below is total — no fallback that could quietly turn a typo into "match nothing".
+const COMPARISON: Record<Exclude<FilterClause["op"], "pr">, Comparison> = {
+  eq: (c, p) => `lower(${c}) = lower(${p})`,
+  ne: (c, p) => `lower(${c}) IS DISTINCT FROM lower(${p})`,
+  co: (c, p) => `lower(${c}) LIKE '%' || lower(${p}) || '%'`,
+  sw: (c, p) => `lower(${c}) LIKE lower(${p}) || '%'`,
+};
+
+/**
+ * One parsed clause -> one SQL predicate. An attribute outside the list above
+ * matches nothing, which is what `applyFilter` did with an unknown attribute too —
+ * a filter naming a field that does not exist selects no rows rather than all of
+ * them. LIKE metacharacters inside a value are harmless: the value is a parameter,
+ * so `%` in it can only ever widen the caller's own match.
+ */
+export function clauseSql(clause: FilterClause, params: unknown[]): string {
+  const col = FILTERABLE.get(clause.attr);
+  if (col === undefined) return "false";
+  if (clause.op === "pr") return `(${col} IS NOT NULL AND ${col} <> '')`;
+  params.push(clause.value ?? "");
+  return COMPARISON[clause.op](col, `$${String(params.length)}`);
+}
+
+const ENTITIES_SQL = `
+  WITH ${GRAPH_PIVOT}
+  SELECT node, stratum, kind, name, id FROM nodes`;
+
+/** The Entities register: RFC 7644 filter in SQL, total from the same scan (§4). */
+export async function entitiesPage(
+  clauses: readonly FilterClause[],
+  page: Page,
+  x: Executor = getPool(),
+): Promise<{ rows: GraphNode[]; total: number }> {
+  const params: unknown[] = [MAIN_GRAPH];
+  const where = clauses.map((c) => clauseSql(c, params));
+  const filter = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
+  const sql = `${ENTITIES_SQL}${filter} ORDER BY ${NODE_ORDER}`;
+  const result = await queryPage<{ node: GraphNode }>(x, sql, params, page);
+  return { rows: result.rows.map((r) => r.node), total: result.total };
+}
+
+/**
+ * The inspector slice: the entity, its type, its typed relations both ways, the
+ * glossary terms describing it and the wiki page linking to it. `$2` is the node id.
+ */
+const ENTITY_SQL = `
+  WITH ${GRAPH_PIVOT}, ${CONNECTORS}, ${EDGES},
+  me AS (SELECT * FROM nodes WHERE id = $2),
+  rel AS (
+    SELECT jsonb_build_object(
+             'direction', CASE WHEN e.source = $2 THEN 'out' ELSE 'in' END,
+             'connector', e.connector,
+             'connectorLabel', c.conn->>'label',
+             'entity', jsonb_build_object('id', n.id, 'name', n.name, 'kind', n.kind)
+           ) AS relation,
+           e.source, e.connector, e.target
+    FROM edges e
+    JOIN conns c ON c.id = e.connector
+    JOIN nodes n ON n.id = CASE WHEN e.source = $2 THEN e.target ELSE e.source END
+    WHERE e.source = $2 OR e.target = $2
+  ),
+  terms AS (
+    SELECT jsonb_build_object(
+             'term', t.v->>'${SKOS}prefLabel',
+             'definition', t.v->>'${SKOS}definition',
+             'status', t.v->>'${W}status'
+           ) AS term
+    FROM subj t JOIN me ON t.vs->'${W}describes' ? me.iri
+  )
+  SELECT jsonb_build_object(
+    'entity', me.node,
+    'kind', me.kind_obj || jsonb_build_object('id', me.kind),
+    'relations', COALESCE((SELECT jsonb_agg(relation ORDER BY source, connector, target) FROM rel), '[]'::jsonb),
+    'terms', COALESCE((SELECT jsonb_agg(term ORDER BY term->>'term') FROM terms), '[]'::jsonb),
+    'wikiPage', (
+      SELECT jsonb_build_object('id', w.path, 'title', w.frontmatter->>'title')
+      FROM wiki_page w
+      WHERE w.frontmatter->'resource' ? $2
+      ORDER BY w.path LIMIT 1
+    )
+  ) AS detail
+  FROM me`;
+
+/** `null` when no entity carries that id — the route turns that into a 404. */
+export async function entityDetail(
+  id: string,
+  x: Executor = getPool(),
+): Promise<EntityDetail | null> {
+  const { rows } = await x.query<{ detail: EntityDetail }>(ENTITY_SQL, [MAIN_GRAPH, id]);
+  return rows[0]?.detail ?? null;
+}

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
-import activityJson from "@/data/activity.json";
+import activityJson from "@seed/data/activity.json";
 
 import {
   LedgerTable,

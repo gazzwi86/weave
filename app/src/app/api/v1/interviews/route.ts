@@ -1,9 +1,7 @@
-import { db } from "@/lib/api/store";
 import { withChaos } from "@/lib/chaos";
-import type { InterviewsResponse } from "@/lib/schemas/interviews";
+import { interviewsSlice } from "@/lib/store";
 
 /** GET /api/v1/interviews — requests list + in-progress session + completed results. */
-export const GET = withChaos((): Response => {
-  const body: InterviewsResponse = db.interviews;
-  return Response.json(body);
-});
+export const GET = withChaos(
+  async (): Promise<Response> => Response.json(await interviewsSlice()),
+);

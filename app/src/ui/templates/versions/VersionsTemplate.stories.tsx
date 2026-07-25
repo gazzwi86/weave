@@ -3,9 +3,9 @@ import { expect, fn, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
-import governanceJson from "@/data/governance.json";
-import graphJson from "@/data/graph.json";
-import proposalsJson from "@/data/proposals.json";
+import governanceJson from "@seed/data/governance.json";
+import graphJson from "@seed/data/graph.json";
+import proposalsJson from "@seed/data/proposals.json";
 import type { ProposalsResponse } from "@/lib/schemas/proposals";
 
 import { VersionsTemplate } from "./VersionsTemplate";

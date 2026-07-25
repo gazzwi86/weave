@@ -26,7 +26,7 @@ import { addQuads } from "../src/lib/db/quads.ts";
 import { withTransaction } from "../src/lib/db/pool.ts";
 import { internTerm } from "../src/lib/db/terms.ts";
 
-const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/data");
+const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), "../seed/data");
 const read = (name) => JSON.parse(readFileSync(path.join(DATA, `${name}.json`), "utf8"));
 
 /** The published graph — same constant the exporter cuts a version from. */
@@ -493,6 +493,7 @@ async function seedProposals(x, data, versions) {
           author_id: p.owner,
           created_at: mockDate(p.opened),
           merged_at: p.mergedOn === undefined ? null : mockDate(p.mergedOn),
+          intent: p.intent,
           opened_label: p.opened,
           merged_label: p.mergedOn ?? null,
           reported_approvals: p.approvals,

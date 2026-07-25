@@ -1,12 +1,12 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { db } from "@/lib/api/store";
 import { withChaos } from "@/lib/chaos";
 import { NewTermSchema, type Term } from "@/lib/schemas/terms";
+import { createTerm } from "@/lib/store";
 
 /**
  * POST /api/v1/glossary/terms — draft a glossary term (demonstrative mutation).
  * Created terms always land `unconfirmed` — a human confirms them later.
- * In-memory only: resets on server restart.
+ * Written to Postgres as SKOS quads, so it survives a restart.
  */
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;
@@ -19,15 +19,15 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       errors: zodIssuesToErrors(parsed.error.issues),
     });
   }
-  if (db.terms.some((t) => t.term.toLowerCase() === parsed.data.term.toLowerCase())) {
+  const term: Term = { ...parsed.data, status: "unconfirmed" };
+  const created = await createTerm(term);
+  if (created === null) {
     return problem("conflict", {
       detail: `A term named '${parsed.data.term}' already exists.`,
       instance,
     });
   }
-  const term: Term = { ...parsed.data, status: "unconfirmed" };
-  db.terms.push(term);
-  return Response.json(term, {
+  return Response.json(created, {
     status: 201,
     headers: { Location: `/api/v1/glossary` },
   });

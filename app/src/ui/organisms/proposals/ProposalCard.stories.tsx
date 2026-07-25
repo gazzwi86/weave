@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
-import proposalsJson from "@/data/proposals.json";
+import proposalsJson from "@seed/data/proposals.json";
 
 import { ProposalCard, type Proposal } from "./ProposalCard";
 

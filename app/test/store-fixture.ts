@@ -1,0 +1,279 @@
+/**
+ * The store, over the seed JSON, for tests that run with no database.
+ *
+ * `vitest.config.ts` aliases `@/lib/store` to this file, so route tests exercise the
+ * real handlers — validation, problem documents, pagination, idempotency — against
+ * the same Bellbird fixtures the database is seeded from, and `pnpm quality` needs
+ * no Postgres. The SQL those functions really run is covered by `pnpm e2e` against
+ * the live stack; `e2e/api/contracts.spec.ts` says so in its header.
+ *
+ * This file is NOT application code and lives outside `src/` deliberately: the seed
+ * JSON is un-importable from the app (eslint forbids `@seed/*` under `src/`), and
+ * nothing here ships in a build.
+ */
+import activityJson from "@seed/data/activity.json";
+import goalsJson from "@seed/data/goals.json";
+import governanceJson from "@seed/data/governance.json";
+import graphJson from "@seed/data/graph.json";
+import integrationsJson from "@seed/data/integrations.json";
+import interviewsJson from "@seed/data/interviews.json";
+import membersJson from "@seed/data/members.json";
+import modelsJson from "@seed/data/models.json";
+import notificationsJson from "@seed/data/notifications.json";
+import proposalsJson from "@seed/data/proposals.json";
+import termsJson from "@seed/data/terms.json";
+import wikiJson from "@seed/data/wiki.json";
+import { z } from "zod";
+
+import { applyFilter, type FilterClause } from "@/lib/api/filter";
+import type { Page } from "@/lib/db/page";
+import { ActivitySchema, ProvAgentSchema } from "@/lib/schemas/activity";
+import { deriveDrivers, GoalSchema, type DriversResponse } from "@/lib/schemas/drivers";
+import { GovDocumentSchema, RuleSchema, StatementSchema } from "@/lib/schemas/governance";
+import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
+import { GraphSchema } from "@/lib/schemas/graph";
+import type { EntityDetail, ExploreGraphResponse, GraphNode } from "@/lib/schemas/graph";
+import { IntegrationSchema } from "@/lib/schemas/integrations";
+import { InterviewsResponseSchema } from "@/lib/schemas/interviews";
+import { MemberSchema, type Member } from "@/lib/schemas/members";
+import { ModelsConfigSchema } from "@/lib/schemas/models";
+import { NotificationSchema } from "@/lib/schemas/notifications";
+import { ProposalSchema, TripleDiffSchema } from "@/lib/schemas/proposals";
+import type { Proposal, ProposalChange, ProposalsResponse } from "@/lib/schemas/proposals";
+import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
+import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
+import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
+import type { ActivityResponse } from "@/lib/schemas/activity";
+import type { IntegrationsResponse } from "@/lib/schemas/integrations";
+import type { InterviewsResponse } from "@/lib/schemas/interviews";
+import type { ModelsConfig } from "@/lib/schemas/models";
+import type { NotificationsResponse } from "@/lib/schemas/notifications";
+
+const graph = GraphSchema.parse(graphJson);
+const terms = z.array(TermSchema).parse(termsJson);
+const goals = z.array(GoalSchema).parse(goalsJson);
+const members = z.array(MemberSchema).parse(membersJson);
+const notifications = z.array(NotificationSchema).parse(notificationsJson);
+const governance = z
+  .object({
+    documents: z.array(GovDocumentSchema),
+    statements: z.array(StatementSchema),
+    rules: z.array(RuleSchema),
+  })
+  .parse(governanceJson);
+const activity = z
+  .object({ agents: z.record(z.string(), ProvAgentSchema), log: z.array(ActivitySchema) })
+  .parse(activityJson);
+const proposals = z
+  .object({
+    proposals: z.array(ProposalSchema),
+    tripleDiffs: z.record(z.string(), TripleDiffSchema),
+  })
+  .parse(proposalsJson);
+const wiki = z
+  .object({
+    types: z.array(WikiPageTypeSchema),
+    sections: z.record(z.string(), z.string()),
+    pages: z.array(WikiPageSchema),
+  })
+  .parse(wikiJson);
+const integrations = z
+  .object({ integrations: z.array(IntegrationSchema), ingestSources: z.array(z.string()) })
+  .parse(integrationsJson);
+const models = ModelsConfigSchema.parse(modelsJson);
+const interviews = InterviewsResponseSchema.parse(interviewsJson);
+
+const slice = <T>(rows: T[], page: Page): { rows: T[]; total: number } => ({
+  rows: rows.slice(page.offset, page.offset + page.limit),
+  total: rows.length,
+});
+
+const shaclCounts = (rules: readonly Rule[]): { violations: number; warnings: number } => {
+  const count = (sev: Rule["severity"]): number =>
+    rules.reduce((n, r) => n + (r.severity === sev ? r.fails.length : 0), 0);
+  return { violations: count("violation"), warnings: count("warning") };
+};
+
+// ── graph ──────────────────────────────────────────────────────────────────
+
+export const loadGraph = (): Promise<typeof graph> => Promise.resolve(graph);
+
+export const exploreSlice = (): Promise<ExploreGraphResponse> =>
+  Promise.resolve({
+    ...graph,
+    stats: {
+      entities: graph.nodes.length,
+      relations: graph.edges.length,
+      ...shaclCounts(governance.rules),
+    },
+  });
+
+export const entitiesPage = (
+  clauses: readonly FilterClause[],
+  page: Page,
+): Promise<{ rows: GraphNode[]; total: number }> =>
+  Promise.resolve(slice(applyFilter(graph.nodes, [...clauses]), page));
+
+export function entityDetail(id: string): Promise<EntityDetail | null> {
+  const entity = graph.nodes.find((n) => n.id === id);
+  if (!entity) return Promise.resolve(null);
+  const nodeRef = (nid: string): EntityDetail["relations"][number]["entity"] => {
+    const n = graph.nodes.find((x) => x.id === nid);
+    return n
+      ? { id: n.id, name: n.name, kind: n.kind }
+      : { id: nid, name: nid, kind: "artefact" };
+  };
+  const relations: EntityDetail["relations"] = graph.edges
+    .filter((e) => e.source === id || e.target === id)
+    .map((e) => ({
+      direction: e.source === id ? "out" : "in",
+      connector: e.connector,
+      connectorLabel: graph.connectors[e.connector].label,
+      entity: nodeRef(e.source === id ? e.target : e.source),
+    }));
+  const page = wiki.pages.find((p) => p.entities.includes(id));
+  return Promise.resolve({
+    entity,
+    kind: { id: entity.kind, ...graph.kinds[entity.kind] },
+    relations,
+    terms: terms
+      .filter((t) => t.entities.includes(id))
+      .map((t) => ({ term: t.term, definition: t.definition, status: t.status })),
+    wikiPage: page ? { id: page.id, title: page.title } : null,
+  });
+}
+
+// ── glossary ───────────────────────────────────────────────────────────────
+
+export function glossarySlice(): Promise<GlossaryResponse> {
+  const covered = new Set(terms.flatMap((t) => t.entities));
+  return Promise.resolve({
+    terms,
+    gaps: graph.nodes
+      .filter((n) => !covered.has(n.id))
+      .map((n) => ({ id: n.id, name: n.name, kind: n.kind })),
+  });
+}
+
+export function createTerm(term: Term): Promise<Term | null> {
+  if (terms.some((t) => t.term.toLowerCase() === term.term.toLowerCase())) {
+    return Promise.resolve(null);
+  }
+  terms.push(term);
+  return Promise.resolve(term);
+}
+
+// ── goals & drivers ────────────────────────────────────────────────────────
+
+export const listGoals = (): Promise<typeof goals> => Promise.resolve(goals);
+
+export const driversSlice = (): Promise<DriversResponse> =>
+  Promise.resolve({ drivers: deriveDrivers(graph), goals });
+
+// ── governance ─────────────────────────────────────────────────────────────
+
+export const governanceSlice = (): Promise<GovernanceResponse> =>
+  Promise.resolve({
+    ...governance,
+    stats: { shapes: governance.rules.length, ...shaclCounts(governance.rules) },
+  });
+
+// ── activity ───────────────────────────────────────────────────────────────
+
+export interface ActivityFilter {
+  agent: string | null;
+  type: string | null;
+  from: string;
+  to: string;
+}
+
+export function activityPage(
+  filter: ActivityFilter,
+  page: Page,
+): Promise<{ slice: ActivityResponse; total: number }> {
+  const filtered = activity.log.filter(
+    (e) =>
+      (filter.agent === null || e.agent === filter.agent) &&
+      (filter.type === null || e.type === filter.type) &&
+      e.date >= filter.from &&
+      e.date <= filter.to,
+  );
+  const { rows, total } = slice(filtered, page);
+  return Promise.resolve({ slice: { agents: activity.agents, items: rows }, total });
+}
+
+// ── members ────────────────────────────────────────────────────────────────
+
+export const listMembers = (): Promise<Member[]> => Promise.resolve(members);
+
+export const findMember = (id: string): Promise<Member | null> =>
+  Promise.resolve(members.find((m) => m.id === id) ?? null);
+
+export function setMemberRole(id: string, role: string): Promise<Member | null> {
+  const member = members.find((m) => m.id === id);
+  if (!member) return Promise.resolve(null);
+  member.role = role;
+  return Promise.resolve(member);
+}
+
+// ── proposals ──────────────────────────────────────────────────────────────
+
+export const proposalsSlice = (): Promise<ProposalsResponse> =>
+  Promise.resolve({
+    currentVersion: graph.currentVersion,
+    versions: graph.versions,
+    proposals: proposals.proposals,
+    tripleDiffs: proposals.tripleDiffs,
+  });
+
+export const findProposal = (id: string): Promise<Proposal | null> =>
+  Promise.resolve(proposals.proposals.find((p) => p.id === id) ?? null);
+
+export function addProposalChange(
+  id: string,
+  change: Omit<ProposalChange, "reviewed">,
+): Promise<ProposalChange | null> {
+  const proposal = proposals.proposals.find((p) => p.id === id);
+  if (!proposal) return Promise.resolve(null);
+  const staged: ProposalChange = { ...change, reviewed: false };
+  proposal.changes.push(staged);
+  return Promise.resolve(staged);
+}
+
+// ── settings ───────────────────────────────────────────────────────────────
+
+export const notificationsSlice = (): Promise<NotificationsResponse> =>
+  Promise.resolve({
+    items: notifications,
+    unread: notifications.filter((n) => !n.read).length,
+  });
+
+export const integrationsSlice = (): Promise<IntegrationsResponse> =>
+  Promise.resolve(integrations);
+
+export const modelsSlice = (): Promise<ModelsConfig> => Promise.resolve(models);
+
+export const interviewsSlice = (): Promise<InterviewsResponse> =>
+  Promise.resolve(interviews);
+
+// ── wiki ───────────────────────────────────────────────────────────────────
+
+export function wikiList(): Promise<WikiListResponse> {
+  return Promise.resolve({
+    types: wiki.types,
+    sections: wiki.sections,
+    pages: wiki.pages.map((p) => ({
+      id: p.id,
+      title: p.title,
+      type: p.type,
+      tags: p.tags,
+      entities: p.entities,
+      ...(p.governanceDoc === undefined ? {} : { governanceDoc: p.governanceDoc }),
+      by: p.by,
+      when: p.when,
+    })),
+  });
+}
+
+export const wikiPage = (path: string): Promise<WikiPage | null> =>
+  Promise.resolve(wiki.pages.find((p) => p.id === path) ?? null);

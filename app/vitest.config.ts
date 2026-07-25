@@ -12,10 +12,20 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-const aliases = {
-  "@ui": path.join(dirname, "src/ui"),
-  "@": path.join(dirname, "src"),
-};
+// Unit tests run with NO database (`env -u DATABASE_URL pnpm quality`), so the two
+// modules that need one are swapped for the fixtures under test/. Exact-match
+// regexes: `@/lib/store/graph` and every other real module still resolves normally.
+// The SQL they stand in for is covered by `pnpm e2e` against the live stack.
+const aliases = [
+  { find: /^@\/lib\/store$/, replacement: path.join(dirname, "test/store-fixture.ts") },
+  {
+    find: /^@\/lib\/api\/idempotency$/,
+    replacement: path.join(dirname, "test/idempotency-fixture.ts"),
+  },
+  { find: "@ui", replacement: path.join(dirname, "src/ui") },
+  { find: "@seed", replacement: path.join(dirname, "seed") },
+  { find: "@", replacement: path.join(dirname, "src") },
+];
 
 export default defineConfig({
   test: {

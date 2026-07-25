@@ -1,36 +1,56 @@
 /**
- * Idempotency-Key replay cache (per-process — the mock stands in for a real
- * store). Same key on the same route → the stored response is replayed with an
- * `idempotency-replayed: true` header.
+ * Idempotency-Key replay (§8: the mutating routes advertise safe retries). Same key
+ * on the same route -> the STORED response is replayed with an
+ * `idempotency-replayed: true` header, so a retry can never apply a second time.
  *
- * ponytail: per-process Map, void the moment more than one container serves the
- * route — no shared storage. The endpoint table/OpenAPI spec advertises safe
- * retries as a contract guarantee with no such caveat; a client coded against
- * the spec will assume safe retries beyond what this mock actually provides.
- * Upgrade path: move to shared storage (Resources tier, TTL) before horizontal scale.
+ * Backed by `idempotency_replay` in Postgres (migration 0004), not a per-process
+ * Map. The Map was a promise the deployment could not keep — a restart forgot every
+ * key and a second container never knew them — while the OpenAPI document advertises
+ * safe retries with no such caveat. Deleting the feature would have withdrawn a
+ * published contract, so it moved to the one place both processes can see.
  */
-const cache = new Map<string, { status: number; body: unknown }>();
+import { getPool, type Executor } from "../db/pool";
 
-export function idempotencyLookup(instance: string, key: string | null): Response | null {
+const LOOKUP_SQL = `SELECT status, body FROM idempotency_replay WHERE instance = $1 AND key = $2`;
+
+// A concurrent first-and-retry pair races here: both may find nothing and both may
+// insert. DO NOTHING makes the loser a no-op rather than an error — the stored
+// response is the one that got there first, which is exactly the guarantee.
+const STORE_SQL = `
+  INSERT INTO idempotency_replay (instance, key, status, body)
+  VALUES ($1, $2, $3, $4)
+  ON CONFLICT (instance, key) DO NOTHING`;
+
+export async function idempotencyLookup(
+  instance: string,
+  key: string | null,
+  x: Executor = getPool(),
+): Promise<Response | null> {
   if (key === null) return null;
-  const hit = cache.get(`${instance}:${key}`);
-  if (!hit) return null;
+  const { rows } = await x.query<{ status: number; body: unknown }>(LOOKUP_SQL, [
+    instance,
+    key,
+  ]);
+  if (rows.length === 0) return null;
+  const hit = rows[0];
   return Response.json(hit.body, {
     status: hit.status,
     headers: { "idempotency-replayed": "true" },
   });
 }
 
-export function idempotencyStore(
+export async function idempotencyStore(
   instance: string,
   key: string | null,
   status: number,
   body: unknown,
-): void {
-  if (key !== null) cache.set(`${instance}:${key}`, { status, body });
+  x: Executor = getPool(),
+): Promise<void> {
+  if (key === null) return;
+  await x.query(STORE_SQL, [instance, key, status, JSON.stringify(body)]);
 }
 
-/** Test hook: reset the replay cache. */
-export function resetIdempotency(): void {
-  cache.clear();
+/** Test hook: drops every stored replay. */
+export async function resetIdempotency(x: Executor = getPool()): Promise<void> {
+  await x.query("DELETE FROM idempotency_replay");
 }

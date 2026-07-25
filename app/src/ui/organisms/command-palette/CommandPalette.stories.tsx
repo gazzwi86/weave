@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
 
-import graphJson from "@/data/graph.json";
+import graphJson from "@seed/data/graph.json";
 import type { IconName } from "@ui/atoms/Icon";
 
 import { CommandPalette, type PaletteItem } from "./CommandPalette";

@@ -1,12 +1,7 @@
-import { db } from "@/lib/api/store";
 import { withChaos } from "@/lib/chaos";
-import type { NotificationsResponse } from "@/lib/schemas/notifications";
+import { notificationsSlice } from "@/lib/store";
 
 /** GET /api/v1/notifications — bell + notifications page slice; unread is derived. */
-export const GET = withChaos((): Response => {
-  const body: NotificationsResponse = {
-    items: db.notifications,
-    unread: db.notifications.filter((n) => !n.read).length,
-  };
-  return Response.json(body);
-});
+export const GET = withChaos(
+  async (): Promise<Response> => Response.json(await notificationsSlice()),
+);

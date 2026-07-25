@@ -3,9 +3,9 @@ import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
-import graph from "@/data/graph.json";
-import terms from "@/data/terms.json";
-import wiki from "@/data/wiki.json";
+import graph from "@seed/data/graph.json";
+import terms from "@seed/data/terms.json";
+import wiki from "@seed/data/wiki.json";
 
 import {
   askAnswerFrom,

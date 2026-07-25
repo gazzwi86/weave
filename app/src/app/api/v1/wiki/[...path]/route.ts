@@ -1,6 +1,6 @@
 import { problem } from "@/lib/api/problems";
-import { db } from "@/lib/api/store";
 import { withChaos } from "@/lib/chaos";
+import { wikiPage } from "@/lib/store";
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ path: string[] }> };
 export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { path } = await ctx.params;
   const id = path.join("/");
-  const page = db.wiki.pages.find((p) => p.id === id);
+  const page = await wikiPage(id);
   if (!page) {
     return problem("notFound", {
       detail: `No wiki page at '${id}'.`,

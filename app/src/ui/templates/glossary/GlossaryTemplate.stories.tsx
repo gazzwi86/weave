@@ -3,8 +3,8 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
-import graphJson from "@/data/graph.json";
-import termsJson from "@/data/terms.json";
+import graphJson from "@seed/data/graph.json";
+import termsJson from "@seed/data/terms.json";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { Term } from "@/lib/schemas/terms";
 

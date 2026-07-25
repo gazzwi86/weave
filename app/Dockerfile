@@ -28,7 +28,7 @@ CMD ["node", "scripts/migrate.mjs"]
 # Seed one-shot, run after `migrator`. Separate from `runner` for the same reason
 # the migrator is, plus one of its own: it imports the real src/lib/db helpers as
 # TypeScript (see scripts/ts-resolve.mjs), and the Next standalone output ships
-# compiled JS, not the sources. So it carries src/lib/db and src/data — and only
+# compiled JS, not the sources. So it carries src/lib/db and seed/data — and only
 # those two: the seed writes rows, it does not render anything.
 FROM base AS seeder
 WORKDIR /app
@@ -37,7 +37,7 @@ COPY --from=deps --chown=weave:weave /app/node_modules ./node_modules
 COPY --chown=weave:weave package.json ./
 COPY --chown=weave:weave scripts/seed.mjs scripts/ts-resolve.mjs ./scripts/
 COPY --chown=weave:weave src/lib/db ./src/lib/db
-COPY --chown=weave:weave src/data ./src/data
+COPY --chown=weave:weave seed/data ./seed/data
 USER weave
 CMD ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--import", "./scripts/ts-resolve.mjs", "scripts/seed.mjs"]
 

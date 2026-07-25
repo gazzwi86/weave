@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
-import notificationsJson from "@/data/notifications.json";
+import notificationsJson from "@seed/data/notifications.json";
 import type { IconName } from "@ui/atoms/Icon";
 
 import {

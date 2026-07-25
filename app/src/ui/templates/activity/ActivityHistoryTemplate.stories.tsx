@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, waitFor } from "storybook/test";
 
-import activityJson from "@/data/activity.json";
+import activityJson from "@seed/data/activity.json";
 import type { ProvAgent } from "@ui/organisms/ledger/LedgerTable";
 
 import { ActivityHistoryTemplate } from "./ActivityHistoryTemplate";

@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
 
-import governanceJson from "@/data/governance.json";
-import graphJson from "@/data/graph.json";
-import wikiJson from "@/data/wiki.json";
+import governanceJson from "@seed/data/governance.json";
+import graphJson from "@seed/data/graph.json";
+import wikiJson from "@seed/data/wiki.json";
 import type { Statement } from "@/lib/schemas/governance";
 import type { Graph } from "@/lib/schemas/graph";
 import type { NewChange } from "@/lib/schemas/proposals";

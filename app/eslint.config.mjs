@@ -8,6 +8,10 @@ import tseslint from "typescript-eslint";
 import sonarjs from "eslint-plugin-sonarjs";
 import prettier from "eslint-config-prettier/flat";
 
+const seedMessage =
+  "app/seed/data is seed input, not runtime state — read it through @/lib/store (Postgres). " +
+  "Stories and tests may import it directly.";
+
 const eslintConfig = defineConfig([
   globalIgnores([
     ".next/**",
@@ -47,6 +51,21 @@ const eslintConfig = defineConfig([
     },
   },
 
+  // ── SEED DATA IS NOT RUNTIME STATE ──────────────────────────────────────
+  // app/seed/data/*.json is INPUT to `pnpm seed`, nothing else. Postgres is the
+  // only state (.TASKS.md item 1): a module that imports the JSON at runtime is
+  // the in-memory store growing back. Stories and tests are exempt below — they
+  // are the fixtures, not the app.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["@seed/*"], message: seedMessage }] },
+      ],
+    },
+  },
+
   // ── ARCHITECTURE GUARDRAIL ──────────────────────────────────────────────
   // src/app routes are CONTAINERS ONLY: they may import templates/pages from
   // @ui, plus data/lib — never atoms, molecules, or organisms directly.
@@ -57,6 +76,7 @@ const eslintConfig = defineConfig([
         "error",
         {
           patterns: [
+            { group: ["@seed/*"], message: seedMessage },
             {
               group: [
                 "@ui/atoms",
@@ -75,12 +95,14 @@ const eslintConfig = defineConfig([
     },
   },
 
-  // Tests & stories: relax rules that fight testing idioms.
+  // Tests & stories: relax rules that fight testing idioms, and let them read the
+  // seed JSON directly — they are where the fixtures belong.
   {
     files: ["src/**/*.{test,stories}.{ts,tsx}"],
     rules: {
       "@typescript-eslint/no-floating-promises": "off",
       "sonarjs/no-duplicate-string": "off",
+      "no-restricted-imports": "off",
     },
   },
 

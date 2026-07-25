@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
 
-import membersJson from "@/data/members.json";
+import membersJson from "@seed/data/members.json";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import { SettingsMembersTemplate, type MemberRow } from "./SettingsMembersTemplate";

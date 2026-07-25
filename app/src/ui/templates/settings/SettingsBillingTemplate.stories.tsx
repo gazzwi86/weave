@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, within } from "storybook/test";
 
-import modelsJson from "@/data/models.json";
+import modelsJson from "@seed/data/models.json";
 
 import { SettingsBillingTemplate } from "./SettingsBillingTemplate";
 

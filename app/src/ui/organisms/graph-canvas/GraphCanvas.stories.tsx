@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
-import graph from "@/data/graph.json";
+import graph from "@seed/data/graph.json";
 
 import { GraphCanvas } from "./GraphCanvas";
 

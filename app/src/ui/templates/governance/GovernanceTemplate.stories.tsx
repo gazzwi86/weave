@@ -3,9 +3,9 @@ import { expect, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
-import governanceJson from "@/data/governance.json";
-import graphJson from "@/data/graph.json";
-import wikiJson from "@/data/wiki.json";
+import governanceJson from "@seed/data/governance.json";
+import graphJson from "@seed/data/graph.json";
+import wikiJson from "@seed/data/wiki.json";
 import type { GovernanceResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { WikiPage } from "@/lib/schemas/wiki";
