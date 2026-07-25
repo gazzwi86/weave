@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "deny": [
+      "EnterPlanMode",
+      "ExitPlanMode",
+      "DesignSync",
+      "NotebookEdit",
+      "PushNotification",
+      "RemoteTrigger",
+      "ReportFindings",
+      "_SendMessage",
+      "_ScheduleWakeup",
+      "_AskUserQuestion",
+      "_CronCreate",
+      "_CronDelete",
+      "_CronList"
+    ]
+  },
+  "disableBundledSkills": true,
+  "_disableWorkflows": true,
+  "disableRemoteControl": true,
+  "disableClaudeAiConnectors": true,
+  "disableArtifact": true,
+  "enabledPlugins": {
+    "mattpocock-skills@mattpocock": true
+  }
+}

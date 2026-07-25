@@ -1,0 +1,272 @@
+{
+  "agents": {
+    "Gareth Williams": {
+      "initials": "GW",
+      "type": "Person"
+    },
+    "Matty Young": {
+      "initials": "MY",
+      "type": "Person"
+    },
+    "Shelley Hamer": {
+      "initials": "SH",
+      "type": "Person"
+    },
+    "Jordan Barnard": {
+      "initials": "JB",
+      "type": "Person"
+    },
+    "Ben Melbourne": {
+      "initials": "BM",
+      "type": "Person"
+    },
+    "Weave agent": {
+      "initials": "AI",
+      "type": "SoftwareAgent"
+    },
+    "Claude Desktop · MCP client": {
+      "initials": "CD",
+      "type": "SoftwareAgent",
+      "mcp": true
+    }
+  },
+  "log": [
+    {
+      "id": "act-001",
+      "activity": "Published v14",
+      "type": "publish",
+      "agent": "Gareth Williams",
+      "when": "Today 09:12",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.45,
+      "used": ["draft (6 changes)"],
+      "generated": ["v14"],
+      "revisionOf": "v13"
+    },
+    {
+      "id": "act-002",
+      "activity": "Edited “End-of-day reconciliation” — Xero handoff step added",
+      "type": "edit",
+      "agent": "Gareth Williams",
+      "when": "Today 09:02",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.42,
+      "used": ["sub-process: End-of-day reconciliation"],
+      "generated": ["draft"]
+    },
+    {
+      "id": "act-003",
+      "activity": "Queried model via MCP — 14 SPARQL reads",
+      "type": "ai",
+      "agent": "Claude Desktop · MCP client",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Today 08:47",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.38,
+      "used": ["v14 (read-only)"],
+      "generated": ["14 query results"],
+      "plan": "Answer questions in Claude Desktop grounded in the published Bellbird ontology, via the Weave MCP server. SPARQL SELECT/ASK reads only — the connection has no write scope."
+    },
+    {
+      "id": "act-004",
+      "activity": "AI drafted rule DatasetClassificationShape",
+      "type": "ai",
+      "agent": "Weave agent",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Today 08:30",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.35,
+      "used": ["policy: Data Governance Policy v2 §4"],
+      "generated": ["DatasetClassificationShape (draft)"],
+      "plan": "Draft a SHACL NodeShape requiring every Dataset to carry exactly one data classification from the approved SKOS scheme. Severity sh:Violation. Quote the policy sentence verbatim in sh:message and cite the source section in dcterms:source."
+    },
+    {
+      "id": "act-005",
+      "activity": "Interview session · Kitchen prep — Jordan Barnard",
+      "type": "interview",
+      "agent": "Weave agent",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Today 08:15",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.3,
+      "used": ["session: kitchen-prep (in progress)"],
+      "generated": ["transcript · 11 utterances", "1 candidate constraint"],
+      "plan": "Interview Jordan Barnard on kitchen prep. Skeleton: consent → concrete anchor → laddering loop (probe depth 2) → teach-back close. Probe freely inside each beat, echo the SME’s words, tag every utterance with candidate extractions. Stage nothing without human review; keep the utterance link on every claim."
+    },
+    {
+      "id": "act-006",
+      "activity": "Reasoning run · OWL RL",
+      "type": "reasoning",
+      "agent": "Weave agent",
+      "onBehalfOf": "Matty Young",
+      "when": "Today 07:58",
+      "date": "2026-07-23",
+      "day": 6,
+      "dayFraction": 0.2,
+      "used": ["v14"],
+      "generated": ["5 inferred links"],
+      "plan": "Materialise OWL RL entailments over the published graph. Stage each new link as a suggestion with its justification chain — never auto-merge into the draft."
+    },
+    {
+      "id": "act-007",
+      "activity": "Drafted glossary term “Cold brew” via MCP",
+      "type": "term",
+      "agent": "Claude Desktop · MCP client",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Yesterday 17:25",
+      "date": "2026-07-22",
+      "day": 5,
+      "dayFraction": 0.72,
+      "used": ["glossary", "dim: Menu items"],
+      "generated": ["term: Cold brew (unconfirmed)"],
+      "plan": "Draft a skos:prefLabel and definition for “Cold brew” from the menu-item context, submitted through the MCP write tool. Lands unconfirmed until a steward signs it off."
+    },
+    {
+      "id": "act-008",
+      "activity": "AI drafted 3 glossary terms",
+      "type": "ai",
+      "agent": "Weave agent",
+      "onBehalfOf": "Matty Young",
+      "when": "Yesterday 16:40",
+      "date": "2026-07-22",
+      "day": 5,
+      "dayFraction": 0.65,
+      "used": ["glossary gap scan"],
+      "generated": ["3 terms (unconfirmed)"],
+      "plan": "Scan graph entities with no matching glossary term. Draft a skos:prefLabel and one-sentence definition for each in Bellbird house style. Mark every draft unconfirmed until a human confirms it."
+    },
+    {
+      "id": "act-009",
+      "activity": "Edited “PCI-DSS compliance” — now dictates Payments API",
+      "type": "edit",
+      "agent": "Matty Young",
+      "when": "Yesterday 15:30",
+      "date": "2026-07-22",
+      "day": 5,
+      "dayFraction": 0.6,
+      "used": ["constraint: PCI-DSS compliance"],
+      "generated": ["draft"]
+    },
+    {
+      "id": "act-010",
+      "activity": "Term confirmed: “Par level”",
+      "type": "term",
+      "agent": "Jordan Barnard",
+      "when": "Yesterday 14:12",
+      "date": "2026-07-22",
+      "day": 5,
+      "dayFraction": 0.5,
+      "used": ["term: Par level (unconfirmed)"],
+      "generated": ["term: Par level"]
+    },
+    {
+      "id": "act-011",
+      "activity": "Import run · supplier-price-list.xlsx",
+      "type": "ingest",
+      "agent": "Weave agent",
+      "onBehalfOf": "Shelley Hamer",
+      "when": "Yesterday 11:20",
+      "date": "2026-07-22",
+      "day": 5,
+      "dayFraction": 0.3,
+      "used": ["supplier-price-list.xlsx"],
+      "generated": ["11 staged mutations"],
+      "plan": "Extract supplier, product and price structures from the workbook. Map columns onto existing types (Dataset, Field, Component). Stage typed mutations with a confidence score and the source cell quoted beside each one."
+    },
+    {
+      "id": "act-012",
+      "activity": "Member role changed: Liam Chapman → Reviewer",
+      "type": "member",
+      "agent": "Gareth Williams",
+      "when": "Jul 21 16:05",
+      "date": "2026-07-21",
+      "day": 4,
+      "dayFraction": 0.7,
+      "used": ["member: Liam Chapman (Modeller)"],
+      "generated": ["member: Liam Chapman (Reviewer)"]
+    },
+    {
+      "id": "act-013",
+      "activity": "Interview claims extracted · Par-level ownership",
+      "type": "interview",
+      "agent": "Weave agent",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Jul 21 11:30",
+      "date": "2026-07-21",
+      "day": 4,
+      "dayFraction": 0.45,
+      "used": ["session: par-owner (Ben Melbourne, Rod Sampera)"],
+      "generated": ["8 claims", "2 wiki drafts"],
+      "plan": "Validate par-level ownership and review cadence with two SMEs interviewed separately (teach-back + critical incident). Extract claims with a confidence score and the source utterance linked on each. Keep conflicting claims staged side by side and offer a Delphi round — never pick a winner."
+    },
+    {
+      "id": "act-014",
+      "activity": "Shelley Hamer accepted invite",
+      "type": "member",
+      "agent": "Shelley Hamer",
+      "when": "Jul 21 09:40",
+      "date": "2026-07-21",
+      "day": 4,
+      "dayFraction": 0.3,
+      "used": ["invite: shelley@bellbird.coffee"],
+      "generated": ["member: Shelley Hamer (Modeller)"]
+    },
+    {
+      "id": "act-015",
+      "activity": "Term added: “86’d”",
+      "type": "term",
+      "agent": "Matty Young",
+      "when": "Jul 20 15:22",
+      "date": "2026-07-20",
+      "day": 3,
+      "dayFraction": 0.6,
+      "used": [],
+      "generated": ["term: 86’d"]
+    },
+    {
+      "id": "act-016",
+      "activity": "Import run · menu-items.csv",
+      "type": "ingest",
+      "agent": "Weave agent",
+      "onBehalfOf": "Matty Young",
+      "when": "Jul 20 10:05",
+      "date": "2026-07-20",
+      "day": 3,
+      "dayFraction": 0.3,
+      "used": ["menu-items.csv"],
+      "generated": ["12 proposed entities"],
+      "plan": "Parse the menu export. Propose Dimension rows for new menu items, link each to the Menu items dimension, and flag price fields for PCI review. Stage for human approval."
+    },
+    {
+      "id": "act-017",
+      "activity": "Reasoning run · RDFS",
+      "type": "reasoning",
+      "agent": "Weave agent",
+      "onBehalfOf": "Gareth Williams",
+      "when": "Jul 19 18:30",
+      "date": "2026-07-19",
+      "day": 2,
+      "dayFraction": 0.7,
+      "used": ["draft"],
+      "generated": ["6 inferred links"],
+      "plan": "Run RDFS subclass/domain/range entailment over the draft before proposal review; surface anything that widens a domain as a warning."
+    },
+    {
+      "id": "act-018",
+      "activity": "Merged proposal “Supplier onboarding”",
+      "type": "merge",
+      "agent": "Ben Melbourne",
+      "when": "Jul 18 13:15",
+      "date": "2026-07-18",
+      "day": 1,
+      "dayFraction": 0.5,
+      "used": ["proposal (5 changes)"],
+      "generated": ["draft"]
+    }
+  ]
+}

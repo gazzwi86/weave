@@ -1,0 +1,94 @@
+[
+  {
+    "id": "n-interview-kitchen-prep",
+    "category": "approval",
+    "read": false,
+    "title": "You’ve been asked for a 15-min interview on kitchen prep",
+    "body": "Gareth wants the prep flow captured; start when ready, answers stay reviewable.",
+    "context": "Interviews",
+    "when": "30m ago",
+    "link": {
+      "section": "constitution",
+      "sub": "ce-interviews"
+    }
+  },
+  {
+    "id": "n-shape-violation",
+    "category": "system",
+    "read": false,
+    "title": "DatasetClassificationShape violation",
+    "body": "the staff dataset is missing a data classification.",
+    "context": "Governance · Rules",
+    "when": "1h ago",
+    "link": {
+      "section": "constitution",
+      "sub": "governance",
+      "tab": "rules"
+    }
+  },
+  {
+    "id": "n-proposal-review",
+    "category": "approval",
+    "read": false,
+    "title": "Proposal “Menu refresh Q3” awaits your review",
+    "body": "4 of 12 changes reviewed so far.",
+    "context": "Versions",
+    "when": "2h ago",
+    "link": {
+      "section": "constitution",
+      "sub": "versions"
+    }
+  },
+  {
+    "id": "n-budget-80",
+    "category": "budget",
+    "read": false,
+    "title": "AI budget at 80%",
+    "body": "$400 of the $500 monthly cap used; hard stop at 100%.",
+    "context": "Billing & budgets",
+    "when": "3h ago",
+    "link": {
+      "section": "settings",
+      "sub": "set-billing"
+    }
+  },
+  {
+    "id": "n-terms-unconfirmed",
+    "category": "approval",
+    "read": false,
+    "title": "3 glossary terms awaiting confirmation",
+    "body": "AI-drafted terms need a human OK before they ground answers.",
+    "context": "Glossary",
+    "when": "yesterday",
+    "link": {
+      "section": "constitution",
+      "sub": "glossary"
+    }
+  },
+  {
+    "id": "n-import-staged",
+    "category": "approval",
+    "read": true,
+    "title": "Import: supplier-price-list.xlsx",
+    "body": "11 proposed changes staged for your review.",
+    "context": "Import",
+    "when": "yesterday",
+    "link": {
+      "section": "constitution",
+      "sub": "ce-ingest"
+    }
+  },
+  {
+    "id": "n-invite-accepted",
+    "category": "system",
+    "read": true,
+    "title": "Shelley Hamer accepted your invite",
+    "body": "joined the workspace as Modeller.",
+    "context": "Members",
+    "when": "2 days ago",
+    "link": {
+      "section": "settings",
+      "sub": "set-members"
+    }
+  }
+]

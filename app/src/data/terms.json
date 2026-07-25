@@ -1,0 +1,222 @@
+[
+  {
+    "term": "86’d",
+    "definition": "Taken off sale because it has run out — “the salmon bagel is 86’d”.",
+    "aka": ["Eighty-sixed"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Wastage"],
+    "entities": ["dim-menu"],
+    "status": "published"
+  },
+  {
+    "term": "Allergen matrix",
+    "definition": "The grid mapping every menu item to the fourteen declared allergens; kept current under food safety 3.2.2A.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Day dot"],
+    "entities": ["dim-menu", "con-food"],
+    "status": "unconfirmed"
+  },
+  {
+    "term": "Batch brew",
+    "definition": "Filter coffee brewed in volume ahead of demand rather than to order.",
+    "aka": ["Filter"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Dialling in"],
+    "entities": ["dim-menu"],
+    "status": "published"
+  },
+  {
+    "term": "Cash-up",
+    "definition": "Counting the till against recorded sales at close — the human half of end-of-day reconciliation.",
+    "aka": ["Till count"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Settle", "Docket"],
+    "entities": ["sub-eod", "cmp-square"],
+    "status": "published"
+  },
+  {
+    "term": "Comp",
+    "definition": "An item given free of charge — recorded against the sale so margins stay honest.",
+    "aka": ["On the house"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Void"],
+    "entities": ["fact-sales"],
+    "status": "published"
+  },
+  {
+    "term": "Cover",
+    "definition": "One customer served — how the kitchen counts volume per service.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": [],
+    "entities": ["fact-sales"],
+    "status": "published"
+  },
+  {
+    "term": "Crema",
+    "definition": "The golden foam on a well-pulled espresso shot; the first visual check of extraction.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Dialling in", "Tamp"],
+    "entities": [],
+    "status": "published"
+  },
+  {
+    "term": "Cupping",
+    "definition": "Structured tasting of coffees side by side to score and select beans.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Dialling in"],
+    "entities": [],
+    "status": "published"
+  },
+  {
+    "term": "Day dot",
+    "definition": "The dated sticker on prepped food that says when it was made and when it dies.",
+    "aka": ["Date label"],
+    "broader": "",
+    "narrower": [],
+    "related": ["FIFO"],
+    "entities": ["con-food"],
+    "status": "unconfirmed"
+  },
+  {
+    "term": "Dialling in",
+    "definition": "Tuning grind size, dose and shot time until the espresso tastes right — done every morning and after every bean change.",
+    "aka": ["Dialing in"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Tamp", "Crema", "Tare"],
+    "entities": ["task-drink"],
+    "status": "published"
+  },
+  {
+    "term": "Docket",
+    "definition": "The printed or on-screen order ticket the kitchen and bar work from.",
+    "aka": ["Ticket"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Cash-up"],
+    "entities": ["ev-order"],
+    "status": "published"
+  },
+  {
+    "term": "FIFO",
+    "definition": "First in, first out — older stock is always used before newer stock.",
+    "aka": ["First in first out"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Day dot", "Par level"],
+    "entities": ["fact-inv"],
+    "status": "published"
+  },
+  {
+    "term": "Mise en place",
+    "definition": "Everything prepped, portioned and in its place before service starts.",
+    "aka": ["Mise"],
+    "broader": "",
+    "narrower": [],
+    "related": [],
+    "entities": ["task-food"],
+    "status": "published"
+  },
+  {
+    "term": "PAR sheet",
+    "definition": "The form recording par levels against on-hand counts; what triggers a reorder.",
+    "aka": [],
+    "broader": "Par level",
+    "narrower": [],
+    "related": [],
+    "entities": ["art-par"],
+    "status": "published"
+  },
+  {
+    "term": "Par level",
+    "definition": "The minimum stock we hold of an item before reordering kicks in.",
+    "aka": ["PAR"],
+    "broader": "",
+    "narrower": ["PAR sheet"],
+    "related": ["FIFO"],
+    "entities": ["ev-stock", "fact-inv"],
+    "status": "published"
+  },
+  {
+    "term": "Settle",
+    "definition": "The card terminal’s end-of-day batch settlement — card takings leave the terminal for the bank.",
+    "aka": ["Settlement"],
+    "broader": "",
+    "narrower": [],
+    "related": ["Cash-up"],
+    "entities": ["sub-eod", "svc-pay"],
+    "status": "unconfirmed"
+  },
+  {
+    "term": "Shrinkage",
+    "definition": "Stock lost to waste, theft or error — the gap between what we bought and what we sold.",
+    "aka": [],
+    "broader": "",
+    "narrower": ["Wastage"],
+    "related": [],
+    "entities": ["fact-inv"],
+    "status": "published"
+  },
+  {
+    "term": "Split shift",
+    "definition": "A shift broken into two blocks in one day — common across the lunch and dinner peaks.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": [],
+    "entities": ["ds-staff", "cmp-deputy"],
+    "status": "published"
+  },
+  {
+    "term": "Tamp",
+    "definition": "Compressing the ground coffee into an even puck before the shot is pulled.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Dialling in", "Crema"],
+    "entities": ["task-drink"],
+    "status": "published"
+  },
+  {
+    "term": "Tare",
+    "definition": "Zeroing the scales with the vessel on them, so only the coffee is weighed.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Dialling in"],
+    "entities": [],
+    "status": "published"
+  },
+  {
+    "term": "Void",
+    "definition": "Removing a mis-rung item from a sale before payment — distinct from a comp.",
+    "aka": [],
+    "broader": "",
+    "narrower": [],
+    "related": ["Comp"],
+    "entities": ["cmp-square"],
+    "status": "published"
+  },
+  {
+    "term": "Wastage",
+    "definition": "Food or drink made but not sold — logged daily against the wastage target.",
+    "aka": ["Waste"],
+    "broader": "Shrinkage",
+    "narrower": [],
+    "related": ["86’d"],
+    "entities": ["fact-inv"],
+    "status": "published"
+  }
+]

@@ -1,0 +1,227 @@
+{
+  "documents": [
+    {
+      "name": "Brand Guidelines v3",
+      "category": "Brand"
+    },
+    {
+      "name": "Food Safety Manual v2",
+      "category": "Food safety"
+    },
+    {
+      "name": "PCI-DSS SAQ-A",
+      "category": "Payments"
+    },
+    {
+      "name": "Enterprise Cloud Standard",
+      "category": "Cloud"
+    },
+    {
+      "name": "Data Governance Policy v2",
+      "category": "Data"
+    }
+  ],
+  "statements": [
+    {
+      "name": "Allergen availability",
+      "document": "Food Safety Manual v2",
+      "section": "§4.1",
+      "quote": "Allergen information SHOULD be linked and reviewed for every menu item at each menu change.",
+      "rfc": "SHOULD",
+      "shape": "AllergenMatrixShape"
+    },
+    {
+      "name": "Temperature log retention",
+      "document": "Food Safety Manual v2",
+      "section": "§2.3",
+      "quote": "Temperature logs MUST be retained for a minimum of three months.",
+      "rfc": "MUST",
+      "shape": null
+    },
+    {
+      "name": "PAN masking",
+      "document": "PCI-DSS SAQ-A",
+      "section": "§3.4",
+      "quote": "The PAN MUST be rendered unreadable anywhere it is stored or displayed.",
+      "rfc": "MUST",
+      "shape": "CardDataShape"
+    },
+    {
+      "name": "Dataset classification",
+      "document": "Data Governance Policy v2",
+      "section": "§4",
+      "quote": "Every dataset and field MUST carry a data classification — public, internal or restricted.",
+      "rfc": "MUST",
+      "shape": "DatasetClassificationShape"
+    },
+    {
+      "name": "AWS-only workloads",
+      "document": "Enterprise Cloud Standard",
+      "section": "§1.2",
+      "quote": "All cloud workloads MUST run in AWS ap-southeast-2; a second provider needs an exception record.",
+      "rfc": "MUST",
+      "shape": null,
+      "modelledAs": "con-aws",
+      "dictates": ["node-aws", "cmp-snow", "cmp-web"]
+    },
+    {
+      "name": "Data residency — AU",
+      "document": "Enterprise Cloud Standard",
+      "section": "§2.1",
+      "quote": "Customer data MUST stay in Australian regions; pipelines must not replicate it offshore.",
+      "rfc": "MUST",
+      "shape": null,
+      "dictates": ["cmp-snow", "dim-cust"]
+    },
+    {
+      "name": "Preferred stack",
+      "document": "Enterprise Cloud Standard",
+      "section": "§3.4",
+      "quote": "New services SHOULD use the confirmed stack unless a decision record justifies otherwise.",
+      "rfc": "SHOULD",
+      "shape": null,
+      "dictates": ["cmp-web", "svc-pay"]
+    },
+    {
+      "name": "Tone of voice",
+      "document": "Brand Guidelines v3",
+      "section": "§1.1",
+      "quote": "The brand voice SHOULD sound like a knowledgeable friend — warm, direct, never fussy.",
+      "rfc": "SHOULD",
+      "shape": null
+    },
+    {
+      "name": "Plain English",
+      "document": "Brand Guidelines v3",
+      "section": "§2.2",
+      "quote": "Customer-facing copy MUST NOT use unexplained jargon or acronyms.",
+      "rfc": "MUST",
+      "shape": null
+    },
+    {
+      "name": "Active voice",
+      "document": "Brand Guidelines v3",
+      "section": "§2.4",
+      "quote": "Sentences SHOULD lead with the actor; passive constructions stay under 10%.",
+      "rfc": "SHOULD",
+      "shape": null
+    },
+    {
+      "name": "Sentence length",
+      "document": "Brand Guidelines v3",
+      "section": "§2.5",
+      "quote": "Average sentence length SHOULD stay under 20 words in generated documents.",
+      "rfc": "SHOULD",
+      "shape": null
+    },
+    {
+      "name": "Inclusive language",
+      "document": "Brand Guidelines v3",
+      "section": "§3.1",
+      "quote": "Terms MUST pass the inclusive-language wordlist.",
+      "rfc": "MUST",
+      "shape": null
+    }
+  ],
+  "rules": [
+    {
+      "id": "DatasetClassificationShape",
+      "targetKind": "dataset",
+      "targetLabel": "Dataset · Field",
+      "path": "dataClassification",
+      "severity": "violation",
+      "targets": 17,
+      "constraint": "sh:path bellbird:dataClassification · sh:minCount 1",
+      "message": "Every dataset and field must carry a data classification — pick public, internal or restricted.",
+      "source": "Data Governance Policy v2 §4",
+      "note": "card_pan is classified restricted — in scope and passing.",
+      "fails": [
+        {
+          "node": "ds-staff",
+          "focus": "bellbird:dataset/staff-records",
+          "path": "bellbird:dataClassification",
+          "value": "— (absent)",
+          "message": "Staff records has no data classification — it holds TFNs and bank details; classify it restricted."
+        }
+      ]
+    },
+    {
+      "id": "SystemRiskShape",
+      "targetKind": "component",
+      "targetLabel": "Component",
+      "path": "riskClassification",
+      "severity": "violation",
+      "targets": 9,
+      "constraint": "sh:path bellbird:riskClassification · sh:minCount 1",
+      "message": "Every component must carry a risk classification before it serves a published process.",
+      "fails": [
+        {
+          "node": "cmp-marketman",
+          "focus": "bellbird:component/marketman",
+          "path": "bellbird:riskClassification",
+          "value": "— (absent)",
+          "message": "MarketMan has no risk classification — it manages Inventory levels; rate it before the next publish."
+        }
+      ]
+    },
+    {
+      "id": "ProcessOwnerShape",
+      "targetKind": "task",
+      "targetLabel": "Task · Sub-process",
+      "path": "assignment",
+      "severity": "warning",
+      "targets": 6,
+      "constraint": "sh:path [ sh:inversePath bellbird:assignment ] · sh:minCount 1",
+      "message": "Every task and sub-process should have an actor assigned to carry it out.",
+      "fails": [
+        {
+          "node": "task-loyalty",
+          "focus": "bellbird:task/accrue-loyalty-points",
+          "path": "bellbird:assignment",
+          "value": "— (no assignment)",
+          "message": "Accrue loyalty points has no assigned actor — who owns it when it breaks?"
+        }
+      ]
+    },
+    {
+      "id": "AllergenMatrixShape",
+      "targetKind": "dimension",
+      "targetLabel": "Menu items",
+      "path": "allergenMatrix",
+      "severity": "warning",
+      "targets": 24,
+      "constraint": "sh:path bellbird:allergenMatrix · sh:minCount 1",
+      "message": "Every menu item should link to the current allergen matrix.",
+      "source": "Food Safety Manual v2 §4.1",
+      "fails": [
+        {
+          "node": "dim-menu",
+          "focus": "bellbird:menu-item/banana-bread",
+          "path": "bellbird:allergenMatrix",
+          "value": "— (unlinked)",
+          "message": "Banana bread is not linked to the allergen matrix."
+        },
+        {
+          "node": "dim-menu",
+          "focus": "bellbird:menu-item/chai-latte",
+          "path": "bellbird:allergenMatrix",
+          "value": "— (unlinked)",
+          "message": "Chai latte is not linked to the allergen matrix."
+        }
+      ]
+    },
+    {
+      "id": "CardDataShape",
+      "targetKind": "field",
+      "targetLabel": "Field (PCI scope)",
+      "path": "masking",
+      "severity": "violation",
+      "targets": 1,
+      "constraint": "sh:path bellbird:masking · sh:hasValue \"tokenised\"",
+      "message": "Card data fields must be masked or tokenised wherever stored or displayed.",
+      "source": "PCI-DSS SAQ-A §3.4",
+      "note": "Passing — card_pan is tokenised inside Square’s certified scope.",
+      "fails": []
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "../ui/tokens.css";
+
+/* Fonts arrive at runtime from next/font (layout.tsx) — hence @theme inline. */
+@theme inline {
+  --font-sans:
+    var(--font-geist-sans), "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), "SF Mono", Menlo, Consolas, monospace;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}

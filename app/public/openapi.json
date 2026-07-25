@@ -1,0 +1,4124 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "Weave BFF",
+    "version": "0.1.0",
+    "description": "Backend-for-frontend for the Weave ontology workspace (mock data tier). Vertical-slice endpoints per page — see .SPEC.md for conventions: RFC 9457 errors, RFC 5988 pagination, RFC 7644-style filtering, Idempotency-Key, chaos modes."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same-origin Next.js route handlers"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Meta"
+    },
+    {
+      "name": "Explore"
+    },
+    {
+      "name": "Entities"
+    },
+    {
+      "name": "Glossary"
+    },
+    {
+      "name": "Proposals"
+    },
+    {
+      "name": "Governance"
+    },
+    {
+      "name": "Drivers"
+    },
+    {
+      "name": "Activity"
+    },
+    {
+      "name": "Notifications"
+    },
+    {
+      "name": "Members"
+    },
+    {
+      "name": "Integrations"
+    },
+    {
+      "name": "Models"
+    },
+    {
+      "name": "Interviews"
+    },
+    {
+      "name": "Wiki"
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Meta"
+        ],
+        "summary": "Liveness + active chaos mode",
+        "operationId": "get-health",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/explore-graph": {
+      "get": {
+        "tags": [
+          "Explore"
+        ],
+        "summary": "Explore canvas slice — full graph + derived KPI stats",
+        "operationId": "get-explore-graph",
+        "responses": {
+          "200": {
+            "description": "Graph",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currentVersion": {
+                      "type": "string"
+                    },
+                    "strata": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "generics",
+                          "triggers",
+                          "technology",
+                          "data"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "description"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "required": [
+                        "generics",
+                        "triggers",
+                        "technology",
+                        "data"
+                      ]
+                    },
+                    "kinds": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "domain",
+                          "capability",
+                          "actor",
+                          "constraint",
+                          "event",
+                          "task",
+                          "subprocess",
+                          "gateway",
+                          "component",
+                          "func",
+                          "service",
+                          "node",
+                          "artefact",
+                          "dataset",
+                          "dimension",
+                          "fact",
+                          "field"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "stratum": {
+                            "type": "string",
+                            "enum": [
+                              "generics",
+                              "triggers",
+                              "technology",
+                              "data"
+                            ]
+                          },
+                          "color": {
+                            "type": "string",
+                            "description": "Hex color used on the canvas and legend"
+                          },
+                          "shape": {
+                            "type": "string",
+                            "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "properties": {
+                            "description": "Custom-property definitions carried by entities of this type",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "description": "Machine key, stored on entity `values`"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "text",
+                                    "number",
+                                    "enum",
+                                    "boolean",
+                                    "date"
+                                  ]
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "options": {
+                                  "description": "Choices for `enum` kind",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "kind",
+                                "required"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "stratum",
+                          "color",
+                          "shape",
+                          "description"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "required": [
+                        "domain",
+                        "capability",
+                        "actor",
+                        "constraint",
+                        "event",
+                        "task",
+                        "subprocess",
+                        "gateway",
+                        "component",
+                        "func",
+                        "service",
+                        "node",
+                        "artefact",
+                        "dataset",
+                        "dimension",
+                        "fact",
+                        "field"
+                      ]
+                    },
+                    "connectors": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "owns",
+                          "assignment",
+                          "serving",
+                          "relates",
+                          "manages",
+                          "composed",
+                          "influences",
+                          "realizes"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "dash": {
+                            "type": "string",
+                            "description": "SVG stroke-dasharray, empty for solid"
+                          },
+                          "markerStart": {
+                            "type": "string"
+                          },
+                          "markerEnd": {
+                            "type": "string"
+                          },
+                          "weight": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "description",
+                          "dash",
+                          "markerStart",
+                          "markerEnd",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "required": [
+                        "owns",
+                        "assignment",
+                        "serving",
+                        "relates",
+                        "manages",
+                        "composed",
+                        "influences",
+                        "realizes"
+                      ]
+                    },
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "iri": {
+                            "type": "string",
+                            "description": "bellbird:<kind>/<slug> — stable across renames of display labels"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "domain",
+                              "capability",
+                              "actor",
+                              "constraint",
+                              "event",
+                              "task",
+                              "subprocess",
+                              "gateway",
+                              "component",
+                              "func",
+                              "service",
+                              "node",
+                              "artefact",
+                              "dataset",
+                              "dimension",
+                              "fact",
+                              "field"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "x": {
+                            "type": "number",
+                            "description": "Canvas layout x (viewBox 0 0 1240 800)"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "published",
+                              "draft"
+                            ]
+                          },
+                          "updated": {
+                            "type": "string"
+                          },
+                          "updatedBy": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "values": {
+                            "description": "Custom-property values, keyed by the type's PropertyDef.key",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "iri",
+                          "kind",
+                          "name",
+                          "x",
+                          "y",
+                          "status",
+                          "updated",
+                          "updatedBy",
+                          "domain"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "edges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "connector": {
+                            "type": "string",
+                            "enum": [
+                              "owns",
+                              "assignment",
+                              "serving",
+                              "relates",
+                              "manages",
+                              "composed",
+                              "influences",
+                              "realizes"
+                            ]
+                          },
+                          "rationale": {
+                            "description": "Why this relationship holds — the ontology's own 'why', so the graph carries reasoning, not just the wiki",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "target",
+                          "connector"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "publishedAt",
+                          "by",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "entities": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "relations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "violations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Derived from governance rules (sh:Violation fails)"
+                        },
+                        "warnings": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "entities",
+                        "relations",
+                        "violations",
+                        "warnings"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "currentVersion",
+                    "strata",
+                    "kinds",
+                    "connectors",
+                    "nodes",
+                    "edges",
+                    "versions",
+                    "stats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entities": {
+      "get": {
+        "tags": [
+          "Entities"
+        ],
+        "summary": "List entities (filterable, paginated)",
+        "operationId": "get-entities",
+        "responses": {
+          "200": {
+            "description": "One page of entities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "iri": {
+                        "type": "string",
+                        "description": "bellbird:<kind>/<slug> — stable across renames of display labels"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "domain",
+                          "capability",
+                          "actor",
+                          "constraint",
+                          "event",
+                          "task",
+                          "subprocess",
+                          "gateway",
+                          "component",
+                          "func",
+                          "service",
+                          "node",
+                          "artefact",
+                          "dataset",
+                          "dimension",
+                          "fact",
+                          "field"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "x": {
+                        "type": "number",
+                        "description": "Canvas layout x (viewBox 0 0 1240 800)"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "published",
+                          "draft"
+                        ]
+                      },
+                      "updated": {
+                        "type": "string"
+                      },
+                      "updatedBy": {
+                        "type": "string"
+                      },
+                      "domain": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "values": {
+                        "description": "Custom-property values, keyed by the type's PropertyDef.key",
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "iri",
+                      "kind",
+                      "name",
+                      "x",
+                      "y",
+                      "status",
+                      "updated",
+                      "updatedBy",
+                      "domain"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 5988 links, rel=\"first|prev|next|last\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Total item count across all pages.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "RFC 7644-style `filter`, e.g. `kind eq \"task\" and name co \"loyal\"`. Ops: eq, ne, co, sw, pr; clauses joined with `and`. Filterable: id, kind, name, status, domain, updatedBy. Paginated: RFC 5988 `Link` header (first/prev/next/last) + `X-Total-Count`.",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "description": "SCIM-style filter expression",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "1-based page number (default 1)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1–100 (default 20)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/entities/{id}": {
+      "get": {
+        "tags": [
+          "Entities"
+        ],
+        "summary": "Entity detail — inspector slice",
+        "operationId": "get-entities-id",
+        "responses": {
+          "200": {
+            "description": "Entity detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "iri": {
+                          "type": "string",
+                          "description": "bellbird:<kind>/<slug> — stable across renames of display labels"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "domain",
+                            "capability",
+                            "actor",
+                            "constraint",
+                            "event",
+                            "task",
+                            "subprocess",
+                            "gateway",
+                            "component",
+                            "func",
+                            "service",
+                            "node",
+                            "artefact",
+                            "dataset",
+                            "dimension",
+                            "fact",
+                            "field"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "x": {
+                          "type": "number",
+                          "description": "Canvas layout x (viewBox 0 0 1240 800)"
+                        },
+                        "y": {
+                          "type": "number"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "published",
+                            "draft"
+                          ]
+                        },
+                        "updated": {
+                          "type": "string"
+                        },
+                        "updatedBy": {
+                          "type": "string"
+                        },
+                        "domain": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "values": {
+                          "description": "Custom-property values, keyed by the type's PropertyDef.key",
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "iri",
+                        "kind",
+                        "name",
+                        "x",
+                        "y",
+                        "status",
+                        "updated",
+                        "updatedBy",
+                        "domain"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "kind": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "stratum": {
+                          "type": "string",
+                          "enum": [
+                            "generics",
+                            "triggers",
+                            "technology",
+                            "data"
+                          ]
+                        },
+                        "color": {
+                          "type": "string",
+                          "description": "Hex color used on the canvas and legend"
+                        },
+                        "shape": {
+                          "type": "string",
+                          "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "properties": {
+                          "description": "Custom-property definitions carried by entities of this type",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "description": "Machine key, stored on entity `values`"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "text",
+                                  "number",
+                                  "enum",
+                                  "boolean",
+                                  "date"
+                                ]
+                              },
+                              "required": {
+                                "type": "boolean"
+                              },
+                              "options": {
+                                "description": "Choices for `enum` kind",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "kind",
+                              "required"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "id": {
+                          "type": "string",
+                          "enum": [
+                            "domain",
+                            "capability",
+                            "actor",
+                            "constraint",
+                            "event",
+                            "task",
+                            "subprocess",
+                            "gateway",
+                            "component",
+                            "func",
+                            "service",
+                            "node",
+                            "artefact",
+                            "dataset",
+                            "dimension",
+                            "fact",
+                            "field"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "stratum",
+                        "color",
+                        "shape",
+                        "description",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "relations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "direction": {
+                            "type": "string",
+                            "enum": [
+                              "out",
+                              "in"
+                            ]
+                          },
+                          "connector": {
+                            "type": "string",
+                            "enum": [
+                              "owns",
+                              "assignment",
+                              "serving",
+                              "relates",
+                              "manages",
+                              "composed",
+                              "influences",
+                              "realizes"
+                            ]
+                          },
+                          "connectorLabel": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "domain",
+                                  "capability",
+                                  "actor",
+                                  "constraint",
+                                  "event",
+                                  "task",
+                                  "subprocess",
+                                  "gateway",
+                                  "component",
+                                  "func",
+                                  "service",
+                                  "node",
+                                  "artefact",
+                                  "dataset",
+                                  "dimension",
+                                  "fact",
+                                  "field"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "kind"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "direction",
+                          "connector",
+                          "connectorLabel",
+                          "entity"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "term": {
+                            "type": "string"
+                          },
+                          "definition": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "term",
+                          "definition",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "wikiPage": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "title": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "entity",
+                    "kind",
+                    "relations",
+                    "terms",
+                    "wikiPage"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Graph node id, e.g. cmp-square",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/glossary": {
+      "get": {
+        "tags": [
+          "Glossary"
+        ],
+        "summary": "Glossary slice — terms + coverage gaps",
+        "operationId": "get-glossary",
+        "responses": {
+          "200": {
+            "description": "Glossary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "terms": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "term": {
+                            "type": "string",
+                            "description": "skos:prefLabel"
+                          },
+                          "definition": {
+                            "type": "string",
+                            "description": "skos:definition"
+                          },
+                          "aka": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "skos:altLabel"
+                          },
+                          "broader": {
+                            "type": "string",
+                            "description": "skos:broader term name, empty when none"
+                          },
+                          "narrower": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "skos:narrower term names"
+                          },
+                          "related": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "skos:related term names"
+                          },
+                          "entities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Graph node ids this term describes"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "published",
+                              "unconfirmed"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "term",
+                          "definition",
+                          "aka",
+                          "broader",
+                          "narrower",
+                          "related",
+                          "entities",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "gaps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Entities no glossary term describes — the coverage workflow"
+                    }
+                  },
+                  "required": [
+                    "terms",
+                    "gaps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/glossary/terms": {
+      "post": {
+        "tags": [
+          "Glossary"
+        ],
+        "summary": "Draft a glossary term (lands unconfirmed)",
+        "operationId": "post-glossary-terms",
+        "responses": {
+          "201": {
+            "description": "Created term",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "term": {
+                      "type": "string",
+                      "description": "skos:prefLabel"
+                    },
+                    "definition": {
+                      "type": "string",
+                      "description": "skos:definition"
+                    },
+                    "aka": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "skos:altLabel"
+                    },
+                    "broader": {
+                      "type": "string",
+                      "description": "skos:broader term name, empty when none"
+                    },
+                    "narrower": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "skos:narrower term names"
+                    },
+                    "related": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "skos:related term names"
+                    },
+                    "entities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Graph node ids this term describes"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "published",
+                        "unconfirmed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "term",
+                    "definition",
+                    "aka",
+                    "broader",
+                    "narrower",
+                    "related",
+                    "entities",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Term already exists (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "term": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "definition": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "aka": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "broader": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "narrower": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "related": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "entities": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "term",
+                  "definition"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals": {
+      "get": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Versions & changes slice — versions, proposals, triple diffs",
+        "operationId": "get-proposals",
+        "responses": {
+          "200": {
+            "description": "Proposals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currentVersion": {
+                      "type": "string"
+                    },
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "publishedAt",
+                          "by",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "proposals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "open",
+                              "merged"
+                            ]
+                          },
+                          "owner": {
+                            "type": "string"
+                          },
+                          "opened": {
+                            "type": "string"
+                          },
+                          "mergedOn": {
+                            "type": "string"
+                          },
+                          "intent": {
+                            "type": "string",
+                            "description": "prov:hadPlan"
+                          },
+                          "approvals": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "entity": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "description": "Kind label (or 'Wiki page' for PAGE changes)"
+                                },
+                                "tag": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ADD",
+                                    "MOD",
+                                    "DEL",
+                                    "PAGE"
+                                  ]
+                                },
+                                "note": {
+                                  "type": "string"
+                                },
+                                "reviewed": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "entity",
+                                "kind",
+                                "tag",
+                                "note",
+                                "reviewed"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "conflicts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "question": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "label": {
+                                        "type": "string"
+                                      },
+                                      "source": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "label",
+                                      "source"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "pick": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "question",
+                                "options",
+                                "pick"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "owner",
+                          "opened",
+                          "intent",
+                          "approvals",
+                          "changes",
+                          "conflicts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "tripleDiffs": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "subject": {
+                                  "type": "string"
+                                },
+                                "provenance": {
+                                  "type": "string"
+                                },
+                                "triples": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "add",
+                                          "del"
+                                        ]
+                                      },
+                                      "text": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "text"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "subject",
+                                "provenance",
+                                "triples"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "groups"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "currentVersion",
+                    "versions",
+                    "proposals",
+                    "tripleDiffs"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/proposals/{id}": {
+      "get": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "One proposal with changes and conflicts",
+        "operationId": "get-proposals-id",
+        "responses": {
+          "200": {
+            "description": "Proposal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "open",
+                        "merged"
+                      ]
+                    },
+                    "owner": {
+                      "type": "string"
+                    },
+                    "opened": {
+                      "type": "string"
+                    },
+                    "mergedOn": {
+                      "type": "string"
+                    },
+                    "intent": {
+                      "type": "string",
+                      "description": "prov:hadPlan"
+                    },
+                    "approvals": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "entity": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "Kind label (or 'Wiki page' for PAGE changes)"
+                          },
+                          "tag": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "MOD",
+                              "DEL",
+                              "PAGE"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "reviewed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "entity",
+                          "kind",
+                          "tag",
+                          "note",
+                          "reviewed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "conflicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "question": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "source": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "source"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "pick": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "question",
+                          "options",
+                          "pick"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "owner",
+                    "opened",
+                    "intent",
+                    "approvals",
+                    "changes",
+                    "conflicts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Proposal id, e.g. menu",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/proposals/{id}/changes": {
+      "post": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Stage a change on a proposal branch",
+        "operationId": "post-proposals-id-changes",
+        "responses": {
+          "201": {
+            "description": "Staged change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "description": "Kind label (or 'Wiki page' for PAGE changes)"
+                    },
+                    "tag": {
+                      "type": "string",
+                      "enum": [
+                        "ADD",
+                        "MOD",
+                        "DEL",
+                        "PAGE"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "reviewed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "entity",
+                    "kind",
+                    "tag",
+                    "note",
+                    "reviewed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Proposal is merged (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Proposal id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entity": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tag": {
+                    "type": "string",
+                    "enum": [
+                      "ADD",
+                      "MOD",
+                      "DEL",
+                      "PAGE"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "entity",
+                  "kind",
+                  "tag",
+                  "note"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance": {
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "summary": "Governance slice — documents, statements, rules + SHACL stats",
+        "operationId": "get-governance",
+        "responses": {
+          "200": {
+            "description": "Governance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "category"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "statements": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "document": {
+                            "type": "string"
+                          },
+                          "section": {
+                            "type": "string"
+                          },
+                          "quote": {
+                            "type": "string"
+                          },
+                          "rfc": {
+                            "type": "string",
+                            "enum": [
+                              "MUST",
+                              "SHOULD",
+                              "MAY"
+                            ],
+                            "description": "RFC-2119 keyword → SHACL severity"
+                          },
+                          "shape": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Enforcing SHACL shape id, null = recorded only"
+                          },
+                          "modelledAs": {
+                            "description": "Graph node id this statement is modelled as",
+                            "type": "string"
+                          },
+                          "dictates": {
+                            "description": "Graph node ids this statement dictates",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "document",
+                          "section",
+                          "quote",
+                          "rfc",
+                          "shape"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rules": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "targetKind": {
+                            "type": "string",
+                            "enum": [
+                              "domain",
+                              "capability",
+                              "actor",
+                              "constraint",
+                              "event",
+                              "task",
+                              "subprocess",
+                              "gateway",
+                              "component",
+                              "func",
+                              "service",
+                              "node",
+                              "artefact",
+                              "dataset",
+                              "dimension",
+                              "fact",
+                              "field"
+                            ]
+                          },
+                          "targetLabel": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "violation",
+                              "warning"
+                            ]
+                          },
+                          "targets": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "constraint": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "fails": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "node": {
+                                  "type": "string",
+                                  "description": "Graph node id of the focus entity"
+                                },
+                                "focus": {
+                                  "type": "string",
+                                  "description": "sh:focusNode IRI"
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string",
+                                  "description": "sh:resultMessage, verbatim"
+                                }
+                              },
+                              "required": [
+                                "node",
+                                "focus",
+                                "path",
+                                "value",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "targetKind",
+                          "targetLabel",
+                          "path",
+                          "severity",
+                          "targets",
+                          "constraint",
+                          "message",
+                          "fails"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "shapes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "violations": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "warnings": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "shapes",
+                        "violations",
+                        "warnings"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "documents",
+                    "statements",
+                    "rules",
+                    "stats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/drivers": {
+      "get": {
+        "tags": [
+          "Drivers"
+        ],
+        "summary": "Goals & drivers slice — drivers derived from constraints + goals",
+        "operationId": "get-drivers",
+        "responses": {
+          "200": {
+            "description": "Drivers + goals",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "drivers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Graph node id — for View on canvas"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "Driver",
+                              "Constraint"
+                            ]
+                          },
+                          "linkGroups": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "connector": {
+                                  "type": "string",
+                                  "description": "Humanised connector — dictates / influences / realized by"
+                                },
+                                "entities": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string"
+                                      },
+                                      "color": {
+                                        "type": "string",
+                                        "description": "Kind/stratum hue, e.g. var(--color-stratum-data) or a hex"
+                                      }
+                                    },
+                                    "required": [
+                                      "name",
+                                      "color"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "connector",
+                                "entities"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "iri": {
+                            "type": "string"
+                          },
+                          "steward": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "linkGroups",
+                          "iri"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "goals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "measure": {
+                            "type": "string"
+                          },
+                          "driver": {
+                            "description": "Constraint node id, or omitted for none",
+                            "type": "string"
+                          },
+                          "links": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Linked entity node ids"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "links"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "drivers",
+                    "goals"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Drivers are derived from the graph's constraint nodes and their influences/realizes edges; goals are served raw (node ids) so the edit drawer can prefill."
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "PROV-O activity ledger (filterable, paginated)",
+        "operationId": "get-activity",
+        "responses": {
+          "200": {
+            "description": "One page of activities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agents": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "initials": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "Person",
+                              "SoftwareAgent"
+                            ]
+                          },
+                          "mcp": {
+                            "description": "External client acting over MCP",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "initials",
+                          "type"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "activity": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "publish",
+                              "edit",
+                              "ai",
+                              "reasoning",
+                              "term",
+                              "ingest",
+                              "member",
+                              "merge",
+                              "interview"
+                            ]
+                          },
+                          "agent": {
+                            "type": "string"
+                          },
+                          "onBehalfOf": {
+                            "description": "prov:actedOnBehalfOf",
+                            "type": "string"
+                          },
+                          "when": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string",
+                            "description": "ISO date, filterable"
+                          },
+                          "day": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Index on the 7-day timeline axis"
+                          },
+                          "dayFraction": {
+                            "type": "number"
+                          },
+                          "used": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "prov:used"
+                          },
+                          "generated": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "prov:generated"
+                          },
+                          "revisionOf": {
+                            "description": "prov:wasRevisionOf",
+                            "type": "string"
+                          },
+                          "plan": {
+                            "description": "prov:hadPlan — the prompt the agent followed",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "activity",
+                          "type",
+                          "agent",
+                          "when",
+                          "date",
+                          "day",
+                          "dayFraction",
+                          "used",
+                          "generated"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "agents",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "Link": {
+                "description": "RFC 5988 links, rel=\"first|prev|next|last\".",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Total-Count": {
+                "description": "Total item count across all pages.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Simple query filters: agent, type, from, to. Paginated: RFC 5988 `Link` header (first/prev/next/last) + `X-Total-Count`.",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "description": "Exact agent name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "description": "Activity type (publish, edit, ai, reasoning, term, ingest, member, merge, interview)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "ISO date lower bound",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "ISO date upper bound",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "1-based page number (default 1)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "perPage",
+            "in": "query",
+            "required": false,
+            "description": "Page size, 1–100 (default 20)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Notifications slice — items + derived unread count",
+        "operationId": "get-notifications",
+        "responses": {
+          "200": {
+            "description": "Notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "approval",
+                              "budget",
+                              "system"
+                            ]
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "context": {
+                            "type": "string",
+                            "description": "Where it came from, e.g. 'Governance · Rules'"
+                          },
+                          "when": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string"
+                              },
+                              "sub": {
+                                "type": "string"
+                              },
+                              "tab": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "sub"
+                            ],
+                            "additionalProperties": false,
+                            "description": "In-app navigation target — every notification links to a real UI"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "category",
+                          "read",
+                          "title",
+                          "body",
+                          "context",
+                          "when",
+                          "link"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unread": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Derived: count of items where read=false"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "unread"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members": {
+      "get": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Workspace members",
+        "operationId": "get-members",
+        "responses": {
+          "200": {
+            "description": "Members",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "email": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "initials": {
+                        "type": "string"
+                      },
+                      "role": {
+                        "type": "string",
+                        "description": "One of the human roles, or 'agent · scoped' for software agents"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "agent"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "active",
+                          "invited"
+                        ]
+                      },
+                      "lastActive": {
+                        "type": "string"
+                      },
+                      "you": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "title",
+                      "email",
+                      "initials",
+                      "role",
+                      "type",
+                      "status",
+                      "lastActive"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/members/{id}": {
+      "patch": {
+        "tags": [
+          "Members"
+        ],
+        "summary": "Change a member's role",
+        "operationId": "patch-members-id",
+        "responses": {
+          "200": {
+            "description": "Updated member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "initials": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "description": "One of the human roles, or 'agent · scoped' for software agents"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "agent"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "invited"
+                      ]
+                    },
+                    "lastActive": {
+                      "type": "string"
+                    },
+                    "you": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "title",
+                    "email",
+                    "initials",
+                    "role",
+                    "type",
+                    "status",
+                    "lastActive"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "headers": {
+              "idempotency-replayed": {
+                "description": "\"true\" when this response was served from the replay cache.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Agent principal (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Supports the `Idempotency-Key` request header — replays return the stored response with `idempotency-replayed: true`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Client-generated replay key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "Workspace admin",
+                      "Modeller",
+                      "Reviewer"
+                    ]
+                  }
+                },
+                "required": [
+                  "role"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Integrations slice — connectors + ingest sources",
+        "operationId": "get-integrations",
+        "responses": {
+          "200": {
+            "description": "Integrations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "integrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "monogram": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "connected",
+                              "error",
+                              "available"
+                            ]
+                          },
+                          "lastSync": {
+                            "type": "string"
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "category",
+                          "monogram",
+                          "color",
+                          "status",
+                          "description"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "ingestSources": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "integrations",
+                    "ingestSources"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models-config": {
+      "get": {
+        "tags": [
+          "Models"
+        ],
+        "summary": "Models & AI + billing slice",
+        "operationId": "get-models-config",
+        "responses": {
+          "200": {
+            "description": "Models config",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "connected",
+                              "invalid-key",
+                              "available"
+                            ]
+                          },
+                          "latencyMs": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "baseUrl": {
+                            "description": "Gateways/local providers route via a base URL",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "tiers": {
+                      "type": "object",
+                      "properties": {
+                        "high": {
+                          "type": "object",
+                          "properties": {
+                            "selected": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Validated allow-list — unknown models halt the run"
+                            },
+                            "hint": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "selected",
+                            "options",
+                            "hint"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "fast": {
+                          "type": "object",
+                          "properties": {
+                            "selected": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Validated allow-list — unknown models halt the run"
+                            },
+                            "hint": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "selected",
+                            "options",
+                            "hint"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "high",
+                        "fast"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "budget": {
+                      "type": "object",
+                      "properties": {
+                        "monthlyCapUsd": {
+                          "type": "number"
+                        },
+                        "spendUsd": {
+                          "type": "number"
+                        },
+                        "alertAtPct": {
+                          "type": "number"
+                        },
+                        "hardStop": {
+                          "type": "boolean"
+                        },
+                        "resetsOn": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "monthlyCapUsd",
+                        "spendUsd",
+                        "alertAtPct",
+                        "hardStop",
+                        "resetsOn"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "usage30d": {
+                      "type": "object",
+                      "properties": {
+                        "engine": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "group": {
+                                "type": "string"
+                              },
+                              "tokens": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "runs": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "group",
+                              "tokens",
+                              "runs"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "user": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "group": {
+                                "type": "string"
+                              },
+                              "tokens": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "runs": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "group",
+                              "tokens",
+                              "runs"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "activity": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "group": {
+                                "type": "string"
+                              },
+                              "tokens": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "runs": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "group",
+                              "tokens",
+                              "runs"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "engine",
+                        "user",
+                        "activity"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "providers",
+                    "tiers",
+                    "budget",
+                    "usage30d"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/interviews": {
+      "get": {
+        "tags": [
+          "Interviews"
+        ],
+        "summary": "Interviews slice — requests, live session, results with claims",
+        "operationId": "get-interviews",
+        "responses": {
+          "200": {
+            "description": "Interviews",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "topic": {
+                            "type": "string"
+                          },
+                          "goal": {
+                            "type": "string",
+                            "enum": [
+                              "new-domain",
+                              "process",
+                              "rationale",
+                              "risks",
+                              "glossary",
+                              "validation"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "sent",
+                              "in progress",
+                              "complete"
+                            ]
+                          },
+                          "smes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "claims": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Claim count extracted so far — 0 until complete. Authored list-badge total; may exceed results.claims.length for the one interview with a full results detail (par-owner: 8 here vs 6 shown), same way act-013's PROV `generated` count doesn't match the shipped claims array. Not derivable from `results` for the other three requests (no results detail exists yet), so it stays a mock-authored number rather than a computed one."
+                          },
+                          "technique": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Interview techniques in play, e.g. 'Laddering'"
+                          },
+                          "when": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "topic",
+                          "goal",
+                          "status",
+                          "smes",
+                          "claims",
+                          "technique",
+                          "when"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "session": {
+                      "type": "object",
+                      "properties": {
+                        "interviewId": {
+                          "type": "string"
+                        },
+                        "transcript": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "who": {
+                                "type": "string",
+                                "enum": [
+                                  "ai",
+                                  "sme"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "who",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "interviewId",
+                        "transcript"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "results": {
+                      "type": "object",
+                      "properties": {
+                        "interviewId": {
+                          "type": "string"
+                        },
+                        "transcript": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "Utterance id referenced by claims/conflict, e.g. 'b5'"
+                              },
+                              "who": {
+                                "type": "string",
+                                "description": "'ai' or the SME's name"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "who",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "claims": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "text": {
+                                "type": "string"
+                              },
+                              "confidence": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100
+                              },
+                              "technique": {
+                                "type": "string"
+                              },
+                              "utterance": {
+                                "type": "string",
+                                "description": "Id of the transcript utterance this claim was extracted from"
+                              },
+                              "mutation": {
+                                "description": "Staged model change this claim proposes",
+                                "type": "object",
+                                "properties": {
+                                  "tag": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ADD",
+                                      "MOD"
+                                    ]
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "tag",
+                                  "label"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "wikiDraft": {
+                                "description": "Wiki page title this claim would draft/support",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "text",
+                              "confidence",
+                              "technique",
+                              "utterance"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "conflict": {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "who": {
+                                    "type": "string"
+                                  },
+                                  "claim": {
+                                    "type": "string"
+                                  },
+                                  "utterance": {
+                                    "type": "string",
+                                    "description": "Id of the transcript utterance backing this side"
+                                  }
+                                },
+                                "required": [
+                                  "who",
+                                  "claim",
+                                  "utterance"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "options"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "interviewId",
+                        "transcript",
+                        "claims",
+                        "conflict"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "requests",
+                    "session",
+                    "results"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Claims and the conflict's options carry `utterance` ids that resolve into `results.transcript`."
+      }
+    },
+    "/api/v1/wiki": {
+      "get": {
+        "tags": [
+          "Wiki"
+        ],
+        "summary": "Wiki nav slice — sections + page metadata",
+        "operationId": "get-wiki",
+        "responses": {
+          "200": {
+            "description": "Wiki index",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "types": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "company-note",
+                          "domain-note",
+                          "capability-note",
+                          "product-note",
+                          "policy-doc"
+                        ]
+                      }
+                    },
+                    "sections": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Path-shaped id, e.g. domains/kitchen/food-safety"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "company-note",
+                              "domain-note",
+                              "capability-note",
+                              "product-note",
+                              "policy-doc"
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "entities": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Frontmatter `resource` — linked graph node ids"
+                          },
+                          "governanceDoc": {
+                            "description": "Set on policy-doc pages: the governance document name (W2 dual-surface)",
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "when": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "type",
+                          "tags",
+                          "entities",
+                          "by",
+                          "when"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "types",
+                    "sections",
+                    "pages"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wiki/{path}": {
+      "get": {
+        "tags": [
+          "Wiki"
+        ],
+        "summary": "One wiki page (body + revisions)",
+        "operationId": "get-wiki-path",
+        "responses": {
+          "200": {
+            "description": "Wiki page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Path-shaped id, e.g. domains/kitchen/food-safety"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "company-note",
+                        "domain-note",
+                        "capability-note",
+                        "product-note",
+                        "policy-doc"
+                      ]
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "entities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Frontmatter `resource` — linked graph node ids"
+                    },
+                    "governanceDoc": {
+                      "description": "Set on policy-doc pages: the governance document name (W2 dual-surface)",
+                      "type": "string"
+                    },
+                    "by": {
+                      "type": "string"
+                    },
+                    "when": {
+                      "type": "string"
+                    },
+                    "revisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "who": {
+                            "type": "string"
+                          },
+                          "when": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "diff": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "op": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ctx",
+                                    "add",
+                                    "del"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "op",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "who",
+                          "when",
+                          "what"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "body": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "type",
+                    "tags",
+                    "entities",
+                    "by",
+                    "when",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "description": "Path-shaped page id, e.g. domains/kitchen/food-safety",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "URI identifying the problem type (see error catalogue in .SPEC.md)"
+          },
+          "title": {
+            "type": "string",
+            "description": "Human-readable summary, stable per type"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "HTTP status code"
+          },
+          "detail": {
+            "description": "Occurrence-specific explanation",
+            "type": "string"
+          },
+          "instance": {
+            "description": "URI of the request that raised the problem",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Field-level validation errors (extension member)",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "chaos": {
+            "description": "True when the fault was injected by the chaos middleware (extension member)",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

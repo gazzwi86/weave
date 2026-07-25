@@ -1,0 +1,143 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
+import graphJson from "@/data/graph.json";
+import termsJson from "@/data/terms.json";
+import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { Term } from "@/lib/schemas/terms";
+
+import { GlossaryTemplate, type GlossaryEntityRef } from "./GlossaryTemplate";
+
+/* Bellbird fixtures — the same JSON the BFF serves; coverage derived the same
+ * way the /api/v1/glossary route derives it (terms × graph nodes). */
+const TERMS = termsJson as unknown as Term[];
+const GRAPH = graphJson as unknown as ExploreGraphResponse;
+const COVERED = new Set(TERMS.flatMap((t) => t.entities));
+const GAPS = GRAPH.nodes
+  .filter((n) => !COVERED.has(n.id))
+  .map((n) => ({ id: n.id, name: n.name, kind: n.kind }));
+const ENTITIES: Partial<Record<string, GlossaryEntityRef>> = Object.fromEntries(
+  GRAPH.nodes.map((n) => [
+    n.id,
+    {
+      label: n.name,
+      color: GRAPH.kinds[n.kind].color,
+      kindLabel: GRAPH.kinds[n.kind].label,
+    },
+  ]),
+);
+
+const meta = {
+  title: "Templates/GlossaryTemplate",
+  component: GlossaryTemplate,
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <ToastProvider>
+        <div style={{ height: "100dvh" }}>
+          <Story />
+        </div>
+      </ToastProvider>
+    ),
+  ],
+  args: {
+    terms: TERMS,
+    gaps: GAPS,
+    entities: ENTITIES,
+    totalEntities: GRAPH.nodes.length,
+    onOpenEntity: fn(),
+    onViewGapsOnCanvas: fn(),
+    onCreateTerm: fn(() => Promise.resolve()),
+  },
+} satisfies Meta<typeof GlossaryTemplate>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Dictionary view: derived gap chip, honest paging, alphabet + search facets. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Derived numbers: gap chip and coverage counts come from terms × graph.
+    await expect(
+      canvas.getByText(`${String(GAPS.length)} entities have no matching term — review`),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText(
+        `${String(GRAPH.nodes.length - GAPS.length)} of ${String(GRAPH.nodes.length)} entities have a term`,
+      ),
+    ).toBeVisible();
+    // Honest paging over the full slice.
+    await expect(
+      canvas.getByText(`Showing 1–20 of ${String(TERMS.length)}`),
+    ).toBeVisible();
+    // Alphabet facet narrows the table (count derived from the same fixture).
+    const tz = TERMS.filter((t) => /^[t-z]/i.test(t.term)).length;
+    await userEvent.click(canvas.getByRole("button", { name: "T–Z" }));
+    await expect(
+      canvas.getByText(`Showing 1–${String(tz)} of ${String(tz)}`),
+    ).toBeVisible();
+    // Search matches altLabels too ("Filter" → Batch brew).
+    await userEvent.click(canvas.getByRole("button", { name: "All" }));
+    await userEvent.type(canvas.getByRole("searchbox"), "filter");
+    await expect(canvas.getByText("Showing 1–1 of 1")).toBeVisible();
+    await expect(canvas.getByText("Batch brew")).toBeVisible();
+  },
+};
+
+/** Term drawer: SKOS fields, entity jump, and the unconfirmed → confirm flow. */
+export const TermDrawer: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Allergen matrix"));
+    const drawer = canvasElement.querySelector<HTMLElement>("dialog[open]");
+    if (drawer === null) throw new Error("drawer did not open");
+    const scoped = within(drawer);
+    // Entrance keyframes start at opacity 0 — waitFor visibility.
+    await waitFor(async () => {
+      await expect(scoped.getByText("unconfirmed")).toBeVisible();
+    });
+    // Entity chip jumps to the canvas with the node id.
+    await userEvent.click(scoped.getByRole("button", { name: /Food safety 3\.2\.2A/ }));
+    await expect(args.onOpenEntity).toHaveBeenCalledWith("con-food");
+    // Steward sign-off flips the status locally.
+    await userEvent.click(scoped.getByRole("button", { name: "Confirm term" }));
+    await waitFor(async () => {
+      await expect(scoped.getByText("published")).toBeVisible();
+    });
+  },
+};
+
+/** T3-glossary: "+ New term" opens an aside (not a modal), validates, and
+ * posts via `onCreateTerm` — a real create path instead of the Explore detour. */
+export const NewTermFlow: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "+ New term" }));
+    const drawer = canvasElement.querySelector<HTMLElement>("dialog[open]");
+    if (drawer === null) throw new Error("drawer did not open");
+    const scoped = within(drawer);
+    await waitFor(async () => {
+      await expect(scoped.getByText("New term")).toBeVisible();
+    });
+    // Empty submit — inline validation, no call.
+    await userEvent.click(scoped.getByRole("button", { name: "Create term" }));
+    await expect(scoped.getByText("Give the term a name.")).toBeVisible();
+    await expect(args.onCreateTerm).not.toHaveBeenCalled();
+    // Filled submit — posts via onCreateTerm and closes on success.
+    await userEvent.type(scoped.getByLabelText("Term *"), "Pour-over ratio");
+    await userEvent.type(
+      scoped.getByLabelText("Definition *"),
+      "Coffee-to-water ratio for a manual pour-over brew.",
+    );
+    await userEvent.click(scoped.getByRole("button", { name: "Create term" }));
+    await expect(args.onCreateTerm).toHaveBeenCalledWith(
+      expect.objectContaining({ term: "Pour-over ratio", broader: "", entities: [] }),
+    );
+    await waitFor(() => {
+      expect(canvasElement.querySelector<HTMLElement>("dialog[open]")).toBeNull();
+    });
+  },
+};

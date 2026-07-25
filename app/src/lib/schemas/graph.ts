@@ -1,0 +1,171 @@
+import { z } from "zod";
+
+export const StratumIdSchema = z.enum(["generics", "triggers", "technology", "data"]);
+export type StratumId = z.infer<typeof StratumIdSchema>;
+
+export const KindIdSchema = z.enum([
+  "domain",
+  "capability",
+  "actor",
+  "constraint",
+  "event",
+  "task",
+  "subprocess",
+  "gateway",
+  "component",
+  "func",
+  "service",
+  "node",
+  "artefact",
+  "dataset",
+  "dimension",
+  "fact",
+  "field",
+]);
+export type KindId = z.infer<typeof KindIdSchema>;
+
+export const ConnectorIdSchema = z.enum([
+  "owns",
+  "assignment",
+  "serving",
+  "relates",
+  "manages",
+  "composed",
+  "influences",
+  "realizes",
+]);
+export type ConnectorId = z.infer<typeof ConnectorIdSchema>;
+
+export const StratumSchema = z.object({
+  label: z.string(),
+  description: z.string(),
+});
+
+/** Datatype of a custom property — drives which input the forms render. */
+export const PropertyKindSchema = z.enum(["text", "number", "enum", "boolean", "date"]);
+export type PropertyKind = z.infer<typeof PropertyKindSchema>;
+
+/** One custom-property definition, attached to a type (the type is the schema). */
+export const PropertyDefSchema = z.object({
+  key: z.string().describe("Machine key, stored on entity `values`"),
+  label: z.string(),
+  kind: PropertyKindSchema,
+  required: z.boolean(),
+  options: z.array(z.string()).optional().describe("Choices for `enum` kind"),
+});
+export type PropertyDef = z.infer<typeof PropertyDefSchema>;
+
+export const KindSchema = z.object({
+  label: z.string(),
+  stratum: StratumIdSchema,
+  color: z.string().describe("Hex color used on the canvas and legend"),
+  shape: z.string().describe("Canvas glyph id (BPMN / ArchiMate flavoured)"),
+  description: z.string(),
+  properties: z
+    .array(PropertyDefSchema)
+    .optional()
+    .describe("Custom-property definitions carried by entities of this type"),
+});
+
+export const ConnectorSchema = z.object({
+  label: z.string(),
+  description: z.string(),
+  dash: z.string().describe("SVG stroke-dasharray, empty for solid"),
+  markerStart: z.string(),
+  markerEnd: z.string(),
+  weight: z.string(),
+});
+
+export const EntityStatusSchema = z.enum(["published", "draft"]);
+
+export const GraphNodeSchema = z.object({
+  id: z.string(),
+  iri: z
+    .string()
+    .describe("bellbird:<kind>/<slug> — stable across renames of display labels"),
+  kind: KindIdSchema,
+  name: z.string(),
+  x: z.number().describe("Canvas layout x (viewBox 0 0 1240 800)"),
+  y: z.number(),
+  status: EntityStatusSchema,
+  updated: z.string(),
+  updatedBy: z.string(),
+  domain: z.string(),
+  description: z.string().optional(),
+  values: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe("Custom-property values, keyed by the type's PropertyDef.key"),
+});
+export type GraphNode = z.infer<typeof GraphNodeSchema>;
+
+export const GraphEdgeSchema = z.object({
+  source: z.string(),
+  target: z.string(),
+  connector: ConnectorIdSchema,
+  // rationale is the ontology's own "why" — a typed edge carries retrievable
+  // justification independent of wiki prose (the ontology used to carry only
+  // {source, target, connector}, so all grounding lived in prose). Optional:
+  // keep populating on new edges, especially governance/compliance ones.
+  rationale: z
+    .string()
+    .optional()
+    .describe(
+      "Why this relationship holds — the ontology's own 'why', so the graph carries reasoning, not just the wiki",
+    ),
+});
+export type GraphEdge = z.infer<typeof GraphEdgeSchema>;
+
+export const ModelVersionSchema = z.object({
+  id: z.string(),
+  publishedAt: z.string(),
+  by: z.string(),
+  current: z.boolean(),
+});
+
+export const GraphSchema = z.object({
+  currentVersion: z.string(),
+  strata: z.record(StratumIdSchema, StratumSchema),
+  kinds: z.record(KindIdSchema, KindSchema),
+  connectors: z.record(ConnectorIdSchema, ConnectorSchema),
+  nodes: z.array(GraphNodeSchema),
+  edges: z.array(GraphEdgeSchema),
+  versions: z.array(ModelVersionSchema),
+});
+export type Graph = z.infer<typeof GraphSchema>;
+
+/** Explore canvas slice: full graph + the KPI-strip numbers, derived server-side. */
+export const ExploreGraphResponseSchema = GraphSchema.extend({
+  stats: z.object({
+    entities: z.number().int(),
+    relations: z.number().int(),
+    violations: z
+      .number()
+      .int()
+      .describe("Derived from governance rules (sh:Violation fails)"),
+    warnings: z.number().int(),
+  }),
+});
+export type ExploreGraphResponse = z.infer<typeof ExploreGraphResponseSchema>;
+
+/** One typed relationship as shown in the entity inspector. */
+export const EntityRelationSchema = z.object({
+  direction: z.enum(["out", "in"]),
+  connector: ConnectorIdSchema,
+  connectorLabel: z.string(),
+  entity: z.object({ id: z.string(), name: z.string(), kind: KindIdSchema }),
+});
+
+/** Entity detail slice (Entities page inspector / canvas inspector). */
+export const EntityDetailSchema = z.object({
+  entity: GraphNodeSchema,
+  kind: KindSchema.extend({ id: KindIdSchema }),
+  relations: z.array(EntityRelationSchema),
+  terms: z.array(
+    z.object({ term: z.string(), definition: z.string(), status: z.string() }),
+  ),
+  wikiPage: z.object({ id: z.string(), title: z.string() }).nullable(),
+});
+export type EntityDetail = z.infer<typeof EntityDetailSchema>;
+
+export const EntityListSchema = z.array(GraphNodeSchema);

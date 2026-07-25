@@ -1,0 +1,503 @@
+"use client";
+
+import { useState } from "react";
+
+import { Button } from "@ui/atoms/Button";
+import { Chip } from "@ui/atoms/Chip";
+import { Icon } from "@ui/atoms/Icon";
+import { Pill } from "@ui/atoms/Pill";
+import { StatusDot } from "@ui/atoms/StatusDot";
+import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
+import { TablePagination } from "@ui/molecules/data-table/TablePagination";
+import { FilterBar } from "@ui/molecules/filter-bar/FilterBar";
+import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import { SideCard } from "@ui/molecules/side-card/SideCard";
+import { Drawer } from "@ui/organisms/feedback/Drawer";
+import { useToast } from "@ui/organisms/feedback/ToastProvider";
+
+import type { GlossaryResponse, NewTerm, Term } from "@/lib/schemas/terms";
+
+import { NewTermDrawer } from "./NewTermDrawer";
+
+/**
+ * GlossaryTemplate — the mock's `#sub-glossary`: dictionary UX over the
+ * SKOS-backed terms slice (search + alphabet facets + honest paging), a term
+ * detail drawer, and the wave-5 Coverage side panel (entities no term
+ * describes — same derivation as the Explore canvas's dashed badges).
+ */
+export interface GlossaryEntityRef {
+  label: string;
+  color?: string;
+  kindLabel?: string;
+}
+
+export interface GlossaryTemplateProps {
+  terms: readonly Term[];
+  /** Entities no term describes — the BFF derives these from terms × graph. */
+  gaps: GlossaryResponse["gaps"];
+  /** Node id → display meta for entity chips and gap rows. */
+  entities: Readonly<Partial<Record<string, GlossaryEntityRef>>>;
+  /** Total graph entities — the coverage denominator. */
+  totalEntities: number;
+  /** Open an entity on the Explore canvas. */
+  onOpenEntity?: (id: string) => void;
+  /** Jump to the canvas where gaps show as dashed badges. */
+  onViewGapsOnCanvas?: () => void;
+  /** POST /api/v1/glossary/terms — rejects (ApiError) on validation/conflict. */
+  onCreateTerm?: (input: NewTerm) => Promise<void>;
+}
+
+const PAGE_SIZE = 20;
+
+const ALPHA_BUCKETS: Readonly<Record<string, RegExp>> = {
+  "A–F": /^[a-f0-9]/i,
+  "G–M": /^[g-m]/i,
+  "N–S": /^[n-s]/i,
+  "T–Z": /^[t-z]/i,
+};
+
+export function filterTerms(
+  terms: readonly Term[],
+  query: string,
+  alpha: string,
+): Term[] {
+  const q = query.trim().toLowerCase();
+  const bucket = ALPHA_BUCKETS[alpha] as RegExp | undefined;
+  return terms.filter(
+    (t) =>
+      (bucket === undefined || bucket.test(t.term)) &&
+      (q === "" ||
+        t.term.toLowerCase().includes(q) ||
+        t.aka.some((a) => a.toLowerCase().includes(q))),
+  );
+}
+
+function RelationChips({
+  term,
+  entities,
+}: Readonly<{
+  term: Term;
+  entities: GlossaryTemplateProps["entities"];
+}>) {
+  const bits = [
+    ...(term.broader === ""
+      ? []
+      : [
+          { key: `b-${term.broader}`, label: `↑ ${term.broader}`, title: "Broader term" },
+        ]),
+    ...term.narrower.map((r) => ({
+      key: `n-${r}`,
+      label: `↓ ${r}`,
+      title: "Narrower term",
+    })),
+    ...term.related.map((r) => ({
+      key: `r-${r}`,
+      label: `↔ ${r}`,
+      title: "Related term",
+    })),
+  ];
+  if (bits.length === 0 && term.entities.length === 0)
+    return <span className="text-xs text-text-subtle">—</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {bits.map((bit) => (
+        <span key={bit.key} title={bit.title}>
+          <Chip label={bit.label} />
+        </span>
+      ))}
+      {term.entities.map((id) => {
+        const ref = entities[id];
+        return (
+          <span
+            key={id}
+            title={ref?.kindLabel}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-hover px-2 py-[3px] text-sm text-text"
+          >
+            <StatusDot color={ref?.color ?? "var(--color-text-subtle)"} size={7} />
+            {ref?.label ?? id}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function StatusPill({ status }: Readonly<{ status: Term["status"] }>) {
+  return (
+    <Pill
+      variant={status}
+      title={
+        status === "unconfirmed" ? "AI-suggested — awaiting confirmation" : undefined
+      }
+    >
+      {status}
+    </Pill>
+  );
+}
+
+function CoverageCard({
+  gaps,
+  entities,
+  totalEntities,
+  onViewGapsOnCanvas,
+}: Readonly<
+  Pick<
+    GlossaryTemplateProps,
+    "gaps" | "entities" | "totalEntities" | "onViewGapsOnCanvas"
+  >
+>) {
+  const covered = totalEntities - gaps.length;
+  const pct = totalEntities === 0 ? 0 : Math.round((covered / totalEntities) * 100);
+  return (
+    <span id="gloss-coverage" className="block">
+      <SideCard title="Coverage" icon="book" className="mb-0">
+        <span className="mb-1.5 block text-md font-semibold">
+          {covered} of {totalEntities} entities have a term
+        </span>
+        <span className="mb-2 block h-1.5 overflow-hidden rounded-full bg-overlay">
+          <span className="block h-full bg-accent" style={{ width: `${String(pct)}%` }} />
+        </span>
+        <p className="mb-2 text-sm leading-[1.55] text-text-subtle">
+          Ontology entities no glossary term describes yet. Drafting one with AI creates
+          an unconfirmed term for a steward to sign off.
+        </p>
+        <div className="max-h-[250px] overflow-y-auto rounded-lg border border-border-soft px-2">
+          {gaps.map((gap) => {
+            const ref = entities[gap.id];
+            return (
+              <div
+                key={gap.id}
+                className="flex items-center gap-2 border-b border-border-soft py-1.5 text-md last:border-b-0"
+              >
+                <StatusDot color={ref?.color ?? "var(--color-text-subtle)"} size={8} />
+                <b className="min-w-0 flex-1 truncate">{gap.name}</b>
+                <Pill className="flex-none">{ref?.kindLabel ?? gap.kind}</Pill>
+              </div>
+            );
+          })}
+          {gaps.length === 0 && (
+            <p className="my-2.5 text-md text-success">
+              Every entity has a glossary term.
+            </p>
+          )}
+        </div>
+        <Button
+          className="mt-2.5 w-full justify-center"
+          title="The same gaps show as dashed book badges on the Explore canvas"
+          onClick={onViewGapsOnCanvas}
+        >
+          <Icon name="graph" size={12} />
+          View gaps on canvas
+        </Button>
+      </SideCard>
+    </span>
+  );
+}
+
+function TermBody({
+  term,
+  status,
+  entities,
+  onOpenEntity,
+}: Readonly<{
+  term: Term;
+  status: Term["status"];
+  entities: GlossaryTemplateProps["entities"];
+  onOpenEntity?: (id: string) => void;
+}>) {
+  const skos = [
+    { label: "skos:broader", values: term.broader === "" ? [] : [term.broader] },
+    { label: "skos:narrower", values: term.narrower },
+    { label: "skos:related", values: term.related },
+  ].filter((row) => row.values.length > 0);
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4">
+      <span>
+        <StatusPill status={status} />
+      </span>
+      <p className="m-0 text-md leading-relaxed text-text">{term.definition}</p>
+      {term.aka.length > 0 && (
+        <p className="m-0 text-sm text-text-subtle">
+          also known as: {term.aka.join(", ")}{" "}
+          <span className="font-mono text-2xs">skos:altLabel</span>
+        </p>
+      )}
+      {skos.map((row) => (
+        <div key={row.label} className="flex flex-wrap items-center gap-1.5">
+          <span className="font-mono text-2xs text-text-subtle">{row.label}</span>
+          {row.values.map((v) => (
+            <Chip key={v} label={v} />
+          ))}
+        </div>
+      ))}
+      {term.entities.length > 0 && (
+        <div>
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-[.06em] text-text-subtle">
+            Describes
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {term.entities.map((id) => {
+              const ref = entities[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  title="Open in Explore"
+                  onClick={() => onOpenEntity?.(id)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-hover px-2 py-[3px] text-sm text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <StatusDot color={ref?.color ?? "var(--color-text-subtle)"} size={7} />
+                  {ref?.label ?? id}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TermDrawer({
+  term,
+  entities,
+  confirmed,
+  onConfirm,
+  onOpenEntity,
+  onClose,
+}: Readonly<{
+  term: Term | null;
+  entities: GlossaryTemplateProps["entities"];
+  confirmed: boolean;
+  onConfirm: (name: string) => void;
+  onOpenEntity?: (id: string) => void;
+  onClose: () => void;
+}>) {
+  const status: Term["status"] =
+    term !== null && term.status === "unconfirmed" && confirmed
+      ? "published"
+      : (term?.status ?? "published");
+  return (
+    <Drawer
+      open={term !== null}
+      title={term?.term ?? "Term"}
+      icon={
+        <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent-soft text-accent">
+          <Icon name="book" size={14} />
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        term !== null && status === "unconfirmed" ? (
+          <Button
+            variant="gradient"
+            onClick={() => {
+              onConfirm(term.term);
+            }}
+          >
+            Confirm term
+          </Button>
+        ) : undefined
+      }
+    >
+      {term !== null && (
+        <TermBody
+          term={term}
+          status={status}
+          entities={entities}
+          onOpenEntity={onOpenEntity}
+        />
+      )}
+    </Drawer>
+  );
+}
+
+export function GlossaryTemplate({
+  terms,
+  gaps,
+  entities,
+  totalEntities,
+  onOpenEntity,
+  onViewGapsOnCanvas,
+  onCreateTerm,
+}: Readonly<GlossaryTemplateProps>) {
+  const { toast } = useToast();
+  const [search, setSearch] = useState("");
+  const [alpha, setAlpha] = useState("all");
+  const [page, setPage] = useState(1);
+  const [openTerm, setOpenTerm] = useState<string | null>(null);
+  // Session-local sign-offs — the BFF has no confirm endpoint (read-only slice).
+  const [confirmedNames, setConfirmedNames] = useState<readonly string[]>([]);
+  const [newTermOpen, setNewTermOpen] = useState(false);
+  const [creatingTerm, setCreatingTerm] = useState(false);
+
+  const handleCreateTerm = (input: NewTerm) => {
+    if (onCreateTerm === undefined) return;
+    setCreatingTerm(true);
+    onCreateTerm(input)
+      .then(() => {
+        setNewTermOpen(false);
+        toast(
+          "success",
+          `“${input.term}” created — unconfirmed until a steward signs off.`,
+        );
+      })
+      .catch((err: unknown) => {
+        toast("error", err instanceof Error ? err.message : "Could not create the term.");
+      })
+      .finally(() => {
+        setCreatingTerm(false);
+      });
+  };
+
+  const filtered = filterTerms(terms, search, alpha);
+  const clampedPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
+  const rows = filtered.slice((clampedPage - 1) * PAGE_SIZE, clampedPage * PAGE_SIZE);
+  const viewing = terms.find((t) => t.term === openTerm) ?? null;
+
+  const columns: readonly DataTableColumn<Term>[] = [
+    {
+      id: "term",
+      header: "Term",
+      width: "200px",
+      render: (t) => (
+        <>
+          <b>{t.term}</b>
+          {t.aka.length > 0 && (
+            <span className="block text-xs text-text-subtle">
+              also: {t.aka.join(", ")}
+            </span>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "definition",
+      header: "Definition",
+      render: (t) => <span className="text-text-muted">{t.definition}</span>,
+    },
+    {
+      id: "relations",
+      header: "Relations & links",
+      width: "230px",
+      render: (t) => <RelationChips term={t} entities={entities} />,
+    },
+    {
+      id: "status",
+      header: "Status",
+      width: "110px",
+      render: (t) => (
+        <StatusPill
+          status={
+            t.status === "unconfirmed" && confirmedNames.includes(t.term)
+              ? "published"
+              : t.status
+          }
+        />
+      ),
+    },
+  ];
+
+  return (
+    <main className="h-full min-h-0 overflow-y-auto bg-bg">
+      <div className="mx-auto max-w-[1340px] px-6 py-6">
+        <PageHeader
+          eyebrow="Constitution"
+          title="Glossary"
+          sub="The shared language of the café — SKOS-backed, linked into the model. Unconfirmed terms were suggested by AI and await a steward's sign-off."
+          actions={
+            <>
+              <Button
+                variant="gradient"
+                size="sm"
+                onClick={() => {
+                  setNewTermOpen(true);
+                }}
+              >
+                + New term
+              </Button>
+              <a
+                href="#gloss-coverage"
+                className="inline-flex items-center gap-1.5 rounded-full border border-warn/45 bg-warn/10 px-3 py-1.5 text-sm text-warn no-underline hover:border-warn"
+              >
+                <Icon name="shield" size={12} />
+                {gaps.length} entities have no matching term — review
+              </a>
+            </>
+          }
+        />
+        <FilterBar
+          searchValue={search}
+          onSearchChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          searchPlaceholder={`Search ${String(terms.length)} terms…`}
+          searchLabel="Search terms"
+          chips={["all", ...Object.keys(ALPHA_BUCKETS)].map((b) => ({
+            id: b,
+            label: b === "all" ? "All" : b,
+            active: alpha === b,
+          }))}
+          onChipToggle={(id) => {
+            setAlpha(id);
+            setPage(1);
+          }}
+        />
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_320px]">
+          <DataTable
+            label="Glossary terms"
+            columns={columns}
+            rows={rows}
+            rowKey={(t) => t.term}
+            onRowClick={(t) => {
+              setOpenTerm(t.term);
+            }}
+            empty={
+              <p className="m-0 text-center text-md text-text-subtle">No terms match.</p>
+            }
+            footer={
+              <TablePagination
+                total={filtered.length}
+                page={clampedPage}
+                pageSize={PAGE_SIZE}
+                onPageChange={setPage}
+              />
+            }
+          />
+          <CoverageCard
+            gaps={gaps}
+            entities={entities}
+            totalEntities={totalEntities}
+            onViewGapsOnCanvas={onViewGapsOnCanvas}
+          />
+        </div>
+      </div>
+      <TermDrawer
+        term={viewing}
+        entities={entities}
+        confirmed={viewing !== null && confirmedNames.includes(viewing.term)}
+        onConfirm={(name) => {
+          setConfirmedNames((names) => [...names, name]);
+          toast(
+            "success",
+            `“${name}” confirmed — it's now part of the published glossary.`,
+          );
+        }}
+        onOpenEntity={onOpenEntity}
+        onClose={() => {
+          setOpenTerm(null);
+        }}
+      />
+      <NewTermDrawer
+        open={newTermOpen}
+        existingTerms={terms.map((t) => t.term)}
+        saving={creatingTerm}
+        onClose={() => {
+          setNewTermOpen(false);
+        }}
+        onSave={handleCreateTerm}
+      />
+    </main>
+  );
+}

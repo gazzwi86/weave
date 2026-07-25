@@ -1,0 +1,24 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { ChatBubble } from "./ChatBubble";
+import { ChatThread } from "./ChatThread";
+
+describe("ChatThread", () => {
+  it("renders a labelled log region containing its messages", () => {
+    render(
+      <ChatThread label="Interview session">
+        <ChatBubble role="user">Yep, go for it.</ChatBubble>
+      </ChatThread>,
+    );
+    const log = screen.getByRole("log", { name: "Interview session" });
+    expect(log.contains(screen.getByText("Yep, go for it."))).toBe(true);
+  });
+
+  it("shows the typing placeholder only when typing", () => {
+    const { rerender } = render(<ChatThread>hi</ChatThread>);
+    expect(screen.queryByRole("status")).toBeNull();
+    rerender(<ChatThread typing>hi</ChatThread>);
+    expect(screen.getByRole("status", { name: "Assistant is typing" })).toBeTruthy();
+  });
+});

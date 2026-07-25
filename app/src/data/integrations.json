@@ -1,0 +1,119 @@
+{
+  "integrations": [
+    {
+      "name": "Square POS",
+      "category": "POS",
+      "monogram": "Sq",
+      "color": "#4A4A55",
+      "status": "connected",
+      "lastSync": "12 min ago",
+      "host": "square-au · location L3F9",
+      "description": "Sales, payments & menu items"
+    },
+    {
+      "name": "Workday",
+      "category": "HR",
+      "monogram": "Wd",
+      "color": "#F38B00",
+      "status": "connected",
+      "lastSync": "1 h ago",
+      "host": "bellbird.wd3",
+      "description": "People, payroll & contracts"
+    },
+    {
+      "name": "Xero",
+      "category": "Finance",
+      "monogram": "Xe",
+      "color": "#13B5EA",
+      "status": "connected",
+      "lastSync": "2 h ago",
+      "host": "org: Bellbird Coffee Pty Ltd",
+      "description": "Accounts, invoices & reconciliation"
+    },
+    {
+      "name": "Deputy",
+      "category": "Rostering",
+      "monogram": "De",
+      "color": "#6C5CE7",
+      "status": "connected",
+      "lastSync": "32 min ago",
+      "host": "bellbird.au.deputy.com",
+      "description": "Shifts, rosters & timesheets"
+    },
+    {
+      "name": "Vanta",
+      "category": "Compliance",
+      "monogram": "Va",
+      "color": "#6D28D9",
+      "status": "connected",
+      "lastSync": "25 min ago",
+      "host": "bellbird.vanta.com",
+      "description": "Compliance controls & policies"
+    },
+    {
+      "name": "MarketMan",
+      "category": "Inventory",
+      "monogram": "Mk",
+      "color": "#F2653A",
+      "status": "error",
+      "description": "Stock levels, suppliers & orders"
+    },
+    {
+      "name": "Snowflake",
+      "category": "Warehouse",
+      "monogram": "Sn",
+      "color": "#29B5E8",
+      "status": "available",
+      "description": "Warehouse tables, schemas & lineage"
+    },
+    {
+      "name": "Databricks",
+      "category": "Warehouse",
+      "monogram": "Db",
+      "color": "#FF3621",
+      "status": "available",
+      "description": "Lakehouse tables, jobs & notebooks"
+    },
+    {
+      "name": "AWS",
+      "category": "Cloud",
+      "monogram": "AW",
+      "color": "#B77400",
+      "status": "available",
+      "description": "Cloud services, regions & accounts"
+    },
+    {
+      "name": "Azure",
+      "category": "Cloud",
+      "monogram": "Az",
+      "color": "#0078D4",
+      "status": "available",
+      "description": "Cloud services & resource groups"
+    },
+    {
+      "name": "GCP",
+      "category": "Cloud",
+      "monogram": "GC",
+      "color": "#4285F4",
+      "status": "available",
+      "description": "Cloud services & projects"
+    },
+    {
+      "name": "Salesforce",
+      "category": "CRM",
+      "monogram": "Sf",
+      "color": "#0093c9",
+      "status": "available",
+      "description": "Customers, segments & campaigns"
+    },
+    {
+      "name": "SAP",
+      "category": "ERP",
+      "monogram": "SA",
+      "color": "#1870C5",
+      "status": "available",
+      "description": "Finance, procurement & master data"
+    }
+  ],
+  "ingestSources": ["Vanta", "Square POS", "Workday", "Xero", "Deputy", "MarketMan"]
+}

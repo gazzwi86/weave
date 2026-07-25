@@ -1,0 +1,69 @@
+[
+  {
+    "id": "gareth",
+    "name": "Gareth Williams",
+    "title": "Founder & GM",
+    "email": "gareth@bellbird.coffee",
+    "initials": "GW",
+    "role": "Workspace admin",
+    "type": "person",
+    "status": "active",
+    "lastActive": "now",
+    "you": true
+  },
+  {
+    "id": "matty",
+    "name": "Matty Young",
+    "title": "Head barista",
+    "email": "matty@bellbird.coffee",
+    "initials": "MY",
+    "role": "Modeller",
+    "type": "person",
+    "status": "active",
+    "lastActive": "2h ago"
+  },
+  {
+    "id": "shelley",
+    "name": "Shelley Hamer",
+    "title": "Ops manager",
+    "email": "shelley@bellbird.coffee",
+    "initials": "SH",
+    "role": "Modeller",
+    "type": "person",
+    "status": "active",
+    "lastActive": "1h ago"
+  },
+  {
+    "id": "jordan",
+    "name": "Jordan Barnard",
+    "title": "Chef",
+    "email": "jordan@bellbird.coffee",
+    "initials": "JB",
+    "role": "Reviewer",
+    "type": "person",
+    "status": "active",
+    "lastActive": "yesterday"
+  },
+  {
+    "id": "liam",
+    "name": "Liam Chapman",
+    "title": "Accounts",
+    "email": "liam@bellbird.coffee",
+    "initials": "LC",
+    "role": "Reviewer",
+    "type": "person",
+    "status": "active",
+    "lastActive": "3 days ago"
+  },
+  {
+    "id": "weave-agent",
+    "name": "Weave agent",
+    "title": "urn:weave:principal:agent:weave",
+    "email": null,
+    "initials": "AI",
+    "role": "agent · scoped",
+    "type": "agent",
+    "status": "active",
+    "lastActive": "12 min ago"
+  }
+]

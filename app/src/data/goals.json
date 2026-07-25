@@ -1,0 +1,15 @@
+[
+  {
+    "id": "goal-loyalty-5k",
+    "name": "5,000 loyalty members by Q4",
+    "measure": "active members in the loyalty ledger ≥ 5,000",
+    "driver": "con-loyalty",
+    "links": ["cmp-loyal", "fact-loyal"]
+  },
+  {
+    "id": "goal-wastage",
+    "name": "Wastage under 4% of food cost",
+    "measure": "weekly wastage log ÷ food cost < 4%",
+    "links": ["cap-inventory", "cmp-marketman"]
+  }
+]

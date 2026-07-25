@@ -1,0 +1,1109 @@
+{
+  "currentVersion": "v14",
+  "strata": {
+    "generics": {
+      "label": "Generics",
+      "description": "Who we are and why — domains, capabilities, actors, and the drivers that shape everything below."
+    },
+    "triggers": {
+      "label": "Triggers",
+      "description": "What happens — the events, tasks and flows of the working day (BPMN)."
+    },
+    "technology": {
+      "label": "Technology",
+      "description": "What runs it — the components, services and infrastructure behind the work."
+    },
+    "data": {
+      "label": "Data",
+      "description": "What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse."
+    }
+  },
+  "kinds": {
+    "domain": {
+      "label": "Domain",
+      "stratum": "generics",
+      "color": "#9054FF",
+      "shape": "hexagon",
+      "description": "A bounded area of the business that groups everything beneath it — e.g. Front of House."
+    },
+    "capability": {
+      "label": "Capability",
+      "stratum": "generics",
+      "color": "#A78BFA",
+      "shape": "roundsquare",
+      "description": "Something the business is able to do, independent of how or who — e.g. Inventory."
+    },
+    "actor": {
+      "label": "Actor",
+      "stratum": "generics",
+      "color": "#C084FC",
+      "shape": "circle",
+      "description": "A person, team or role that owns, performs or approves work — e.g. Barista."
+    },
+    "constraint": {
+      "label": "Driver",
+      "stratum": "generics",
+      "color": "#E879F9",
+      "shape": "shield",
+      "description": "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance."
+    },
+    "event": {
+      "label": "Event",
+      "stratum": "triggers",
+      "color": "#FBBF24",
+      "shape": "ring",
+      "description": "Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed."
+    },
+    "task": {
+      "label": "Task",
+      "stratum": "triggers",
+      "color": "#F59E0B",
+      "shape": "roundrect",
+      "description": "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink."
+    },
+    "subprocess": {
+      "label": "Sub-process",
+      "stratum": "triggers",
+      "color": "#FB923C",
+      "shape": "subproc",
+      "description": "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation."
+    },
+    "gateway": {
+      "label": "Gateway",
+      "stratum": "triggers",
+      "color": "#F97316",
+      "shape": "diamond",
+      "description": "A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?"
+    },
+    "component": {
+      "label": "Component",
+      "stratum": "technology",
+      "color": "#3272FB",
+      "shape": "component",
+      "description": "A deployed piece of software — POS, CRM, warehouse, roster."
+    },
+    "func": {
+      "label": "Function",
+      "stratum": "technology",
+      "color": "#22D3EE",
+      "shape": "chevron",
+      "description": "A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering."
+    },
+    "service": {
+      "label": "Service",
+      "stratum": "technology",
+      "color": "#0EA5E9",
+      "shape": "pill",
+      "description": "An interface a component exposes for other things to call — e.g. the Payments API.",
+      "properties": [
+        {
+          "key": "sla",
+          "label": "SLA tier",
+          "kind": "enum",
+          "required": false,
+          "options": ["bronze", "silver", "gold"]
+        },
+        {
+          "key": "owner",
+          "label": "On-call owner",
+          "kind": "text",
+          "required": false
+        }
+      ]
+    },
+    "node": {
+      "label": "Node",
+      "stratum": "technology",
+      "color": "#6366F1",
+      "shape": "box3d",
+      "description": "The infrastructure a component runs on — server, region, device."
+    },
+    "artefact": {
+      "label": "Artefact",
+      "stratum": "data",
+      "color": "#34D399",
+      "shape": "doc",
+      "description": "A document or file the business produces and keeps — recipes, manuals, PAR sheets."
+    },
+    "dataset": {
+      "label": "Dataset",
+      "stratum": "data",
+      "color": "#10B981",
+      "shape": "cylinder",
+      "description": "A governed, published collection — the semantic layer over the warehouse’s gold tables."
+    },
+    "dimension": {
+      "label": "Dimension",
+      "stratum": "data",
+      "color": "#A3E635",
+      "shape": "parallelogram",
+      "description": "Who / what / where context for facts (star-schema dimension), served from the modelled layer."
+    },
+    "fact": {
+      "label": "Fact",
+      "stratum": "data",
+      "color": "#16A34A",
+      "shape": "cube",
+      "description": "A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals."
+    },
+    "field": {
+      "label": "Field",
+      "stratum": "data",
+      "color": "#84CC16",
+      "shape": "tag",
+      "description": "A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).",
+      "properties": [
+        {
+          "key": "classification",
+          "label": "Data classification",
+          "kind": "enum",
+          "required": true,
+          "options": ["public", "internal", "confidential", "restricted"]
+        },
+        {
+          "key": "pii",
+          "label": "Contains PII",
+          "kind": "boolean",
+          "required": false
+        }
+      ]
+    }
+  },
+  "connectors": {
+    "owns": {
+      "label": "Owns",
+      "description": "A domain or actor is accountable for the target.",
+      "dash": "",
+      "markerStart": "",
+      "markerEnd": "arrow",
+      "weight": "w2"
+    },
+    "assignment": {
+      "label": "Assignment",
+      "description": "An actor or role is assigned to carry out the target task or process.",
+      "dash": "",
+      "markerStart": "dot",
+      "markerEnd": "arrow",
+      "weight": ""
+    },
+    "serving": {
+      "label": "Serving",
+      "description": "The source provides its functionality to the target.",
+      "dash": "",
+      "markerStart": "",
+      "markerEnd": "open",
+      "weight": ""
+    },
+    "relates": {
+      "label": "Relates-to",
+      "description": "A general association — including sequence flow between triggers.",
+      "dash": "",
+      "markerStart": "",
+      "markerEnd": "",
+      "weight": "w1"
+    },
+    "manages": {
+      "label": "Manages",
+      "description": "The source component administers the target data.",
+      "dash": "7 4",
+      "markerStart": "",
+      "markerEnd": "arrow",
+      "weight": ""
+    },
+    "composed": {
+      "label": "Composed-of",
+      "description": "The target is a structural part of the source.",
+      "dash": "",
+      "markerStart": "diamond",
+      "markerEnd": "",
+      "weight": ""
+    },
+    "influences": {
+      "label": "Influences",
+      "description": "A constraint or driver shapes — or dictates — the target.",
+      "dash": "4 4",
+      "markerStart": "",
+      "markerEnd": "open",
+      "weight": ""
+    },
+    "realizes": {
+      "label": "Realizes",
+      "description": "The source implements or delivers the target.",
+      "dash": "2 4",
+      "markerStart": "",
+      "markerEnd": "hollow",
+      "weight": ""
+    }
+  },
+  "nodes": [
+    {
+      "id": "con-pci",
+      "iri": "bellbird:constraint/pci-dss-compliance",
+      "kind": "constraint",
+      "name": "PCI-DSS compliance",
+      "x": 330,
+      "y": 92,
+      "status": "published",
+      "updated": "Yesterday",
+      "updatedBy": "Matty Young",
+      "domain": "Company-wide",
+      "description": "Card data never touches our own servers — every payment path stays inside Square’s certified scope."
+    },
+    {
+      "id": "con-food",
+      "iri": "bellbird:constraint/food-safety-3-2-2a",
+      "kind": "constraint",
+      "name": "Food safety 3.2.2A",
+      "x": 472,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 18",
+      "updatedBy": "Rod Sampera",
+      "domain": "Company-wide",
+      "description": "Standard 3.2.2A: allergen matrix current, day dots on all prepped food, temperature logs kept three months."
+    },
+    {
+      "id": "con-aws",
+      "iri": "bellbird:constraint/aws-only-cloud",
+      "kind": "constraint",
+      "name": "AWS-only cloud",
+      "x": 500,
+      "y": 92,
+      "status": "published",
+      "updated": "Jul 12",
+      "updatedBy": "Matty Young",
+      "domain": "Company-wide",
+      "description": "All cloud workloads run in AWS ap-southeast-2 — no second provider without an exception record."
+    },
+    {
+      "id": "con-loyalty",
+      "iri": "bellbird:constraint/loyalty-growth-initiative",
+      "kind": "constraint",
+      "name": "Loyalty growth initiative",
+      "x": 897,
+      "y": 196,
+      "status": "published",
+      "updated": "2h ago",
+      "updatedBy": "Gareth Williams",
+      "domain": "Company-wide",
+      "description": "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger."
+    },
+    {
+      "id": "dom-admin",
+      "iri": "bellbird:domain/admin",
+      "kind": "domain",
+      "name": "Admin",
+      "x": 1180,
+      "y": 92,
+      "status": "published",
+      "updated": "Jul 08",
+      "updatedBy": "Gareth Williams",
+      "domain": "Admin"
+    },
+    {
+      "id": "dom-foh",
+      "iri": "bellbird:domain/front-of-house",
+      "kind": "domain",
+      "name": "Front of House",
+      "x": 670,
+      "y": 92,
+      "status": "published",
+      "updated": "Jul 08",
+      "updatedBy": "Gareth Williams",
+      "domain": "Front of House"
+    },
+    {
+      "id": "dom-kitchen",
+      "iri": "bellbird:domain/kitchen",
+      "kind": "domain",
+      "name": "Kitchen",
+      "x": 840,
+      "y": 92,
+      "status": "published",
+      "updated": "Jul 08",
+      "updatedBy": "Rod Sampera",
+      "domain": "Kitchen"
+    },
+    {
+      "id": "cap-inventory",
+      "iri": "bellbird:capability/inventory",
+      "kind": "capability",
+      "name": "Inventory",
+      "x": 1010,
+      "y": 92,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Company-wide",
+      "description": "Shared across all three domains — par levels, ordering and stock counts."
+    },
+    {
+      "id": "act-gm",
+      "iri": "bellbird:actor/founder-gm",
+      "kind": "actor",
+      "name": "Founder & GM",
+      "x": 755,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 10",
+      "updatedBy": "Gareth Williams",
+      "domain": "Admin"
+    },
+    {
+      "id": "act-payroll",
+      "iri": "bellbird:actor/payroll-officer",
+      "kind": "actor",
+      "name": "Payroll officer",
+      "x": 1180,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 10",
+      "updatedBy": "Chris Halley",
+      "domain": "Admin"
+    },
+    {
+      "id": "act-shift",
+      "iri": "bellbird:actor/shift-lead",
+      "kind": "actor",
+      "name": "Shift lead",
+      "x": 1038,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 10",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Front of House"
+    },
+    {
+      "id": "act-barista",
+      "iri": "bellbird:actor/barista",
+      "kind": "actor",
+      "name": "Barista",
+      "x": 613,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 10",
+      "updatedBy": "Liam Chapman",
+      "domain": "Front of House"
+    },
+    {
+      "id": "act-chef",
+      "iri": "bellbird:actor/chef",
+      "kind": "actor",
+      "name": "Chef",
+      "x": 330,
+      "y": 196,
+      "status": "published",
+      "updated": "Jul 10",
+      "updatedBy": "Rod Sampera",
+      "domain": "Kitchen"
+    },
+    {
+      "id": "ev-order",
+      "iri": "bellbird:event/order-placed",
+      "kind": "event",
+      "name": "Order placed",
+      "x": 330,
+      "y": 310,
+      "status": "published",
+      "updated": "2d ago",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "gw-route",
+      "iri": "bellbird:gateway/drink-or-food",
+      "kind": "gateway",
+      "name": "Drink or food?",
+      "x": 424,
+      "y": 310,
+      "status": "published",
+      "updated": "2d ago",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "task-drink",
+      "iri": "bellbird:task/make-drink",
+      "kind": "task",
+      "name": "Make drink",
+      "x": 613,
+      "y": 282,
+      "status": "published",
+      "updated": "2d ago",
+      "updatedBy": "Liam Chapman",
+      "domain": "Front of House"
+    },
+    {
+      "id": "task-food",
+      "iri": "bellbird:task/prep-food",
+      "kind": "task",
+      "name": "Prep food",
+      "x": 519,
+      "y": 366,
+      "status": "published",
+      "updated": "Jul 19",
+      "updatedBy": "Rod Sampera",
+      "domain": "Kitchen"
+    },
+    {
+      "id": "ev-served",
+      "iri": "bellbird:event/order-served",
+      "kind": "event",
+      "name": "Order served",
+      "x": 708,
+      "y": 310,
+      "status": "published",
+      "updated": "Jul 19",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "task-loyalty",
+      "iri": "bellbird:task/accrue-loyalty-points",
+      "kind": "task",
+      "name": "Accrue loyalty points",
+      "x": 991,
+      "y": 294,
+      "status": "draft",
+      "updated": "2h ago",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "sub-eod",
+      "iri": "bellbird:subprocess/end-of-day-reconciliation",
+      "kind": "subprocess",
+      "name": "End-of-day reconciliation",
+      "x": 1086,
+      "y": 294,
+      "status": "published",
+      "updated": "2h ago",
+      "updatedBy": "Jordan Barnard",
+      "domain": "Admin"
+    },
+    {
+      "id": "sub-payroll",
+      "iri": "bellbird:subprocess/payroll-run",
+      "kind": "subprocess",
+      "name": "Payroll run",
+      "x": 1180,
+      "y": 294,
+      "status": "published",
+      "updated": "Jul 15",
+      "updatedBy": "Chris Halley",
+      "domain": "Admin"
+    },
+    {
+      "id": "ev-stock",
+      "iri": "bellbird:event/stock-below-par",
+      "kind": "event",
+      "name": "Stock below par",
+      "x": 897,
+      "y": 415,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Company-wide"
+    },
+    {
+      "id": "task-reorder",
+      "iri": "bellbird:task/raise-purchase-order",
+      "kind": "task",
+      "name": "Raise purchase order",
+      "x": 802,
+      "y": 415,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Company-wide"
+    },
+    {
+      "id": "cmp-web",
+      "iri": "bellbird:component/web-ordering",
+      "kind": "component",
+      "name": "Web ordering",
+      "x": 330,
+      "y": 515,
+      "status": "published",
+      "updated": "Jul 16",
+      "updatedBy": "Matty Young",
+      "domain": "Front of House"
+    },
+    {
+      "id": "cmp-square",
+      "iri": "bellbird:component/square-pos",
+      "kind": "component",
+      "name": "Square POS",
+      "x": 573,
+      "y": 515,
+      "status": "published",
+      "updated": "Yesterday",
+      "updatedBy": "Matty Young",
+      "domain": "Front of House"
+    },
+    {
+      "id": "svc-pay",
+      "iri": "bellbird:service/payments-api",
+      "kind": "service",
+      "name": "Payments API",
+      "x": 451,
+      "y": 515,
+      "status": "published",
+      "updated": "Yesterday",
+      "updatedBy": "Matty Young",
+      "domain": "Front of House",
+      "values": { "sla": "gold", "owner": "Ben Melbourne" }
+    },
+    {
+      "id": "cmp-loyal",
+      "iri": "bellbird:component/loyalty-platform",
+      "kind": "component",
+      "name": "Loyalty platform",
+      "x": 937,
+      "y": 515,
+      "status": "published",
+      "updated": "2h ago",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "cmp-sf",
+      "iri": "bellbird:component/salesforce-crm",
+      "kind": "component",
+      "name": "Salesforce CRM",
+      "x": 816,
+      "y": 515,
+      "status": "published",
+      "updated": "Jul 17",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Admin"
+    },
+    {
+      "id": "cmp-snow",
+      "iri": "bellbird:component/snowflake",
+      "kind": "component",
+      "name": "Snowflake",
+      "x": 694,
+      "y": 515,
+      "status": "published",
+      "updated": "Jul 17",
+      "updatedBy": "Jordan Barnard",
+      "domain": "Admin"
+    },
+    {
+      "id": "cmp-xero",
+      "iri": "bellbird:component/xero",
+      "kind": "component",
+      "name": "Xero",
+      "x": 1059,
+      "y": 515,
+      "status": "published",
+      "updated": "Jul 15",
+      "updatedBy": "Jordan Barnard",
+      "domain": "Admin"
+    },
+    {
+      "id": "cmp-workday",
+      "iri": "bellbird:component/workday",
+      "kind": "component",
+      "name": "Workday",
+      "x": 1180,
+      "y": 515,
+      "status": "published",
+      "updated": "Jul 15",
+      "updatedBy": "Chris Halley",
+      "domain": "Admin"
+    },
+    {
+      "id": "cmp-marketman",
+      "iri": "bellbird:component/marketman",
+      "kind": "component",
+      "name": "MarketMan",
+      "x": 330,
+      "y": 612,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Company-wide"
+    },
+    {
+      "id": "node-aws",
+      "iri": "bellbird:node/aws-ap-southeast-2",
+      "kind": "node",
+      "name": "AWS ap-southeast-2",
+      "x": 613,
+      "y": 612,
+      "status": "published",
+      "updated": "Jul 12",
+      "updatedBy": "Matty Young",
+      "domain": "Company-wide"
+    },
+    {
+      "id": "fn-roster",
+      "iri": "bellbird:func/rostering",
+      "kind": "func",
+      "name": "Rostering",
+      "x": 897,
+      "y": 612,
+      "status": "draft",
+      "updated": "Jul 20",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Admin"
+    },
+    {
+      "id": "cmp-deputy",
+      "iri": "bellbird:component/deputy",
+      "kind": "component",
+      "name": "Deputy",
+      "x": 1180,
+      "y": 612,
+      "status": "published",
+      "updated": "Jul 20",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Admin"
+    },
+    {
+      "id": "fact-inv",
+      "iri": "bellbird:fact/inventory-levels",
+      "kind": "fact",
+      "name": "Inventory levels",
+      "x": 428,
+      "y": 710,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Company-wide"
+    },
+    {
+      "id": "fact-sales",
+      "iri": "bellbird:fact/sales-transactions",
+      "kind": "fact",
+      "name": "Sales transactions",
+      "x": 527,
+      "y": 710,
+      "status": "published",
+      "updated": "Yesterday",
+      "updatedBy": "Jordan Barnard",
+      "domain": "Front of House"
+    },
+    {
+      "id": "fld-pan",
+      "iri": "bellbird:field/card-pan",
+      "kind": "field",
+      "name": "card_pan",
+      "x": 330,
+      "y": 710,
+      "status": "published",
+      "updated": "Yesterday",
+      "updatedBy": "Matty Young",
+      "domain": "Front of House",
+      "description": "Tokenised card number — classification: restricted (PCI scope).",
+      "values": { "classification": "restricted", "pii": "true" }
+    },
+    {
+      "id": "dim-menu",
+      "iri": "bellbird:dimension/menu-items",
+      "kind": "dimension",
+      "name": "Menu items",
+      "x": 625,
+      "y": 710,
+      "status": "published",
+      "updated": "Jul 19",
+      "updatedBy": "Rod Sampera",
+      "domain": "Kitchen"
+    },
+    {
+      "id": "dim-cust",
+      "iri": "bellbird:dimension/customers",
+      "kind": "dimension",
+      "name": "Customers",
+      "x": 822,
+      "y": 710,
+      "status": "published",
+      "updated": "Jul 17",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "fact-loyal",
+      "iri": "bellbird:fact/loyalty-ledger",
+      "kind": "fact",
+      "name": "Loyalty ledger",
+      "x": 921,
+      "y": 710,
+      "status": "published",
+      "updated": "Jul 14",
+      "updatedBy": "Shelley Hamer",
+      "domain": "Front of House"
+    },
+    {
+      "id": "art-par",
+      "iri": "bellbird:artefact/par-sheet",
+      "kind": "artefact",
+      "name": "PAR sheet",
+      "x": 724,
+      "y": 710,
+      "status": "draft",
+      "updated": "Jul 20",
+      "updatedBy": "Ben Melbourne",
+      "domain": "Kitchen"
+    },
+    {
+      "id": "ds-staff",
+      "iri": "bellbird:dataset/staff-records",
+      "kind": "dataset",
+      "name": "Staff records",
+      "x": 1020,
+      "y": 710,
+      "status": "published",
+      "updated": "Jul 15",
+      "updatedBy": "Chris Halley",
+      "domain": "Admin"
+    }
+  ],
+  "edges": [
+    {
+      "source": "dom-admin",
+      "target": "sub-payroll",
+      "connector": "owns"
+    },
+    {
+      "source": "dom-admin",
+      "target": "sub-eod",
+      "connector": "owns"
+    },
+    {
+      "source": "dom-foh",
+      "target": "task-drink",
+      "connector": "owns",
+      "rationale": "Front of House is accountable for drink service end to end, so it owns the make-drink task."
+    },
+    {
+      "source": "dom-kitchen",
+      "target": "task-food",
+      "connector": "owns"
+    },
+    {
+      "source": "dom-foh",
+      "target": "cmp-square",
+      "connector": "owns",
+      "rationale": "Square POS is run at the counter by Front of House, who own its menu and configuration."
+    },
+    {
+      "source": "dom-admin",
+      "target": "cmp-xero",
+      "connector": "owns"
+    },
+    {
+      "source": "dom-admin",
+      "target": "cmp-workday",
+      "connector": "owns"
+    },
+    {
+      "source": "act-gm",
+      "target": "dom-foh",
+      "connector": "owns"
+    },
+    {
+      "source": "act-gm",
+      "target": "con-loyalty",
+      "connector": "owns",
+      "rationale": "The Founder & GM sponsors the loyalty growth initiative and is accountable for its outcome."
+    },
+    {
+      "source": "act-barista",
+      "target": "task-drink",
+      "connector": "assignment",
+      "rationale": "Baristas are the staff actually rostered to make drinks during a shift."
+    },
+    {
+      "source": "act-chef",
+      "target": "task-food",
+      "connector": "assignment"
+    },
+    {
+      "source": "act-shift",
+      "target": "sub-eod",
+      "connector": "assignment"
+    },
+    {
+      "source": "act-payroll",
+      "target": "sub-payroll",
+      "connector": "assignment"
+    },
+    {
+      "source": "act-shift",
+      "target": "task-reorder",
+      "connector": "assignment",
+      "rationale": "Shift leads raise purchase orders when stock dips, so the reorder task falls to them."
+    },
+    {
+      "source": "cmp-square",
+      "target": "svc-pay",
+      "connector": "composed",
+      "rationale": "The Payments API is the card-processing component built into the Square POS system."
+    },
+    {
+      "source": "fact-sales",
+      "target": "fld-pan",
+      "connector": "composed"
+    },
+    {
+      "source": "cap-inventory",
+      "target": "task-reorder",
+      "connector": "composed",
+      "rationale": "Raising a purchase order is one of the sub-behaviours that make up the Inventory capability."
+    },
+    {
+      "source": "cap-inventory",
+      "target": "dom-foh",
+      "connector": "serving",
+      "rationale": "Front of House depends on the Inventory capability to know what's sellable during service."
+    },
+    {
+      "source": "cap-inventory",
+      "target": "dom-kitchen",
+      "connector": "serving"
+    },
+    {
+      "source": "cap-inventory",
+      "target": "dom-admin",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-square",
+      "target": "ev-order",
+      "connector": "serving",
+      "rationale": "Every in-store order is captured through Square, so the POS serves the order-placed event."
+    },
+    {
+      "source": "cmp-web",
+      "target": "ev-order",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-square",
+      "target": "sub-eod",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-xero",
+      "target": "sub-eod",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-snow",
+      "target": "sub-eod",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-workday",
+      "target": "sub-payroll",
+      "connector": "serving"
+    },
+    {
+      "source": "fn-roster",
+      "target": "act-shift",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-marketman",
+      "target": "task-reorder",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-loyal",
+      "target": "task-loyalty",
+      "connector": "serving"
+    },
+    {
+      "source": "node-aws",
+      "target": "cmp-web",
+      "connector": "serving"
+    },
+    {
+      "source": "node-aws",
+      "target": "cmp-snow",
+      "connector": "serving"
+    },
+    {
+      "source": "cmp-square",
+      "target": "fact-sales",
+      "connector": "manages"
+    },
+    {
+      "source": "cmp-square",
+      "target": "dim-menu",
+      "connector": "manages"
+    },
+    {
+      "source": "cmp-sf",
+      "target": "dim-cust",
+      "connector": "manages",
+      "rationale": "Salesforce CRM is the system of record for the Customers dimension — names, contacts, consent."
+    },
+    {
+      "source": "cmp-loyal",
+      "target": "fact-loyal",
+      "connector": "manages",
+      "rationale": "The loyalty platform owns the ledger of points accrued and redeemed."
+    },
+    {
+      "source": "cmp-marketman",
+      "target": "fact-inv",
+      "connector": "manages"
+    },
+    {
+      "source": "cmp-workday",
+      "target": "ds-staff",
+      "connector": "manages"
+    },
+    {
+      "source": "cmp-deputy",
+      "target": "fn-roster",
+      "connector": "realizes",
+      "rationale": "Deputy is the concrete tool that implements the abstract Rostering function."
+    },
+    {
+      "source": "cmp-loyal",
+      "target": "con-loyalty",
+      "connector": "realizes",
+      "rationale": "The loyalty platform is the technology that makes the loyalty growth initiative real."
+    },
+    {
+      "source": "task-loyalty",
+      "target": "con-loyalty",
+      "connector": "realizes"
+    },
+    {
+      "source": "con-pci",
+      "target": "cmp-square",
+      "connector": "influences",
+      "rationale": "Square POS handles cardholder data, so PCI-DSS scopes it — card numbers must never leave Square's tokenised boundary."
+    },
+    {
+      "source": "con-pci",
+      "target": "svc-pay",
+      "connector": "influences",
+      "rationale": "The Payments API touches raw PANs, placing it squarely in PCI-DSS scope for encryption and access control."
+    },
+    {
+      "source": "con-pci",
+      "target": "fld-pan",
+      "connector": "influences",
+      "rationale": "card_pan is primary-account-number data — PCI-DSS forbids storing it in the clear anywhere downstream."
+    },
+    {
+      "source": "con-food",
+      "target": "task-food",
+      "connector": "influences",
+      "rationale": "Food safety standard 3.2.2A governs how food is prepped, stored and temperature-controlled in this task."
+    },
+    {
+      "source": "con-food",
+      "target": "dom-kitchen",
+      "connector": "influences"
+    },
+    {
+      "source": "con-aws",
+      "target": "node-aws",
+      "connector": "influences",
+      "rationale": "The AWS-only rule pins all hosting to ap-southeast-2 for data residency; nothing runs outside this region."
+    },
+    {
+      "source": "con-aws",
+      "target": "cmp-snow",
+      "connector": "influences"
+    },
+    {
+      "source": "con-aws",
+      "target": "cmp-web",
+      "connector": "influences",
+      "rationale": "Web ordering must sit on AWS ap-southeast-2 to satisfy the AWS-only residency rule."
+    },
+    {
+      "source": "con-loyalty",
+      "target": "cmp-sf",
+      "connector": "influences",
+      "rationale": "The loyalty initiative needs a customer of record, so it drives Salesforce CRM as the master."
+    },
+    {
+      "source": "con-loyalty",
+      "target": "dim-cust",
+      "connector": "influences"
+    },
+    {
+      "source": "ev-order",
+      "target": "gw-route",
+      "connector": "relates",
+      "rationale": "A placed order flows into the drink-or-food routing gateway."
+    },
+    {
+      "source": "gw-route",
+      "target": "task-drink",
+      "connector": "relates"
+    },
+    {
+      "source": "gw-route",
+      "target": "task-food",
+      "connector": "relates"
+    },
+    {
+      "source": "task-drink",
+      "target": "ev-served",
+      "connector": "relates"
+    },
+    {
+      "source": "task-food",
+      "target": "ev-served",
+      "connector": "relates"
+    },
+    {
+      "source": "ev-order",
+      "target": "task-loyalty",
+      "connector": "relates"
+    },
+    {
+      "source": "ev-stock",
+      "target": "task-reorder",
+      "connector": "relates",
+      "rationale": "Stock dropping below PAR is the trigger that kicks off a reorder."
+    },
+    {
+      "source": "art-par",
+      "target": "fact-inv",
+      "connector": "relates",
+      "rationale": "The PAR sheet sets the reorder thresholds that inventory levels are measured against."
+    },
+    {
+      "source": "fact-sales",
+      "target": "cmp-snow",
+      "connector": "relates"
+    },
+    {
+      "source": "fact-loyal",
+      "target": "cmp-snow",
+      "connector": "relates"
+    }
+  ],
+  "versions": [
+    {
+      "id": "v14",
+      "publishedAt": "Today 09:12",
+      "by": "Gareth Williams",
+      "current": true
+    },
+    {
+      "id": "v13",
+      "publishedAt": "Jul 12 15:40",
+      "by": "Matty Young",
+      "current": false
+    },
+    {
+      "id": "v12",
+      "publishedAt": "Jul 08",
+      "by": "Jordan Barnard",
+      "current": false
+    }
+  ]
+}

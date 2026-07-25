@@ -1,0 +1,83 @@
+"use client";
+
+/*
+ * ── CONTAINER ───────────────────────────────────────────────────────────────
+ * Glossary route container: the glossary slice (terms + derived coverage
+ * gaps) gates the page; the explore-graph slice supplies entity display meta
+ * (names, kind hues/labels) and the coverage denominator — it degrades to
+ * plain chips and a gap-count denominator if it fails (chaos!).
+ * ────────────────────────────────────────────────────────────────────────────
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+
+import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
+import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
+import {
+  GlossaryTemplate,
+  type GlossaryEntityRef,
+} from "@ui/templates/glossary/GlossaryTemplate";
+
+import { api, toProblem } from "@/lib/api/client";
+import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
+
+export default function GlossaryPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const glossaryQuery = useQuery({
+    queryKey: ["glossary"],
+    queryFn: () => api<GlossaryResponse>("/api/v1/glossary"),
+  });
+  // "+ New term" — always lands unconfirmed; the route 409s on a duplicate name.
+  const createTerm = useMutation({
+    mutationFn: (body: NewTerm) =>
+      api("/api/v1/glossary/terms", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
+  });
+  const graphQuery = useQuery({
+    queryKey: ["explore-graph"],
+    queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
+  });
+
+  if (glossaryQuery.isPending) return <LoadingPane label="Loading the glossary" />;
+  if (glossaryQuery.isError)
+    return (
+      <ErrorPane
+        problem={toProblem(glossaryQuery.error)}
+        onRetry={() => void glossaryQuery.refetch()}
+      />
+    );
+
+  const slice = glossaryQuery.data.data;
+  const graph = graphQuery.data?.data;
+  const entities: Partial<Record<string, GlossaryEntityRef>> =
+    graph === undefined
+      ? {}
+      : Object.fromEntries(
+          graph.nodes.map((n) => [
+            n.id,
+            {
+              label: n.name,
+              color: graph.kinds[n.kind].color,
+              kindLabel: graph.kinds[n.kind].label,
+            },
+          ]),
+        );
+
+  return (
+    <GlossaryTemplate
+      terms={slice.terms}
+      gaps={slice.gaps}
+      entities={entities}
+      totalEntities={graph?.nodes.length ?? slice.gaps.length}
+      onOpenEntity={(id) => {
+        router.push(`/explore?select=${encodeURIComponent(id)}`);
+      }}
+      onViewGapsOnCanvas={() => {
+        router.push("/explore");
+      }}
+      onCreateTerm={(input) => createTerm.mutateAsync(input).then(() => undefined)}
+    />
+  );
+}

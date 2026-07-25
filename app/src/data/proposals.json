@@ -1,0 +1,439 @@
+{
+  "proposals": [
+    {
+      "id": "menu",
+      "name": "Menu refresh Q3",
+      "status": "open",
+      "owner": "Shelley Hamer",
+      "opened": "Jul 21",
+      "intent": "Winter menu changes, allergen matrix v3 links and the two new oat-milk drinks.",
+      "approvals": 1,
+      "changes": [
+        {
+          "entity": "Winter mushroom toastie",
+          "kind": "Dimension",
+          "tag": "ADD",
+          "note": "new Menu items row with allergen links",
+          "reviewed": true
+        },
+        {
+          "entity": "Oat-milk hot chocolate",
+          "kind": "Dimension",
+          "tag": "ADD",
+          "note": "new menu item — dairy-free flag set",
+          "reviewed": true
+        },
+        {
+          "entity": "Allergen matrix v3",
+          "kind": "Artefact",
+          "tag": "ADD",
+          "note": "replaces the v2 sheet",
+          "reviewed": true
+        },
+        {
+          "entity": "Menu items",
+          "kind": "Dimension",
+          "tag": "MOD",
+          "note": "definition changed — allergen link now required",
+          "reviewed": true
+        },
+        {
+          "entity": "Order handling",
+          "kind": "Sub-process",
+          "tag": "ADD",
+          "note": "groups the placed → served flow; owner set on this branch",
+          "reviewed": false
+        },
+        {
+          "entity": "Prep food",
+          "kind": "Task",
+          "tag": "MOD",
+          "note": "new Serving link from MarketMan (par check)",
+          "reviewed": false
+        },
+        {
+          "entity": "Make drink",
+          "kind": "Task",
+          "tag": "MOD",
+          "note": "recipe artefact linked",
+          "reviewed": false
+        },
+        {
+          "entity": "Seasonal specials",
+          "kind": "Capability",
+          "tag": "ADD",
+          "note": "new Front-of-House capability",
+          "reviewed": false
+        },
+        {
+          "entity": "Winter specials banner",
+          "kind": "Artefact",
+          "tag": "ADD",
+          "note": "brand-checked asset",
+          "reviewed": false
+        },
+        {
+          "entity": "86’d flow",
+          "kind": "Event",
+          "tag": "MOD",
+          "note": "renamed from “Out of stock”",
+          "reviewed": false
+        },
+        {
+          "entity": "Menu photos v2",
+          "kind": "Artefact",
+          "tag": "DEL",
+          "note": "superseded by v3 photography",
+          "reviewed": false
+        },
+        {
+          "entity": "Square POS",
+          "kind": "Component",
+          "tag": "MOD",
+          "note": "new Serving link to Order handling",
+          "reviewed": false
+        }
+      ],
+      "conflicts": [
+        {
+          "question": "Order handling has two owners — a functional property can only keep one.",
+          "options": [
+            {
+              "label": "Front of House",
+              "source": "main · set by Gareth, v14"
+            },
+            {
+              "label": "Shift lead",
+              "source": "proposal · set by Shelley"
+            }
+          ],
+          "pick": null
+        },
+        {
+          "question": "Menu items links to two allergen matrices — cardinality max 1.",
+          "options": [
+            {
+              "label": "Allergen matrix v2",
+              "source": "main · current sheet"
+            },
+            {
+              "label": "Allergen matrix v3",
+              "source": "proposal · replaces v2"
+            }
+          ],
+          "pick": null
+        }
+      ]
+    },
+    {
+      "id": "loyalty",
+      "name": "Loyalty tier rework",
+      "status": "draft",
+      "owner": "Jordan Barnard",
+      "opened": "Jul 22",
+      "intent": "Split loyalty into bronze / silver / gold tiers with points multipliers.",
+      "approvals": 0,
+      "changes": [
+        {
+          "entity": "Loyalty tier",
+          "kind": "Dimension",
+          "tag": "ADD",
+          "note": "new dimension — bronze / silver / gold",
+          "reviewed": false
+        },
+        {
+          "entity": "Accrue loyalty points",
+          "kind": "Task",
+          "tag": "MOD",
+          "note": "multiplier applied per tier",
+          "reviewed": false
+        },
+        {
+          "entity": "Loyalty ledger",
+          "kind": "Fact",
+          "tag": "MOD",
+          "note": "tier column added",
+          "reviewed": false
+        },
+        {
+          "entity": "Loyalty tiers — design rationale",
+          "kind": "Wiki page",
+          "tag": "PAGE",
+          "note": "rationale page reworked alongside the tier split — markdown diff attached",
+          "reviewed": false
+        }
+      ],
+      "conflicts": []
+    },
+    {
+      "id": "supplier",
+      "name": "Supplier onboarding",
+      "status": "merged",
+      "owner": "Ben Melbourne",
+      "opened": "Jul 15",
+      "mergedOn": "Jul 18",
+      "intent": "Bidfood as a modelled supplier — portal component, price-list dataset, reorder links.",
+      "approvals": 2,
+      "changes": [
+        {
+          "entity": "Bidfood supplier portal",
+          "kind": "Component",
+          "tag": "ADD",
+          "note": "supplier ordering portal",
+          "reviewed": true
+        },
+        {
+          "entity": "Supplier price list",
+          "kind": "Dataset",
+          "tag": "ADD",
+          "note": "weekly price feed",
+          "reviewed": true
+        },
+        {
+          "entity": "Raise purchase order",
+          "kind": "Task",
+          "tag": "MOD",
+          "note": "new Serving link from Bidfood portal",
+          "reviewed": true
+        },
+        {
+          "entity": "Inventory levels",
+          "kind": "Fact",
+          "tag": "MOD",
+          "note": "unit_cost sourced from price list",
+          "reviewed": true
+        },
+        {
+          "entity": "Old supplier fax flow",
+          "kind": "Task",
+          "tag": "DEL",
+          "note": "retired",
+          "reviewed": true
+        }
+      ],
+      "conflicts": []
+    }
+  ],
+  "tripleDiffs": {
+    "draft": {
+      "label": "Triple diff — draft vs v14",
+      "groups": [
+        {
+          "subject": "bellbird:menu-item/winter-mushroom-toastie",
+          "provenance": "prov:wasAttributedTo Shelley Hamer · via menu-refresh-q3",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:MenuItem ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:allergenMatrix bellbird:artefact/allergen-matrix-v3 ;"
+            },
+            {
+              "op": "add",
+              "text": "rdfs:label \"Winter mushroom toastie\" ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:subprocess/order-handling",
+          "provenance": "prov:wasAttributedTo Shelley Hamer · owner picked at merge",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:SubProcess ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:owner bellbird:domain/front-of-house ;"
+            },
+            {
+              "op": "del",
+              "text": "bellbird:owner bellbird:actor/shift-lead ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:follows bellbird:event/order-placed ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:dimension/menu-items",
+          "provenance": "prov:wasRevisionOf the v14 node",
+          "triples": [
+            {
+              "op": "add",
+              "text": "bellbird:allergenMatrix bellbird:artefact/allergen-matrix-v3 ;"
+            },
+            {
+              "op": "del",
+              "text": "bellbird:allergenMatrix bellbird:artefact/allergen-matrix-v2 ;"
+            },
+            {
+              "op": "add",
+              "text": "rdfs:comment \"Allergen link now required per Food Safety Manual v2 §4.1\" ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:artefact/menu-photos-v2",
+          "provenance": "deletion recorded, entity retained in history",
+          "triples": [
+            {
+              "op": "del",
+              "text": "a bellbird:Artefact ;"
+            },
+            {
+              "op": "del",
+              "text": "rdfs:label \"Menu photos v2\" ."
+            }
+          ]
+        }
+      ]
+    },
+    "v14": {
+      "label": "Diff v13 → v14",
+      "groups": [
+        {
+          "subject": "bellbird:task/accrue-loyalty-points",
+          "provenance": "v14 prov:wasRevisionOf v13 · prov:wasAttributedTo Gareth Williams",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Task ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:realizes bellbird:constraint/loyalty-growth-initiative ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:serving ^bellbird:component/loyalty-platform ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:field/card_pan",
+          "provenance": "prov:wasAttributedTo Matty Young",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Field ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:dataClassification \"restricted\" ;"
+            },
+            {
+              "op": "add",
+              "text": "^bellbird:composedOf bellbird:fact/sales-transactions ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:subprocess/end-of-day-reconciliation",
+          "provenance": "prov:wasAttributedTo Jordan Barnard",
+          "triples": [
+            {
+              "op": "add",
+              "text": "rdfs:comment \"Re-scoped: includes loyalty ledger check\" ;"
+            },
+            {
+              "op": "del",
+              "text": "rdfs:comment \"Cash and card totals only\" ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:constraint/pci-dss-compliance",
+          "provenance": "prov:wasAttributedTo Matty Young",
+          "triples": [
+            {
+              "op": "add",
+              "text": "bellbird:influences bellbird:field/card_pan ;"
+            },
+            {
+              "op": "del",
+              "text": "bellbird:reviewCycle \"annual\" ."
+            }
+          ]
+        }
+      ]
+    },
+    "v13": {
+      "label": "Diff v12 → v13",
+      "groups": [
+        {
+          "subject": "bellbird:component/square-pos",
+          "provenance": "v13 prov:wasRevisionOf v12 · prov:wasAttributedTo Matty Young",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Component ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:serving bellbird:event/order-placed ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:manages bellbird:fact/sales-transactions ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:node/aws-ap-southeast-2",
+          "provenance": "prov:wasAttributedTo Matty Young",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Node ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:serving bellbird:component/web-ordering ."
+            }
+          ]
+        }
+      ]
+    },
+    "v12": {
+      "label": "Diff v11 → v12",
+      "groups": [
+        {
+          "subject": "bellbird:constraint/food-safety-3-2-2a",
+          "provenance": "v12 prov:wasRevisionOf v11 · prov:wasAttributedTo Jordan Barnard",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Constraint ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:influences bellbird:domain/kitchen ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:influences bellbird:task/prep-food ."
+            }
+          ]
+        },
+        {
+          "subject": "bellbird:constraint/aws-only-cloud",
+          "provenance": "prov:wasAttributedTo Matty Young",
+          "triples": [
+            {
+              "op": "add",
+              "text": "a bellbird:Constraint ;"
+            },
+            {
+              "op": "add",
+              "text": "bellbird:influences bellbird:node/aws-ap-southeast-2 ."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,392 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, fn, waitFor, within } from "storybook/test";
+
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
+import governanceJson from "@/data/governance.json";
+import graphJson from "@/data/graph.json";
+import proposalsJson from "@/data/proposals.json";
+import type { ProposalsResponse } from "@/lib/schemas/proposals";
+
+import { VersionsTemplate } from "./VersionsTemplate";
+
+/* Bellbird fixtures — the same JSON the BFF serves; numbers below are derived. */
+const SLICE = proposalsJson as unknown as Omit<
+  ProposalsResponse,
+  "currentVersion" | "versions"
+>;
+const VERSIONS = graphJson.versions as ProposalsResponse["versions"];
+const WARNINGS = governanceJson.rules
+  .filter((r) => r.severity === "warning")
+  .reduce((n, r) => n + r.fails.length, 0);
+/** The real graph entities — same 43 nodes the BFF's explore-graph slice serves. */
+const ENTITIES = graphJson.nodes.map((node) => ({
+  id: node.id,
+  name: node.name,
+  kindLabel: graphJson.kinds[node.kind as keyof typeof graphJson.kinds].label,
+}));
+
+/** Entrance keyframes (drawers, toasts) start at opacity 0 — visibility
+ * assertions must waitFor or they race the animation (reports/react-shell.md). */
+const untilVisible = async (get: () => HTMLElement) => {
+  await waitFor(async () => {
+    await expect(get()).toBeVisible();
+  });
+};
+
+const meta = {
+  title: "Templates/VersionsTemplate",
+  component: VersionsTemplate,
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <ToastProvider>
+        <div style={{ height: "100dvh" }}>
+          <Story />
+        </div>
+      </ToastProvider>
+    ),
+  ],
+  args: {
+    currentVersion: graphJson.currentVersion,
+    versions: VERSIONS,
+    proposals: SLICE.proposals,
+    tripleDiffs: SLICE.tripleDiffs,
+    warningCount: WARNINGS,
+    entities: ENTITIES,
+    onStageChange: fn(() => Promise.resolve()),
+    onRequestChanges: fn(),
+    onViewOnCanvas: fn(),
+    onViewRules: fn(),
+  },
+} satisfies Meta<typeof VersionsTemplate>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Current-version card, proposal list and the derived timeline. */
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Versions & changes")).toBeVisible();
+    // Compliance chips carry the derived warning count — on the current-version
+    // card and frozen onto the latest timeline entry.
+    expect(
+      canvas.getAllByText(`Rules pass (SHACL) · ${String(WARNINGS)} warnings`).length,
+    ).toBe(2);
+    await expect(canvas.getByText(/no unpublished changes/)).toBeVisible();
+    // All three proposals render with their status pills ("draft" also labels
+    // the DAG's draft stop inside the closed advanced drawer — hence getAll).
+    await expect(canvas.getByText("Menu refresh Q3")).toBeVisible();
+    await expect(canvas.getByText("open")).toBeVisible();
+    expect(canvas.getAllByText("draft").length).toBeGreaterThan(0);
+    await expect(canvas.getByText("merged")).toBeVisible();
+    // Timeline: latest version glows with a release note derived from the
+    // triple diff (8 adds + 2 dels across 4 subjects on v14).
+    await expect(canvas.getByText("latest")).toBeVisible();
+    await expect(
+      canvas.getByText(/10 triple changes \(\+8 −2\) across 4 entities/),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Diff vs v13" })).toBeVisible();
+  },
+};
+
+/** Expanding an open proposal shows the branch banner, changelog and review meter. */
+export const ReviewChanges: Story = {
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      /Viewing proposal: Menu refresh Q3/,
+    );
+    await expect(canvas.getByText(/Winter menu changes, allergen matrix v3/)).toBeVisible();
+    // 4 of 12 reviewed in the data; ticking one advances the derived meter.
+    expect(canvas.getAllByText("4/12 reviewed").length).toBeGreaterThan(0);
+    await userEvent.click(
+      canvas.getByRole("checkbox", { name: "Mark Order handling reviewed" }),
+    );
+    await waitFor(() => {
+      expect(canvas.getAllByText("5/12 reviewed").length).toBeGreaterThan(0);
+    });
+    // Exit returns to main — banner gone.
+    await userEvent.click(canvas.getByRole("button", { name: "Exit" }));
+    expect(canvas.queryByRole("status")).toBeNull();
+  },
+};
+
+/** Merge flow (Q2=C): conflict picker cards gate the merge; soft issue → Rules. */
+export const MergeWithConflicts: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
+    await expect(canvas.getByText("2 competing facts")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Complete merge" })).toBeDisabled();
+    // Pick a winner per competing fact.
+    await userEvent.click(canvas.getByRole("button", { name: /Front of House/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
+    await expect(canvas.getByText("2/2 resolved")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
+    // Merged: toast, draft note recalculated from the proposal's changes.
+    await untilVisible(() =>
+      canvas.getByText(/Merged “Menu refresh Q3” into main — 12 changes/),
+    );
+    await expect(canvas.getByText(/Draft: 12 changes since v14/)).toBeVisible();
+    await expect(canvas.getByText(/✓ Merged into the draft Just now/)).toBeVisible();
+    // The soft-issue line links into Governance → Rules.
+    await userEvent.click(canvas.getByRole("button", { name: "view in Rules" }));
+    await expect(args.onViewRules).toHaveBeenCalled();
+  },
+};
+
+/** Publish drawer: an empty draft blocks publishing with an empty state. */
+export const PublishEmptyDraft: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Review & publish draft" }));
+    await untilVisible(() => body.getByText("No unpublished changes"));
+    await expect(body.getByRole("button", { name: "Publish v15" })).toBeDisabled();
+    await userEvent.click(body.getByRole("button", { name: "Keep drafting" }));
+    // Draft proposals submit for review from their detail panel.
+    await userEvent.click(canvas.getByRole("button", { name: /Loyalty tier rework/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Submit for review" }));
+    await untilVisible(() =>
+      canvas.getByText(/Loyalty tier rework submitted for review/),
+    );
+  },
+};
+
+/** Merge a proposal then publish with the required release note. */
+export const MergeAndPublish: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
+    await userEvent.click(canvas.getByRole("button", { name: /Front of House/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Review & publish draft" }));
+    // Draft rows + pre-publish checks inside the drawer.
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await untilVisible(() => drawer.getByText(/OWL consistency/));
+    await expect(drawer.getByText(/merged from “Menu refresh Q3”/)).toBeVisible();
+    await expect(drawer.getByText(/\+ 9 more changes/)).toBeVisible();
+    // Release note is required — publishing without one shows the error state.
+    await userEvent.click(drawer.getByRole("button", { name: "Publish v15" }));
+    await expect(drawer.getByText(/A release note is required/)).toBeVisible();
+    await userEvent.type(
+      drawer.getByLabelText("Release note *"),
+      "Winter menu, allergen matrix v3, order handling owner resolved.",
+    );
+    await userEvent.click(drawer.getByRole("button", { name: "Publish v15" }));
+    await untilVisible(() =>
+      canvas.getByText(/v15 published\. prov:wasRevisionOf v14 recorded/),
+    );
+  },
+};
+
+/** Advanced drawer: branch DAG, triple diff and the AI explain layers (wave-7). */
+export const AdvancedDiff: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Advanced" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await untilVisible(() => drawer.getByRole("img", { name: /Branch graph/ }));
+    await expect(drawer.getByText("bellbird:subprocess/order-handling")).toBeVisible();
+    // Derived add/remove chips for the draft diff (8 adds, 4 removals).
+    await expect(drawer.getByText("+8")).toBeVisible();
+    await expect(drawer.getByText("−4")).toBeVisible();
+    // Whole-diff AI explain.
+    await userEvent.click(drawer.getByRole("button", { name: "Explain this change" }));
+    await expect(
+      drawer.getByText(/winter mushroom toastie with its allergen links/),
+    ).toBeVisible();
+    // Per-entity explain uses the canned reading for order-handling.
+    await userEvent.click(
+      drawer.getByRole("button", {
+        name: "Explain the change to bellbird:subprocess/order-handling",
+      }),
+    );
+    await expect(drawer.getByText(/kept Front of House and dropped Shelley/)).toBeVisible();
+    // Per-entity fallback derives its sentence from the group's own counts.
+    await userEvent.click(
+      drawer.getByRole("button", {
+        name: "Explain the change to bellbird:artefact/menu-photos-v2",
+      }),
+    );
+    await expect(
+      drawer.getByText(/0 facts added and 2 removed on bellbird:artefact\/menu-photos-v2/),
+    ).toBeVisible();
+  },
+};
+
+/** Version-card diff buttons retarget the drawer at that version's diff. */
+export const VersionDiff: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Diff vs v13" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await untilVisible(() => drawer.getByText("Advanced — Diff v13 → v14"));
+    await expect(drawer.getByText("bellbird:field/card_pan")).toBeVisible();
+    // Two close affordances: the drawer-head X (aria-label) and the footer button.
+    await userEvent.click(drawer.getAllByRole("button", { name: "Close" })[1]);
+    await userEvent.click(canvas.getAllByRole("button", { name: "View on canvas" })[0]);
+    await expect(args.onViewOnCanvas).toHaveBeenCalledWith("v14");
+  },
+};
+
+/** Start-proposal drawer: name validation, then the new branch is being viewed. */
+export const StartProposal: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "Start a change proposal" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await userEvent.click(drawer.getByRole("button", { name: "Create proposal" }));
+    await expect(drawer.getByText(/Give the proposal a name/)).toBeVisible();
+    await userEvent.type(drawer.getByLabelText("Proposal name *"), "Summer menu 2027");
+    await userEvent.click(drawer.getByRole("button", { name: "Create proposal" }));
+    // New branch: banner active, empty changelog explains how changes land.
+    await untilVisible(() => canvas.getByRole("status"));
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      /Viewing proposal: Summer menu 2027/,
+    );
+    await expect(canvas.getByText(/No changes yet — edits made while viewing/)).toBeVisible();
+  },
+};
+
+/** Stage-a-change drawer posts through the container mutation. */
+export const StageChange: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Stage a change" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    // Both required fields validate inline.
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await expect(drawer.getByText(/Name the entity/)).toBeVisible();
+    await expect(drawer.getByText(/Say what changed/)).toBeVisible();
+    await userEvent.type(drawer.getByLabelText("Entity *"), "Iced chai latte");
+    await userEvent.type(
+      drawer.getByLabelText("What changed *"),
+      "new menu item — seasonal",
+    );
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await waitFor(() => {
+      expect(args.onStageChange).toHaveBeenCalledWith("menu", {
+        entity: "Iced chai latte",
+        kind: expect.any(String) as string,
+        tag: "ADD",
+        note: "new menu item — seasonal",
+      });
+    });
+    await untilVisible(() =>
+      canvas.getByText(/Staged “Iced chai latte” on the proposal/),
+    );
+  },
+};
+
+/** Modify picks the entity from the real graph — no free text, so a typo
+ * can't stage a change against something that doesn't exist. */
+export const StageModifyPicksRealEntity: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Stage a change" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await userEvent.click(drawer.getByRole("button", { name: /Modify an entity/ }));
+    // No free-text "Entity" box for Modify — a select of the real 43 nodes instead.
+    await expect(drawer.queryByLabelText("Entity *")).not.toBeInstanceOf(HTMLInputElement);
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await expect(drawer.getByText(/Pick the entity this change touches/)).toBeVisible();
+    await userEvent.selectOptions(drawer.getByLabelText("Entity *"), ENTITIES[0].id);
+    await userEvent.type(drawer.getByLabelText("What changed *"), "PCI scope note updated");
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await waitFor(() => {
+      expect(args.onStageChange).toHaveBeenCalledWith("menu", {
+        entity: ENTITIES[0].name,
+        kind: ENTITIES[0].kindLabel,
+        tag: "MOD",
+        note: "PCI scope note updated",
+      });
+    });
+  },
+};
+
+/** Staging a relationship uses the from/rel/to fields, not the entity form. */
+export const StageRelationship: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Stage a change" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    // Switch to the relationship type — the entity form gives way to from/to.
+    await userEvent.click(drawer.getByRole("button", { name: /Add a relationship/ }));
+    await userEvent.type(drawer.getByLabelText("From entity *"), "Square POS");
+    await userEvent.type(drawer.getByLabelText("Relationship *"), "serves");
+    await userEvent.type(drawer.getByLabelText("To entity *"), "Sales transactions");
+    await userEvent.type(
+      drawer.getByLabelText("What changed *"),
+      "the POS feeds the sales dataset",
+    );
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await waitFor(() => {
+      expect(args.onStageChange).toHaveBeenCalledWith("menu", {
+        entity: "Square POS → serves → Sales transactions",
+        kind: "Relationship",
+        tag: "ADD",
+        note: "the POS feeds the sales dataset",
+      });
+    });
+  },
+};
+
+/** Request-changes drawer: a reviewer's note back to the owner (no model edit). */
+export const RequestChanges: Story = {
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Request changes" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    // The note is required — sending an empty one shows the error.
+    await userEvent.click(drawer.getByRole("button", { name: "Send note" }));
+    await expect(drawer.getByText(/Say what needs changing/)).toBeVisible();
+    await userEvent.type(
+      drawer.getByLabelText("What needs changing *"),
+      "Add a data classification to the iced chai entity before this merges.",
+    );
+    await userEvent.click(drawer.getByRole("button", { name: "Send note" }));
+    await waitFor(() => {
+      expect(args.onRequestChanges).toHaveBeenCalledWith(
+        "menu",
+        "Add a data classification to the iced chai entity before this merges.",
+        undefined,
+      );
+    });
+    await untilVisible(() => canvas.getByText(/Changes requested — .* notified with your note/));
+  },
+};
+
+/** The BFF rejecting the staged change surfaces the problem detail inline. */
+export const StageChangeError: Story = {
+  args: {
+    onStageChange: fn(() =>
+      Promise.reject(new Error("Proposal 'menu' is merged — its change set is frozen.")),
+    ),
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Stage a change" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await userEvent.type(drawer.getByLabelText("Entity *"), "Iced chai latte");
+    await userEvent.type(drawer.getByLabelText("What changed *"), "new menu item");
+    await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
+    await untilVisible(() => drawer.getByText(/its change set is frozen/));
+  },
+};

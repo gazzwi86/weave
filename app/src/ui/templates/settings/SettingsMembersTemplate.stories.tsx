@@ -1,0 +1,112 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, fn, waitFor, within } from "storybook/test";
+
+import membersJson from "@/data/members.json";
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
+import { SettingsMembersTemplate, type MemberRow } from "./SettingsMembersTemplate";
+
+const MEMBERS = membersJson as unknown as readonly MemberRow[];
+
+const meta = {
+  title: "Templates/Settings/SettingsMembersTemplate",
+  component: SettingsMembersTemplate,
+  parameters: { layout: "fullscreen" },
+  decorators: [
+    (Story) => (
+      <ToastProvider>
+        <div style={{ height: "100dvh" }}>
+          <Story />
+        </div>
+      </ToastProvider>
+    ),
+  ],
+  args: {
+    members: MEMBERS,
+    roleOptions: ["Workspace admin", "Modeller", "Reviewer"],
+    onRoleChange: fn(),
+  },
+} satisfies Meta<typeof SettingsMembersTemplate>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Role change PATCHes and toasts with Undo; Undo restores the old role. */
+export const RoleChangeWithUndo: Story = {
+  play: async ({ args, canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.selectOptions(
+      canvas.getByLabelText("Role of Matty Young"),
+      "Reviewer",
+    );
+    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "Reviewer");
+    await waitFor(async () => {
+      await expect(canvas.getByText("Matty Young is now a Reviewer")).toBeVisible();
+    });
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
+    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "Modeller");
+    await waitFor(async () => {
+      await expect(canvas.getByText("Matty Young is back to Modeller.")).toBeVisible();
+    });
+  },
+};
+
+/** Delete goes through the shared ConfirmModal, then toasts with Undo. */
+export const DeleteWithConfirm: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Remove Jordan Barnard" }));
+    await waitFor(async () => {
+      await expect(canvas.getByText("Remove Jordan Barnard?")).toBeVisible();
+    });
+    await userEvent.click(canvas.getByRole("button", { name: "Remove" }));
+    await waitFor(async () => {
+      await expect(canvas.getByText("Member removed")).toBeVisible();
+    });
+    expect(canvas.queryByText("Jordan Barnard")).toBeNull();
+    // Undo restores the row.
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
+    await expect(canvas.getByText("Jordan Barnard")).toBeVisible();
+  },
+};
+
+/** Invite drawer validates the email inline, then appends a pending row. */
+export const InviteFlow: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: /Invite member/ }));
+    await waitFor(async () => {
+      await expect(canvas.getByText("Invite a member")).toBeVisible();
+    });
+    // The prefilled address is missing its TLD — the mock's standing example.
+    await userEvent.click(canvas.getByRole("button", { name: "Send invite" }));
+    await expect(
+      canvas.getByText(/That doesn’t look like an email — check for a missing/),
+    ).toBeVisible();
+    const email = canvas.getByLabelText("Email *");
+    await userEvent.clear(email);
+    await userEvent.type(email, "rod.sampera@bellbird.coffee");
+    await userEvent.click(canvas.getByRole("button", { name: "Send invite" }));
+    await waitFor(async () => {
+      await expect(
+        canvas.getByText("Invite sent to rod.sampera@bellbird.coffee"),
+      ).toBeVisible();
+    });
+    await expect(canvas.getByText("invite sent just now")).toBeVisible();
+    await expect(canvas.getByText("invited")).toBeVisible();
+  },
+};
+
+/** Chips + search narrow the table. */
+export const Filters: Story = {
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Agents" }));
+    await expect(canvas.getByText("Weave agent")).toBeVisible();
+    expect(canvas.queryByText("Matty Young")).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "All" }));
+    await userEvent.type(canvas.getByLabelText("Search members"), "chef");
+    await expect(canvas.getByText("Jordan Barnard")).toBeVisible();
+    expect(canvas.queryByText("Liam Chapman")).toBeNull();
+  },
+};

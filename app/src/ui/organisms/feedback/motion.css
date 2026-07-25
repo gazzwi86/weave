@@ -1,0 +1,40 @@
+/*
+ * Feedback-layer motion — keyframes lifted from refit-mock.html.
+ * Referenced via Tailwind arbitrary animations, e.g.
+ * `animate-[toast-in_.25s_var(--ease-out)]`. Shared by the feedback
+ * organisms and the signed-out template (fade-in / pop-in).
+ */
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}

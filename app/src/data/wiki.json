@@ -1,0 +1,334 @@
+{
+  "types": [
+    "company-note",
+    "domain-note",
+    "capability-note",
+    "product-note",
+    "policy-doc"
+  ],
+  "sections": {
+    "company": "Company",
+    "domains": "Domains",
+    "capabilities": "Capabilities",
+    "products": "Products",
+    "governance": "Governance documents",
+    "drafts": "Drafts"
+  },
+  "pages": [
+    {
+      "id": "company/culture",
+      "title": "The Bellbird way",
+      "type": "company-note",
+      "tags": ["culture", "values"],
+      "entities": ["act-gm", "dom-foh"],
+      "by": "Gareth Williams",
+      "when": "3d ago",
+      "body": [
+        "Bellbird is a regulars business. Roughly six in ten orders come from someone whose name we know, and every decision — menu, rosters, systems, even {{ent:cmp-square}} config — gets tested against one question: <b>does this make a regular’s day better or worse?</b> A faster till flow that makes the counter feel like an airport gate fails the test. A slower one that gives the barista three seconds to say good morning passes.",
+        "We write things down. Not because we love process, but because a café runs on shift handovers, and anything that lives in one person’s head dies on their day off. The model holds the <i>what</i> — the [[capabilities/inventory/par-levels-rationale|par levels]], the [[domains/front-of-house/till-procedures|till procedures]] — and this wiki holds the <i>why</i>, so a new hire can disagree with a rule intelligently instead of just following it.",
+        "Disagreement is welcome, but it goes through a change proposal, not a shouted opinion mid-service. If you think a rule is wrong, propose the change, name the reason, and let the people it affects review it. That habit is why the model stays trusted: nothing in it is “because someone said so” — everything traces to a decision someone put their name to."
+      ]
+    },
+    {
+      "id": "company/goals",
+      "title": "What we’re aiming at",
+      "type": "company-note",
+      "tags": ["goals", "strategy"],
+      "entities": ["con-loyalty"],
+      "by": "Gareth Williams",
+      "when": "1w ago",
+      "body": [
+        "Two goals matter this year, in order. First: <b>double active loyalty members by Q4</b> ({{ent:con-loyalty}}). Not because points are magic, but because a named customer orders 40% more often than an anonymous one, and the [[products/loyalty-program/tiers-design-rationale|tier design]] gives us a reason to talk to them that isn’t a discount.",
+        "Second: <b>stop losing margin to waste</b>. Food waste at Bellbird is almost never bad cooking — it’s ordering blind. The whole [[capabilities/inventory/par-levels-rationale|par-level system]] exists because our worst waste weeks were also our worst stockout weeks: both are forecasting failures wearing different hats.",
+        "Everything else — new fit-out, second site, catering — waits. A goal you can’t staff on a Tuesday shift isn’t a goal, it’s a poster."
+      ]
+    },
+    {
+      "id": "company/why-bellbird",
+      "title": "Why Bellbird exists",
+      "type": "company-note",
+      "tags": ["origin", "brand"],
+      "entities": [],
+      "by": "Gareth Williams",
+      "when": "2w ago",
+      "body": [
+        "Bellbird started in 2019 because the good coffee in this suburb came with a side of attitude and the friendly coffee wasn’t good. The bet was simple: specialty-grade coffee, zero gatekeeping. Nobody gets quizzed about their milk choice. The bell over the door is the brand — you should hear it and feel like the day just improved.",
+        "That bet shapes odd corners of the business. It’s why the [[domains/front-of-house/service-standards|service standards]] ban coffee jargon at the counter unless the customer starts it. It’s why we run a real [[domains/kitchen/food-safety|food-safety culture]] instead of a laminated poster — trust is the product; the flat white is the delivery mechanism.",
+        "And it’s why this model exists at all. At one site you can run on instinct. The moment we considered a second site, every unwritten rule became a risk. The model is the instinct, written down and versioned."
+      ]
+    },
+    {
+      "id": "domains/front-of-house/service-standards",
+      "title": "Service standards",
+      "type": "domain-note",
+      "tags": ["front-of-house", "service"],
+      "entities": ["dom-foh", "act-barista"],
+      "by": "Shelley Hamer",
+      "when": "2d ago",
+      "body": [
+        "The counter has one job: make ordering feel effortless. Greet within ten seconds — even mid-milk-pour, eye contact counts. Take the order at the pace the customer sets, not the queue’s. The queue is our problem; it must never become theirs.",
+        "The flow behind the counter mirrors the model exactly: {{ent:ev-order}} → the {{ent:gw-route}} gateway → {{ent:task-drink}} or {{ent:task-food}}. That isn’t modelling for its own sake — it means when we change the flow (say, adding an order-confirmation step), the change is proposed, reviewed by the people who work the counter, and lands in training the same week.",
+        "## The no-jargon rule",
+        "Nobody at the counter says “ristretto”, “dialled in” or “we only do single origin” unless the customer opens that door. Recommend by taste — “chocolatey or bright?” beats a lecture. This comes straight from [[governance/brand-guidelines-v3|Brand Guidelines v3]]: knowledgeable friend, never fussy."
+      ]
+    },
+    {
+      "id": "domains/front-of-house/till-procedures",
+      "title": "Till procedures",
+      "type": "domain-note",
+      "tags": ["front-of-house", "payments"],
+      "entities": ["cmp-square", "sub-eod"],
+      "by": "Matty Young",
+      "when": "5d ago",
+      "body": [
+        "Everything rings through {{ent:cmp-square}} — no side payments, no “I’ll put it through later”, no exceptions for staff drinks (ring them at 100% discount so stock still decrements). The till isn’t just money: it’s the source of truth that {{ent:fact-sales}} and the whole reporting stack are built on. A skipped ring is a lie told to every downstream system.",
+        "Card data is deliberately boring here: we never see it. Payments stay inside Square’s certified scope ({{ent:con-pci}}), which is why the [[governance/pci-dss-saq-a|PCI-DSS obligations]] we actually carry fit on one page. Do not “help” a customer by typing their card number into anything. Ever.",
+        "At close, {{ent:sub-eod}} reconciles the till against takings before anyone leaves. Ten minutes when it balances; the moment it doesn’t, the discrepancy is logged with a note — small honest numbers beat tidy fake ones."
+      ]
+    },
+    {
+      "id": "domains/kitchen/food-safety",
+      "title": "Food safety, day to day",
+      "type": "domain-note",
+      "tags": ["kitchen", "food-safety"],
+      "entities": ["dom-kitchen", "con-food"],
+      "by": "Rod Sampera",
+      "when": "4d ago",
+      "body": [
+        "The [[governance/food-safety-manual-v2|Food Safety Manual]] is the law; this page is how it actually feels on shift. Temps at open and close ride along with the PAR sheet round — one lap of the kitchen, two jobs done. Day dots go on the moment something leaves its packaging, not “when I get a sec”. The allergen matrix lives laminated at the pass <i>and</i> in the model, and the laminated one loses if they ever disagree.",
+        "The culture piece: nobody gets grief for flagging a temp excursion or binning something borderline. The expensive mistake is the quiet one. A binned tray costs twenty dollars; a quiet shortcut costs the {{ent:con-food}} audit and every regular who reads about it.",
+        "When the menu changes, the matrix changes in the same proposal — that’s not admin perfectionism, it’s the rule that keeps “can my coeliac kid eat this?” answerable in three seconds at the counter."
+      ]
+    },
+    {
+      "id": "domains/kitchen/prep-routines",
+      "title": "Prep routines",
+      "type": "domain-note",
+      "tags": ["kitchen", "prep"],
+      "entities": ["task-food", "art-par"],
+      "by": "Rod Sampera",
+      "when": "6d ago",
+      "body": [
+        "Prep runs off the {{ent:art-par}} before anything else — counts first, knife work second. Prepping by vibe is how you end up with three litres of aioli and no roasted pumpkin on a Saturday. The sheet tells you what the next 48 hours actually need; trust it over your memory of last week.",
+        "Batch sizes are deliberately small. Yes, one big batch is more efficient per minute — and it’s also how flavour goes flat and waste hides. Two small batches of the mushroom mix beat one heroic one, because the second batch gets made <i>only if the first sells</i>.",
+        "Cold-side prep is also where new menu ideas get trialled before they exist anywhere official — right now the {{gap:cold brew}} trial is running exactly this way, which is fine for a trial and wrong for anything a customer can order two weeks running."
+      ]
+    },
+    {
+      "id": "domains/admin/payroll-runbook",
+      "title": "Payroll runbook",
+      "type": "domain-note",
+      "tags": ["admin", "payroll"],
+      "entities": ["sub-payroll", "cmp-workday", "act-payroll"],
+      "by": "Chris Halley",
+      "when": "1w ago",
+      "body": [
+        "Payroll runs fortnightly, Tuesday, from {{ent:cmp-workday}} — and the runbook exists because payroll is the one process where “nearly right” is a resignation letter. Hours flow from Deputy’s roster actuals, not the planned roster; the difference is where every dispute lives, so the {{ent:act-payroll}} reconciles variances <i>before</i> the run, never after.",
+        "The rule that saves us every quarter: <b>no manual adjustments inside the pay system</b>. If someone’s hours are wrong, fix them at the source and re-import. A hand-typed correction is invisible to the audit trail, and in payroll, invisible means indefensible.",
+        "Public-holiday rates, split shifts and minors’ restrictions are all encoded as award rules — if a rate ever needs a calculator and a hunch, stop and escalate. The award is not a vibe."
+      ]
+    },
+    {
+      "id": "domains/admin/supplier-management",
+      "title": "Supplier management",
+      "type": "domain-note",
+      "tags": ["admin", "suppliers"],
+      "entities": ["task-reorder"],
+      "by": "Ben Melbourne",
+      "when": "1w ago",
+      "body": [
+        "We keep suppliers few and relationships deep. One coffee roaster, one dairy, one dry-goods broadliner (Bidfood), one produce grower who texts photos of what’s actually good. Fewer invoices, better pricing, and — the real reason — when a delivery is short on a Friday, a supplier who knows us fixes it by noon.",
+        "Every reorder goes through {{ent:task-reorder}} against the price list, never by phone-call-from-memory. The [[capabilities/inventory/par-levels-rationale|par levels]] decide <i>when</i>; the supplier terms decide <i>who and at what price</i>. Splitting those two decisions is what keeps ordering boring, and ordering should be boring.",
+        "Supplier changes are model changes: the Bidfood portal, its price-list feed and the reorder links all landed through the “Supplier onboarding” proposal, so there’s a reviewable record of who decided what. New supplier? Start a proposal, not a spreadsheet."
+      ]
+    },
+    {
+      "id": "capabilities/inventory/par-levels-rationale",
+      "title": "Par levels — why they exist",
+      "type": "capability-note",
+      "tags": ["inventory", "rationale"],
+      "entities": ["cap-inventory", "art-par", "ev-stock"],
+      "by": "Ben Melbourne",
+      "when": "2d ago",
+      "revisions": [
+        {
+          "who": "Ben Melbourne",
+          "when": "2d ago",
+          "what": "Tightened the review cadence — monthly, and always after a menu change",
+          "diff": [
+            {
+              "op": "ctx",
+              "text": "## How pars are set"
+            },
+            {
+              "op": "del",
+              "text": "- Par levels are reviewed quarterly."
+            },
+            {
+              "op": "add",
+              "text": "- Par levels are reviewed monthly, and always after a menu change."
+            },
+            {
+              "op": "add",
+              "text": "- The winter menu made the quarterly cadence untenable — see Menu refresh Q3."
+            }
+          ]
+        },
+        {
+          "who": "Shelley Hamer",
+          "when": "Jul 14",
+          "what": "Added the “why not just-in-time” section after the barista-team question",
+          "diff": [
+            {
+              "op": "ctx",
+              "text": "…the sheet tells you what the next 48 hours need."
+            },
+            {
+              "op": "add",
+              "text": "+ ## Why not just-in-time?"
+            },
+            {
+              "op": "add",
+              "text": "+ Because our lead times are measured in days and our demand in weather."
+            }
+          ]
+        },
+        {
+          "who": "Ben Melbourne",
+          "when": "Jul 08",
+          "what": "Page created from the old laminated PAR explainer"
+        }
+      ],
+      "body": [
+        "A par level is the answer to one question, pre-computed while calm: <b>“how much of this do we need on hand so that we neither run out nor throw out?”</b> Every stocked item carries one, and the {{ent:art-par}} is just those answers printed in walk order. Pars exist because we kept making the restock decision at the worst possible moment — 7am, half-staffed, from memory.",
+        "The mechanics: {{ent:cmp-marketman}} watches counts, and when something crosses its par, {{ent:ev-stock}} fires and {{ent:task-reorder}} picks it up. Humans set the pars; machines do the watching. That division is deliberate — the judgement is in the number, and the number is versioned in the model where it can be argued with.",
+        "## How pars are set",
+        "Base par = average daily usage × (lead time + one buffer day). Then it gets corrected by things a formula can’t see: weather (oat milk spikes when it’s cold), school holidays, and whether the item dies quickly. High-perish items get pars set <i>low on purpose</i> — an occasional Saturday sell-out of the mushroom mix is the system working, not failing. Par levels are reviewed monthly, and always after a menu change.",
+        "## Why not just-in-time?",
+        "Because our lead times are days and our demand is weather. JIT works when supply is same-day and demand is smooth; we have neither. Pars are the honest middle: enough buffer to survive a surprise Saturday, little enough that nothing gets old in the coolroom."
+      ]
+    },
+    {
+      "id": "products/loyalty-program/tiers-design-rationale",
+      "title": "Loyalty tiers — design rationale",
+      "type": "product-note",
+      "tags": ["loyalty", "rationale"],
+      "entities": ["cmp-loyal", "fact-loyal", "task-loyalty"],
+      "by": "Jordan Barnard",
+      "when": "Yesterday",
+      "revisions": [
+        {
+          "who": "Jordan Barnard",
+          "when": "Yesterday",
+          "what": "Reworked around bronze / silver / gold ahead of the tier-rework proposal",
+          "diff": [
+            {
+              "op": "ctx",
+              "text": "## Why three tiers"
+            },
+            {
+              "op": "del",
+              "text": "- A single points balance is enough for launch."
+            },
+            {
+              "op": "add",
+              "text": "- Three tiers: bronze / silver / gold, multipliers 1× / 1.25× / 1.5×."
+            },
+            {
+              "op": "add",
+              "text": "- Gold is deliberately reachable by frequency alone — a daily regular hits it in a quarter."
+            }
+          ]
+        },
+        {
+          "who": "Jordan Barnard",
+          "when": "Jul 10",
+          "what": "Page created"
+        }
+      ],
+      "body": [
+        "The loyalty program is not a discount scheme — it’s a memory. Its job is to let us treat a regular like a regular even on the shift where nobody recognises them. Points accrue via {{ent:task-loyalty}} into the {{ent:fact-loyal}}, and the [[company/goals|company goal]] it serves is named in the model, so when someone asks “why are we building tiers instead of a stamp card?”, the answer has an owner and a date.",
+        "## Why three tiers",
+        "Bronze / silver / gold, multipliers 1× / 1.25× / 1.5×. Two tiers reads as “members and everyone else”, which is a paywall; five reads as an airline, which is a spreadsheet. Three gives one aspiration hop at every level. Gold is deliberately reachable on frequency alone — a daily regular gets there in a quarter without spending more per visit, because the behaviour we’re rewarding is <i>coming back</i>, not spending big.",
+        "What we refuse to do: sell the ledger’s attention. No partner offers, no “points on your insurance”. The moment loyalty mail stops being about coffee, regulars stop reading it, and the memory goes dark. The tier rework proposal carries this constraint as a design note on every change."
+      ]
+    },
+    {
+      "id": "governance/brand-guidelines-v3",
+      "title": "Brand Guidelines v3",
+      "type": "policy-doc",
+      "tags": ["brand", "voice"],
+      "entities": [],
+      "governanceDoc": "Brand Guidelines v3",
+      "by": "Shelley Hamer",
+      "when": "Jul 12",
+      "body": [
+        "The Bellbird voice is a knowledgeable friend: warm, direct, never fussy. We know a lot about coffee and wear it lightly. Customer-facing copy leads with the actor, avoids unexplained jargon, and keeps sentences short enough to read over a grinder. Five of this document’s statements are extracted and tracked — the checkable ones (sentence length, wordlists) compile to rules; tone will always need a human ear. How this sounds at the counter is on [[domains/front-of-house/service-standards|Service standards]].",
+        "Visual identity follows the same principle: the bell mark, the cream-and-charcoal palette, type set generously. If a design needs a paragraph of justification, it’s off-brand."
+      ]
+    },
+    {
+      "id": "governance/food-safety-manual-v2",
+      "title": "Food Safety Manual v2",
+      "type": "policy-doc",
+      "tags": ["food-safety", "compliance"],
+      "entities": ["con-food", "dom-kitchen"],
+      "governanceDoc": "Food Safety Manual v2",
+      "by": "Rod Sampera",
+      "when": "Jul 18",
+      "body": [
+        "## §1 Purpose &amp; scope",
+        "This manual describes how Bellbird Coffee meets its obligations under Food Standards Code 3.2.2A. It applies to everyone handling food or drink across the Kitchen and Front of House domains, including casual and agency staff. The manual is owned by the kitchen lead and reviewed after any failed audit, after any reportable incident, and otherwise annually alongside the menu cycle.",
+        "## §2 Temperature control",
+        "Cold storage holds at or below 5°C, frozen at or below −18°C, with readings at open and close as part of the PAR sheet round. {{stmt:Temperature log retention}} Probe thermometers are calibrated monthly against a reference unit.",
+        "## §3 Cleaning &amp; cross-contamination",
+        "Colour-coded boards and utensils separate raw proteins, produce and allergen-free prep. The cleaning schedule is signed per shift, and the day-dot rule applies to anything that leaves its original packaging.",
+        "## §4 Allergen management",
+        "{{stmt:Allergen availability}} The allergen matrix is owned by the kitchen lead and versioned with the menu — a menu change is not complete until the matrix row for every new or changed item is filled in. The lived version of all this is on [[domains/kitchen/food-safety|Food safety, day to day]].",
+        "Highlighted sentences are extracted statements — the annotation layer anchors each one back to this exact wording (<span class=\"mono\" style=\"font-size:12px;\">oa:Annotation · prov:wasQuotedFrom</span>)."
+      ]
+    },
+    {
+      "id": "governance/pci-dss-saq-a",
+      "title": "PCI-DSS SAQ-A",
+      "type": "policy-doc",
+      "tags": ["payments", "compliance"],
+      "entities": ["con-pci", "fld-pan"],
+      "governanceDoc": "PCI-DSS SAQ-A",
+      "by": "Matty Young",
+      "when": "Jul 10",
+      "body": [
+        "Bellbird qualifies for SAQ-A, the lightest PCI-DSS self-assessment, because card data never touches systems we operate: every payment path stays inside Square’s certified scope ({{ent:con-pci}}). Keeping that qualification is a design constraint, not an accident — any feature that would route, store or display a PAN ourselves ({{ent:fld-pan}} exists tokenised only) forfeits it and buys us a six-figure compliance programme.",
+        "Practical consequence for every proposal touching payments: the question is never “can we?”, it’s “does this keep us inside SAQ-A?”. The masking statement from §3.4 is compiled to a rule (CardDataShape) so the model itself refuses the shortcut. Day-to-day behaviour lives in [[domains/front-of-house/till-procedures|Till procedures]]."
+      ]
+    },
+    {
+      "id": "governance/enterprise-cloud-standard",
+      "title": "Enterprise Cloud Standard",
+      "type": "policy-doc",
+      "tags": ["cloud", "technology"],
+      "entities": ["con-aws", "node-aws"],
+      "governanceDoc": "Enterprise Cloud Standard",
+      "by": "Matty Young",
+      "when": "Jul 12",
+      "body": [
+        "One cloud, one region: AWS ap-southeast-2 ({{ent:con-aws}}). For a café this sounds grandiose; it isn’t. It means one bill, one set of credentials to rotate, one place to look at 6am when web ordering is down, and customer data that verifiably stays in Australia. A second provider needs an exception record with a name on it — the point isn’t that exceptions are forbidden, it’s that they’re <i>remembered</i>.",
+        "The standard’s three statements are extracted and tracked; residency and AWS-only become compiled rules once dataset locations are modelled. The stack itself ({{ent:node-aws}}, Snowflake, the web-ordering front end) sits in the Technology stratum where its serving links are visible."
+      ]
+    },
+    {
+      "id": "governance/data-governance-policy-v2",
+      "title": "Data Governance Policy v2",
+      "type": "policy-doc",
+      "tags": ["data", "classification"],
+      "entities": ["ds-staff"],
+      "governanceDoc": "Data Governance Policy v2",
+      "by": "Jordan Barnard",
+      "when": "Jul 15",
+      "body": [
+        "Every dataset and field carries a classification — public, internal or restricted — because “who can see this?” has to be answerable before someone connects a dashboard, not after. The rule is compiled (DatasetClassificationShape) and currently failing on {{ent:ds-staff}}, which is the model being useful: the gap is visible, named, and blocking a publish rather than hiding in a wiki nobody reads.",
+        "Classification drives behaviour: restricted data ({{ent:fld-pan}}) never leaves its source system’s scope; internal data can feed Snowflake; public data is menu-and-hours. When in doubt, classify up and let a proposal argue it down."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+/*
+ * Weave design tokens — extracted from refit-mock.html :root custom properties.
+ * Tailwind v4 CSS-first: everything in @theme becomes utility classes
+ * (bg-surface, text-text-muted, rounded-md, text-sm, …).
+ * Mapping documented in src/ui/TOKENS.md — read it before adding tokens.
+ */
+
+@theme {
+  /* ---- surfaces (dark glass stack, back → front) ---- */
+  --color-bg: #0a0e14;
+  --color-surface: #0e1420;
+  --color-raised: #131a28;
+  --color-raised-strong: #1b2434;
+  --color-overlay: #1a2236;
+  --color-hover: #1e2740;
+
+  /* ---- borders ---- */
+  --color-border-soft: #161e2e;
+  --color-border: #1f2937;
+  --color-border-strong: #2a3550;
+
+  /* ---- text ---- */
+  --color-text: #e5eaf2;
+  --color-text-muted: #8a95a8;
+  --color-text-subtle: #5c6779;
+
+  /* ---- accent + status ---- */
+  --color-accent: #22d3ee;
+  --color-accent-hover: #67e8f9;
+  --color-accent-soft: rgb(34 211 238 / 0.12);
+  --color-success: #10b981;
+  --color-warn: #f59e0b;
+  --color-danger: #ef4444;
+
+  /* ---- stratum hue families (ontology meta-model groupings) ---- */
+  --color-stratum-generics: #a78bfa;
+  --color-stratum-triggers: #fbbf24;
+  --color-stratum-technology: #38bdf8;
+  --color-stratum-data: #34d399;
+
+  /* ---- kind hues (legacy per-kind colors, still used off-canvas) ---- */
+  --color-kind-process: #e73430;
+  --color-kind-activity: #f59e0b;
+  --color-kind-event: #0ea5e9;
+  --color-kind-actor: #0d9488;
+  --color-kind-policy: #db3b74;
+  --color-kind-domain: #9054ff;
+  --color-kind-capability: #e2307d;
+  --color-kind-system: #3272fb;
+  --color-kind-service: #0891b2;
+  --color-kind-dataasset: #16a34a;
+
+  /* ---- gradients (bg-brand-gradient / bg-accent-gradient) ---- */
+  --background-image-brand-gradient: linear-gradient(
+    100deg,
+    #22d3ee,
+    #2dd4bf,
+    #e879f9,
+    #a78bfa,
+    #fbbf24,
+    #a3e635,
+    #60a5fa
+  );
+  --background-image-accent-gradient: linear-gradient(120deg, #22d3ee, #a78bfa);
+
+  /* ---- ink color for text sitting on the accent gradient ---- */
+  --color-on-accent: #04222b;
+
+  /* ---- radii (mock: sm 4 / base 6 / lg 10 / xl 14) ---- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  /* ---- type scale (mock's half-pixel chrome scale + 16px prose base) ---- */
+  --text-2xs: 10.5px;
+  --text-2xs--line-height: 1.4;
+  --text-xs: 11.5px;
+  --text-xs--line-height: 1.4;
+  --text-sm: 12.5px;
+  --text-sm--line-height: 1.45;
+  --text-md: 13.5px;
+  --text-md--line-height: 1.5;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-lg: 16.5px;
+  --text-lg--line-height: 1.45;
+
+  /* ---- shadow + motion ---- */
+  --shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.55);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Glass surface — the mock's .glass panel treatment (dock, legend, inspector…). */
+@utility glass {
+  background: rgb(19 26 40 / 0.72);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-overlay);
+  border-radius: 12px;
+}

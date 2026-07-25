@@ -1,0 +1,227 @@
+{
+  "requests": [
+    {
+      "id": "kitchen-prep",
+      "topic": "Kitchen prep — how it really runs",
+      "goal": "process",
+      "status": "in progress",
+      "smes": ["Jordan Barnard"],
+      "claims": 0,
+      "technique": ["Scenario walkthrough", "Laddering"],
+      "when": "started today 08:15"
+    },
+    {
+      "id": "par-owner",
+      "topic": "Par-level ownership & review cadence",
+      "goal": "validation",
+      "status": "complete",
+      "smes": ["Ben Melbourne", "Rod Sampera"],
+      "claims": 8,
+      "technique": ["Teach-back", "Critical incident"],
+      "when": "completed Jul 21"
+    },
+    {
+      "id": "busy-sat",
+      "topic": "What breaks on a busy Saturday",
+      "goal": "risks",
+      "status": "sent",
+      "smes": ["Matty Young", "Shelley Hamer"],
+      "claims": 0,
+      "technique": ["Pre-mortem", "Critical incident"],
+      "when": "sent yesterday"
+    },
+    {
+      "id": "payroll-map",
+      "topic": "Admin domain — payroll in practice",
+      "goal": "new-domain",
+      "status": "draft",
+      "smes": ["Chris Halley"],
+      "claims": 0,
+      "technique": ["Scenario walkthrough", "Laddering"],
+      "when": "draft"
+    }
+  ],
+  "session": {
+    "interviewId": "kitchen-prep",
+    "transcript": [
+      {
+        "who": "ai",
+        "text": "Hi Jordan — quick heads-up before we start: <b>I’m Weave’s interviewer, an AI.</b> Gareth asked me to capture how kitchen prep actually runs. About 15 minutes, stop any time, and you can flag anything as off-record. Everything you confirm is staged for review with your name attached — nothing changes the model without a human approving it. OK to start?"
+      },
+      {
+        "who": "sme",
+        "text": "Yep, go for it."
+      },
+      {
+        "who": "ai",
+        "text": "Concrete anchor first — not the general case, an actual instance: <b>walk me through yesterday’s prep</b>, from walking in to service-ready. What was the very first thing you did?"
+      },
+      {
+        "who": "sme",
+        "text": "Grabbed the PAR sheet and did the counts lap — fridge temps get done on the same lap. Then knife work, in order of whatever the sheet said was short."
+      },
+      {
+        "who": "ai",
+        "text": "You did counts before any knife work. <b>Why does that order matter?</b>"
+      },
+      {
+        "who": "sme",
+        "text": "If you prep by vibe you make what you feel like making. The sheet knows what the next 48 hours need — counts first means prep follows demand, not memory."
+      },
+      {
+        "who": "ai",
+        "text": "And why does matching the next 48 hours beat, say, one big batch to save time?"
+      },
+      {
+        "who": "sme",
+        "text": "Waste. A big batch feels efficient, but if it doesn’t sell that’s forty bucks in the bin and flat flavour by day two. Two small batches — the second only gets made if the first sells."
+      },
+      {
+        "who": "ai",
+        "text": "That’s twice cost has come up. One more rung: <b>is there a point where you’d escalate a call like that rather than decide yourself?</b>"
+      },
+      {
+        "who": "sme",
+        "text": "Anything over about $50 of product, or anything allergen-related, goes to Rod. Not written down anywhere — it’s just what we do."
+      },
+      {
+        "who": "ai",
+        "text": "That sounds like an unwritten rule worth keeping — I’ve tagged it as a candidate constraint <span class=\"mono\" style=\"font-size:11px;\">(escalation · ~$50 / allergen → chef)</span>. Still on the ladder: when the sheet says something’s short but you <i>know</i> it won’t sell today, who wins — you or the sheet?"
+      }
+    ]
+  },
+  "results": {
+    "interviewId": "par-owner",
+    "transcript": [
+      {
+        "id": "b0",
+        "who": "ai",
+        "text": "Ben — Weave’s interviewer here (AI, as disclosed in the request). Par levels: who sets them, who reviews them, how often?"
+      },
+      {
+        "id": "b1",
+        "who": "Ben Melbourne",
+        "text": "Base par is average daily usage times lead time plus one buffer day. I recompute the averages monthly from MarketMan."
+      },
+      {
+        "id": "b2",
+        "who": "Ben Melbourne",
+        "text": "Ownership-wise the numbers are mine — Inventory owns par levels, admin sets them from the usage data, kitchen consumes the sheet."
+      },
+      {
+        "id": "b3",
+        "who": "Ben Melbourne",
+        "text": "MarketMan watches the counts and fires the below-par event; humans set the numbers. Never the other way round."
+      },
+      {
+        "id": "b4",
+        "who": "ai",
+        "text": "Teach-back: monthly review, formula = usage × (lead time + 1 buffer day), MarketMan watches / humans decide. Anything wrong?"
+      },
+      {
+        "id": "b5",
+        "who": "Ben Melbourne",
+        "text": "One correction — review is monthly AND always after a menu change. The winter menu made quarterly untenable."
+      },
+      {
+        "id": "r0",
+        "who": "ai",
+        "text": "Rod — same topic from the kitchen side. Tell me about a time the par sheet was flat-out wrong."
+      },
+      {
+        "id": "r1",
+        "who": "Rod Sampera",
+        "text": "Heatwave week. Sheet said full soup par; nobody buys soup at 38 degrees. We halved it by hand — high-perish stuff gets set low on purpose, an occasional Saturday sell-out is the system working."
+      },
+      {
+        "id": "r2",
+        "who": "Rod Sampera",
+        "text": "That’s exactly why kitchen owns its own pars — we live the demand. Admin sanity-checks the totals, but the number is ours."
+      },
+      {
+        "id": "r3",
+        "who": "Rod Sampera",
+        "text": "Weekend overrides get agreed at Friday close, not Saturday morning when it’s too late to order anyway."
+      },
+      {
+        "id": "r4",
+        "who": "Rod Sampera",
+        "text": "And when stock drops below par, purchasing hears about it but the shift lead doesn’t — that ping should go to both."
+      }
+    ],
+    "claims": [
+      {
+        "text": "Par levels are reviewed monthly, and always after a menu change.",
+        "confidence": 95,
+        "technique": "Teach-back",
+        "utterance": "b5",
+        "mutation": {
+          "tag": "MOD",
+          "label": "Par level (term) — review cadence"
+        }
+      },
+      {
+        "text": "Base par = average daily usage × (lead time + one buffer day).",
+        "confidence": 93,
+        "technique": "Scenario walkthrough",
+        "utterance": "b1",
+        "mutation": {
+          "tag": "MOD",
+          "label": "PAR sheet — formula recorded"
+        }
+      },
+      {
+        "text": "MarketMan watches the counts; humans set the numbers.",
+        "confidence": 90,
+        "technique": "Teach-back",
+        "utterance": "b3",
+        "mutation": {
+          "tag": "ADD",
+          "label": "Link MarketMan —Manages→ PAR sheet"
+        }
+      },
+      {
+        "text": "High-perish items get pars set deliberately low — an occasional sell-out is the system working.",
+        "confidence": 88,
+        "technique": "Critical incident",
+        "utterance": "r1",
+        "wikiDraft": "Prep routines"
+      },
+      {
+        "text": "Weekend par overrides are agreed at Friday close.",
+        "confidence": 81,
+        "technique": "Critical incident",
+        "utterance": "r3",
+        "mutation": {
+          "tag": "ADD",
+          "label": "Task — Friday par override check"
+        }
+      },
+      {
+        "text": "The below-par event should also notify the shift lead, not just purchasing.",
+        "confidence": 76,
+        "technique": "Critical incident",
+        "utterance": "r4",
+        "mutation": {
+          "tag": "MOD",
+          "label": "Stock below threshold — notify Shift lead"
+        }
+      }
+    ],
+    "conflict": {
+      "question": "Who owns setting par levels?",
+      "options": [
+        {
+          "who": "Ben Melbourne",
+          "claim": "Inventory owns par levels — admin sets them from usage data.",
+          "utterance": "b2"
+        },
+        {
+          "who": "Rod Sampera",
+          "claim": "Kitchen owns its own pars — admin only sanity-checks the totals.",
+          "utterance": "r2"
+        }
+      ]
+    }
+  }
+}
