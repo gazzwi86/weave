@@ -1,0 +1,115 @@
+# CI — runs the same gates as `.githooks/pre-push` (pnpm quality + semgrep) so a
+# push can't disagree with what a developer already verified locally.
+#
+# One job, no matrix: this repo has one supported Node version (pinned via
+# `packageManager` + the Dockerfile's `node:24-alpine`), one deploy target
+# (local/BYO-cloud compose), and no release automation yet. Add a matrix or a
+# deploy job only when a second target actually exists — see
+# docs/standards/patterns/github-actions-ts-nextjs.md.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Quality gates (lint, test, CRAP, OpenAPI, Semgrep)
+    runs-on: ubuntu-latest
+    env:
+      # Real Postgres (service container below) + real MinIO (started by hand,
+      # see the note on that step) so the store/exporter tests run for real
+      # instead of skipping — .TASKS.md item 7. `pnpm migrate` applies the schema
+      # before the quality gate runs.
+      DATABASE_URL: postgres://weave:weave@localhost:5432/weave
+      S3_ENDPOINT: http://localhost:9000
+      S3_BUCKET: weave-exports
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: weave
+      S3_SECRET_ACCESS_KEY: weavesecret
+      # .SPEC.md §8: chaos fault injection must never be on for systems tests.
+      # "off" is the app default too — set explicitly so that's a decision, not luck.
+      CHAOS: "off"
+    services:
+      db:
+        image: pgvector/pgvector:pg17 # matches docker-compose.yml's db service
+        env:
+          POSTGRES_USER: weave
+          POSTGRES_PASSWORD: weave
+          POSTGRES_DB: weave
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U weave -d weave"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          # The action reads `packageManager` from a package.json at the repo
+          # root by default; this repo's manifest lives in app/.
+          package_json_file: app/package.json
+
+      - name: Set up Node (packageManager-pinned pnpm)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies (locked)
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      # Storybook stories run as real browser tests (`@storybook/addon-vitest`,
+      # vitest.config.ts "storybook" project) — `pnpm test` needs a real Chromium,
+      # measured locally, not assumed.
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: pnpm exec playwright install --with-deps chromium
+
+      # GitHub Actions service containers can't override a command, and the
+      # official minio/minio image needs `server /data` to start — so MinIO runs
+      # as a plain background container instead of a `services:` entry. Mirrors
+      # docker-compose.yml's minio + minio-init.
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=weave -e MINIO_ROOT_PASSWORD=weavesecret \
+            minio/minio:latest server /data
+          timeout 30 sh -c 'until curl -sf http://localhost:9000/minio/health/live; do sleep 1; done'
+
+      - name: Create export bucket
+        run: |
+          docker run --rm --network host --entrypoint sh minio/mc:latest \
+            -c "mc alias set local http://localhost:9000 weave weavesecret && mc mb --ignore-existing local/weave-exports"
+
+      - name: Apply migrations
+        working-directory: app
+        run: pnpm migrate
+
+      # lint -> test (vitest, coverage) -> CRAP (threshold 30, never raised —
+      # .SPEC.md §8) -> OpenAPI freshness. Same command pre-push runs locally.
+      - name: Quality gate
+        working-directory: app
+        run: pnpm quality
+
+      - name: Install Semgrep
+        run: pipx install semgrep
+
+      # The script runs from app/ but scans the repo root (`semgrep --config auto ..`)
+      # so route handlers, migrations and .githooks are all covered.
+      - name: Semgrep
+        working-directory: app
+        run: pnpm semgrep

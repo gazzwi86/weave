@@ -1,207 +1,145 @@
 ---
 type: Pattern
-title: "CI — TypeScript / Next.js 15 (github-actions)"
-description: "Golden GitHub Actions workflow for the Next.js 15 app: npm ci with cache, eslint, tsc --noEmit, vitest with coverage, playwright E2E, and a container build; the deploy step pushes the image and updates the single Fargate service via OIDC (id-token: write) with least privilege — never long-lived keys."
+title: "CI — TypeScript / Next.js (github-actions)"
+description: "Golden GitHub Actions workflow for a pnpm-managed Next.js app: pnpm install --frozen-lockfile with cache, eslint, vitest (coverage feeds the CRAP gate), OpenAPI freshness, Semgrep, real Postgres + MinIO service containers instead of skipped DB tests. One job, no deploy — add a deploy job only when a second target exists."
 tags: [standards, patterns, ci, github-actions]
-timestamp: 2026-07-01
-resource: docs/standards/patterns/ci/github-actions-ts-nextjs.md
+timestamp: 2026-07-25
+resource: docs/standards/patterns/github-actions-ts-nextjs.md
 topic: ci
 stack: github-actions
 ---
 
-# CI — TypeScript / Next.js 15 (github-actions)
+# CI — TypeScript / Next.js (github-actions)
 
 ## Intent
 
-The CI workflow for the Next.js 15 App Router app (TypeScript strict, npm,
-Node 22 LTS), which runs as a single server container on AWS Fargate. On every
-pull request it must: install with `npm ci` (lockfile, cached),
-lint with **eslint** (`next/core-web-vitals` + `next/typescript` + sonarjs), assert
-types with **`tsc --noEmit`**, run **vitest** with coverage, build with **`next
-build`**, then run **playwright** E2E against the built app. None of these need AWS
-credentials. Only the deploy step (build + push the container image, then update the
-Fargate service) requests an OIDC token and assumes a least-privilege role. There are
-**no long-lived AWS keys** in the repo. All third-party actions are
-**pinned to a full commit SHA** (with a `# vX.Y` comment) by default.
+The CI workflow for a pnpm-managed Next.js App Router app (TypeScript strict,
+`packageManager`-pinned pnpm, Node 24). On every push and pull request it must
+run the **same gates `.githooks/pre-push` runs locally** — CI cannot disagree
+with what a developer already verified on their machine:
+
+`pnpm lint` → `pnpm test` (vitest, coverage) → `pnpm crap` (CRAP score,
+threshold never raised) → `pnpm openapi:check` (that's `pnpm quality`), then
+`pnpm semgrep`. None of these need cloud credentials — there is no deploy job
+in this workflow. When a second deploy target exists, it earns its own job
+with OIDC (`id-token: write`) and least-privilege scoping; until then adding
+one is speculative.
+
+**Real service containers, not skipped tests.** If the app's DB-layer tests
+`describe.skipIf(!process.env.DATABASE_URL)` past a live Postgres, CI sets
+`DATABASE_URL` and runs a real database, so those tests execute instead of
+silently skipping — a test suite that only proves itself against a database
+nobody runs is decoration. Any dependent external (e.g. S3-compatible storage
+for an exporter test) gets the same treatment: a real, disposable instance in
+CI, not a mock that diverges from production. GitHub Actions `services:`
+containers can't override a command, so an image that needs one (`minio/minio`
+needs `server /data`) starts as a plain `docker run` step instead — mirroring
+whatever `docker-compose.yml` does for local dev, not reinventing it.
+
+**Fault injection is off in CI.** If the app has env-driven chaos/fault
+injection for exercising error paths, CI sets it to its off state explicitly
+(`CHAOS: "off"`, quoted — YAML 1.1 reads a bare `off` as boolean `false`) —
+systems tests must run against the real, unfaulted behaviour.
 
 ```yaml
-# .github/workflows/ci-web.yml
-name: CI (Web)
+# .github/workflows/ci.yml
+name: CI
 
 on:
-  pull_request:
   push:
-    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-web-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   quality:
-    name: Lint · Type · Unit · Build
+    name: Quality gates
     runs-on: ubuntu-latest
-    permissions:
-      contents: read   # no AWS access for lint/type/test/build
+    env:
+      DATABASE_URL: postgres://weave:weave@localhost:5432/weave
+      CHAOS: "off"
+    services:
+      db:
+        image: pgvector/pgvector:pg17 # matches docker-compose.yml
+        env:
+          POSTGRES_USER: weave
+          POSTGRES_PASSWORD: weave
+          POSTGRES_DB: weave
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U weave -d weave"
+          --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - name: Set up Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
         with:
-          node-version: "22"
-          cache: npm          # caches ~/.npm keyed on package-lock.json
+          package_json_file: app/package.json # packageManager lives off repo root
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
 
       - name: Install dependencies (locked)
-        run: npm ci
+        working-directory: app
+        run: pnpm install --frozen-lockfile
 
-      # -- Lint ----------------------------------------------------------------
-      - name: ESLint
-        run: npm run lint -- --max-warnings=0
+      # Only needed if a test project runs real-browser tests (e.g. Storybook
+      # play functions via @storybook/addon-vitest) — check, don't assume.
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: pnpm exec playwright install --with-deps chromium
 
-      # -- Type check ----------------------------------------------------------
-      - name: Type-check
-        run: npx tsc --noEmit
+      - name: Apply migrations
+        working-directory: app
+        run: pnpm migrate
 
-      # -- Unit / component tests ----------------------------------------------
-      - name: Vitest + coverage
-        run: npm run test -- --coverage --run
-        env:
-          CI: "true"
+      - name: Quality gate
+        working-directory: app
+        run: pnpm quality
 
-      # -- Build (also caches Next's compiler output) --------------------------
-      - name: Next build
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Install Semgrep
+        run: pipx install semgrep
 
-      - name: Cache Next build
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ${{ github.workspace }}/.next/cache
-          key: nextjs-${{ hashFiles('package-lock.json') }}-${{ hashFiles('**/*.[jt]s', '**/*.[jt]sx') }}
-          restore-keys: |
-            nextjs-${{ hashFiles('package-lock.json') }}-
-
-  e2e:
-    name: Playwright E2E
-    needs: quality
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      - name: Set up Node 22
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "22"
-          cache: npm
-
-      - name: Install dependencies (locked)
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      # Build the real production server so Playwright hits the same artifact that ships,
-      # not `next dev`. The Playwright webServer config runs `npm run start`.
-      - name: Build
-        run: npm run build
-        env:
-          NEXT_TELEMETRY_DISABLED: "1"
-
-      - name: Run Playwright (webServer runs `npm run start`)
-        run: npx playwright test
-
-      - name: Upload Playwright report
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 7
-
-  # Build the container image and roll it out to the single Fargate service. OIDC lives ONLY here.
-  deploy:
-    name: Deploy
-    needs: [quality, e2e]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production   # protection rules (required reviewers) gate this
-    permissions:
-      id-token: write   # REQUIRED for OIDC
-      contents: read
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
-        with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}   # arn:aws:iam::<acct>:role/app-deploy
-          aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: gha-web-${{ github.run_id }}
-
-      - name: Log in to ECR
-        uses: aws-actions/amazon-ecr-login@062b18b96a7aae071d4dc9bbac6361b0a34a21a2 # v2.0.1
-
-      - name: Build and push image
-        env:
-          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-          IMAGE_TAG: ${{ github.sha }}
-        run: |
-          docker build -t "$ECR_REPOSITORY:$IMAGE_TAG" .
-          docker push "$ECR_REPOSITORY:$IMAGE_TAG"
-
-      - name: Update Fargate service (new task definition revision)
-        run: |
-          aws ecs update-service \
-            --cluster "${{ vars.ECS_CLUSTER }}" \
-            --service "${{ vars.ECS_SERVICE }}" \
-            --force-new-deployment
+      - name: Semgrep
+        working-directory: app
+        run: pnpm semgrep
 ```
 
-**Why:** `npm ci` installs exactly the lockfile and fails on drift; `cache: npm`
-in `setup-node` restores `~/.npm` keyed on `package-lock.json`, and the separate
-`.next/cache` cache speeds rebuilds. `--max-warnings=0` makes lint warnings fail
-the gate. `tsc --noEmit` type-checks without emitting JS. Playwright runs against
-the real production build (its `webServer` config boots the app), matching the E2E
-standard (Page Object Model, `data-testid` selectors, axe checks). The deploy step
-builds one container image and rolls the single Fargate service forward — there is
-no static bundle to sync and no CDN invalidation.
-
-**Security:**
-- **OIDC, not static keys.** The deploy job exchanges its OIDC token for a
-  short-lived STS session via `configure-aws-credentials@v4`. No
-  `AWS_ACCESS_KEY_ID` secret exists.
-- **`id-token: write` is scoped to the deploy job only.** Default workflow
-  permission is `contents: read`; lint/type/test/build/E2E cannot mint AWS creds.
-- **Least-privilege role.** The deploy role grants only `ecr:*` on the app's one
-  repository and `ecs:UpdateService`/`DescribeServices` on the one cluster/service;
-  its trust policy restricts `sub` to
-  `repo:<org>/<repo>:environment:production`.
-- **Environment protection.** `environment: production` applies GitHub Environment
-  protection rules (required reviewers, branch/wait-timer restrictions) before the
-  deploy runs; combined with `if: github.ref == 'refs/heads/main'`.
-- **SHA-pinned actions (default).** Every third-party `uses:` is pinned to a
-  full 40-char commit SHA with a trailing `# vX.Y` comment (e.g.
-  `actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1`), so a
-  re-tagged or compromised release cannot silently change behaviour — critical
-  because the deploy job holds `id-token: write` and can mint AWS STS credentials.
-  A floating tag (`@v4`) is a mutable pointer and is not used here. Renovate/Dependabot
-  bumps the SHA and the comment together. `NEXT_TELEMETRY_DISABLED` avoids leaking
-  build metadata.
+**Why:** `pnpm install --frozen-lockfile` fails on lockfile drift instead of
+mutating it. `pnpm/action-setup` must run before `actions/setup-node` so
+`cache: pnpm` can find `pnpm` on `PATH` to resolve the store path; point
+`cache-dependency-path` **and** `pnpm/action-setup`'s `package_json_file` at
+the app subdirectory when `package.json` doesn't live at the repo root — both
+default to a repo-root path and fail (or silently misread `packageManager`)
+otherwise. Coverage from `pnpm test` feeds `pnpm crap` in the same
+job — they must run in that order, in the same working directory, so the
+coverage JSON is on disk when CRAP reads it. `pnpm openapi:check` fails the
+build on a stale committed spec instead of drifting silently. `pipx install
+semgrep` is enough for `--config auto` — no separate action needed for a
+gate this small.
 
 **Anti-patterns:**
-- Storing AWS keys as repo/environment secrets — use OIDC.
-- `id-token: write` or `contents: write` at the workflow top level — grant per job.
-- `npm install` in CI instead of `npm ci` — non-deterministic, mutates the lockfile.
-- Deploying without an `environment:` (skips protection rules) or without the
-  `main`-branch guard.
-- Skipping `--max-warnings=0` / letting `tsc` be `continue-on-error` — soft gates.
-- Running Playwright against `next dev` instead of the production build — masks
-  build-only failures.
-- Hardcoding the ECR repository, cluster, or service name in the workflow — use `vars`.
+- Letting DB-gated tests skip in CI because "adding Postgres is extra work" —
+  that is exactly the tier of test (store/persistence logic) where a real
+  database catches what mocks can't, and a suite that always skips its
+  hardest tests is a coverage gap wearing a green checkmark.
+- Raising a quality threshold (CRAP, coverage, lint severity) to make CI pass
+  — the threshold is the point; a rising number is a refactor signal, not a
+  configuration knob.
+- `pnpm install` (not `--frozen-lockfile`) in CI — non-deterministic, can
+  silently update the lockfile.
+- A GitHub Actions `services:` entry for an image that needs a custom command
+  — it can't express one; use a `docker run` step instead.
+- Adding a deploy job, a Node-version matrix, or artefact publishing before
+  any of them are needed — YAGNI applies to CI same as application code.
+- Storing cloud credentials as static secrets for a future deploy job — when
+  one is added, it uses OIDC (`id-token: write`, scoped to that job only) and
+  a least-privilege role, never long-lived keys.
