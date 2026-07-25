@@ -273,3 +273,33 @@ graph beat retrieval, will anyone maintain the model — was not touched.
   which claims land automatically. The moment that ships, the wedge is gone: the model
   is no longer something agents can be trusted to act on, it is a wiki with an audit
   trail saying an AI approved itself.
+
+### UX reviewer additions (same council, 2026-07-25)
+
+18. **Ask silently ignores free-text questions.** Typing a question and submitting fires
+    no network request and produces nothing. This is the analyst/SME persona's primary
+    workflow in §5. The route container says why in a comment — "There is no query
+    endpoint in the BFF" — so the surface is honest in source and silent in the UI. It
+    should answer, say it is not wired up, or disable the control. Verified live and in
+    source.
+19. **The accessibility gate does not exist.** `docs/standards/accessibility.md` claims
+    WCAG 2.1 AA enforced by a zero-violations axe-core CI gate. There is no axe
+    dependency and no axe usage anywhere in the repo — confirmed by grep. A compliance
+    officer citing that document as evidence would be citing nothing. Either build the
+    gate or delete the claim; under THE LAW an unbacked standard is stale content.
+20. **The glossary review drawer lacks the two things a reviewer needs.** Clicking a term
+    opens a working drawer with a Confirm action, but shows no confidence score and no
+    link to provenance — while the full PROV-O record, including `prov:hadPlan` and the
+    prompt text, sits in the activity ledger. The sign-off decision is made in one place
+    and the evidence lives in another.
+21. **The "connect a key" degraded state could not be verified and may not exist.** §7
+    promises AI surfaces show a connect-key state when unconfigured. Grep finds no such
+    string, and the seed ships with a provider connected, so the path is unreachable
+    without deliberately breaking config.
+22. **No observable empty-graph state.** There is no story or fixture for a zero-entity
+    workspace, so the genuine first-run experience — the one item 14 says is decisive —
+    has never been looked at.
+
+Two findings the UX reviewer raised and then retracted after re-testing: entities
+row-click and glossary row-click both work. Recorded because the retraction is the
+useful part — both were plausible and both were wrong.
