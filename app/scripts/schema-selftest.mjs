@@ -57,7 +57,9 @@ const run = async () => {
 
     const ok = message !== null && expect.test(message);
     if (!ok) failed += 1;
-    console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` — got: ${message ?? "no error"}`}`);
+    const status = ok ? "ok  " : "FAIL";
+    const detail = ok ? "" : ` — got: ${message ?? "no error"}`;
+    console.log(`${status} ${name}${detail}`);
   }
   await client.end();
   if (failed) {

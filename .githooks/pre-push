@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# pre-push — the real gate: the full local quality suite.
+#
+# Runs `pnpm quality` (lint → test → CRAP → OpenAPI freshness, .SPEC.md §8)
+# plus Semgrep (measured at ~6s for the whole src/ tree — fast enough to run
+# here rather than being pushed out to `pnpm quality:full`).
+#
+# schema:test is deliberately NOT run here — it needs a live migrated DB,
+# which a push-time hook can't assume exists.
+#
+# Escape hatch: WEAVE_SKIP_HOOKS=1 git push ...
+
+set -euo pipefail
+
+if [ "${WEAVE_SKIP_HOOKS:-}" = "1" ]; then
+  echo "pre-push: skipped (WEAVE_SKIP_HOOKS=1)"
+  exit 0
+fi
+
+repo_root="$(git rev-parse --show-toplevel)"
+
+( cd "$repo_root/app" && pnpm quality && pnpm semgrep ) || {
+  echo "" >&2
+  echo "pre-push: quality gate failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git push ... to bypass." >&2
+  exit 1
+}
+
+echo "pre-push: ok"

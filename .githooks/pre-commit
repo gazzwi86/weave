@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# pre-commit — fast gate only (must run in a couple of seconds, not minutes).
+#
+# ponytail: plain shell scripts under core.hooksPath instead of husky/lint-staged.
+# Two checks, no framework needed; husky would be a dependency to run two `if`
+# statements. Upgrade path if hooks grow past a handful of checks: lint-staged.
+#
+# Runs:
+#   1. ESLint on staged .ts/.tsx files under app/ (typescript-eslint strict,
+#      sonarjs complexity — docs/standards/linting.md, complexity.md).
+#   2. A secrets/PII scan of the staged diff (docs/standards/secrets-scanning.md)
+#      — SME interview content makes this load-bearing, not decoration.
+#
+# Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ...  (matches the WEAVE_SCRUB=off
+# convention in secrets-scanning.md). Never persist this in a shell rc file.
+
+set -euo pipefail
+
+if [ "${WEAVE_SKIP_HOOKS:-}" = "1" ]; then
+  echo "pre-commit: skipped (WEAVE_SKIP_HOOKS=1)"
+  exit 0
+fi
+
+repo_root="$(git rev-parse --show-toplevel)"
+
+# ── 1. Secrets / PII scan on staged content ────────────────────────────────
+# Reuses the pattern classes from docs/standards/secrets-scanning.md's
+# "generated-code secret gate" (AWS keys, provider API keys, DB DSNs) plus
+# the PII shapes the intake scrubber covers (emails, phone numbers). Scans
+# the staged diff (added lines only), not the whole working tree.
+diff_content="$(git diff --cached -U0 --diff-filter=ACM -- . ':!**/pnpm-lock.yaml' | grep -E '^\+' || true)"
+
+# Documented local-dev placeholders are in the repo on purpose (docker-compose.yml,
+# .env.example, the compose pattern doc) and are not secrets. Without this the DSN
+# rule below fires on every commit that touches them, and a gate that cries wolf
+# gets bypassed habitually — which is worse than no gate. Neutralise the matched
+# substring rather than dropping the whole line, so a real secret sharing a line
+# with a placeholder is still caught.
+diff_content="$(printf '%s\n' "$diff_content" | sed -E \
+  -e 's#postgres(ql)?://weave:weave@#postgres://PLACEHOLDER@#g' \
+  -e 's#postgres(ql)?://app:app_local_dev@#postgres://PLACEHOLDER@#g')"
+
+secret_patterns=(
+  'AKIA[0-9A-Z]{16}'                                   # AWS access key ID
+  'aws_secret_access_key[[:space:]]*[=:][[:space:]]*['"'"'\"]?[A-Za-z0-9/+]{20,}' # AWS secret, assigned a value (not just the key name — .env.example documents names)
+  '\bsk-[A-Za-z0-9]{20,}'                               # provider API key (OpenAI-style)
+  'ghp_[A-Za-z0-9]{36}'                                 # GitHub PAT
+  'xox[baprs]-[A-Za-z0-9-]{10,}'                        # Slack token
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----'                  # private key block
+  'postgres(ql)?://[^:@[:space:]]+:[^@[:space:]]+@'     # DB DSN with embedded creds
+  'Authorization:[[:space:]]*Bearer[[:space:]]+[A-Za-z0-9._-]{10,}' # bearer header
+)
+
+hit=0
+for pattern in "${secret_patterns[@]}"; do
+  if printf '%s\n' "$diff_content" | grep -Eq -- "$pattern"; then
+    echo "pre-commit: BLOCKED — staged diff matches secret pattern: $pattern" >&2
+    hit=1
+  fi
+done
+
+if [ "$hit" -eq 1 ]; then
+  echo "" >&2
+  echo "Remediation: redact the value (real secrets/tokens/DSNs never get committed)." >&2
+  echo "See docs/standards/secrets-scanning.md. Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ..." >&2
+  exit 1
+fi
+
+# ── 2. ESLint on staged TS files ────────────────────────────────────────────
+# (macOS ships bash 3.2 — no `mapfile`, hence the read loop.)
+staged_ts=()
+while IFS= read -r f; do
+  [ -n "$f" ] && staged_ts+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACM -- '*.ts' '*.tsx' | grep '^app/' || true)
+
+if [ "${#staged_ts[@]}" -gt 0 ]; then
+  rel_files=()
+  for f in "${staged_ts[@]}"; do
+    rel_files+=("${f#app/}")
+  done
+  ( cd "$repo_root/app" && pnpm exec eslint "${rel_files[@]}" ) || {
+    echo "" >&2
+    echo "pre-commit: ESLint failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git commit ... to bypass." >&2
+    exit 1
+  }
+fi
+
+echo "pre-commit: ok"

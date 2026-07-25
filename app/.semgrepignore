@@ -1,0 +1,9 @@
+# ponytail: no custom rule pack — `pnpm semgrep` runs `--config auto` per
+# .SPEC.md §8, which pulls the community ruleset from the Semgrep Registry.
+# This file only scopes the scan away from generated/vendored output so
+# findings track real security issues, not noise. Add rules here (or a
+# dedicated semgrep-rules.yml) only if a specific false-positive class recurs.
+.next/
+coverage/
+storybook-static/
+node_modules/

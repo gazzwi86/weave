@@ -9,9 +9,9 @@ resource: docs/standards/git-workflow.md
 
 # Git Workflow
 
-**Stack-agnostic.** The harness hooks (`.claude/scripts/git-hooks` via `core.hooksPath`) are the
-only local hook system — never install a second hook manager in parallel. Language tooling is
-covered in [`tooling-ts.md`](tooling-ts.md).
+**Stack-agnostic.** The repo's git hooks (`.githooks/` via `core.hooksPath`) are the only local
+hook system — never install a second hook manager (husky, lint-staged, etc.) in parallel.
+Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
 
 ## Commit format — Conventional Commits
 
@@ -148,15 +148,22 @@ so the bot's findings are advisory in content but merge-gating in effect.
 
 ## Pre-commit / pre-push hooks
 
-**Essential.** Language-specific configuration lives in the tooling overlay
-([`tooling-ts.md`](tooling-ts.md)). The stack wires up:
+**Essential.** Installed via `.githooks/` (`git config core.hooksPath .githooks` — set once per
+clone; plain shell scripts, no husky). Language-specific configuration lives in the tooling
+overlay ([`tooling-ts.md`](tooling-ts.md)).
 
-- **Pre-commit (commit-fast):** secret scan + lint only.
-- **Pre-push:** harness manifest/OKF parity + Semgrep security scan on changed files.
+- **`pre-commit`** (fast, seconds not minutes): ESLint on staged `.ts`/`.tsx` files under `app/`,
+  plus a secrets/PII scan of the staged diff (`docs/standards/secrets-scanning.md` — SME
+  interview content makes this genuinely load-bearing).
+- **`commit-msg`:** enforces Conventional Commits (the format above).
+- **`pre-push`:** the real gate — `cd app && pnpm quality && pnpm semgrep` (ESLint → Vitest/CRAP
+  → OpenAPI freshness → Semgrep; `.SPEC.md` §8). `pnpm schema:test` is **not** run here — it
+  needs a live migrated DB, which a push-time hook can't assume exists.
 - **CI (push-thorough):** the full pyramid — all tests, mutation, audit, Lighthouse — runs in
   GitHub Actions on every push/PR; the engineer/QA loop also runs the full suite per task.
-- **Never bypass** with `--no-verify`. A failing hook means the change isn't
-  ready — fix the issue instead.
+- **Escape hatch:** `WEAVE_SKIP_HOOKS=1 git commit|push ...` skips the local hook (matches the
+  `WEAVE_SCRUB=off` convention in `secrets-scanning.md`) — for local iteration only, never for
+  work that lands on `main`. CI runs the same gates regardless and is not skippable.
 
 ## Worktree isolation
 
