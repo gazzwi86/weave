@@ -59,6 +59,36 @@ const PIVOT = `
     FROM props GROUP BY s
   )`;
 
+/**
+ * Presentation, which is NOT in the graph (migrations/0007).
+ *
+ * Canvas coordinates, kind colours and connector line style are facts about one
+ * renderer, not about the business, so they live in the `presentation` table and
+ * are joined back in here. Keys are the API's own field names, so each slot below
+ * reads `pr.pv->>'x'` where it used to read `sj.v->>'weave:canvasX'` — the response
+ * shape is unchanged, which is the point (public/openapi.json is frozen).
+ *
+ * ponytail: no graph filter — presentation is not branch-scoped (see 0007).
+ */
+const PRESENTATION = `
+  pres AS (
+    SELECT iri, jsonb_object_agg(key, value) AS pv FROM presentation GROUP BY iri
+  )`;
+
+/**
+ * A stratum is a class, not a legend heading: `weave:GenericsElement` &c. are the
+ * abstract superclasses the kinds sit under and the connectors state their domains
+ * and ranges in terms of. `weave:stratumId` carries the API's id, the same way
+ * `weave:kindId` does for a kind, because the IRI is PascalCase per the naming table
+ * in docs/standards/semantic-web.md.
+ */
+const STRATA = `
+  strata AS (
+    SELECT s AS iri, v->>'${W}stratumId' AS id,
+           jsonb_build_object('label', v->>'${RDFS}label', 'description', v->>'${RDFS}comment') AS stratum
+    FROM subj WHERE v ? '${W}stratumId'
+  )`;
+
 /** Custom-property values: the bellbird-prefixed predicates with literal objects. */
 const VALUES = `
   vals AS (
@@ -86,13 +116,16 @@ const KINDS = `
     SELECT sj.s AS iri, sj.v->>'${W}kindId' AS id,
            jsonb_strip_nulls(jsonb_build_object(
              'label', sj.v->>'${RDFS}label',
-             'stratum', substring(sj.v->>'${W}stratum' from ${after(`${W}stratum/`)}),
-             'color', sj.v->>'${W}color',
-             'shape', sj.v->>'${W}shape',
+             'stratum', st.id,
+             'color', pr.pv->>'color',
+             'shape', pr.pv->>'shape',
              'description', sj.v->>'${RDFS}comment',
              'properties', kp.props
            )) AS kind
-    FROM subj sj LEFT JOIN kprops kp ON kp.kind_iri = sj.s
+    FROM subj sj
+    LEFT JOIN kprops kp ON kp.kind_iri = sj.s
+    LEFT JOIN strata st ON st.iri = sj.v->>'${W}stratum'
+    LEFT JOIN pres pr ON pr.iri = sj.s
     WHERE sj.v ? '${W}kindId'
   )`;
 
@@ -112,8 +145,8 @@ const NODES = `
              'iri', 'bellbird:' || substring(sj.s from ${after(B)}),
              'kind', k.id,
              'name', sj.v->>'${RDFS}label',
-             'x', (sj.v->>'${W}canvasX')::int,
-             'y', (sj.v->>'${W}canvasY')::int,
+             'x', (pr.pv->>'x')::int,
+             'y', (pr.pv->>'y')::int,
              'status', sj.v->>'${W}status',
              'updated', sj.v->>'${W}updated',
              'updatedBy', sj.v->>'${W}updatedBy',
@@ -124,21 +157,23 @@ const NODES = `
     FROM subj sj
     JOIN kinds k ON k.iri = sj.v->>'${RDF}type'
     LEFT JOIN vals vl ON vl.s = sj.s
+    LEFT JOIN pres pr ON pr.iri = sj.s
     WHERE sj.v ? '${W}nodeId'
   )`;
 
 export const CONNECTORS = `
   conns AS (
-    SELECT s AS iri, v->>'${W}connectorId' AS id,
+    SELECT sj.s AS iri, sj.v->>'${W}connectorId' AS id,
            jsonb_build_object(
-             'label', v->>'${RDFS}label',
-             'description', v->>'${RDFS}comment',
-             'dash', COALESCE(v->>'${W}dash', ''),
-             'markerStart', COALESCE(v->>'${W}markerStart', ''),
-             'markerEnd', COALESCE(v->>'${W}markerEnd', ''),
-             'weight', v->>'${W}weight'
+             'label', sj.v->>'${RDFS}label',
+             'description', sj.v->>'${RDFS}comment',
+             'dash', COALESCE(pr.pv->>'dash', ''),
+             'markerStart', COALESCE(pr.pv->>'markerStart', ''),
+             'markerEnd', COALESCE(pr.pv->>'markerEnd', ''),
+             'weight', pr.pv->>'weight'
            ) AS conn
-    FROM subj WHERE v ? '${W}connectorId'
+    FROM subj sj LEFT JOIN pres pr ON pr.iri = sj.s
+    WHERE sj.v ? '${W}connectorId'
   )`;
 
 /**
@@ -160,13 +195,6 @@ export const EDGES = `
     LEFT JOIN subj r ON r.s = '${B}edge/' || ns.id || '-' || c.id || '-' || nt.id
   )`;
 
-export const STRATA = `
-  strata AS (
-    SELECT substring(s from ${after(`${W}stratum/`)}) AS id,
-           jsonb_build_object('label', v->>'${RDFS}label', 'description', v->>'${RDFS}comment') AS stratum
-    FROM subj WHERE s LIKE '${W}stratum/%'
-  )`;
-
 /**
  * Register order: down the strata the way the legend reads them, then by type, then
  * by name — the model's own grouping rather than an id nobody sorts by. `id` last
@@ -176,5 +204,9 @@ export const NODE_ORDER = `CASE stratum
     WHEN 'generics' THEN 0 WHEN 'triggers' THEN 1 WHEN 'technology' THEN 2 ELSE 3
   END, kind, name, id`;
 
-/** `q` / `props` / `subj` / `vals` / `kinds` / `nodes` — the shared read surface. */
-export const GRAPH_PIVOT = `${PIVOT}, ${VALUES}, ${KINDS}, ${NODES}`;
+/**
+ * `q` / `props` / `subj` / `pres` / `strata` / `vals` / `kinds` / `nodes` — the
+ * shared read surface. `strata` is in here rather than bolted on by the caller
+ * because `kinds` now joins it for the stratum id.
+ */
+export const GRAPH_PIVOT = `${PIVOT}, ${PRESENTATION}, ${STRATA}, ${VALUES}, ${KINDS}, ${NODES}`;

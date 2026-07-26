@@ -16,10 +16,18 @@
  *      (.TASKS.md item 4), which makes that the likely state, not the unlikely one.
  *      `assertPopulated` turns it into a thrown error.
  *   2. Targeting. `sh:targetClass` is `rdfs:subClassOf*`-transitive; this matches
- *      `rdf:type` EXACTLY. The seeded graph has no `rdfs:subClassOf` quads, so the two
- *      coincide today. The day a class hierarchy is introduced, target sets here shrink
- *      silently — fix this function then, and note that a missing kind class already
- *      throws rather than yielding zero targets.
+ *      `rdf:type` EXACTLY. The graph now DOES have a class hierarchy — every kind is
+ *      `rdfs:subClassOf` its stratum class, and `weave:Task` sits under
+ *      `weave:BehaviourElement` under `weave:TriggerElement` under `weave:Element`.
+ *      Exact matching is still correct, and structurally so rather than by luck: a
+ *      shape targets a `weave:kindId`, `targetClass` resolves the kind through that
+ *      predicate, and no abstract superclass carries one — so no shape can target a
+ *      class that has subclasses. Entities are typed with their leaf kind and nothing
+ *      else. Recheck this if an abstract class ever gains a `kindId`.
+ *   3. A shape whose path NOBODY asserts. Every seeded shape used to check a predicate
+ *      the model had never contained (`dataClassification`, `masking`, …), so the
+ *      governance layer ran green while checking nothing — docs/risks.md item 9.
+ *      `assertPathOccurs` makes that a thrown error rather than a report.
  *
  * ponytail: ONE graph, read literally — no branch union. `migrations/0001_init.sql`
  * says a proposal branch graph holds a DELTA and that "merge replays the branch delta
@@ -119,7 +127,41 @@ export function assertPopulated(store: Store, graph: string): void {
 }
 
 /**
- * The `rdfs:Class` IRI a `KindId` names, e.g. `dataset` -> `weave:Dataset`.
+ * A shape's path must occur at least once in the graph it targets.
+ *
+ * A shape nobody's data can satisfy OR violate is not a control, it is decoration:
+ * min-count fails every target for a reason that has nothing to do with the target,
+ * and has-value fails every target the same way. Both look like findings and neither
+ * is one. The disjoint-vocabulary bug that motivates this (docs/risks.md item 9) was
+ * invisible precisely because the reports it produced were plausible.
+ *
+ * Occurrence is counted over the WHOLE named graph, not just the shape's targets: a
+ * predicate asserted somewhere and nowhere on this class is a real finding about this
+ * class, while a predicate asserted nowhere at all is a finding about the shape.
+ *
+ * ponytail: this makes "no dataset carries a classification yet" a thrown error
+ * rather than N violations, which is the wrong answer for a genuinely empty new
+ * workspace (docs/risks.md item 14). Ceiling: it is right for a seeded demo and
+ * wrong for a first-run graph. Upgrade path when empty workspaces are designed for:
+ * demote to an `sh:Info` result carried in the report, so the shape reports "not yet
+ * applicable" instead of vanishing.
+ */
+export function assertPathOccurs(store: Store, graph: string, shape: CompiledShape): void {
+  const occurs = query(
+    `ASK { GRAPH <${graph}> { ?s <${shape.path.predicate}> ?o } }`,
+    store,
+  );
+  if (occurs !== true) {
+    throw new ShaclError(
+      `${shape.id}: sh:path <${shape.path.predicate}> occurs zero times in graph ` +
+        `<${graph}> — the shape and the model do not share a vocabulary, so it can ` +
+        `neither pass nor fail. Fix the shape, or assert the predicate.`,
+    );
+  }
+}
+
+/**
+ * The class IRI a `KindId` names, e.g. `dataset` -> `weave:Dataset`.
  * Throws when the kind is absent: zero targets and "this graph does not define the
  * kind" are different answers, and only one of them is a pass.
  */
@@ -174,6 +216,7 @@ export function validateShape(
   shape: CompiledShape,
 ): { report: ShapeReport; results: ValidationResult[] } {
   const cls = targetClass(store, graph, shape.targetKind);
+  assertPathOccurs(store, graph, shape);
   const results = failingNodes(store, graph, cls, shape).map((focusNode) => ({
     focusNode,
     resultPath: shape.path.predicate,

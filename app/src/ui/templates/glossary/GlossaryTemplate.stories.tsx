@@ -3,9 +3,13 @@ import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
+import activityJson from "@seed/data/activity.json";
 import graphJson from "@seed/data/graph.json";
+import interviewsJson from "@seed/data/interviews.json";
 import termsJson from "@seed/data/terms.json";
+import type { Activity } from "@/lib/schemas/activity";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { Term } from "@/lib/schemas/terms";
 
 import { GlossaryTemplate, type GlossaryEntityRef } from "./GlossaryTemplate";
@@ -18,6 +22,8 @@ const COVERED = new Set(TERMS.flatMap((t) => t.entities));
 const GAPS = GRAPH.nodes
   .filter((n) => !COVERED.has(n.id))
   .map((n) => ({ id: n.id, name: n.name, kind: n.kind }));
+const ACTIVITY = (activityJson as unknown as { log: Activity[] }).log;
+const CLAIMS = (interviewsJson as unknown as InterviewsResponse).results.claims;
 const ENTITIES: Partial<Record<string, GlossaryEntityRef>> = Object.fromEntries(
   GRAPH.nodes.map((n) => [
     n.id,
@@ -50,6 +56,9 @@ const meta = {
     onOpenEntity: fn(),
     onViewGapsOnCanvas: fn(),
     onCreateTerm: fn(() => Promise.resolve()),
+    activity: ACTIVITY,
+    claims: CLAIMS,
+    onOpenProvenance: fn(),
   },
 } satisfies Meta<typeof GlossaryTemplate>;
 
@@ -139,5 +148,51 @@ export const NewTermFlow: Story = {
     await waitFor(() => {
       expect(canvasElement.querySelector<HTMLElement>("dialog[open]")).toBeNull();
     });
+  },
+};
+
+/**
+ * Council review item 20: the sign-off decision and its evidence used to live on
+ * different screens. The drawer now carries the PROV-O record — agent, time and
+ * the prompt the agent followed — beside Confirm.
+ */
+export const TermEvidence: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Par level"));
+    const drawer = canvasElement.querySelector<HTMLElement>("dialog[open]");
+    if (drawer === null) throw new Error("drawer did not open");
+    const scoped = within(drawer);
+    await waitFor(async () => {
+      await expect(scoped.getByText("Evidence")).toBeVisible();
+    });
+    // Confidence comes from the interview claim that proposed this term — a real
+    // number in the fixture, never invented when one is absent.
+    await expect(scoped.getByRole("progressbar", { name: "Confidence" })).toHaveAttribute(
+      "aria-valuenow",
+      "95",
+    );
+    await expect(scoped.getByText(/Term confirmed/)).toBeVisible();
+    await userEvent.click(
+      scoped.getByRole("button", { name: "Open in the activity ledger" }),
+    );
+    await expect(args.onOpenProvenance).toHaveBeenCalledWith("act-010");
+  },
+};
+
+/** A term with no scored claim says so, rather than showing a blank bar. */
+export const TermEvidenceMissing: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Day dot"));
+    const drawer = canvasElement.querySelector<HTMLElement>("dialog[open]");
+    if (drawer === null) throw new Error("drawer did not open");
+    const scoped = within(drawer);
+    await waitFor(async () => {
+      await expect(scoped.getByText("No confidence score recorded for this term.")).toBeVisible();
+    });
+    // Unconfirmed, so it is attributed to the batch AI draft run — and labelled
+    // as a batch record so it is not mistaken for evidence about this term.
+    await expect(scoped.getByText(/Batch run/)).toBeVisible();
   },
 };

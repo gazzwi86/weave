@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
+import { ConfidenceBar } from "@ui/atoms/ConfidenceBar";
 import { Icon } from "@ui/atoms/Icon";
 import { Pill } from "@ui/atoms/Pill";
 import { StatusDot } from "@ui/atoms/StatusDot";
@@ -15,9 +16,12 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
+import type { Activity } from "@/lib/schemas/activity";
+import type { Claim } from "@/lib/schemas/interviews";
 import type { GlossaryResponse, NewTerm, Term } from "@/lib/schemas/terms";
 
 import { NewTermDrawer } from "./NewTermDrawer";
+import { confidenceFor, provenanceFor, type TermProvenance } from "./termProvenance";
 
 /**
  * GlossaryTemplate — the mock's `#sub-glossary`: dictionary UX over the
@@ -45,6 +49,12 @@ export interface GlossaryTemplateProps {
   onViewGapsOnCanvas?: () => void;
   /** POST /api/v1/glossary/terms — rejects (ApiError) on validation/conflict. */
   onCreateTerm?: (input: NewTerm) => Promise<void>;
+  /** PROV ledger rows — the sign-off evidence. Absent degrades to "no record". */
+  activity?: readonly Activity[];
+  /** Interview claims — the only place a term-level confidence score exists today. */
+  claims?: readonly Claim[];
+  /** Jump from the drawer to the full PROV-O record. */
+  onOpenProvenance?: (activityId: string) => void;
 }
 
 const PAGE_SIZE = 20;
@@ -258,10 +268,86 @@ function TermBody({
   );
 }
 
+/**
+ * The evidence panel a sign-off decision needs, in the drawer where the decision
+ * is made (council review item 20). Confidence is shown when the data actually
+ * carries one; where it does not, the panel says so rather than leaving a reviewer
+ * to assume a blank means "high".
+ */
+function EvidencePanel({
+  confidence,
+  provenance,
+  onOpenProvenance,
+}: Readonly<{
+  confidence?: number;
+  provenance?: TermProvenance;
+  onOpenProvenance?: (activityId: string) => void;
+}>) {
+  return (
+    <div className="rounded-lg border border-border-soft bg-raised p-3">
+      <div className="mb-1.5 text-xs font-semibold tracking-[.06em] text-text-subtle uppercase">
+        Evidence
+      </div>
+      {confidence === undefined ? (
+        <p className="m-0 text-sm text-text-subtle">
+          No confidence score recorded for this term.
+        </p>
+      ) : (
+        <ConfidenceBar value={confidence} />
+      )}
+      {provenance === undefined ? (
+        <p className="m-0 mt-2 text-sm text-text-subtle">
+          No provenance record — this term was not created through a logged run.
+        </p>
+      ) : (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <p className="m-0 text-sm text-text">
+            {provenance.activity} — <b>{provenance.agent}</b>
+            {provenance.onBehalfOf !== undefined && ` on behalf of ${provenance.onBehalfOf}`}
+            <span className="text-text-subtle"> · {provenance.when}</span>
+          </p>
+          {provenance.approximate && (
+            <p className="m-0 text-xs text-warn">
+              Batch run — this record covers the run the term came out of, not the term
+              itself.
+            </p>
+          )}
+          {provenance.plan !== undefined && (
+            <details className="text-sm text-text-muted">
+              <summary className="cursor-pointer text-accent">
+                prov:hadPlan — the prompt the agent followed
+              </summary>
+              <p className="m-0 mt-1.5 border-l-2 border-border-soft pl-2 text-sm leading-relaxed whitespace-pre-line">
+                {provenance.plan}
+              </p>
+            </details>
+          )}
+          {onOpenProvenance !== undefined && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-center"
+              onClick={() => {
+                onOpenProvenance(provenance.id);
+              }}
+            >
+              <Icon name="scroll" size={12} />
+              Open in the activity ledger
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TermDrawer({
   term,
   entities,
   confirmed,
+  confidence,
+  provenance,
+  onOpenProvenance,
   onConfirm,
   onOpenEntity,
   onClose,
@@ -269,6 +355,9 @@ function TermDrawer({
   term: Term | null;
   entities: GlossaryTemplateProps["entities"];
   confirmed: boolean;
+  confidence?: number;
+  provenance?: TermProvenance;
+  onOpenProvenance?: (activityId: string) => void;
   onConfirm: (name: string) => void;
   onOpenEntity?: (id: string) => void;
   onClose: () => void;
@@ -301,12 +390,21 @@ function TermDrawer({
       }
     >
       {term !== null && (
-        <TermBody
-          term={term}
-          status={status}
-          entities={entities}
-          onOpenEntity={onOpenEntity}
-        />
+        <>
+          <TermBody
+            term={term}
+            status={status}
+            entities={entities}
+            onOpenEntity={onOpenEntity}
+          />
+          <div className="px-5 pb-4">
+            <EvidencePanel
+              confidence={confidence}
+              provenance={provenance}
+              onOpenProvenance={onOpenProvenance}
+            />
+          </div>
+        </>
       )}
     </Drawer>
   );
@@ -320,6 +418,9 @@ export function GlossaryTemplate({
   onOpenEntity,
   onViewGapsOnCanvas,
   onCreateTerm,
+  activity = [],
+  claims = [],
+  onOpenProvenance,
 }: Readonly<GlossaryTemplateProps>) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -477,6 +578,9 @@ export function GlossaryTemplate({
         term={viewing}
         entities={entities}
         confirmed={viewing !== null && confirmedNames.includes(viewing.term)}
+        confidence={viewing === null ? undefined : confidenceFor(viewing.term, claims)}
+        provenance={viewing === null ? undefined : provenanceFor(viewing, activity)}
+        onOpenProvenance={onOpenProvenance}
         onConfirm={(name) => {
           setConfirmedNames((names) => [...names, name]);
           toast(

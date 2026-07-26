@@ -86,17 +86,28 @@ pointer interaction**.
 **Zero axe-core violations on gated surfaces is a hard release gate.** This is policy, not a
 recommendation.
 
-- **Scope (gated surfaces):** prompt bar, notification centre, settings, dashboard widgets, side
-  panel, search overlay, filter sidebar, comments (the **non-canvas** UI; the force canvas
-  itself is exempt from full SR-navigability in v1 but is still asserted for focus-trap and
-  no-violation on its container chrome).
-- **Tooling:** `@axe-core/playwright` run inside the Playwright E2E suite, plus `vitest-axe` /
-  `jest-axe` against rendered components in the unit layer (Testing-Library).
-- **Assertion:** every gated surface runs `expect(results.violations).toEqual([])` at the
-  `serious` + `critical` + `moderate` impact levels. A violation fails the job.
-- **Lighthouse floor (secondary):** a Lighthouse CI accessibility floor of `minScore: 0.9` as an
-  `error` assertion is retained as a coarse backstop; the axe per-surface assertion is the
-  authoritative gate.
+- **What actually runs:** `app/e2e/specs/accessibility.spec.ts`, `@axe-core/playwright`'s
+  `AxeBuilder` against the real running app (no mocked DOM — axe needs real computed styles
+  and a real accessibility tree), authenticated via the existing E2E persona sessions
+  (`e2e/personas.ts`). There is no `vitest-axe`/`jest-axe` unit layer and no Lighthouse CI job
+  in this repo — both were previously claimed here with nothing backing them; deleted rather
+  than left aspirational.
+- **Scope:** the five authenticated §3 surfaces (overview, explore, entities, glossary,
+  versions) plus `/sign-in`, the one page every persona reaches before a session exists.
+- **Assertion:** each surface asserts zero violations at `serious`/`critical`/`moderate` impact
+  (`results.violations.filter(...).toEqual([])`). A violation fails the job.
+- **Current status: RED.** All six surfaces fail as of 2026-07-26 — the gate reports real,
+  reproducible findings rather than being tuned to pass:
+  - `color-contrast` (serious) — every surface (7–33 nodes each), design-token contrast, not a
+    graph-canvas or E2E-harness issue.
+  - `heading-order` / `page-has-heading-one` (moderate) — every surface, an `h6` used without
+    the intervening levels, or no `h1` present.
+  - `scrollable-region-focusable` (serious) — glossary only, a scrollable region with no
+    keyboard access.
+  - `region` (moderate) — sign-in only, page content not contained by a landmark.
+  These are template/markup-level fixes (headings, landmarks, colour tokens), not one-line
+  changes and not files this gate's author owns — left failing and reported, per policy: an
+  honest red gate beats one narrowed until it's green.
 
 ## Definition of done (per UI surface)
 

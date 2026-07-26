@@ -28,7 +28,7 @@
       "section": "§4.1",
       "quote": "Allergen information SHOULD be linked and reviewed for every menu item at each menu change.",
       "rfc": "SHOULD",
-      "shape": "AllergenMatrixShape"
+      "shape": null
     },
     {
       "name": "Temperature log retention",
@@ -62,7 +62,11 @@
       "rfc": "MUST",
       "shape": null,
       "modelledAs": "con-aws",
-      "dictates": ["node-aws", "cmp-snow", "cmp-web"]
+      "dictates": [
+        "node-aws",
+        "cmp-snow",
+        "cmp-web"
+      ]
     },
     {
       "name": "Data residency — AU",
@@ -71,7 +75,10 @@
       "quote": "Customer data MUST stay in Australian regions; pipelines must not replicate it offshore.",
       "rfc": "MUST",
       "shape": null,
-      "dictates": ["cmp-snow", "dim-cust"]
+      "dictates": [
+        "cmp-snow",
+        "dim-cust"
+      ]
     },
     {
       "name": "Preferred stack",
@@ -80,7 +87,10 @@
       "quote": "New services SHOULD use the confirmed stack unless a decision record justifies otherwise.",
       "rfc": "SHOULD",
       "shape": null,
-      "dictates": ["cmp-web", "svc-pay"]
+      "dictates": [
+        "cmp-web",
+        "svc-pay"
+      ]
     },
     {
       "name": "Tone of voice",
@@ -121,106 +131,129 @@
       "quote": "Terms MUST pass the inclusive-language wordlist.",
       "rfc": "MUST",
       "shape": null
+    },
+    {
+      "name": "System ownership",
+      "document": "Data Governance Policy v2",
+      "section": "§2",
+      "quote": "Every system MUST have a named domain or role accountable for it.",
+      "rfc": "MUST",
+      "shape": "ComponentOwnerShape"
     }
   ],
   "rules": [
     {
       "id": "DatasetClassificationShape",
-      "targetKind": "dataset",
-      "targetLabel": "Dataset · Field",
-      "path": "dataClassification",
+      "targetKind": "field",
+      "targetLabel": "Field",
+      "path": "classification",
       "severity": "violation",
-      "targets": 17,
-      "constraint": "sh:path bellbird:dataClassification · sh:minCount 1",
-      "message": "Every dataset and field must carry a data classification — pick public, internal or restricted.",
+      "targets": 1,
+      "constraint": "sh:path bellbird:classification · sh:minCount 1",
+      "message": "Every field must carry a data classification — pick public, internal, confidential or restricted.",
       "source": "Data Governance Policy v2 §4",
-      "note": "card_pan is classified restricted — in scope and passing.",
-      "fails": [
-        {
-          "node": "ds-staff",
-          "focus": "bellbird:dataset/staff-records",
-          "path": "bellbird:dataClassification",
-          "value": "— (absent)",
-          "message": "Staff records has no data classification — it holds TFNs and bank details; classify it restricted."
-        }
-      ]
+      "note": "The policy sentence covers datasets as well as fields, but only the Field kind defines a classification property, so only fields are checkable. Widening the shape means widening the meta-model first.",
+      "fails": []
     },
     {
-      "id": "SystemRiskShape",
+      "id": "CardDataShape",
+      "targetKind": "field",
+      "targetLabel": "Field",
+      "path": "classification",
+      "severity": "violation",
+      "targets": 1,
+      "constraint": "sh:path bellbird:classification · sh:hasValue \"restricted\"",
+      "message": "A field holding cardholder data must be classified restricted.",
+      "source": "PCI-DSS SAQ-A §3.4",
+      "note": "PCI-DSS asks for the PAN to be unreadable. The model records classification, not masking, so restricted classification is the checkable proxy — the storage control itself is not modelled.",
+      "fails": []
+    },
+    {
+      "id": "ComponentOwnerShape",
       "targetKind": "component",
       "targetLabel": "Component",
-      "path": "riskClassification",
+      "path": "owns",
       "severity": "violation",
       "targets": 9,
-      "constraint": "sh:path bellbird:riskClassification · sh:minCount 1",
-      "message": "Every component must carry a risk classification before it serves a published process.",
+      "constraint": "sh:path [ sh:inversePath bellbird:owns ] · sh:minCount 1",
+      "message": "Every component must have a domain or an actor accountable for it.",
+      "source": "Data Governance Policy v2 §2",
+      "note": "Reads the Owns connector backwards: the component is the target, and the shape asks whether anything points at it.",
       "fails": [
+        {
+          "node": "cmp-deputy",
+          "focus": "bellbird:component/deputy",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
+        },
+        {
+          "node": "cmp-loyal",
+          "focus": "bellbird:component/loyalty-platform",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
+        },
         {
           "node": "cmp-marketman",
           "focus": "bellbird:component/marketman",
-          "path": "bellbird:riskClassification",
-          "value": "— (absent)",
-          "message": "MarketMan has no risk classification — it manages Inventory levels; rate it before the next publish."
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
+        },
+        {
+          "node": "cmp-sf",
+          "focus": "bellbird:component/salesforce-crm",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
+        },
+        {
+          "node": "cmp-snow",
+          "focus": "bellbird:component/snowflake",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
+        },
+        {
+          "node": "cmp-web",
+          "focus": "bellbird:component/web-ordering",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every component must have a domain or an actor accountable for it."
         }
       ]
     },
     {
       "id": "ProcessOwnerShape",
       "targetKind": "task",
-      "targetLabel": "Task · Sub-process",
+      "targetLabel": "Task",
       "path": "assignment",
       "severity": "warning",
-      "targets": 6,
+      "targets": 4,
       "constraint": "sh:path [ sh:inversePath bellbird:assignment ] · sh:minCount 1",
-      "message": "Every task and sub-process should have an actor assigned to carry it out.",
+      "message": "Every task should have an actor assigned to carry it out.",
+      "note": "Assignment is the connector weave:performedBy inverts; the shape traverses it in the performedBy direction.",
       "fails": [
         {
           "node": "task-loyalty",
           "focus": "bellbird:task/accrue-loyalty-points",
-          "path": "bellbird:assignment",
-          "value": "— (no assignment)",
-          "message": "Accrue loyalty points has no assigned actor — who owns it when it breaks?"
+          "path": "https://ont.bellbird.coffee/assignment",
+          "value": "",
+          "message": "Every task should have an actor assigned to carry it out."
         }
       ]
     },
     {
-      "id": "AllergenMatrixShape",
-      "targetKind": "dimension",
-      "targetLabel": "Menu items",
-      "path": "allergenMatrix",
+      "id": "ServiceOwnerShape",
+      "targetKind": "service",
+      "targetLabel": "Service",
+      "path": "owner",
       "severity": "warning",
-      "targets": 24,
-      "constraint": "sh:path bellbird:allergenMatrix · sh:minCount 1",
-      "message": "Every menu item should link to the current allergen matrix.",
-      "source": "Food Safety Manual v2 §4.1",
-      "fails": [
-        {
-          "node": "dim-menu",
-          "focus": "bellbird:menu-item/banana-bread",
-          "path": "bellbird:allergenMatrix",
-          "value": "— (unlinked)",
-          "message": "Banana bread is not linked to the allergen matrix."
-        },
-        {
-          "node": "dim-menu",
-          "focus": "bellbird:menu-item/chai-latte",
-          "path": "bellbird:allergenMatrix",
-          "value": "— (unlinked)",
-          "message": "Chai latte is not linked to the allergen matrix."
-        }
-      ]
-    },
-    {
-      "id": "CardDataShape",
-      "targetKind": "field",
-      "targetLabel": "Field (PCI scope)",
-      "path": "masking",
-      "severity": "violation",
       "targets": 1,
-      "constraint": "sh:path bellbird:masking · sh:hasValue \"tokenised\"",
-      "message": "Card data fields must be masked or tokenised wherever stored or displayed.",
-      "source": "PCI-DSS SAQ-A §3.4",
-      "note": "Passing — card_pan is tokenised inside Square’s certified scope.",
+      "constraint": "sh:path bellbird:owner · sh:minCount 1",
+      "message": "Every service should name an on-call owner.",
+      "note": "The on-call owner is a free-text property on the Service kind, not a link to an actor — so this checks that something is recorded, not who.",
       "fails": []
     }
   ]

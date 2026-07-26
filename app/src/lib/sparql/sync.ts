@@ -38,6 +38,20 @@ async function project(cold: boolean): Promise<void> {
   await run(getPool(), getStore());
 }
 
+/**
+ * The ledger's graph twin (.SPEC.md §7, "relational write path, graph read path"):
+ * every `provenance` row that predates this mechanism — the whole seeded ledger — as
+ * PROV-O in `urn:weave:graph:prov`. Idempotent (ON CONFLICT DO NOTHING, so a re-run
+ * writes no change_log rows), and BEFORE the cold load so one pass picks it up.
+ *
+ * ponytail: a full scan on every boot. Ceiling is the ledger's size; upgrade path if it
+ * ever gets long is a `WHERE seq > (highest projected seq)` on the same function.
+ */
+async function projectLedger(): Promise<void> {
+  const { projectProvenance } = await import("../store/provenance");
+  await projectProvenance(getPool());
+}
+
 /** Fire-and-forget: log the failure, never propagate it. */
 function swallow(what: string, error: unknown): void {
   // Constant format string, values as arguments: a message forged out of an error
@@ -63,15 +77,21 @@ export async function projectWrite(): Promise<void> {
  * background and the app starts serving with a store that is still filling.
  */
 export async function projectBoot(): Promise<void> {
-  const loaded = project(true).then(
-    () => {
-      globalForBoot.weaveBootState = "ready";
-    },
-    (error: unknown) => {
-      globalForBoot.weaveBootState = "failed";
-      swallow("bootstrap", error);
-    },
-  );
+  const loaded = projectLedger()
+    .catch((error: unknown) => {
+      // A ledger that cannot be projected costs SPARQL-visible provenance, not the app.
+      swallow("provenance projection", error);
+    })
+    .then(() => project(true))
+    .then(
+      () => {
+        globalForBoot.weaveBootState = "ready";
+      },
+      (error: unknown) => {
+        globalForBoot.weaveBootState = "failed";
+        swallow("bootstrap", error);
+      },
+    );
   const budget = new Promise<void>((resolve) => setTimeout(resolve, BOOT_BUDGET_MS));
   await Promise.race([loaded, budget]);
 }

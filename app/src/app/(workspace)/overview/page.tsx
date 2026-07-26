@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
+import { aiConfigured, FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
   OverviewTemplate,
@@ -22,6 +23,7 @@ import {
 } from "@ui/templates/overview/OverviewTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { ModelsConfig } from "@/lib/schemas/models";
 import type { Activity, ActivityResponse } from "@/lib/schemas/activity";
 import type { ExploreGraphResponse, KindId, StratumId } from "@/lib/schemas/graph";
 
@@ -121,6 +123,12 @@ export default function OverviewPage() {
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
   });
+  // .SPEC.md §7 connect-key state: a first-run workspace with no key can still
+  // be filled in by hand, so the manual route in stays live and the AI ones say why.
+  const modelsQuery = useQuery({
+    queryKey: ["models-config"],
+    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
+  });
   // Recent-changes slice — first page of the PROV ledger, newest first.
   const activityQuery = useQuery({
     queryKey: ["activity", "overview"],
@@ -139,6 +147,57 @@ export default function OverviewPage() {
 
   // Binding rule: every displayed number is DERIVED from the BFF slices.
   const graph = graphQuery.data.data;
+
+  // A brand new workspace: no entities, so every dashboard below would read zero.
+  // Show the way in instead (council review item 22).
+  if (graph.stats.entities === 0) {
+    return (
+      <FirstRunTemplate
+        workspaceName="This workspace"
+        aiDisabled={
+          modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers)
+        }
+        onConnectKey={() => {
+          router.push("/settings/models");
+        }}
+        steps={[
+          {
+            id: "import",
+            icon: "upload",
+            title: "Import a document you already have",
+            body: "A price list, a policy, an export. Weave reads it and proposes typed entities with the source passage beside each one — staged, never applied.",
+            action: "Open Import",
+            needsAi: true,
+            onAction: () => {
+              router.push("/import");
+            },
+          },
+          {
+            id: "interview",
+            icon: "msg",
+            title: "Interview someone who knows the work",
+            body: "A ~15-minute AI-run session with an expert turns what only they know into staged claims, each linked to the words it came from.",
+            action: "Open Interviews",
+            needsAi: true,
+            onAction: () => {
+              router.push("/interviews");
+            },
+          },
+          {
+            id: "manual",
+            icon: "graph",
+            title: "Add the first entity by hand",
+            body: "Start on the canvas with one thing you care about — a system, a team, a process — and draw what it touches. No model key needed.",
+            action: "Open Explore",
+            onAction: () => {
+              router.push("/explore");
+            },
+          },
+        ]}
+      />
+    );
+  }
+
   return (
     <OverviewTemplate
       entityCount={graph.stats.entities}

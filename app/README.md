@@ -125,6 +125,28 @@ with one query and the three-state render.
 Ops reference — dev loop, chaos, quality gates, OpenAPI, Storybook, CI.
 See [Commands](#commands) above for the day-to-day script table.
 
+### Signing in to the demo
+
+`pnpm seed` (and therefore `docker compose up`) creates one email/password account per
+human member of `seed/data/members.json`, so a fresh stack is sign-in-able without
+running the test suite first:
+
+| Email | Who | Password |
+| --- | --- | --- |
+| `gareth@bellbird.coffee` | Gareth Williams — Founder & GM, workspace admin | `bellbird-e2e-persona` |
+| `matty@bellbird.coffee` | Matty Young — head barista, modeller | `bellbird-e2e-persona` |
+| `shelley@bellbird.coffee` | Shelley Hamer — ops manager, modeller | `bellbird-e2e-persona` |
+| `jordan@bellbird.coffee` | Jordan Barnard — accounts, reviewer | `bellbird-e2e-persona` |
+| `liam@bellbird.coffee` | Liam Chapman — systems, reviewer | `bellbird-e2e-persona` |
+
+The password is `E2E_PASSWORD` if set, otherwise the literal above — the same default
+`e2e/personas.ts` uses, deliberately, so the E2E suite finds these accounts and signs in
+rather than creating its own. **Local demo credentials only.** Any deployment anyone can
+reach must set `E2E_PASSWORD` before seeding, or not seed accounts at all.
+
+Seeding is idempotent here too: an existing account is skipped before its password is
+hashed, so a second `pnpm seed` writes nothing and never churns the stored hash.
+
 ### Chaos
 
 The BFF (`src/lib/chaos/`, wraps every `/api/v1/*` handler via `withChaos`)

@@ -3,9 +3,46 @@
  * discriminated `proposal_change` rows §7 keeps them in; the display shape of a
  * change rides in that table's `payload`, which is why this reads jsonb members
  * rather than columns.
+ *
+ * STAGING WRITES QUADS. A `proposal_change` row is the reviewable description of a
+ * change; the change itself is the DELTA in the proposal's named graph (§7, and
+ * council item 7 — the row without the quads is a branch indistinguishable from a
+ * graph that does not exist). `addProposalChange` writes both in one transaction,
+ * plus its PROV-O activity, for the same reason `db/quads.ts` fuses the quad and its
+ * change_log row: two writes that must not be separable belong in one transaction, not
+ * in caller discipline.
+ *
+ * WHAT A CHANGE BECOMES, and why it is inferred rather than supplied. The request body
+ * is `{entity, kind, tag, note}` — four display strings, fixed by `public/openapi.json`,
+ * which is a contract and is not being changed here. So the triples are DERIVED:
+ *   * subject — the entity whose `rdfs:label` matches, else a minted
+ *     `bellbird:{kind}/{entity}` IRI, so an ADD of something new gets a stable IRI;
+ *   * ADD  -> `rdf:type` (the class main defines for that kind), `rdfs:label`, and the
+ *     note as `rdfs:comment`;
+ *   * MOD  -> the note as `rdfs:comment` on the resolved subject;
+ *   * DEL  -> every main quad about the subject, copied into the branch's TOMBSTONE
+ *     graph (`sparql/branch.ts`), because a retraction is not expressible as a quad —
+ *     and a label matching nothing in main mints an IRI that owns no quads, so the
+ *     retraction stages nothing rather than inventing something to retract;
+ *   * PAGE -> no quads at all; a wiki edit is not a triple.
+ * ponytail: an unknown kind stages label + comment without an `rdf:type` rather than
+ * failing the request, because rejecting it would be a new 4xx the frozen contract does
+ * not document. Upgrade path when the body can carry real terms: take s/p/o directly.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
-import type { Proposal, ProposalChange, ProposalsResponse } from "../schemas/proposals";
+import { addQuads, matchQuads, type Triple } from "../db/quads";
+import type { Term } from "../db/terms";
+import type {
+  NewChange,
+  Proposal,
+  ProposalChange,
+  ProposalsResponse,
+} from "../schemas/proposals";
+import { delGraph } from "../sparql/branch";
+import { projectWrite } from "../sparql/sync";
+
+import { recordActivity } from "./provenance";
+import { iri, lit, slug, B, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
 
 const CHANGES = `(
   SELECT jsonb_agg(jsonb_build_object(
@@ -98,22 +135,134 @@ const ADD_CHANGE_SQL = `
     'entity', payload->>'entity', 'kind', payload->>'kind',
     'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed) AS change`;
 
+/** The software agent staging on a person's behalf — `prov:actedOnBehalfOf`. */
+const STAGING_AGENT = "Weave agent";
+
+const LOOKUP_SQL = (predicate: string, match: string): string => `
+  SELECT st.lexical AS iri
+  FROM quad q
+  JOIN term gt ON gt.id = q.g AND gt.lexical = '${MAIN_GRAPH}'
+  JOIN term pt ON pt.id = q.p AND pt.lexical = '${predicate}'
+  JOIN term ot ON ot.id = q.o AND ${match}
+  JOIN term st ON st.id = q.s
+  LIMIT 1`;
+
+// Labels are matched case-insensitively; a kindId is an identifier and is not.
+const SUBJECT_SQL = LOOKUP_SQL(`${RDFS}label`, "lower(ot.lexical) = lower($1)");
+const KIND_CLASS_SQL = LOOKUP_SQL(`${W}kindId`, "ot.lexical = $1");
+
+const BRANCH_SQL = `
+  SELECT t.lexical AS branch, p.author_id, p.intent
+  FROM proposal p JOIN term t ON t.id = p.graph_id
+  WHERE p.id = $1`;
+
+interface BranchRow {
+  branch: string;
+  author_id: string;
+  intent: string;
+}
+
+/** The delta a staged change asserts. Pure — the derivation is the disputable part. */
+export function changeTriples(
+  change: NewChange,
+  subject: Term,
+  cls: string | null,
+): Triple[] {
+  if (change.tag === "DEL" || change.tag === "PAGE") return [];
+  const comment = { s: subject, p: iri(`${RDFS}comment`), o: lit(change.note) };
+  if (change.tag === "MOD") return [comment];
+  const label = { s: subject, p: iri(`${RDFS}label`), o: lit(change.entity) };
+  const typed = cls === null ? [] : [{ s: subject, p: iri(`${RDF}type`), o: iri(cls) }];
+  return [...typed, label, comment];
+}
+
+async function lookup(x: Executor, sql: string, value: string): Promise<string | null> {
+  const { rows } = await x.query<{ iri: string }>(sql, [value]);
+  return rows[0]?.iri ?? null;
+}
+
+/** The existing entity of that label, or the IRI a new one gets. */
+async function resolveSubject(x: Executor, change: NewChange): Promise<Term> {
+  const found = await lookup(x, SUBJECT_SQL, change.entity);
+  return iri(found ?? `${B}${slug(change.kind)}/${slug(change.entity)}`);
+}
+
 /**
- * Stages one change on a proposal branch. The caller has already refused a merged
+ * Writes the change's quads into the branch (or its tombstone graph) and returns the
+ * subject they are about — which is the activity's `prov:used` target.
+ */
+async function stageQuads(x: Executor, branch: string, change: NewChange): Promise<Term> {
+  const subject = await resolveSubject(x, change);
+  if (change.tag === "DEL") {
+    const main = await matchQuads(
+      x,
+      { g: iri(MAIN_GRAPH), s: subject },
+      { limit: 1000, offset: 0 },
+    );
+    await addQuads(
+      x,
+      delGraph(branch),
+      main.rows.map(({ s, p, o }) => ({ s, p, o })),
+    );
+  } else {
+    const cls = await lookup(x, KIND_CLASS_SQL, slug(change.kind));
+    await addQuads(x, branch, changeTriples(change, subject, cls));
+  }
+  return subject;
+}
+
+async function stage(
+  x: Executor,
+  id: string,
+  change: NewChange,
+): Promise<ProposalChange | null> {
+  const { rows } = await x.query<{ change: ProposalChange }>(ADD_CHANGE_SQL, [
+    id,
+    change.tag,
+    change.entity,
+    change.kind,
+    change.note,
+  ]);
+  const staged = rows.at(0)?.change;
+  if (staged === undefined) return null;
+  // Not optional: ADD_CHANGE_SQL selected FROM proposal, so a returned change row is
+  // proof the proposal exists in this transaction.
+  const meta = await x.query<BranchRow>(BRANCH_SQL, [id]);
+  const { branch, author_id: author, intent } = meta.rows[0];
+  const subject = await stageQuads(x, branch, change);
+  await recordActivity(x, {
+    actorId: STAGING_AGENT,
+    activity: "edit",
+    target: subject.value,
+    label: `Staged ${change.tag} “${change.entity}” on branch ${branch}`,
+    used: [change.kind],
+    generated: [change.note],
+    // The AI staged it; the proposal's author is who it acted for, and the proposal's
+    // intent is the plan it followed (.SPEC.md §4, and ProposalSchema.intent's own
+    // "prov:hadPlan" description).
+    onBehalfOf: author,
+    plan: intent,
+  });
+  return staged;
+}
+
+/**
+ * Stages one change on a proposal branch: the `proposal_change` row, the branch quads
+ * and the PROV-O activity, in ONE transaction. The caller has already refused a merged
  * proposal; a proposal that vanished in between simply inserts no row.
+ *
+ * `x` lets a caller supply its own transaction (a test that rolls back, a future
+ * multi-change endpoint). Given one, this neither commits nor projects — both belong to
+ * whoever owns the transaction.
  */
 export async function addProposalChange(
   id: string,
   change: Omit<ProposalChange, "reviewed">,
+  x?: Executor,
 ): Promise<ProposalChange | null> {
-  return withTransaction(async (tx) => {
-    const { rows } = await tx.query<{ change: ProposalChange }>(ADD_CHANGE_SQL, [
-      id,
-      change.tag,
-      change.entity,
-      change.kind,
-      change.note,
-    ]);
-    return rows[0]?.change ?? null;
-  });
+  if (x !== undefined) return stage(x, id, change);
+  const staged = await withTransaction((tx) => stage(tx, id, change));
+  // After the COMMIT, never inside it: the projection replays what is committed.
+  if (staged !== null) await projectWrite();
+  return staged;
 }

@@ -122,6 +122,26 @@ services:
       migrate: { condition: service_completed_successfully }
       seed: { condition: service_completed_successfully }
       minio-init: { condition: service_completed_successfully }
+    # /api/v1/health is deliberately open — the only /api/v1 route that doesn't
+    # require a session (src/proxy.ts) — which is what makes it usable here.
+    # `wget` over `curl`: this image carries the former, not the latter. `127.0.0.1`
+    # rather than `localhost`: this image's `localhost` resolves ::1 first and the
+    # app only binds the IPv4 wildcard, so `localhost` gets a bare connection
+    # refused instead of a real probe.
+    #
+    # 503 (health's own readiness signal — .SPEC.md, src/app/api/v1/health/route.ts)
+    # fails `--spider` same as an unreachable app: Postgres down, the cold-load
+    # projection stuck, or a diverged projection (docs/risks.md item 3; e2e/preflight.ts
+    # tells a human the fix for the last one — restart this container). No service
+    # depends on `app` being healthy, so an aggressive check can't deadlock startup;
+    # `start_period` exists purely so a normal boot never flaps green→red→green while
+    # the projection runs its bounded 10s cold load (src/lib/sparql/sync.ts).
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/v1/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
 
 volumes:
   db-data:

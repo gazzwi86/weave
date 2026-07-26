@@ -24,6 +24,7 @@ import {
   ProposalSchema,
   ProposalsResponseSchema,
 } from "./proposals.ts";
+import { QueryRequestSchema, QueryResponseSchema } from "./query.ts";
 import { GlossaryResponseSchema, NewTermSchema, TermSchema } from "./terms.ts";
 import { WikiListResponseSchema, WikiPageSchema } from "./wiki.ts";
 
@@ -164,6 +165,28 @@ const ROUTES_RAW: RouteDef[] = [
       {
         status: 409,
         description: "Term already exists (application/problem+json)",
+        problem: true,
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/query",
+    tag: "Query",
+    summary: "Run a read-only SPARQL query",
+    description:
+      "SELECT / ASK / CONSTRUCT / DESCRIBE only, executed on the read-only SPARQL path " +
+      "(.SPEC.md §7) — an update string is rejected before it reaches the store. Quads " +
+      "live in named graphs, so patterns must be wrapped in " +
+      "`GRAPH <urn:weave:graph:main> { … }`; the default graph is empty by design. " +
+      "Results are capped at 200 rows/triples (`truncated` says when).",
+    body: QueryRequestSchema,
+    responses: [
+      { status: 200, description: "Query result", schema: QueryResponseSchema },
+      {
+        status: 400,
+        description:
+          "Not a read-only query form, or the store could not parse it (application/problem+json)",
         problem: true,
       },
     ],

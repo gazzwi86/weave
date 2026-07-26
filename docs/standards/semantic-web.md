@@ -134,6 +134,10 @@ weave:ContractualObligation
 
 - Do **not** introduce a separate linking property (no `weave:denotes`, no `owl:equivalentClass`
   between two URIs). The two types live on one subject.
+- **Scope: structural classes only.** This rule governs the identity of a *class* and the
+  glossary term that names that class. It does **not** govern the relationship between a
+  glossary concept and an *individual*, which is a different relation with a different
+  cardinality and is covered below.
 - Because the same URI carries both `owl:Class` semantics and `skos:Concept` annotations,
   DL-completeness is **not** load-bearing here. **SHACL validation runs with `inference='none'`**
   so the class/concept punning never forces the reasoner into OWL Full during
@@ -145,6 +149,43 @@ weave:ContractualObligation
 - Testable: the SHACL validator must be invoked with inference disabled — grep the validation
   call site for `inference='none'` (or the validator's equivalent flag); `inference='rdfs'`/`'owl'`
   on the SHACL gate is a violation of this standard.
+
+### Concept → individual is a link, not identity (`weave:describes`)
+
+A business-glossary concept that describes *instances* is annotated onto them with
+`weave:describes`. It is a property between two URIs, and that is correct rather than a
+lapse from the punning pattern above.
+
+```turtle
+bellbird:term/cash-up
+    a skos:Concept ;
+    skos:prefLabel "Cash-up"@en ;
+    skos:definition "Counting the till and reconciling takings at close."@en ;
+    skos:inScheme bellbird:BusinessGlossaryScheme ;
+    weave:describes bellbird:subprocess/end-of-day-reconciliation ,
+                    bellbird:component/square-pos .
+```
+
+**Why this is not a violation of the punning rule.** Punning asserts *identity*: one
+resource, two types. Identity is one-to-one and total. The concept→individual relation is
+neither. In the shipped Bellbird dataset "Cash-up" describes **two** entities and "Crema"
+describes **none** — a term and an entity cannot be the same resource when one term covers
+two entities, and a term with no entity would have nothing to be identical to. Collapsing
+the URIs is not a stricter reading of the standard, it is an unsatisfiable one.
+
+**Rules:**
+
+- `weave:describes` links a `skos:Concept` to one or more individuals. Never to a class:
+  a class's glossary term is the class (punning), so a `weave:describes` whose object is an
+  `owl:Class` is a modelling error, not a shortcut.
+- Concepts carry `skos:inScheme`. The shipped meta-model's kinds are in
+  `weave:MetaModelScheme`; a client's business vocabulary gets its own scheme
+  (`bellbird:BusinessGlossaryScheme` in the seeded dataset). The scheme is what keeps the
+  two vocabularies distinguishable now that a kind is a `skos:Concept` too.
+- Testable: `weave:Dataset` returns both its OWL axioms and its SKOS annotations from the
+  one URI (punning, structural class); `bellbird:term/cash-up` returns two
+  `weave:describes` objects (link, individuals). A query that assumes either pattern holds
+  everywhere returns the wrong answer for the other.
 
 ## SHACL shapes
 
@@ -186,6 +227,14 @@ weave:BusinessActorShape
 
 **Principles:**
 
+- **A shape's `sh:path` must occur at least once in the graph it targets.** A shape whose
+  predicate nobody asserts can neither pass nor fail: min-count fails every focus node for
+  a reason that has nothing to do with the focus node, has-value does the same, and both
+  produce reports that look like findings and are not. This is not hypothetical — the
+  seeded shapes and the seeded model once shared no vocabulary at all, so the governance
+  layer ran green while checking nothing. Testable: the validator throws on a
+  zero-occurrence path (`assertPathOccurs` in `app/src/lib/shacl/validate.ts`); a validator
+  that reports conformance for such a shape is a violation of this standard.
 - One `sh:NodeShape` per class. Do not scatter constraints across multiple shapes.
 - Reuse `sh:PropertyShape` nodes (give them IRIs) when the same constraint appears on multiple classes.
 - Keep OWL axioms (subclassing, domain/range) in the ontology; keep cardinalities and data constraints in SHACL. Do not duplicate in both.

@@ -8,17 +8,28 @@
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import { InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate";
+import { aiConfigured, InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { ModelsConfig } from "@/lib/schemas/models";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { Member } from "@/lib/schemas/members";
 import type { ProposalsResponse } from "@/lib/schemas/proposals";
 
 export default function InterviewsPage() {
+  const router = useRouter();
+  // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
+  const modelsQuery = useQuery({
+    queryKey: ["models-config"],
+    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
+  });
+  const aiDisabled =
+    modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers);
+
   const interviewsQuery = useQuery({
     queryKey: ["interviews"],
     queryFn: () => api<InterviewsResponse>("/api/v1/interviews"),
@@ -72,6 +83,10 @@ export default function InterviewsPage() {
       results={interviews.results}
       smeOptions={smeOptions}
       proposals={proposals}
+      aiDisabled={aiDisabled}
+      onConnectKey={() => {
+        router.push("/settings/models");
+      }}
     />
   );
 }

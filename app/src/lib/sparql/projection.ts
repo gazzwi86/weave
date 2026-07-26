@@ -75,7 +75,7 @@ const SNAPSHOT_XMIN = `(pg_snapshot_xmin(pg_current_snapshot())::text::numeric %
 // transaction still running", wraparound-safe. Older xid => larger age.
 const SETTLED = `age(c.xmin) > age(${SNAPSHOT_XMIN})`;
 
-const QUAD_TERMS = `
+export const QUAD_TERMS = `
   gt.kind AS g_kind, gt.lexical AS g_lexical,
   st.kind AS s_kind, st.lexical AS s_lexical,
   pt.lexical AS p_lexical,
@@ -83,7 +83,7 @@ const QUAD_TERMS = `
   dt.lexical AS o_datatype, ot.lang AS o_lang`;
 
 // Both sources alias to `c`, so one join block serves the full load and the replay.
-const TERM_JOINS = `
+export const TERM_JOINS = `
   JOIN term gt ON gt.id = c.g
   JOIN term st ON st.id = c.s
   JOIN term pt ON pt.id = c.p

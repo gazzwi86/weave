@@ -9,11 +9,17 @@ import { Pill } from "@ui/atoms/Pill";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { MutationCard } from "@ui/molecules/mutation-card/MutationCard";
 import type { MutationDecision } from "@ui/molecules/mutation-card/MutationCard";
+import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import { IMPORT_FILE, IMPORT_QUEUE, SCAN_SYSTEM, VANTA_SCAN } from "./importData";
 import type { StagedMutation } from "./importData";
+
+
+/* Re-exported so route containers can read the connect-key state without
+ * importing a molecule directly (app routes may only reach for templates). */
+export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
  * ImportTemplate — the mock's `#sub-ce-ingest` screen: connected-system scan
@@ -45,6 +51,12 @@ export interface ImportTemplateProps {
   /** What a scan of `scanSystem` stages. */
   scanResults?: readonly StagedMutation[];
   scanSystem?: string;
+  /**
+   * True when no model key is connected — the AI half of this surface is paused
+   * and says so (.SPEC.md §7's connect-key state), the rest keeps working.
+   */
+  aiDisabled?: boolean;
+  onConnectKey?: () => void;
 }
 
 interface QueueItem {
@@ -150,6 +162,8 @@ export function ImportTemplate({
   queue = IMPORT_QUEUE,
   scanResults = VANTA_SCAN,
   scanSystem = SCAN_SYSTEM,
+  aiDisabled = false,
+  onConnectKey,
 }: Readonly<ImportTemplateProps>) {
   const { toast } = useToast();
   const [items, setItems] = useState<readonly QueueItem[]>(() =>
@@ -230,6 +244,13 @@ export function ImportTemplate({
         title="Import"
         sub="Bring what you already have — files and connected systems become typed, staged model changes with a confidence score and the source passage that justified each one. Nothing commits until you approve it onto a proposal."
       />
+      {aiDisabled && (
+        <ConnectKeyNotice
+          className="mb-4"
+          surface="extract model changes from documents"
+          onConnectKey={onConnectKey}
+        />
+      )}
       <h6 className={SECTION_H}>Import from a connected system</h6>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap gap-2">

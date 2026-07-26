@@ -7,6 +7,7 @@ import { bootstrap } from "../sparql/projection";
 import { compileShape, ShaclError, type ShapeRow } from "./shapes";
 import {
   assertGraphIri,
+  assertPathOccurs,
   assertPopulated,
   countTargets,
   targetClass,
@@ -88,6 +89,56 @@ describe("assertPopulated", () => {
     expect(() => {
       assertPopulated(fixture(), G);
     }).not.toThrow();
+  });
+});
+
+describe("assertPathOccurs", () => {
+  const compiled = (constraint_: string) => compileShape(shape({ constraint_ }));
+
+  it("passes a path the graph actually asserts", () => {
+    expect(() => {
+      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:dataClassification · sh:minCount 1"));
+    }).not.toThrow();
+  });
+
+  // The bug this exists for: every seeded shape used to check a predicate the model
+  // had never contained, so the governance layer ran green while checking nothing
+  // (docs/risks.md item 9). A shape nobody's data can satisfy OR violate is not a
+  // control, and it must not look like a clean report.
+  it("throws on a shape whose path nothing in the graph asserts", () => {
+    expect(() => {
+      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"));
+    }).toThrow(ShaclError);
+    expect(() => {
+      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"));
+    }).toThrow(/occurs zero times/);
+  });
+
+  it("counts an inverse path the same way — direction does not change occurrence", () => {
+    expect(() => {
+      assertPathOccurs(
+        fixture(),
+        G,
+        compiled("sh:path [ sh:inversePath bellbird:assignment ] · sh:minCount 1"),
+      );
+    }).not.toThrow();
+    expect(() => {
+      assertPathOccurs(
+        fixture(),
+        G,
+        compiled("sh:path [ sh:inversePath bellbird:owns ] · sh:minCount 1"),
+      );
+    }).toThrow(/occurs zero times/);
+  });
+
+  it("is enforced by validateShape, not just available to it", () => {
+    expect(() =>
+      validateShape(
+        fixture(),
+        G,
+        compiled('sh:path bellbird:riskClassification · sh:hasValue "high"'),
+      ),
+    ).toThrow(/occurs zero times/);
   });
 });
 

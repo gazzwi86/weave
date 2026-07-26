@@ -20,12 +20,11 @@ import {
   MAIN_GRAPH,
   NODE_ORDER,
   SKOS,
-  STRATA,
   W,
 } from "./triples";
 
 const GRAPH_SQL = `
-  WITH ${GRAPH_PIVOT}, ${CONNECTORS}, ${EDGES}, ${STRATA}
+  WITH ${GRAPH_PIVOT}, ${CONNECTORS}, ${EDGES}
   SELECT jsonb_build_object(
     'currentVersion', (SELECT id FROM model_version WHERE is_current),
     'strata',     (SELECT jsonb_object_agg(id, stratum) FROM strata),

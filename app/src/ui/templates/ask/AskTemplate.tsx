@@ -3,277 +3,374 @@
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { KChip } from "@ui/atoms/KChip";
-import { StatusDot } from "@ui/atoms/StatusDot";
+import { Spinner } from "@ui/atoms/Spinner";
 import { TextArea } from "@ui/atoms/TextArea";
+import { Tooltip } from "@ui/atoms/Tooltip";
+import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
+import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
-import { Tooltip } from "@ui/atoms/Tooltip";
 
-import type { AskExample } from "./askExamples";
+import type { Problem } from "@/lib/schemas/common";
+import type { QueryResponse } from "@/lib/schemas/query";
+
+import { IRI_PREFIXES, MAIN_GRAPH, type AskExample } from "./askExamples";
+
+
+/* Re-exported so route containers can read the connect-key state without
+ * importing a molecule directly (app routes may only reach for templates). */
+export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
- * AskTemplate — the mock's `#sub-query`: NL question pill + example chips,
- * the editable generated-SPARQL pane and a shape-aware result pane
- * (SELECT → table + mini bars, ASK → boolean stat, DESCRIBE → mini-graph
- * placeholder card with "Open in Explore", timeout → error card). Pure
- * presentation — the container derives SELECT/DESCRIBE data from the
- * explore-graph slice; question/SPARQL text comes from `askExamples.ts`.
+ * AskTemplate — the Query surface. The SPARQL pane is REAL: `onRun` executes the
+ * editor's text against the store via POST /api/v1/query and the result pane
+ * renders whatever shape comes back (SELECT → table, ASK → boolean, CONSTRUCT /
+ * DESCRIBE → triples).
+ *
+ * The plain-language box is deliberately NOT wired to that. NL→SPARQL translation
+ * is a later surface, and the honest failure is to say so where the person typed —
+ * the previous version accepted a question, fired nothing and left the last
+ * example's answer on screen, which reads as an answer to the question just asked.
  */
-export interface AskSelectRow {
-  key: string;
-  target: string;
-  kindLabel: string;
-  kindColor: string;
-  /** Mono connector IRI, e.g. `bellbird:serving`. */
-  rel: string;
-}
-
-export type AskResult =
-  | {
-      shape: "select";
-      summary: string;
-      rows: readonly AskSelectRow[];
-      bars: readonly { label: string; count: number }[];
-      meta: string;
-    }
-  | {
-      shape: "ask";
-      answer: string;
-      body: string;
-      canvasLabel: string;
-      canvasNodeId: string;
-      meta: string;
-    }
-  | {
-      shape: "describe";
-      focusId: string;
-      focusName: string;
-      neighbors: readonly { id: string; name: string; kindColor: string }[];
-      meta: string;
-    }
-  | { shape: "timeout" };
-
 export interface AskTemplateProps {
   question: string;
   onQuestionChange: (value: string) => void;
+  /** NL submit. There is no translator yet, so this only raises `nlNotice`. */
+  onAskQuestion: () => void;
+  /** True once a plain-language question has been submitted this session. */
+  nlNotice: boolean;
+  onDismissNlNotice: () => void;
+  /**
+   * True when no model key is connected. SPARQL still runs — .SPEC.md §7 keeps
+   * read/explore/query working without a key — so only the plain-language half
+   * shows the connect-key state.
+   */
+  aiDisabled?: boolean;
+  onConnectKey?: () => void;
   sparql: string;
   onSparqlChange: (value: string) => void;
+  /** Executes the editor's SPARQL for real. */
+  onRun: () => void;
+  running: boolean;
+  result?: QueryResponse;
+  /** RFC 9457 problem from the BFF — a parse error lands here, not as a crash. */
+  error?: Problem;
   examples: readonly AskExample[];
   activeExampleId: string;
   onPickExample: (id: string) => void;
-  onRun: () => void;
-  result: AskResult;
+  /** Full IRI → canvas entity, so a result cell can pivot into Explore. */
+  entityByIri: Readonly<Partial<Record<string, { id: string; name: string }>>>;
   onOpenInExplore: (nodeId: string) => void;
-  /** Timeout card's Retry — the mock re-runs the SELECT example. */
-  onRetry: () => void;
 }
 
-const SELECT_COLUMNS: readonly DataTableColumn<AskSelectRow>[] = [
-  { id: "target", header: "?target", render: (row) => <b>{row.target}</b> },
-  {
-    id: "type",
-    header: "Type",
-    width: "110px",
-    render: (row) => (
-      <span className="font-medium" style={{ color: row.kindColor }}>
-        {row.kindLabel}
-      </span>
-    ),
-  },
-  {
-    id: "rel",
-    header: "?rel",
-    width: "130px",
-    render: (row) => <span className="font-mono text-xs text-text-muted">{row.rel}</span>,
-  },
-];
+/** Fold a long IRI back to its prefixed form so a table cell stays readable. */
+export function compactIri(value: string): string {
+  for (const [prefix, expansion] of IRI_PREFIXES) {
+    if (value.startsWith(expansion)) return prefix + value.slice(expansion.length);
+  }
+  return value;
+}
 
-function SelectResult({ result }: Readonly<{ result: AskResult & { shape: "select" } }>) {
-  const max = Math.max(1, ...result.bars.map((bar) => bar.count));
+/**
+ * A zero-row result is almost always this mistake, and it is silent: the default
+ * graph is empty because a named graph is a branch, so an unscoped query matches
+ * nothing rather than erroring.
+ */
+export function missingGraphScope(sparql: string, result?: QueryResponse): boolean {
+  if (result === undefined) return false;
+  const empty = (result.rows?.length ?? result.triples?.length ?? 1) === 0;
+  return empty && result.boolean !== true && !/\b(?:GRAPH|FROM)\b/i.test(sparql);
+}
+
+type BindingRow = Readonly<Record<string, string>> & { readonly __key: string };
+
+function ValueCell({
+  value,
+  entityByIri,
+  onOpenInExplore,
+}: Readonly<{
+  value: string | undefined;
+  entityByIri: AskTemplateProps["entityByIri"];
+  onOpenInExplore: (nodeId: string) => void;
+}>) {
+  if (value === undefined) return <span className="text-text-subtle">—</span>;
+  const entity = entityByIri[value];
+  if (entity === undefined)
+    return <span className="font-mono text-xs break-all">{compactIri(value)}</span>;
+  return (
+    <button
+      type="button"
+      title={`Open ${entity.name} on the Explore canvas`}
+      onClick={() => {
+        onOpenInExplore(entity.id);
+      }}
+      className="cursor-pointer rounded-md border border-border bg-hover px-2 py-[3px] text-sm text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {entity.name}
+    </button>
+  );
+}
+
+function BindingsResult({
+  result,
+  entityByIri,
+  onOpenInExplore,
+}: Readonly<{
+  result: QueryResponse;
+  entityByIri: AskTemplateProps["entityByIri"];
+  onOpenInExplore: (nodeId: string) => void;
+}>) {
+  const rows: BindingRow[] = (result.rows ?? []).map((row, index) => ({
+    ...row,
+    __key: String(index),
+  }));
+  const columns: DataTableColumn<BindingRow>[] = (result.vars ?? []).map((name) => ({
+    id: name,
+    header: `?${name}`,
+    render: (row) => (
+      <ValueCell
+        value={row[name]}
+        entityByIri={entityByIri}
+        onOpenInExplore={onOpenInExplore}
+      />
+    ),
+  }));
+  if (rows.length === 0)
+    return <EmptyState icon="table">No bindings — the query matched nothing.</EmptyState>;
   return (
     <>
       <p className="m-0 mb-2.5 text-md text-text">
-        <b className="text-accent">{result.rows.length} bindings</b> — {result.summary}
+        <b className="text-accent">
+          {rows.length} binding{rows.length === 1 ? "" : "s"}
+        </b>{" "}
+        from the published graph.
       </p>
       <DataTable
-        label="SELECT bindings"
-        columns={SELECT_COLUMNS}
-        rows={result.rows}
-        rowKey={(row) => row.key}
+        label="SPARQL bindings"
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.__key}
       />
-      <div className="mt-3 flex flex-col gap-1.5">
-        {result.bars.map((bar) => (
-          <div key={bar.label} className="flex items-center gap-2 text-sm">
-            <span className="w-[90px] shrink-0 text-text-subtle">{bar.label}</span>
-            <span
-              aria-hidden
-              className="h-2 rounded-sm bg-accent/60"
-              style={{ width: (bar.count / max) * 140 }}
-            />
-            <span className="font-mono text-xs text-text-muted">{bar.count}</span>
-          </div>
-        ))}
-      </div>
     </>
   );
 }
 
-function AskBooleanResult({
-  result,
-  onOpenInExplore,
-}: Readonly<{
-  result: AskResult & { shape: "ask" };
-  onOpenInExplore: (nodeId: string) => void;
-}>) {
+function BooleanResult({ value }: Readonly<{ value: boolean }>) {
   return (
-    <div className="text-center py-3">
-      <div className="text-[34px] font-bold leading-none text-success">
-        {result.answer}
-      </div>
-      <p className="m-0 mt-2.5 text-md leading-relaxed text-text-muted">{result.body}</p>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mt-3"
-        onClick={() => {
-          onOpenInExplore(result.canvasNodeId);
-        }}
+    <div className="py-3 text-center">
+      <div
+        className={`text-[34px] leading-none font-bold ${value ? "text-success" : "text-danger"}`}
       >
-        {result.canvasLabel}
-      </Button>
+        {value ? "Yes" : "No"}
+      </div>
+      <p className="m-0 mt-2.5 text-md leading-relaxed text-text-muted">
+        The store evaluated the ASK pattern against the published graph.
+      </p>
     </div>
   );
 }
 
-function DescribeResult({
+function TriplesResult({
   result,
+  entityByIri,
   onOpenInExplore,
 }: Readonly<{
-  result: AskResult & { shape: "describe" };
+  result: QueryResponse;
+  entityByIri: AskTemplateProps["entityByIri"];
   onOpenInExplore: (nodeId: string) => void;
 }>) {
+  const triples = result.triples ?? [];
+  if (triples.length === 0)
+    return <EmptyState icon="graph">No triples — the query described nothing.</EmptyState>;
   return (
     <>
       <p className="m-0 mb-2.5 text-md text-text">
-        Neighborhood of <b>{result.focusName}</b> — mini-graph placeholder; the full
-        canvas view lives in Explore.
+        <b className="text-accent">{triples.length} triples</b> — the neighbourhood as
+        the store holds it.
       </p>
-      <div className="flex flex-wrap gap-1.5">
-        {result.neighbors.map((n) => (
-          <span
-            key={n.id}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-raised px-2.5 py-1 text-sm text-text-muted"
+      <ul className="m-0 max-h-[280px] list-none overflow-y-auto rounded-lg border border-border-soft p-0">
+        {triples.map((triple, index) => (
+          <li
+            key={`${triple.p}-${triple.o}-${String(index)}`}
+            className="flex flex-wrap items-center gap-2 border-b border-border-soft px-2.5 py-1.5 last:border-b-0"
           >
-            <StatusDot color={n.kindColor} size={7} />
-            {n.name}
-          </span>
+            <span className="font-mono text-xs text-text-subtle">
+              {compactIri(triple.p)}
+            </span>
+            <ValueCell
+              value={triple.o}
+              entityByIri={entityByIri}
+              onOpenInExplore={onOpenInExplore}
+            />
+          </li>
         ))}
-      </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mt-3"
-        onClick={() => {
-          onOpenInExplore(result.focusId);
-        }}
-      >
-        <Icon name="graph" size={12} />
-        Open in Explore
-      </Button>
+      </ul>
     </>
   );
 }
 
-function TimeoutResult({ onRetry }: Readonly<{ onRetry: () => void }>) {
+function ResultBody(
+  props: Readonly<
+    Pick<
+      AskTemplateProps,
+      "result" | "error" | "running" | "entityByIri" | "onOpenInExplore"
+    >
+  >,
+) {
+  const { result, error, running } = props;
+  if (running)
+    return (
+      <div className="flex items-center gap-2.5 py-6 text-md text-text-muted">
+        <Spinner label="Running the query" />
+        Running against the published graph…
+      </div>
+    );
+  if (error !== undefined)
+    return (
+      <div
+        role="alert"
+        className="rounded-lg border border-danger/40 bg-danger/10 p-3.5 text-md leading-relaxed text-text-muted"
+      >
+        <b className="block text-text">{error.title}</b>
+        {error.detail ?? "The query could not be run."}
+      </div>
+    );
+  if (result === undefined)
+    return (
+      <EmptyState icon="sparkles" title="Nothing run yet">
+        Pick an example, or write SPARQL in the editor and press Run.
+      </EmptyState>
+    );
+  if (result.form === "ASK") return <BooleanResult value={result.boolean === true} />;
+  if (result.form === "SELECT")
+    return (
+      <BindingsResult
+        result={result}
+        entityByIri={props.entityByIri}
+        onOpenInExplore={props.onOpenInExplore}
+      />
+    );
+  return (
+    <TriplesResult
+      result={result}
+      entityByIri={props.entityByIri}
+      onOpenInExplore={props.onOpenInExplore}
+    />
+  );
+}
+
+function resultMeta(result: QueryResponse | undefined): string {
+  if (result === undefined) return "";
+  const size = result.rows?.length ?? result.triples?.length;
+  if (size === undefined) return `${result.form} · ${String(result.tookMs)} ms`;
+  const more = result.truncated ? "+" : "";
+  return `${result.form} · ${String(size)}${more} · ${String(result.tookMs)} ms`;
+}
+
+/** The plain-language box's honest state — shown where the question was typed. */
+function NlNotice({ onDismiss }: Readonly<{ onDismiss: () => void }>) {
   return (
     <div
-      role="alert"
-      className="flex items-start gap-3 rounded-lg border border-danger/40 bg-danger/10 p-3.5"
+      role="status"
+      className="mt-2.5 flex items-start gap-2.5 rounded-lg border border-warn/40 bg-warn/10 p-3 text-md leading-relaxed text-text-muted"
     >
-      <span className="text-danger mt-0.5" aria-hidden>
-        <Icon name="x" size={15} />
+      <span className="mt-0.5 text-warn" aria-hidden>
+        <Icon name="zap" size={14} />
       </span>
-      <div className="flex-1 text-md leading-relaxed text-text-muted">
-        <b className="block text-text">Query timed out after 10 s</b>
-        The store may be busy. Your query is unchanged — try again, or narrow it with a
-        LIMIT.
+      <div className="flex-1">
+        <b className="block text-text">
+          Plain-language questions aren&rsquo;t translated yet
+        </b>
+        Weave can&rsquo;t turn that sentence into SPARQL on this build — nothing was
+        run, and the result below is unchanged. Pick an example to load a working
+        query, or write SPARQL in the editor and press Run.
       </div>
-      <Button variant="ghost" size="sm" onClick={onRetry}>
-        Retry
+      <Button variant="ghost" size="sm" onClick={onDismiss}>
+        Dismiss
       </Button>
     </div>
   );
 }
 
-function ResultPane(
-  props: Readonly<Pick<AskTemplateProps, "result" | "onOpenInExplore" | "onRetry">>,
-) {
-  const { result } = props;
-  if (result.shape === "timeout") return <TimeoutResult onRetry={props.onRetry} />;
-  const meta = result.meta;
+function QuestionBar({
+  question,
+  onQuestionChange,
+  onAskQuestion,
+}: Readonly<Pick<AskTemplateProps, "question" | "onQuestionChange" | "onAskQuestion">>) {
   return (
-    <SideCard title="Result" icon="sparkles" className="mb-0" actions={<span className="text-sm text-text-subtle">{meta}</span>}>
-      {result.shape === "select" && <SelectResult result={result} />}
-      {result.shape === "ask" && (
-        <AskBooleanResult result={result} onOpenInExplore={props.onOpenInExplore} />
-      )}
-      {result.shape === "describe" && (
-        <DescribeResult result={result} onOpenInExplore={props.onOpenInExplore} />
-      )}
-    </SideCard>
+    <div className="flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2">
+      <span className="text-accent" aria-hidden>
+        <Icon name="sparkles" size={16} />
+      </span>
+      <input
+        value={question}
+        onChange={(event) => {
+          onQuestionChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onAskQuestion();
+        }}
+        aria-label="Ask a question in plain language"
+        placeholder="Ask in plain language…"
+        className="flex-1 border-0 bg-transparent text-md text-text outline-none placeholder:text-text-subtle"
+      />
+      <Button variant="gradient" size="sm" onClick={onAskQuestion}>
+        Ask
+      </Button>
+    </div>
   );
 }
 
 export function AskTemplate({
   question,
   onQuestionChange,
+  onAskQuestion,
+  nlNotice,
+  onDismissNlNotice,
+  aiDisabled = false,
+  onConnectKey,
   sparql,
   onSparqlChange,
+  onRun,
+  running,
+  result,
+  error,
   examples,
   activeExampleId,
   onPickExample,
-  onRun,
-  result,
+  entityByIri,
   onOpenInExplore,
-  onRetry,
 }: Readonly<AskTemplateProps>) {
   return (
     <main className="h-full min-h-0 overflow-y-auto bg-bg">
-      <div className="max-w-[1100px] mx-auto px-6 py-6">
+      <div className="mx-auto max-w-[1100px] px-6 py-6">
         <PageHeader
           eyebrow="Constitution"
           title="Ask"
           tooltip={
-            <Tooltip title="Ask in plain language">
-              Weave translates your question into a formal graph query, runs it against
-              the published model, and answers only from what is actually there —
-              showing its working. If the model doesn’t contain the answer, it says so
-              instead of guessing.
+            <Tooltip title="Query the published model">
+              SPARQL you write here runs against the published graph on a read-only
+              path — it can never write. Every answer comes from what is actually
+              stored, so an empty result means the model doesn&rsquo;t say.
             </Tooltip>
           }
-          sub="Ask in plain language — Weave generates SPARQL you can edit, and renders the result to fit its shape: table, boolean or graph."
+          sub="Write SPARQL against the published model and get the real answer, rendered to fit its shape: table, boolean or graph."
         />
-        <div className="flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2">
-          <span className="text-accent" aria-hidden>
-            <Icon name="sparkles" size={16} />
-          </span>
-          <input
-            value={question}
-            onChange={(event) => {
-              onQuestionChange(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") onRun();
-            }}
-            aria-label="Ask a question"
-            className="flex-1 bg-transparent border-0 outline-none text-md text-text placeholder:text-text-subtle"
+        <QuestionBar
+          question={question}
+          onQuestionChange={onQuestionChange}
+          onAskQuestion={onAskQuestion}
+        />
+        {aiDisabled && (
+          <ConnectKeyNotice
+            className="mt-2.5"
+            surface="turn plain-language questions into SPARQL"
+            onConnectKey={onConnectKey}
           />
-          <Button variant="gradient" size="sm" onClick={onRun}>
-            Ask
-          </Button>
-        </div>
-        <div className="mt-2.5 mb-4 flex items-center gap-1.5 flex-wrap">
+        )}
+        {!aiDisabled && nlNotice && <NlNotice onDismiss={onDismissNlNotice} />}
+        <div className="mt-2.5 mb-4 flex flex-wrap items-center gap-1.5">
           <span className="text-sm text-text-subtle">Examples:</span>
           {examples.map((example) => (
             <KChip
@@ -287,13 +384,13 @@ export function AskTemplate({
             />
           ))}
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <SideCard
-            title="Generated SPARQL — edit and re-run"
+            title="SPARQL — edit and run"
             className="mb-0"
             actions={
-              <Button variant="ghost" size="sm" onClick={onRun}>
-                Run
+              <Button variant="ghost" size="sm" onClick={onRun} disabled={running}>
+                {running ? "Running…" : "Run"}
               </Button>
             }
           >
@@ -308,28 +405,57 @@ export function AskTemplate({
                 rows={11}
               />
             </div>
+            <p className="mt-2 mb-0 text-sm leading-[1.5] text-text-subtle">
+              Read-only: SELECT, ASK, CONSTRUCT and DESCRIBE. Every branch is a named
+              graph, so patterns need{" "}
+              <code className="font-mono text-xs">
+                GRAPH &lt;{MAIN_GRAPH}&gt; {"{ … }"}
+              </code>
+              .
+            </p>
           </SideCard>
-          <ResultPane result={result} onOpenInExplore={onOpenInExplore} onRetry={onRetry} />
+          <SideCard
+            title="Result"
+            icon="sparkles"
+            className="mb-0"
+            actions={
+              <span className="text-sm text-text-subtle">{resultMeta(result)}</span>
+            }
+          >
+            <ResultBody
+              result={result}
+              error={error}
+              running={running}
+              entityByIri={entityByIri}
+              onOpenInExplore={onOpenInExplore}
+            />
+            {missingGraphScope(sparql, result) && (
+              <p role="status" className="mt-2.5 mb-0 text-sm leading-[1.5] text-warn">
+                Nothing matched, and this query names no graph — the default graph is
+                empty on purpose. Wrap the pattern in{" "}
+                <code className="font-mono text-xs">GRAPH &lt;{MAIN_GRAPH}&gt;</code> and
+                run it again.
+              </p>
+            )}
+          </SideCard>
         </div>
-        <h6 className="mt-6 mb-2 text-xs font-semibold uppercase tracking-[.06em] text-text-subtle">
+        <h6 className="mt-6 mb-2 text-xs font-semibold tracking-[.06em] text-text-subtle uppercase">
           Saved queries
         </h6>
-        <div className="flex gap-2 flex-wrap">
-          {examples
-            .filter((example) => example.id !== "timeout")
-            .map((example) => (
-              <Button
-                key={example.id}
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  onPickExample(example.id);
-                }}
-              >
-                <Icon name={example.savedIcon} size={13} />
-                {example.savedLabel}
-              </Button>
-            ))}
+        <div className="flex flex-wrap gap-2">
+          {examples.map((example) => (
+            <Button
+              key={example.id}
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onPickExample(example.id);
+              }}
+            >
+              <Icon name={example.savedIcon} size={13} />
+              {example.savedLabel}
+            </Button>
+          ))}
         </div>
       </div>
     </main>

@@ -9,6 +9,7 @@ import { Pill } from "@ui/atoms/Pill";
 import { DataTable } from "@ui/molecules/data-table/DataTable";
 import type { DataTableColumn } from "@ui/molecules/data-table/DataTable";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
+import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
@@ -20,6 +21,11 @@ import { SessionView } from "./SessionView";
 import { StatusPill } from "./StatusPill";
 import { GOALS } from "./interviewsData";
 import type { InterviewGoal } from "./interviewsData";
+
+
+/* Re-exported so route containers can read the connect-key state without
+ * importing a molecule directly (app routes may only reach for templates). */
+export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
  * InterviewsTemplate — the mock's `#sub-ce-interviews` screen (W5 = C hybrid):
@@ -41,6 +47,12 @@ export interface InterviewsTemplateProps {
   smeOptions: readonly string[];
   proposals: readonly InterviewsProposalOption[];
   onOpenWikiDraft?: (title: string) => void;
+  /**
+   * True when no model key is connected — the AI half of this surface is paused
+   * and says so (.SPEC.md §7's connect-key state), the rest keeps working.
+   */
+  aiDisabled?: boolean;
+  onConnectKey?: () => void;
 }
 
 type View = "list" | "session" | "results";
@@ -113,6 +125,8 @@ export function InterviewsTemplate({
   smeOptions,
   proposals,
   onOpenWikiDraft,
+  aiDisabled = false,
+  onConnectKey,
 }: Readonly<InterviewsTemplateProps>) {
   const { toast } = useToast();
   const [view, setView] = useState<View>("list");
@@ -241,6 +255,13 @@ export function InterviewsTemplate({
           </Button>
         }
       />
+      {aiDisabled && (
+        <ConnectKeyNotice
+          className="mb-4"
+          surface="run interviews with your experts"
+          onConnectKey={onConnectKey}
+        />
+      )}
       {renderView()}
       <NewInterviewDrawer
         open={drawerOpen}

@@ -25,11 +25,25 @@ export interface InspectorRelation {
   rationale?: string;
 }
 
+/** One expandable link type on this node — the Search Around row. */
+export interface InspectorLinkType {
+  connector: string;
+  label: string;
+  /** Neighbours reachable from this node through this connector. */
+  count: number;
+}
+
 export interface InspectorPanelProps {
   node: ExploreNode;
   kind: ExploreKindMeta;
   stratumLabel: string;
   relations: readonly InspectorRelation[];
+  /** Link types on this node, for per-type expansion (.SPEC.md §5's pivot gesture). */
+  linkTypes: readonly InspectorLinkType[];
+  /** What the current expansion is showing, e.g. "7 lit · Serving, Manages". */
+  searchAroundSummary?: string;
+  onSearchAround: (connector: string) => void;
+  onClearSearchAround: () => void;
   termTip?: string;
   wikiPage?: WikiRef;
   onClose: () => void;
@@ -37,6 +51,69 @@ export interface InspectorPanelProps {
   onAddRelationship: () => void;
   onDraftTerm: () => void;
   onOpenWikiPage?: (pageId: string) => void;
+}
+
+/**
+ * "Search Around" — .SPEC.md §5 calls per-link-type expansion "the core pivot
+ * gesture" of the canvas. Expansion is CUMULATIVE and additive: each click adds
+ * the focus node's neighbours through one connector to the lit set, so selecting
+ * a newly lit node and expanding again walks the graph outwards a hop at a time.
+ *
+ * Plain buttons rather than `aria-pressed` toggles on purpose — the lit set spans
+ * every node expanded so far, so an individual type has no honest "off" state to
+ * toggle back to. Clearing is one explicit control instead.
+ */
+function SearchAround({
+  linkTypes,
+  summary,
+  onSearchAround,
+  onClearSearchAround,
+}: Readonly<{
+  linkTypes: readonly InspectorLinkType[];
+  summary?: string;
+  onSearchAround: (connector: string) => void;
+  onClearSearchAround: () => void;
+}>): JSX.Element | null {
+  if (linkTypes.length === 0) return null;
+  return (
+    <>
+      <SectionLabel>Search around</SectionLabel>
+      <p className="m-0 mb-1.5 text-xs leading-snug text-text-subtle">
+        Light up this entity&rsquo;s neighbours one link type at a time, then expand
+        again from whatever you land on.
+      </p>
+      <div
+        role="group"
+        aria-label="Expand neighbours by link type"
+        className="flex flex-wrap gap-1.5"
+      >
+        {linkTypes.map((type) => (
+          <button
+            key={type.connector}
+            type="button"
+            title={`Light up the ${type.label} neighbours of this entity`}
+            onClick={() => {
+              onSearchAround(type.connector);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-hover px-2 py-[3px] text-[13px] text-text hover:border-accent focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            {type.label}
+            <span className="font-mono text-[11px] text-text-subtle">{type.count}</span>
+          </button>
+        ))}
+      </div>
+      {summary !== undefined && (
+        <div className="mt-1.5 flex items-center gap-2">
+          <span role="status" className="min-w-0 flex-1 truncate text-xs text-accent">
+            {summary}
+          </span>
+          <Button variant="ghost" size="sm" onClick={onClearSearchAround}>
+            Clear
+          </Button>
+        </div>
+      )}
+    </>
+  );
 }
 
 function SectionLabel({ children }: Readonly<{ children: string }>): JSX.Element {
@@ -52,6 +129,10 @@ export function InspectorPanel({
   kind,
   stratumLabel,
   relations,
+  linkTypes,
+  searchAroundSummary,
+  onSearchAround,
+  onClearSearchAround,
   termTip,
   wikiPage,
   onClose,
@@ -134,6 +215,12 @@ export function InspectorPanel({
           </button>
         </div>
       )}
+      <SearchAround
+        linkTypes={linkTypes}
+        summary={searchAroundSummary}
+        onSearchAround={onSearchAround}
+        onClearSearchAround={onClearSearchAround}
+      />
       <SectionLabel>Relationships</SectionLabel>
       {relations.length === 0 && (
         <div className="py-[5px] text-[13px] text-text-subtle">No relationships yet.</div>

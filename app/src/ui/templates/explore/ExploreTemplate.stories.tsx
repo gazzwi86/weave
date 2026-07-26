@@ -219,3 +219,49 @@ export const Loading: Story = {
     await expect(canvas.getByText("Laying out the graph…")).toBeInTheDocument();
   },
 };
+
+/**
+ * §5's core pivot gesture: expand the selection's neighbours one link type at a
+ * time, then expand again from what lit up. Everything else greys out (Bloom's
+ * grey-out-never-hide rule), so the walk stays in the context of the whole graph.
+ */
+export const SearchAroundPivot: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Square POS" }));
+    const group = await canvas.findByRole("group", {
+      name: "Expand neighbours by link type",
+    });
+    await userEvent.click(within(group).getByRole("button", { name: /Serving/ }));
+    // Square POS serves two things, so three nodes are lit and the rest dim.
+    await expect(await canvas.findByText(/3 lit · Serving/)).toBeVisible();
+    await waitFor(() => {
+      expect(canvasElement.querySelector('[data-node-id="cmp-square"]')).toHaveClass(
+        "gc-spot",
+      );
+    });
+    // Pivot: select a node the expansion lit, expand again — the set GROWS.
+    const inspector = await canvas.findByRole("complementary", {
+      name: "Square POS inspector",
+    });
+    await userEvent.click(within(inspector).getByRole("button", { name: "Order placed" }));
+    const group2 = await canvas.findByRole("group", {
+      name: "Expand neighbours by link type",
+    });
+    await userEvent.click(within(group2).getByRole("button", { name: /Serving/ }));
+    await expect(await canvas.findByText(/^[4-9] lit · Serving$/)).toBeVisible();
+    // And there is a way back out.
+    await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+  },
+};
+
+/** A brand-new workspace's canvas — the first-run state, not a broken screen. */
+export const EmptyGraph: Story = {
+  args: {
+    graph: { ...GRAPH, nodes: [], edges: [] },
+    stats: { entities: 0, relations: 0, violations: 0, warnings: 0 },
+    inferredEdges: [],
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Nothing on the canvas yet")).toBeVisible();
+  },
+};

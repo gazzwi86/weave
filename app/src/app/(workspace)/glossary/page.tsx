@@ -6,6 +6,11 @@
  * gaps) gates the page; the explore-graph slice supplies entity display meta
  * (names, kind hues/labels) and the coverage denominator — it degrades to
  * plain chips and a gap-count denominator if it fails (chaos!).
+ *
+ * The activity and interviews slices feed the drawer's sign-off evidence: the
+ * PROV-O record behind a term and, where one exists, its confidence score. Both
+ * are secondary — if they fail the drawer says there is no record, which is the
+ * honest reading of "the BFF could not tell us".
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +24,9 @@ import {
 } from "@ui/templates/glossary/GlossaryTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { ActivityResponse } from "@/lib/schemas/activity";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
 
 export default function GlossaryPage() {
@@ -38,6 +45,14 @@ export default function GlossaryPage() {
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
+  });
+  const activityQuery = useQuery({
+    queryKey: ["activity"],
+    queryFn: () => api<ActivityResponse>("/api/v1/activity"),
+  });
+  const interviewsQuery = useQuery({
+    queryKey: ["interviews"],
+    queryFn: () => api<InterviewsResponse>("/api/v1/interviews"),
   });
 
   if (glossaryQuery.isPending) return <LoadingPane label="Loading the glossary" />;
@@ -78,6 +93,11 @@ export default function GlossaryPage() {
         router.push("/explore");
       }}
       onCreateTerm={(input) => createTerm.mutateAsync(input).then(() => undefined)}
+      activity={activityQuery.data?.data.items}
+      claims={interviewsQuery.data?.data.results.claims}
+      onOpenProvenance={() => {
+        router.push("/activity/history");
+      }}
     />
   );
 }

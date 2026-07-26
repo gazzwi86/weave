@@ -1,21 +1,35 @@
 {
-  "currentVersion": "v14",
   "strata": {
     "generics": {
       "label": "Generics",
-      "description": "Who we are and why — domains, capabilities, actors, and the drivers that shape everything below."
+      "description": "Who we are and why — domains, capabilities, actors, and the drivers that shape everything below.",
+      "class": "GenericsElement"
     },
     "triggers": {
       "label": "Triggers",
-      "description": "What happens — the events, tasks and flows of the working day (BPMN)."
+      "description": "What happens — the events, tasks and flows of the working day (BPMN).",
+      "class": "TriggerElement"
     },
     "technology": {
       "label": "Technology",
-      "description": "What runs it — the components, services and infrastructure behind the work."
+      "description": "What runs it — the components, services and infrastructure behind the work.",
+      "class": "TechnologyElement"
     },
     "data": {
       "label": "Data",
-      "description": "What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse."
+      "description": "What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse.",
+      "class": "DataElement"
+    }
+  },
+  "classes": {
+    "Element": {
+      "label": "Element",
+      "description": "Anything the model can name. The single root of the meta-model, so a connector whose endpoints are genuinely unrestricted has a named class to point at rather than owl:Thing."
+    },
+    "BehaviourElement": {
+      "label": "Behaviour Element",
+      "description": "A trigger-stratum element that something can be assigned to carry out — a task or a sub-process, but not an event or a gateway.",
+      "subClassOf": "TriggerElement"
     }
   },
   "kinds": {
@@ -59,14 +73,16 @@
       "stratum": "triggers",
       "color": "#F59E0B",
       "shape": "roundrect",
-      "description": "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink."
+      "description": "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.",
+      "superClass": "BehaviourElement"
     },
     "subprocess": {
       "label": "Sub-process",
       "stratum": "triggers",
       "color": "#FB923C",
       "shape": "subproc",
-      "description": "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation."
+      "description": "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.",
+      "superClass": "BehaviourElement"
     },
     "gateway": {
       "label": "Gateway",
@@ -101,7 +117,11 @@
           "label": "SLA tier",
           "kind": "enum",
           "required": false,
-          "options": ["bronze", "silver", "gold"]
+          "options": [
+            "bronze",
+            "silver",
+            "gold"
+          ]
         },
         {
           "key": "owner",
@@ -158,7 +178,12 @@
           "label": "Data classification",
           "kind": "enum",
           "required": true,
-          "options": ["public", "internal", "confidential", "restricted"]
+          "options": [
+            "public",
+            "internal",
+            "confidential",
+            "restricted"
+          ]
         },
         {
           "key": "pii",
@@ -176,7 +201,9 @@
       "dash": "",
       "markerStart": "",
       "markerEnd": "arrow",
-      "weight": "w2"
+      "weight": "w2",
+      "domain": "GenericsElement",
+      "range": "Element"
     },
     "assignment": {
       "label": "Assignment",
@@ -184,7 +211,9 @@
       "dash": "",
       "markerStart": "dot",
       "markerEnd": "arrow",
-      "weight": ""
+      "weight": "",
+      "domain": "Actor",
+      "range": "BehaviourElement"
     },
     "serving": {
       "label": "Serving",
@@ -192,7 +221,9 @@
       "dash": "",
       "markerStart": "",
       "markerEnd": "open",
-      "weight": ""
+      "weight": "",
+      "domain": "Element",
+      "range": "Element"
     },
     "relates": {
       "label": "Relates-to",
@@ -200,7 +231,9 @@
       "dash": "",
       "markerStart": "",
       "markerEnd": "",
-      "weight": "w1"
+      "weight": "w1",
+      "domain": "Element",
+      "range": "Element"
     },
     "manages": {
       "label": "Manages",
@@ -208,7 +241,9 @@
       "dash": "7 4",
       "markerStart": "",
       "markerEnd": "arrow",
-      "weight": ""
+      "weight": "",
+      "domain": "Component",
+      "range": "DataElement"
     },
     "composed": {
       "label": "Composed-of",
@@ -216,7 +251,9 @@
       "dash": "",
       "markerStart": "diamond",
       "markerEnd": "",
-      "weight": ""
+      "weight": "",
+      "domain": "Element",
+      "range": "Element"
     },
     "influences": {
       "label": "Influences",
@@ -224,7 +261,9 @@
       "dash": "4 4",
       "markerStart": "",
       "markerEnd": "open",
-      "weight": ""
+      "weight": "",
+      "domain": "Constraint",
+      "range": "Element"
     },
     "realizes": {
       "label": "Realizes",
@@ -232,7 +271,18 @@
       "dash": "2 4",
       "markerStart": "",
       "markerEnd": "hollow",
-      "weight": ""
+      "weight": "",
+      "domain": "Element",
+      "range": "Element"
+    }
+  },
+  "inverses": {
+    "performedBy": {
+      "of": "assignment",
+      "label": "Performed by",
+      "description": "The actor or role that carries out this task or sub-process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses.",
+      "domain": "BehaviourElement",
+      "range": "Actor"
     }
   },
   "nodes": [
@@ -552,7 +602,10 @@
       "updated": "Yesterday",
       "updatedBy": "Matty Young",
       "domain": "Front of House",
-      "values": { "sla": "gold", "owner": "Ben Melbourne" }
+      "values": {
+        "sla": "gold",
+        "owner": "Ben Melbourne"
+      }
     },
     {
       "id": "cmp-loyal",
@@ -698,7 +751,10 @@
       "updatedBy": "Matty Young",
       "domain": "Front of House",
       "description": "Tokenised card number — classification: restricted (PCI scope).",
-      "values": { "classification": "restricted", "pii": "true" }
+      "values": {
+        "classification": "restricted",
+        "pii": "true"
+      }
     },
     {
       "id": "dim-menu",
@@ -1105,5 +1161,6 @@
       "by": "Jordan Barnard",
       "current": false
     }
-  ]
+  ],
+  "currentVersion": "v14"
 }

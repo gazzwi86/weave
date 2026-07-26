@@ -8,16 +8,27 @@
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import { ImportTemplate } from "@ui/templates/import/ImportTemplate";
+import { aiConfigured, ImportTemplate } from "@ui/templates/import/ImportTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { ModelsConfig } from "@/lib/schemas/models";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { ProposalsResponse } from "@/lib/schemas/proposals";
 
 export default function ImportPage() {
+  const router = useRouter();
+  // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
+  const modelsQuery = useQuery({
+    queryKey: ["models-config"],
+    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
+  });
+  const aiDisabled =
+    modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers);
+
   const integrationsQuery = useQuery({
     queryKey: ["integrations"],
     queryFn: () => api<IntegrationsResponse>("/api/v1/integrations"),
@@ -59,5 +70,14 @@ export default function ImportPage() {
     .filter((p) => p.status !== "merged")
     .map((p) => ({ id: p.id, name: p.name }));
 
-  return <ImportTemplate sources={sources} proposals={proposals} />;
+  return (
+    <ImportTemplate
+      sources={sources}
+      proposals={proposals}
+      aiDisabled={aiDisabled}
+      onConnectKey={() => {
+        router.push("/settings/models");
+      }}
+    />
+  );
 }

@@ -18,6 +18,8 @@
  * database rather than a half-modelled ontology nobody can tell is incomplete.
  */
 import { createHash } from "node:crypto";
+
+import { hashPassword } from "better-auth/crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,14 +41,22 @@ const WEAVE = "https://weave.io/ontology/";
 const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 const SKOS = "http://www.w3.org/2004/02/skos/core#";
-const XSD_INT = "http://www.w3.org/2001/XMLSchema#integer";
+const OWL = "http://www.w3.org/2002/07/owl#";
+const XSD_STR = "http://www.w3.org/2001/XMLSchema#string";
+const XSD_BOOL = "http://www.w3.org/2001/XMLSchema#boolean";
+
+// Two concept schemes, because there are two vocabularies and they are not the same
+// vocabulary: the meta-model's kinds (shipped by the product) and Bellbird's own
+// business glossary (authored by the client). `skos:inScheme` is what tells them
+// apart now that a kind is a `skos:Concept` too.
+const META_SCHEME = `${WEAVE}MetaModelScheme`;
+const GLOSSARY_SCHEME = `${BELLBIRD}BusinessGlossaryScheme`;
 
 /** The mock's clock. Authored labels say "Jul 18" and mean this year. */
 const MOCK_YEAR = 2026;
 
 const iri = (value) => ({ kind: "iri", value });
 const lit = (value) => ({ kind: "literal", value: String(value) });
-const int = (value) => ({ kind: "literal", value: String(value), datatype: XSD_INT });
 
 /** `bellbird:constraint/pci-dss` -> an absolute IRI. Relative IRIs are not terms. */
 function expand(curie) {
@@ -114,53 +124,94 @@ async function upsert(x, table, rows, keys) {
  * already speaks: the saved SPARQL in refit-mock.html reads
  * `bellbird:constraint/pci-dss-compliance bellbird:influences ?x`.
  *
- * ponytail: canvas coordinates, hex colours and SVG marker config go in as `weave:`
- * predicates on the same graph. Gate 3 flags this as presentation wearing ontology
- * clothing, and it is — but the alternative is a fifth named graph, and §7 fixes the
- * named-graph scheme at main / branch / policy / prov. Ceiling: an export carries
- * canvas layout a different UI has no use for. Upgrade path once a second renderer
- * exists: move x/y/color/shape to a relational presentation table keyed by node id
- * and drop these predicates — no entity triple changes.
+ * Canvas coordinates, hex colours and SVG marker config are NOT here — they are
+ * rows in `presentation` (migrations/0007) built by `presentationRows` below. They
+ * are facts about how one renderer draws the model, not about the business.
  */
 function graphTriples(graph) {
   return [
-    ...strataTriples(graph.strata),
-    ...kindTriples(graph.kinds),
-    ...connectorTriples(graph.connectors),
+    ...classTriples(graph),
+    ...kindTriples(graph.kinds, graph.strata),
+    ...connectorTriples(graph),
     ...nodeTriples(graph.nodes),
     ...edgeTriples(graph),
   ];
 }
 
-function strataTriples(strata) {
+/**
+ * The abstract classes: the four strata plus whatever `graph.classes` adds.
+ *
+ * A stratum is a CLASS, not a legend heading. `.think.md` names the strata as the
+ * meta-model's own grouping of the kinds, so `weave:GenericsElement` &c. are the
+ * superclasses each kind sits under, and they are what the connectors' domains and
+ * ranges are stated in terms of. Before this the stratum was a UI grouping with an
+ * `rdfs:label` and nothing else, which is why no connector could say what it may
+ * legally join.
+ *
+ * `weave:stratumId` carries the API's id (`generics`), the same way `weave:kindId`
+ * does for a kind — the IRI itself is PascalCase because that is what
+ * docs/standards/semantic-web.md's IRI table requires of a class.
+ */
+function classTriples(graph) {
   const triples = [];
   const add = (s, p, o) => triples.push({ s, p, o });
-  for (const [id, stratum] of Object.entries(strata)) {
-    const s = iri(`${WEAVE}stratum/${id}`);
-    add(s, iri(`${RDFS}label`), lit(stratum.label));
-    add(s, iri(`${RDFS}comment`), lit(stratum.description));
+  const declare = (name, label, comment, superClass) => {
+    const s = iri(WEAVE + name);
+    add(s, iri(`${RDF}type`), iri(`${OWL}Class`));
+    add(s, iri(`${RDFS}label`), lit(label));
+    add(s, iri(`${RDFS}comment`), lit(comment));
+    if (superClass !== undefined) add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + superClass));
+    return s;
+  };
+  for (const [name, cls] of Object.entries(graph.classes)) {
+    declare(name, cls.label, cls.description, cls.subClassOf);
+  }
+  for (const [id, stratum] of Object.entries(graph.strata)) {
+    const s = declare(stratum.class, stratum.label, stratum.description, "Element");
+    add(s, iri(`${WEAVE}stratumId`), lit(id));
+  }
+  for (const [scheme, label] of [
+    [META_SCHEME, "Weave meta-model"],
+    [GLOSSARY_SCHEME, "Bellbird business glossary"],
+  ]) {
+    add(iri(scheme), iri(`${RDF}type`), iri(`${SKOS}ConceptScheme`));
+    add(iri(scheme), iri(`${RDFS}label`), lit(label));
   }
   return triples;
 }
 
-/** A kind is a class; its custom-property defs are properties whose domain it is. */
-function kindTriples(kinds) {
+/**
+ * A kind is a class AND its own glossary concept — ONE URI carrying both, which is
+ * the punning pattern docs/standards/semantic-web.md blesses and which nothing in
+ * this repository previously did. Its custom-property defs are datatype properties
+ * whose domain it is.
+ *
+ * The kind's superclass is its stratum's class unless the kind names a narrower one
+ * (`task` and `subprocess` sit under `weave:BehaviourElement`, which is what makes
+ * `assignment`'s range tighter than "any trigger").
+ */
+function kindTriples(kinds, strata) {
   const triples = [];
   const add = (s, p, o) => triples.push({ s, p, o });
   for (const [id, kind] of Object.entries(kinds)) {
+    const stratumClass = strata[kind.stratum].class;
     const s = iri(kindIri(id));
-    add(s, iri(`${RDF}type`), iri(`${RDFS}Class`));
+    add(s, iri(`${RDF}type`), iri(`${OWL}Class`));
+    add(s, iri(`${RDF}type`), iri(`${SKOS}Concept`));
     add(s, iri(`${RDFS}label`), lit(kind.label));
     add(s, iri(`${RDFS}comment`), lit(kind.description));
+    add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + (kind.superClass ?? stratumClass)));
+    add(s, iri(`${SKOS}prefLabel`), lit(kind.label));
+    add(s, iri(`${SKOS}definition`), lit(kind.description));
+    add(s, iri(`${SKOS}inScheme`), iri(META_SCHEME));
     add(s, iri(`${WEAVE}kindId`), lit(id));
-    add(s, iri(`${WEAVE}stratum`), iri(`${WEAVE}stratum/${kind.stratum}`));
-    add(s, iri(`${WEAVE}color`), lit(kind.color));
-    add(s, iri(`${WEAVE}shape`), lit(kind.shape));
+    add(s, iri(`${WEAVE}stratum`), iri(WEAVE + stratumClass));
     for (const prop of kind.properties ?? []) {
       const p = iri(BELLBIRD + prop.key);
-      add(p, iri(`${RDF}type`), iri(`${RDF}Property`));
+      add(p, iri(`${RDF}type`), iri(`${OWL}DatatypeProperty`));
       add(p, iri(`${RDFS}label`), lit(prop.label));
       add(p, iri(`${RDFS}domain`), s);
+      add(p, iri(`${RDFS}range`), iri(prop.kind === "boolean" ? XSD_BOOL : XSD_STR));
       add(p, iri(`${WEAVE}propertyKind`), lit(prop.kind));
       add(p, iri(`${WEAVE}required`), lit(prop.required));
       for (const option of prop.options ?? []) add(p, iri(`${WEAVE}option`), lit(option));
@@ -169,23 +220,81 @@ function kindTriples(kinds) {
   return triples;
 }
 
-function connectorTriples(connectors) {
+/**
+ * The eight connectors as real object properties with a domain and a range, plus
+ * the one inverse the model actually traverses.
+ *
+ * `rdfs:domain` with several objects is CONJUNCTION, not a choice — so each
+ * connector states the single narrowest named class that covers every endpoint the
+ * meta-model allows it. Where that is genuinely `weave:Element` (Relates-to,
+ * Serving, Composed-of, Realizes join anything to anything) it says so rather than
+ * pretending to a precision the grammar does not have. `weave:Element` is the
+ * model's own root class, not `owl:Thing`.
+ *
+ * ponytail: named classes, not `owl:unionOf` list expressions. A union range would
+ * be tighter for `owns` (a domain or an actor, nothing else), and it costs RDF-list
+ * blank nodes whose labels have to stay stable across seeds for the load to remain
+ * idempotent. Ceiling: four of the eight connectors have a looser range than the
+ * prose in graph.json implies. Upgrade path when a reasoner needs the precision:
+ * `owl:unionOf` with deterministic bnode labels, or SHACL `sh:or` on the edge.
+ *
+ * ONE inverse, because one exists: `ProcessOwnerShape` already validates through
+ * `sh:inversePath bellbird:assignment`, so the model reasons over that direction
+ * whether or not it is declared. The other seven have no inverse anybody uses and
+ * minting names for them would be vocabulary nobody asked for. The inverse
+ * deliberately carries NO `weave:connectorId`: that predicate is what puts a
+ * property in the API's `connectors` map, and the map is a frozen contract.
+ */
+function connectorTriples(graph) {
   const triples = [];
   const add = (s, p, o) => triples.push({ s, p, o });
-  for (const [id, connector] of Object.entries(connectors)) {
+  const property = (s, def) => {
+    add(s, iri(`${RDF}type`), iri(`${OWL}ObjectProperty`));
+    add(s, iri(`${RDFS}label`), lit(def.label));
+    add(s, iri(`${RDFS}comment`), lit(def.description));
+    add(s, iri(`${RDFS}domain`), iri(WEAVE + def.domain));
+    add(s, iri(`${RDFS}range`), iri(WEAVE + def.range));
+  };
+  for (const [id, connector] of Object.entries(graph.connectors)) {
     const s = iri(BELLBIRD + id);
-    add(s, iri(`${RDF}type`), iri(`${RDF}Property`));
-    add(s, iri(`${RDFS}label`), lit(connector.label));
-    add(s, iri(`${RDFS}comment`), lit(connector.description));
+    property(s, connector);
     add(s, iri(`${WEAVE}connectorId`), lit(id));
-    add(s, iri(`${WEAVE}weight`), lit(connector.weight));
-    // Empty dash/marker strings mean "no marker"; an empty literal would be a fact
-    // about nothing, and absence already says it.
-    for (const key of ["dash", "markerStart", "markerEnd"]) {
-      if (connector[key] !== "") add(s, iri(WEAVE + key), lit(connector[key]));
-    }
+  }
+  for (const [name, inverse] of Object.entries(graph.inverses)) {
+    const s = iri(WEAVE + name);
+    property(s, inverse);
+    add(s, iri(`${OWL}inverseOf`), iri(BELLBIRD + inverse.of));
   }
   return triples;
+}
+
+/**
+ * Presentation: `presentation` rows, not quads (migrations/0007).
+ *
+ * Node coordinates, kind colour/shape and connector line style — everything the
+ * canvas needs and the ontology does not. Keys are the API's own field names, so
+ * the pivot in src/lib/store/triples.ts reads them straight through.
+ */
+function presentationRows(graph) {
+  const rows = [];
+  const put = (subject, values) => {
+    for (const [key, value] of Object.entries(values)) {
+      rows.push({ iri: subject, key, value: String(value) });
+    }
+  };
+  for (const node of graph.nodes) put(expand(node.iri), { x: node.x, y: node.y });
+  for (const [id, kind] of Object.entries(graph.kinds)) {
+    put(kindIri(id), { color: kind.color, shape: kind.shape });
+  }
+  for (const [id, connector] of Object.entries(graph.connectors)) {
+    put(BELLBIRD + id, {
+      dash: connector.dash,
+      markerStart: connector.markerStart,
+      markerEnd: connector.markerEnd,
+      weight: connector.weight,
+    });
+  }
+  return rows;
 }
 
 function nodeTriples(nodes) {
@@ -203,8 +312,6 @@ function nodeTriples(nodes) {
     add(s, iri(`${WEAVE}domain`), lit(node.domain));
     add(s, iri(`${WEAVE}updated`), lit(node.updated));
     add(s, iri(`${WEAVE}updatedBy`), lit(node.updatedBy));
-    add(s, iri(`${WEAVE}canvasX`), int(node.x));
-    add(s, iri(`${WEAVE}canvasY`), int(node.y));
     if (node.description !== undefined) add(s, iri(`${RDFS}comment`), lit(node.description));
     for (const [key, value] of Object.entries(node.values ?? {})) {
       add(s, iri(BELLBIRD + key), lit(value));
@@ -237,7 +344,17 @@ function edgeTriples(graph) {
   return triples;
 }
 
-/** Glossary terms as SKOS concepts, linked to the entities they describe. */
+/**
+ * Glossary terms as SKOS concepts, linked to the entities they describe.
+ *
+ * `weave:describes` is a link between two URIs and stays one, which is NOT the
+ * class/concept punning docs/standards/semantic-web.md blesses — and the standard
+ * now says so explicitly. Punning is identity, and identity is one-to-one: here
+ * "Cash-up" describes TWO entities (`sub-eod`, `cmp-square`) and "Crema" describes
+ * none. A term and an individual cannot be the same resource when one term covers
+ * two individuals. The punning the standard means is `kindTriples` above, where
+ * `weave:Dataset` is simultaneously the OWL class and its glossary concept.
+ */
 function termTriples(terms, nodeIriById) {
   const triples = [];
   const add = (s, p, o) => triples.push({ s, p, o });
@@ -248,6 +365,7 @@ function termTriples(terms, nodeIriById) {
     add(s, iri(`${RDF}type`), iri(`${SKOS}Concept`));
     add(s, iri(`${SKOS}prefLabel`), lit(term.term));
     add(s, iri(`${SKOS}definition`), lit(term.definition));
+    add(s, iri(`${SKOS}inScheme`), iri(GLOSSARY_SCHEME));
     add(s, iri(`${WEAVE}status`), lit(term.status));
     for (const alt of term.aka) add(s, iri(`${SKOS}altLabel`), lit(alt));
     if (term.broader !== "") add(s, iri(`${SKOS}broader`), concept(term.broader));
@@ -773,11 +891,29 @@ async function seedWiki(x, wiki, graphId) {
   }
 }
 
+/**
+ * Governance documents, statements and SHACL shape DEFINITIONS.
+ *
+ * `governance.json` still carries `targets` and `fails` per rule because
+ * `RuleSchema` requires them and `test/store-fixture.ts` parses the file through it
+ * — but they are DERIVED to equal what the live validator computes off `graph.json`,
+ * not authored. Regenerate them when the shapes or the model change; an authored
+ * number here is the contradiction docs/risks.md item 17 objects to. Nothing below
+ * reads them: a shape's targets and fails are validation results, computed on demand
+ * and cached ~1h per named graph.
+ */
 async function seedGovernance(x, gov) {
   await upsert(x, "gov_document", gov.documents.map((d) => ({ name: d.name, category: d.category })), ["name"]);
   // Definitions only. `fails` and `targets` are validation RESULTS: Gate 3 decided
   // those are computed on demand and cached ~1h per named graph (.TASKS.md item 5),
   // and seeding them would freeze a report that must be recomputed to mean anything.
+  // Shapes that left the fixture must leave the database, or a workspace keeps
+  // validating a rule nobody can see the definition of. `gov_statement.shape_id` is
+  // ON DELETE SET NULL, so a statement whose shape is retired becomes what 0003 calls
+  // "recorded only" rather than dangling.
+  await x.query(`DELETE FROM shacl_shape WHERE id <> ALL ($1::text[])`, [
+    gov.rules.map((r) => r.id),
+  ]);
   await upsert(
     x,
     "shacl_shape",
@@ -838,6 +974,65 @@ async function seedGoals(x, goals) {
   );
 }
 
+/**
+ * A sign-in-able account per human member — so `docker compose up` produces a demo
+ * anybody can open, not a login screen with no valid credential behind it.
+ *
+ * Better Auth owns `user` and `account` (migrations/0002), and this writes those two
+ * tables directly. That is safe because the only thing it needs from Better Auth is
+ * the password hash, and `better-auth/crypto` exports `hashPassword` as a plain
+ * module — no server config, no BETTER_AUTH_SECRET, no HTTP endpoint, and no `@/…`
+ * alias for scripts/ts-resolve.mjs to choke on. (e2e/personas.ts says the only
+ * honest ways to make an account are the HTTP or server API. That was true when it
+ * was written and is not any more; the comment is stale and that file is owned
+ * elsewhere.)
+ *
+ * IDEMPOTENT despite a per-call random salt: an existing account is skipped before
+ * anything is hashed, so the stored hash never churns and a second run writes zero
+ * rows. Ids are derived from the email rather than generated, so a re-run of a
+ * partially-seeded database converges instead of duplicating.
+ *
+ * e2e/preflight.ts signs in FIRST and only signs up on failure, so seeded accounts
+ * make the suite faster rather than breaking it — as long as the password matches,
+ * which is why the literal below is e2e/personas.ts's `PERSONA_PASSWORD` default and
+ * why both read the same E2E_PASSWORD override.
+ */
+// eslint-disable-next-line sonarjs/no-hardcoded-passwords -- local demo fixture, see above
+const DEMO_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-persona";
+
+/** Stable per-email id, so re-seeding cannot mint a second row for one person. */
+const authId = (prefix, email) =>
+  `seed-${prefix}-${createHash("sha256").update(email).digest("hex").slice(0, 24)}`;
+
+async function seedAccounts(x, members) {
+  const people = members.filter((m) => m.type === "person" && m.email);
+  const { rows: existing } = await x.query(
+    `SELECT lower(email) AS email FROM "user" WHERE lower(email) = ANY ($1::text[])`,
+    [people.map((m) => m.email.toLowerCase())],
+  );
+  const have = new Set(existing.map((r) => r.email));
+  const pending = people.filter((m) => !have.has(m.email.toLowerCase()));
+  if (pending.length === 0) return 0;
+
+  // The mock's clock again: a `now()` here would make the second seed differ from
+  // the first on any database where the first run only got halfway.
+  const when = mockDate("Jul 18");
+  for (const member of pending) {
+    const userId = authId("user", member.email);
+    await x.query(
+      `INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt")
+       VALUES ($1, $2, $3, false, $4, $4) ON CONFLICT DO NOTHING`,
+      [userId, member.name, member.email, when],
+    );
+    await x.query(
+      `INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
+       VALUES ($1, $2, 'credential', $2, $3, $4, $4) ON CONFLICT (id) DO NOTHING`,
+      [authId("account", member.email), userId, await hashPassword(DEMO_PASSWORD), when],
+    );
+  }
+  return pending.length;
+}
+
 async function seedNotifications(x, notifications) {
   await upsert(
     x,
@@ -871,9 +1066,12 @@ const run = async () => {
       ...graphTriples(graph),
       ...termTriples(read("terms"), nodeIriById),
     ]);
+    await upsert(tx, "presentation", presentationRows(graph), ["iri", "key"]);
     const mainId = await internTerm(tx, iri(MAIN));
 
-    await seedMembers(tx, read("members"), read("activity").agents);
+    const members = read("members");
+    await seedMembers(tx, members, read("activity").agents);
+    const accounts = await seedAccounts(tx, members);
     await seedNotifications(tx, read("notifications"));
     await seedIntegrations(tx, read("integrations"));
     await seedModels(tx, read("models"));
@@ -883,10 +1081,13 @@ const run = async () => {
     await seedInterviews(tx, read("interviews"));
     await seedWiki(tx, read("wiki"), mainId);
     const provenance = await seedProvenance(tx, read("activity").log);
-    return { quads, provenance };
+    return { quads, provenance, accounts };
   });
 
-  console.log(`seeded: ${counts.quads} new quad(s), ${counts.provenance} new ledger row(s)`);
+  console.log(
+    `seeded: ${counts.quads} new quad(s), ${counts.provenance} new ledger row(s), ` +
+      `${counts.accounts} new sign-in account(s)`,
+  );
   console.log("(zero on a re-run is the point — everything else upserts in place)");
 };
 

@@ -26,6 +26,9 @@
       "name": "Glossary"
     },
     {
+      "name": "Query"
+    },
+    {
       "name": "Proposals"
     },
     {
@@ -1402,6 +1405,153 @@
                 "required": [
                   "term",
                   "definition"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/query": {
+      "post": {
+        "tags": [
+          "Query"
+        ],
+        "summary": "Run a read-only SPARQL query",
+        "operationId": "post-query",
+        "responses": {
+          "200": {
+            "description": "Query result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "form": {
+                      "type": "string",
+                      "enum": [
+                        "SELECT",
+                        "ASK",
+                        "CONSTRUCT",
+                        "DESCRIBE"
+                      ]
+                    },
+                    "tookMs": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "vars": {
+                      "description": "SELECT: bound variable names",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "rows": {
+                      "description": "SELECT: variable → lexical value; an unbound variable is absent",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "boolean": {
+                      "description": "ASK: the answer",
+                      "type": "boolean"
+                    },
+                    "triples": {
+                      "description": "CONSTRUCT/DESCRIBE: the graph",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "s": {
+                            "type": "string"
+                          },
+                          "p": {
+                            "type": "string"
+                          },
+                          "o": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "s",
+                          "p",
+                          "o"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "true when the result was cut at the row cap"
+                    }
+                  },
+                  "required": [
+                    "form",
+                    "tookMs",
+                    "truncated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a read-only query form, or the store could not parse it (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "SELECT / ASK / CONSTRUCT / DESCRIBE only, executed on the read-only SPARQL path (.SPEC.md §7) — an update string is rejected before it reaches the store. Quads live in named graphs, so patterns must be wrapped in `GRAPH <urn:weave:graph:main> { … }`; the default graph is empty by design. Results are capped at 200 rows/triples (`truncated` says when).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sparql": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000,
+                    "description": "SELECT / ASK / CONSTRUCT / DESCRIBE only — an update string is rejected before it reaches the store"
+                  }
+                },
+                "required": [
+                  "sparql"
                 ]
               }
             }

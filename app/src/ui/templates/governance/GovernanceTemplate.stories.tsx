@@ -90,12 +90,13 @@ export const Documents: Story = {
     );
     expect(brand.getAllByText("5")).toHaveLength(2);
     await expect(brand.getByText("0")).toBeVisible();
-    // Food Safety Manual v2: 2 statements, 1 compiled, 1 annotation only.
+    // Food Safety Manual v2: 2 statements, 0 compiled, 2 annotation only — the
+    // allergen shape was retired because no allergen predicate exists to check.
     const food = within(
       canvas.getByText("Food Safety Manual v2").closest("div[class*=rounded-lg]") as HTMLElement,
     );
-    await expect(food.getByText("2")).toBeVisible();
-    expect(food.getAllByText("1")).toHaveLength(2);
+    expect(food.getAllByText("2")).toHaveLength(2);
+    await expect(food.getByText("0")).toBeVisible();
   },
 };
 
@@ -171,8 +172,8 @@ export const AddDocument: Story = {
 export const StatementFilters: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
-    // 12 statements in the slice (each card's q-src line carries the source).
-    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(12);
+    // 13 statements in the slice (each card's q-src line carries the source).
+    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(13);
     // Filter to the Payments doc: only PAN masking remains.
     await userEvent.click(canvas.getByRole("button", { name: "Payments" }));
     expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(1);
@@ -210,22 +211,20 @@ export const JumpToShape: Story = {
 export const Rules: Story = {
   args: { initialTab: "rules" },
   play: async ({ canvas, userEvent }) => {
-    // KPI values derive from the rules: 5 shapes, 2 violations, 3 warnings.
+    // KPI values derive from the rules: 5 shapes, 6 violations, 1 warning.
     await expect(canvas.getByText("active rules (shapes)")).toBeVisible();
     await expect(canvas.getByText("violations — block saves")).toBeVisible();
     await expect(canvas.getByText("warnings — reported only")).toBeVisible();
-    // Health strip: AllergenMatrixShape passes 22 of 24 → 92%.
-    await expect(canvas.getByText("92%")).toBeVisible();
-    // Expand a failing shape → sh:ValidationResult detail, verbatim message.
+    // Health strip: ComponentOwnerShape passes 3 of 9 → 33%.
+    await expect(canvas.getByText("33%")).toBeVisible();
+    // Expand a failing shape → sh:ValidationResult detail, one row per focus node.
     await userEvent.click(
-      canvas.getByRole("button", { name: /Every dataset and field must carry/ }),
+      canvas.getByRole("button", { name: /Every component must have a domain or an actor/ }),
     );
-    await expect(
-      canvas.getByText(/Staff records has no data classification/),
-    ).toBeVisible();
-    await expect(canvas.getByText("bellbird:dataset/staff-records")).toBeVisible();
-    // Fix with AI is the canned unavailable state with a retry action.
-    await userEvent.click(canvas.getByRole("button", { name: "Fix with AI" }));
+    await expect(canvas.getByText("bellbird:component/marketman")).toBeVisible();
+    // Fix with AI is the canned unavailable state with a retry action — one
+    // button per failing focus node, so take the first.
+    await userEvent.click(canvas.getAllByRole("button", { name: "Fix with AI" })[0]);
     await untilVisible(() => canvas.getByText(/AI assist is unavailable right now/));
   },
 };
@@ -235,11 +234,11 @@ export const RetireRule: Story = {
   args: { initialTab: "rules" },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: "Retire SystemRiskShape" }));
-    await untilVisible(() => body.getByText("Retire SystemRiskShape?"));
+    await userEvent.click(canvas.getByRole("button", { name: "Retire ServiceOwnerShape" }));
+    await untilVisible(() => body.getByText("Retire ServiceOwnerShape?"));
     await userEvent.click(body.getByRole("button", { name: "Retire" }));
     await untilVisible(() =>
-      canvas.getByText(/SystemRiskShape retired — its results were cleared/),
+      canvas.getByText(/ServiceOwnerShape retired — its results were cleared/),
     );
   },
 };
@@ -290,13 +289,13 @@ export const CompileStatement: Story = {
     );
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
-    // Seeded from "Temperature log retention": MUST → Violation, quote → message.
+    // Seeded from "Allergen availability": SHOULD → Warning, quote → message.
     await expect(drawer.getByLabelText("Shape name")).toHaveValue(
-      "TemperaturelogretentionShape",
+      "AllergenavailabilityShape",
     );
-    await expect(drawer.getByLabelText("Severity")).toHaveValue("Violation");
+    await expect(drawer.getByLabelText("Severity")).toHaveValue("Warning");
     await expect(drawer.getByLabelText("Message *")).toHaveValue(
-      "Temperature logs MUST be retained for a minimum of three months.",
+      "Allergen information SHOULD be linked and reviewed for every menu item at each menu change.",
     );
   },
 };

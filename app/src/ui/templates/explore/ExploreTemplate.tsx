@@ -3,6 +3,7 @@
 import { useState, type JSX } from "react";
 
 import { cx } from "@ui/atoms/cx";
+import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { Graph3D } from "@ui/organisms/graph-canvas/Graph3D";
 import { GraphCanvas } from "@ui/organisms/graph-canvas/GraphCanvas";
@@ -85,15 +86,176 @@ const FALLBACK_KIND: KindMeta = {
 const toggleIn = (list: readonly string[], id: string): readonly string[] =>
   list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
-/** Ask answer wins; otherwise the impact overlay spots the selection's neighbourhood. */
+/** One Search Around expansion: the lit node ids and the link types that lit them. */
+interface SearchAroundState {
+  ids: readonly string[];
+  labels: readonly string[];
+}
+
+/**
+ * Add `focusId`'s neighbours through one connector to the lit set — .SPEC.md §5's
+ * "Search Around". Cumulative, so expanding from a node lit by a previous hop
+ * grows the same set rather than replacing it.
+ */
+export function expandAround(args: {
+  current: SearchAroundState | null;
+  focusId: string;
+  connector: string;
+  connectorLabel: string;
+  edges: readonly CanvasEdge[];
+}): SearchAroundState {
+  const ids = new Set([...(args.current?.ids ?? []), args.focusId]);
+  for (const edge of args.edges) {
+    if (edge.connector !== args.connector) continue;
+    if (edge.source === args.focusId) ids.add(edge.target);
+    if (edge.target === args.focusId) ids.add(edge.source);
+  }
+  return {
+    ids: [...ids],
+    labels: [...new Set([...(args.current?.labels ?? []), args.connectorLabel])],
+  };
+}
+
+/**
+ * All of Search Around's state and wiring in one hook, so the ExploreTemplate body
+ * gains no branches for it — the template function is already the widest in the
+ * repo and the CRAP gate is not to be moved.
+ */
+function useSearchAround(graph: ExploreGraphData): {
+  state: SearchAroundState | null;
+  summary?: string;
+  expand: (focusId: string, connector: string) => void;
+  clear: () => void;
+} {
+  const [state, setState] = useState<SearchAroundState | null>(null);
+  return {
+    state,
+    summary:
+      state === null
+        ? undefined
+        : `${String(state.ids.length)} lit · ${state.labels.join(", ")}`,
+    expand: (focusId, connector) => {
+      setState((current) =>
+        expandAround({
+          current,
+          focusId,
+          connector,
+          connectorLabel:
+            new Map(Object.entries(graph.connectors)).get(connector)?.label ?? connector,
+          edges: graph.edges,
+        }),
+      );
+    },
+    clear: () => {
+      setState(null);
+    },
+  };
+}
+
+/** The first-run canvas: no entities at all, said deliberately. */
+function EmptyCanvasNotice({
+  ready,
+  nodeCount,
+}: Readonly<{ ready: boolean; nodeCount: number }>): JSX.Element | null {
+  if (!ready || nodeCount > 0) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[22] flex items-center justify-center">
+      <div className="glass pointer-events-auto max-w-[420px] p-6">
+        <EmptyState icon="graph" title="Nothing on the canvas yet">
+          This workspace has no entities. Add the first one with “+ New entity”, or let
+          Import or Interviews propose some — everything they propose lands as a staged
+          change for you to approve.
+        </EmptyState>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Every legend-as-filter control in one hook. Same reason as `useSearchAround`:
+ * these are a dozen one-line setters that would otherwise all be statements inside
+ * ExploreTemplate, which is the widest function in the repo and sits right under
+ * the CRAP ceiling. Grouping them keeps the ceiling where it is.
+ */
+function useCanvasFilters(graph: ExploreGraphData) {
+  const [hiddenKinds, setHiddenKinds] = useState<readonly string[]>([]);
+  const [hiddenConnectors, setHiddenConnectors] = useState<readonly string[]>([]);
+  const [stratumFocus, setStratumFocus] = useState("all");
+  const [showEdgeLabels, setShowEdgeLabels] = useState(true);
+  const [showInferred, setShowInferred] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [propertyFilters, setPropertyFilters] = useState<readonly PropertyFilter[]>([]);
+  return {
+    hiddenKinds,
+    hiddenConnectors,
+    stratumFocus,
+    setStratumFocus,
+    showEdgeLabels,
+    showInferred,
+    zoom,
+    setZoom,
+    propertyFilters,
+    active:
+      hiddenKinds.length > 0 ||
+      hiddenConnectors.length > 0 ||
+      stratumFocus !== "all" ||
+      propertyFilters.length > 0,
+    /** Spread straight onto LegendPanel. */
+    handlers: {
+      onToggleKind: (id: string) => {
+        setHiddenKinds((list) => toggleIn(list, id));
+      },
+      onToggleConnector: (id: string) => {
+        setHiddenConnectors((list) => toggleIn(list, id));
+      },
+      onIsolateKind: (id: string) => {
+        setHiddenKinds(Object.keys(graph.kinds).filter((k) => k !== id));
+      },
+      onIsolateConnector: (id: string) => {
+        setHiddenConnectors(Object.keys(graph.connectors).filter((c) => c !== id));
+      },
+      onToggleEdgeLabels: () => {
+        setShowEdgeLabels((on) => !on);
+      },
+      onToggleInferred: () => {
+        setShowInferred((on) => !on);
+      },
+      onAddPropertyFilter: (filter: PropertyFilter) => {
+        setPropertyFilters((list) => [...list, filter]);
+      },
+      onRemovePropertyFilter: (index: number) => {
+        setPropertyFilters((list) => list.filter((_, i) => i !== index));
+      },
+      onReset: () => {
+        setHiddenKinds([]);
+        setHiddenConnectors([]);
+        setStratumFocus("all");
+        setPropertyFilters([]);
+      },
+      onZoomIn: () => {
+        setZoom((z) => clampZoom(z * 1.25));
+      },
+      onZoomOut: () => {
+        setZoom((z) => clampZoom(z / 1.25));
+      },
+      onZoomFit: () => {
+        setZoom(1);
+      },
+    },
+  };
+}
+
+/** Ask answer wins; then Search Around; then the impact overlay. */
 function spotlightFor(args: {
   askActive: boolean;
   askAnswer: ExploreAskAnswer;
+  searchAround: SearchAroundState | null;
   impactOn: boolean;
   selectedId: string | null;
   edges: readonly CanvasEdge[];
 }): readonly string[] | null {
   if (args.askActive) return args.askAnswer.spotlightIds;
+  if (args.searchAround !== null) return args.searchAround.ids;
   if (!args.impactOn || args.selectedId === null) return null;
   const id = args.selectedId;
   const spot = new Set([id]);
@@ -322,6 +484,9 @@ function SelectedInspector({
   node,
   termTips,
   wikiPages,
+  searchAroundSummary,
+  onSearchAround,
+  onClearSearchAround,
   onClose,
   onSelect,
   onAddRelationship,
@@ -332,6 +497,9 @@ function SelectedInspector({
   node: ExploreNode;
   termTips: Readonly<Record<string, string>>;
   wikiPages: Readonly<Record<string, WikiRef>>;
+  searchAroundSummary?: string;
+  onSearchAround: (connector: string) => void;
+  onClearSearchAround: () => void;
   onClose: () => void;
   onSelect: (id: string) => void;
   onAddRelationship: () => void;
@@ -355,12 +523,28 @@ function SelectedInspector({
       { direction, connectorLabel, otherId, otherName: other.name, rationale: edge.rationale },
     ];
   });
+  // Link types on this node, counted per connector — the Search Around rows.
+  const byConnector = new Map<string, number>();
+  for (const edge of graph.edges) {
+    if (edge.source !== node.id && edge.target !== node.id) continue;
+    byConnector.set(edge.connector, (byConnector.get(edge.connector) ?? 0) + 1);
+  }
+  const connectorMap = new Map(Object.entries(graph.connectors));
+  const linkTypes = [...byConnector].map(([connector, count]) => ({
+    connector,
+    label: connectorMap.get(connector)?.label ?? connector,
+    count,
+  }));
   return (
     <InspectorPanel
       node={node}
       kind={kind}
       stratumLabel={strataMap.get(kind.stratum)?.label ?? ""}
       relations={relations}
+      linkTypes={linkTypes}
+      searchAroundSummary={searchAroundSummary}
+      onSearchAround={onSearchAround}
+      onClearSearchAround={onClearSearchAround}
       termTip={new Map(Object.entries(termTips)).get(node.id)}
       wikiPage={new Map(Object.entries(wikiPages)).get(node.id)}
       onClose={onClose}
@@ -378,14 +562,10 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const [selectedId, setSelectedId] = useState<string | null>(
     props.initialSelectedId ?? null,
   );
-  const [hiddenKinds, setHiddenKinds] = useState<readonly string[]>([]);
-  const [hiddenConnectors, setHiddenConnectors] = useState<readonly string[]>([]);
-  const [stratumFocus, setStratumFocus] = useState("all");
+  const filters = useCanvasFilters(graph);
+  const { hiddenKinds, hiddenConnectors, stratumFocus, showEdgeLabels } = filters;
+  const { showInferred, zoom, propertyFilters } = filters;
   const [view, setView] = useState<"2d" | "3d">("2d");
-  const [showEdgeLabels, setShowEdgeLabels] = useState(true);
-  const [showInferred, setShowInferred] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [propertyFilters, setPropertyFilters] = useState<readonly PropertyFilter[]>([]);
   const [openPanel, setOpenPanel] = useState<DockPanelId | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [entityDrawerOpen, setEntityDrawerOpen] = useState(false);
@@ -393,6 +573,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     open: false,
     source: "",
   });
+  const searchAround = useSearchAround(graph);
   const [askActive, setAskActive] = useState(false);
   const [govOn, setGovOn] = useState(true);
   const [impactOn, setImpactOn] = useState(false);
@@ -405,6 +586,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const spotlight = spotlightFor({
     askActive,
     askAnswer,
+    searchAround: searchAround.state,
     impactOn,
     selectedId,
     edges: graph.edges,
@@ -414,11 +596,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const govCount = graph.nodes.filter((n) => n.kind === GOV_KIND).length;
   const nodeName = (id: string): string =>
     graph.nodes.find((n) => n.id === id)?.name ?? id;
-  const filtersActive =
-    hiddenKinds.length > 0 ||
-    hiddenConnectors.length > 0 ||
-    stratumFocus !== "all" ||
-    propertyFilters.length > 0;
 
   const handleBadgeClick = (nodeId: string, hasTerm: boolean) => {
     if (hasTerm) {
@@ -479,9 +656,10 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         termTips={props.termTips}
         onBadgeClick={handleBadgeClick}
         zoom={zoom}
-        onZoomChange={setZoom}
+        onZoomChange={filters.setZoom}
         ready={props.ready}
       />
+      <EmptyCanvasNotice ready={props.ready} nodeCount={graph.nodes.length} />
       <CanvasDock
         openPanel={openPanel}
         onTogglePanel={(panel) => {
@@ -509,7 +687,11 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         versions={props.versions}
         onOpenVersions={props.onOpenVersions}
       />
-      <StrataSeg strata={graph.strata} value={stratumFocus} onChange={setStratumFocus} />
+      <StrataSeg
+        strata={graph.strata}
+        value={stratumFocus}
+        onChange={filters.setStratumFocus}
+      />
       <KpiStrip stats={stats} currentVersion={currentVersion} />
       <LegendPanel
         className="absolute bottom-4 left-4 z-20"
@@ -520,51 +702,13 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         edges={graph.edges}
         hiddenKinds={hiddenKinds}
         hiddenConnectors={hiddenConnectors}
-        onToggleKind={(id) => {
-          setHiddenKinds((list) => toggleIn(list, id));
-        }}
-        onToggleConnector={(id) => {
-          setHiddenConnectors((list) => toggleIn(list, id));
-        }}
-        onIsolateKind={(id) => {
-          setHiddenKinds(Object.keys(graph.kinds).filter((k) => k !== id));
-        }}
-        onIsolateConnector={(id) => {
-          setHiddenConnectors(Object.keys(graph.connectors).filter((c) => c !== id));
-        }}
         showEdgeLabels={showEdgeLabels}
-        onToggleEdgeLabels={() => {
-          setShowEdgeLabels((on) => !on);
-        }}
         inferredCount={props.inferredEdges.length}
         showInferred={showInferred}
-        onToggleInferred={() => {
-          setShowInferred((on) => !on);
-        }}
         propertyFilters={propertyFilters}
-        onAddPropertyFilter={(filter) => {
-          setPropertyFilters((list) => [...list, filter]);
-        }}
-        onRemovePropertyFilter={(index) => {
-          setPropertyFilters((list) => list.filter((_, i) => i !== index));
-        }}
-        resetVisible={filtersActive}
-        onReset={() => {
-          setHiddenKinds([]);
-          setHiddenConnectors([]);
-          setStratumFocus("all");
-          setPropertyFilters([]);
-        }}
+        resetVisible={filters.active}
         meta={`${String(Object.keys(graph.kinds).length)} types · published ${currentVersion}`}
-        onZoomIn={() => {
-          setZoom((z) => clampZoom(z * 1.25));
-        }}
-        onZoomOut={() => {
-          setZoom((z) => clampZoom(z / 1.25));
-        }}
-        onZoomFit={() => {
-          setZoom(1);
-        }}
+        {...filters.handlers}
       />
       <ViewSeg view={view} onChange={setView} />
       {selectedNode !== undefined && (
@@ -573,6 +717,11 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
           node={selectedNode}
           termTips={props.termTips}
           wikiPages={props.wikiPages}
+          searchAroundSummary={searchAround.summary}
+          onSearchAround={(connector) => {
+            searchAround.expand(selectedNode.id, connector);
+          }}
+          onClearSearchAround={searchAround.clear}
           onClose={() => {
             setSelectedId(null);
           }}

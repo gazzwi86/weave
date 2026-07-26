@@ -6,7 +6,7 @@
  * `node -e "console.log(Object.keys(require('oxigraph')))"`). No SHACL engine is
  * installed either, and the seeded shapes are not SHACL RDF: `shacl_shape` stores a
  * single human-readable `constraint_` string per shape
- * (`sh:path bellbird:masking · sh:hasValue "tokenised"`). So this compiles that string
+ * (`sh:path bellbird:classification · sh:hasValue "restricted"`). So this compiles that string
  * into the SUBSET of SHACL the seeded shapes actually use and nothing more.
  *
  * SUPPORTED CONSTRAINT COMPONENTS — the whole list:
@@ -82,7 +82,7 @@ export type Constraint =
 
 export interface CompiledShape {
   id: string;
-  /** A `KindId`; resolved to an `rdfs:Class` IRI against the graph at validation time. */
+  /** A `KindId`; resolved to an `owl:Class` IRI against the graph at validation time. */
   targetKind: string;
   path: PathSpec;
   severity: Severity;
@@ -106,7 +106,7 @@ const DIRECT_PATH_RE = /^sh:path\s+([^\s[\]]+)$/;
 const MIN_COUNT_RE = /^sh:minCount\s+(\d+)$/;
 const HAS_VALUE_RE = /^sh:hasValue\s+"([^"]*)"$/;
 
-/** `bellbird:masking` or `<https://…>` -> an absolute IRI. */
+/** `bellbird:classification` or `<https://…>` -> an absolute IRI. */
 export function expandCurie(shapeId: string, token: string): string {
   if (token.startsWith("<") && token.endsWith(">")) return token.slice(1, -1);
   const colon = token.indexOf(":");

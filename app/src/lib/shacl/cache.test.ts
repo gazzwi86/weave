@@ -45,6 +45,12 @@ function graphWith(store: Store, graph: string, datasets: readonly string[]): St
     );
   };
   add(`${WV}Dataset`, `${WV}kindId`, { lit: "dataset" });
+  // The shape's path has to occur somewhere in the graph or `assertPathOccurs`
+  // throws — a shape nobody's data can satisfy or violate is not a control. It is
+  // asserted on a subject that is NOT a Dataset on purpose: the vocabulary exists,
+  // no focus node uses it, so every dataset below still fails and the failure means
+  // something about the datasets rather than about the shape.
+  add(`${BB}glossary/classification`, `${BB}dataClassification`, { lit: "restricted" });
   for (const id of datasets) add(`${BB}dataset/${id}`, RDF_TYPE, `${WV}Dataset`);
   return store;
 }

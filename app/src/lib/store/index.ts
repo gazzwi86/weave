@@ -23,5 +23,7 @@ export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";
 export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
 export { addProposalChange, findProposal, proposalsSlice } from "./proposals";
+export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
+export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
 export { integrationsSlice, modelsSlice, notificationsSlice } from "./settings";
 export { wikiList, wikiPage } from "./wiki";

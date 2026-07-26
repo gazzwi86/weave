@@ -1,0 +1,137 @@
+/**
+ * BRANCH-OVER-MAIN UNION SEMANTICS — how a branch is read (.SPEC.md §7).
+ *
+ * A proposal branch graph holds a DELTA, not a copy: staging writes only the quads the
+ * proposal changes. So a branch cannot answer a query on its own — the class
+ * definitions (`weave:kindId`, `rdf:type` targets, the connector vocabulary) live in
+ * `urn:weave:graph:main`, and a SPARQL or SHACL run against the delta alone reports
+ * "nothing there", which is indistinguishable from a graph that does not exist. That is
+ * council item 7.
+ *
+ * THE RULE, and it is the whole file:
+ *
+ *     read(branch) = ( main ∪ adds(branch) ) \ dels(branch)
+ *
+ * A BRANCH IS TWO GRAPHS. An addition is a quad — it can be written into
+ * `urn:weave:branch:{id}`. A deletion is the ABSENCE of a quad, which no quad can
+ * express, so the branch's retractions go into a tombstone graph
+ * `urn:weave:branch:{id}:del` holding a copy of each main quad the branch removes.
+ * Merge is then symmetrical and needs no second mechanism: replay = remove the
+ * tombstones from main, add the adds.
+ *
+ * ADDS WIN. A quad both added on the branch and tombstoned is present: the subtraction
+ * applies to main's rows only. Anything else would make the order of two staged changes
+ * observable in the result.
+ *
+ * WHY AN EPHEMERAL STORE RATHER THAN A CLEVER QUERY. The union is materialised into a
+ * throwaway oxigraph `Store` under ONE named graph IRI, so every existing read works
+ * unchanged: `query(sparql, view)` (sparql/store.ts) and — the load-bearing one —
+ * `validateGraph(x, view, graph)` (shacl/validate.ts), which interpolates `GRAPH <g>`
+ * into its own SPARQL and therefore cannot see a union expressed as a SPARQL construct.
+ * No SHACL code changes; the union is a property of the store it is handed.
+ *
+ * Rows come from Postgres through the caller's `Executor`, NOT from the global
+ * projected store: a merge gate must see uncommitted staging inside its own
+ * transaction, and the projection only ever replays what has committed.
+ *
+ * ponytail: the whole of main is copied per view (~1k quads today, milliseconds).
+ * Ceiling is main's size; the upgrade path when it bites is to keep main resident in
+ * the global store and apply only the delta to a per-request overlay dataset.
+ */
+import { Store } from "oxigraph";
+import type { Quad } from "oxigraph";
+
+import type { Executor } from "../db/pool";
+import { MAIN_GRAPH } from "../store/triples";
+
+import { QUAD_TERMS, TERM_JOINS } from "./projection";
+import { query } from "./store";
+import { toOxiQuad, type ProjectedQuadRow } from "./terms";
+
+/** The tombstone graph of a branch: the main quads this branch retracts. */
+export function delGraph(branch: string): string {
+  return `${branch}:del`;
+}
+
+const SELECT_VIEW = `
+  SELECT ${QUAD_TERMS}
+  FROM quad c ${TERM_JOINS}
+  WHERE gt.lexical = ANY ($1::text[])`;
+
+/** Identity of a triple across graphs — every position that can differ. */
+function tripleKey(r: ProjectedQuadRow): string {
+  return [
+    r.s_kind,
+    r.s_lexical,
+    r.p_lexical,
+    r.o_kind,
+    r.o_lexical,
+    r.o_datatype,
+    r.o_lang,
+  ].join("\u0000");
+}
+
+/**
+ * The union rule, pure: main plus the branch's adds, minus the branch's tombstones,
+ * all re-graphed onto `as`. Deduplicated, because a branch may re-assert a quad main
+ * already has.
+ */
+export function unionQuads(
+  rows: readonly ProjectedQuadRow[],
+  branch: string,
+  as: string,
+): Quad[] {
+  const tombstones = new Set(
+    rows.filter((r) => r.g_lexical === delGraph(branch)).map(tripleKey),
+  );
+  const kept = new Map<string, Quad>();
+  for (const r of rows) {
+    if (r.g_lexical === delGraph(branch)) continue;
+    const key = tripleKey(r);
+    // Adds win: only main's rows are subject to the branch's retractions.
+    if (r.g_lexical !== branch && tombstones.has(key)) continue;
+    kept.set(key, toOxiQuad({ ...r, g_kind: 0, g_lexical: as }));
+  }
+  return [...kept.values()];
+}
+
+/**
+ * Materialises `read(branch)` into a fresh store, under the graph IRI `as`.
+ *
+ * `as` defaults to the branch, which is what a branch READ wants. Merge passes
+ * `urn:weave:graph:main` instead: the same union under main's IRI IS the post-merge
+ * state of main, so the SHACL gate validates the graph merge is about to produce
+ * rather than the one it has.
+ */
+export async function loadBranchView(
+  x: Executor,
+  branch: string,
+  as: string = branch,
+): Promise<Store> {
+  const { rows } = await x.query<ProjectedQuadRow>(SELECT_VIEW, [
+    [MAIN_GRAPH, branch, delGraph(branch)],
+  ]);
+  const store = new Store();
+  for (const q of unionQuads(rows, branch, as)) store.add(q);
+  return store;
+}
+
+/**
+ * ONE named graph, read literally — no union. For the graphs that are not branches:
+ * `urn:weave:graph:prov`, a policy graph, or main on its own.
+ */
+export async function loadGraph(x: Executor, graph: string): Promise<Store> {
+  const { rows } = await x.query<ProjectedQuadRow>(SELECT_VIEW, [[graph]]);
+  const store = new Store();
+  for (const r of rows) store.add(toOxiQuad(r));
+  return store;
+}
+
+/** Read-only SPARQL against `read(branch)`. The branch IRI is the graph to name. */
+export async function queryBranch(
+  x: Executor,
+  branch: string,
+  sparql: string,
+): Promise<ReturnType<typeof query>> {
+  return query(sparql, await loadBranchView(x, branch));
+}

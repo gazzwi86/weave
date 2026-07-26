@@ -16,8 +16,8 @@ describe("GET /api/v1/explore-graph", () => {
     expect(body.stats).toEqual({
       entities: 43,
       relations: 60,
-      violations: 2,
-      warnings: 3,
+      violations: 6,
+      warnings: 1,
     });
     expect(body.nodes).toHaveLength(body.stats.entities);
     expect(body.edges).toHaveLength(body.stats.relations);
