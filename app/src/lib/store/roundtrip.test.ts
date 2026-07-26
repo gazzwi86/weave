@@ -35,6 +35,9 @@ import { iri, lit, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
 
 const ID = "roundtrip-probe";
 const BRANCH = `urn:weave:branch:${ID}`;
+// Deliberately NOT the author ("Rod Sampera"): a merge is attributed to whoever pressed
+// merge, and the two being different is the only way that assertion means anything.
+const MERGER = "Ilse Beek";
 const ALL = { limit: 5000, offset: 0 };
 
 const log = (...parts: unknown[]): void => {
@@ -169,7 +172,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
 
   it("blocks the merge on the Violation the branch introduces, writing nothing", async () => {
     // --------------------------------------------------------- the gate blocks merge
-    const refused = await mergeProposal(ID, tx);
+    const refused = await mergeProposal(ID, MERGER, tx);
     log(
       `\n[6] merge attempt: merged=${String(refused?.merged)} ` +
         `blocking=${String(refused?.blocking.length)}`,
@@ -203,7 +206,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     log(`\n[7] staged the fix: ${fix.s.value} ${fix.p.value} ${fix.o.value}`);
 
     // ------------------------------------------------------------------------- merge
-    const merged = await mergeProposal(ID, tx);
+    const merged = await mergeProposal(ID, MERGER, tx);
     log(
       `\n[8] merge: merged=${String(merged?.merged)} added=${String(merged?.added)} ` +
         `removed=${String(merged?.removed)} report=${JSON.stringify(merged?.report.stats)}`,
@@ -277,6 +280,9 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     }
     expect(mine.length).toBeGreaterThanOrEqual(2);
     expect(mine.some((b) => b.get("behalf")?.value === "Rod Sampera")).toBe(true);
+    // The merge is the MERGER's act, not the author's — §4, and the bug fixed 2026-07-26.
+    const mergeAct = mine.find((b) => b.get("type")?.value === "merge");
+    expect(mergeAct?.get("agent")?.value).toBe(MERGER);
     expect(mine.every((b) => (b.get("plan")?.value ?? "").length > 0)).toBe(true);
   });
 
@@ -353,7 +359,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     expect(tombstones.total).toBe(before.total);
     expect(hidden).toBe(false);
 
-    const merged = await mergeProposal(id, tx);
+    const merged = await mergeProposal(id, MERGER, tx);
     const after = await matchQuads(tx, { g: iri(MAIN_GRAPH), s: iri(victim.iri) }, ALL);
     const branchKept = await matchQuads(tx, { g: iri(delGraph(branch)) }, ALL);
     log(

@@ -239,6 +239,11 @@ export const findProposal = (id: string): Promise<Proposal | null> =>
  * the route's actual branch (200 + merged:false + a non-empty list). The real gate is
  * `src/lib/store/merge.ts` and `pnpm e2e` drives it against the live stack.
  */
+/**
+ * The real store takes the acting session's name as a second argument and records it;
+ * this one has no ledger to record anything in, so it does not declare the parameter —
+ * the route passes it and JS drops it.
+ */
 export function mergeProposal(id: string): Promise<MergeResult | null> {
   const proposal = proposals.proposals.find((p) => p.id === id);
   if (!proposal) return Promise.resolve(null);

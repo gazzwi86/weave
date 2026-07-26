@@ -9,6 +9,7 @@ import { iri, lit } from "./triples";
 const result = (
   focusNode: string,
   resultSeverity: ValidationResult["resultSeverity"],
+  over: Partial<ValidationResult> = {},
 ): ValidationResult => ({
   focusNode,
   resultPath: "urn:p",
@@ -18,6 +19,7 @@ const result = (
   sourceShape: "S",
   sourceConstraintComponent: "sh:MinCountConstraintComponent",
   resultMessage: "m",
+  ...over,
 });
 
 const report = (results: ValidationResult[]): ValidationReport => ({
@@ -30,28 +32,58 @@ const report = (results: ValidationResult[]): ValidationReport => ({
 
 describe("blockingViolations", () => {
   const touched = new Set(["urn:new"]);
+  const clean = report([]);
 
   it("blocks on a Violation the merge introduced", () => {
     expect(
-      blockingViolations(report([result("urn:new", "Violation")]), touched),
+      blockingViolations(clean, report([result("urn:new", "Violation")]), touched),
     ).toHaveLength(1);
   });
 
   it("does not block on a Warning — severity is the gate/warning split", () => {
-    expect(blockingViolations(report([result("urn:new", "Warning")]), touched)).toEqual(
-      [],
-    );
-    expect(blockingViolations(report([result("urn:new", "Info")]), touched)).toEqual([]);
+    expect(
+      blockingViolations(clean, report([result("urn:new", "Warning")]), touched),
+    ).toEqual([]);
+    expect(
+      blockingViolations(clean, report([result("urn:new", "Info")]), touched),
+    ).toEqual([]);
   });
 
   it("does not block on a pre-existing Violation the merge never touched", () => {
     expect(
-      blockingViolations(report([result("urn:other", "Violation")]), touched),
+      blockingViolations(clean, report([result("urn:other", "Violation")]), touched),
     ).toEqual([]);
   });
 
+  // The bug this gate had until 2026-07-26: main ships violations, so touching an
+  // already-failing node was enough to be refused for someone else's finding.
+  it("does not block on a pre-existing Violation ON A TOUCHED NODE", () => {
+    const existing = report([result("urn:new", "Violation")]);
+    expect(blockingViolations(existing, existing, touched)).toEqual([]);
+  });
+
+  it("blocks on a second failure under a key the pre-merge report held once", () => {
+    const before = report([result("urn:new", "Violation")]);
+    const after = report([
+      result("urn:new", "Violation"),
+      result("urn:new", "Violation", { value: "urn:second" }),
+    ]);
+    // Identity ignores `value`, so both results share a key and the budget is one.
+    expect(blockingViolations(before, after, touched)).toHaveLength(1);
+  });
+
+  it("blocks on a DIFFERENT shape failing on an already-failing touched node", () => {
+    expect(
+      blockingViolations(
+        report([result("urn:new", "Violation")]),
+        report([result("urn:new", "Violation"), result("urn:new", "Violation", { sourceShape: "T" })]),
+        touched,
+      ).map((r) => r.sourceShape),
+    ).toEqual(["T"]);
+  });
+
   it("passes a clean report", () => {
-    expect(blockingViolations(report([]), touched)).toEqual([]);
+    expect(blockingViolations(clean, clean, touched)).toEqual([]);
   });
 });
 

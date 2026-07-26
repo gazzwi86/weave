@@ -1,3 +1,4 @@
+import { sessionActor } from "@/lib/api/handler";
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import type { MergeResponse } from "@/lib/schemas/proposals";
@@ -48,7 +49,9 @@ export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> 
       instance,
     });
   }
-  const result = await mergeProposal(id);
+  // The ledger records WHO merged, and that is the session, never the proposal's
+  // author (§4 — a merge is a person's own act). See `lib/store/merge.ts` rule 4.
+  const result = await mergeProposal(id, await sessionActor(req));
   if (result === null) {
     return problem("notFound", { detail: `No proposal with id '${id}'.`, instance });
   }

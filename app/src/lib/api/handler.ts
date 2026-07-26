@@ -50,3 +50,28 @@ export async function requireSession(req: Request): Promise<Response | null> {
     instance,
   });
 }
+
+/**
+ * WHO is acting — the signed-in user's name, for the routes that must record it.
+ *
+ * The name and not the id because that is the ledger's own actor key: `provenance.
+ * actor_id` joins `prov_agent.name`, and `proposal.author_id` is a display name too
+ * (`lib/store/provenance.ts`). A name that is in no `prov_agent` row records with a
+ * null agent type rather than failing, which is the existing behaviour for authors.
+ *
+ * THROWS when there is no session. Every /api/v1 route reaches its handler through
+ * `withChaos`, which has already turned an anonymous request into a 401, so no session
+ * here is an impossible state and a 500 through the wrapper's catch is the honest
+ * answer — a silent "unknown" in an audit ledger is not.
+ *
+ * ponytail: a second `getSession()` on the routes that call it — `withChaos` already
+ * fetched one and threw it away. Ceiling: one extra session lookup per merge. The
+ * upgrade path is to have `requireSession` return the session and `withChaos` pass it
+ * to the handler, which changes the signature of every route in the app; not worth it
+ * for the one route that needs it today.
+ */
+export async function sessionActor(req: Request): Promise<string> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  if (session === null) throw new Error("sessionActor called without a session");
+  return session.user.name;
+}

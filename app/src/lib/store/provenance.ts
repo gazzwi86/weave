@@ -120,6 +120,13 @@ export function provTriples(row: ProvRow): Triple[] {
     const superior = agentIri(row.payload.onBehalfOf);
     const delegation = iri(`urn:weave:delegation:${row.externalId}`);
     triples.push(
+      // The superior is named by IRI here and may never appear as an ACTOR anywhere —
+      // which was masked until 2026-07-26 by merge attributing itself to the author, so
+      // a proposal's author always had an activity of their own to be labelled by. Type
+      // and label them from the delegation itself: a graph that names an agent it cannot
+      // name is not an audit trail.
+      { s: superior, p: iri(`${RDF}type`), o: iri(`${PROV}Agent`) },
+      { s: superior, p: iri(`${RDFS}label`), o: lit(row.payload.onBehalfOf) },
       { s: agent, p: iri(`${PROV}actedOnBehalfOf`), o: superior },
       { s: agent, p: iri(`${PROV}qualifiedDelegation`), o: delegation },
       { s: delegation, p: iri(`${RDF}type`), o: iri(`${PROV}Delegation`) },
