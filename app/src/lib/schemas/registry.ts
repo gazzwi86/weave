@@ -19,6 +19,7 @@ import { MemberSchema, MembersResponseSchema, PatchMemberSchema } from "./member
 import { ModelsConfigSchema } from "./models.ts";
 import { NotificationsResponseSchema } from "./notifications.ts";
 import {
+  MergeResponseSchema,
   NewChangeSchema,
   ProposalChangeSchema,
   ProposalSchema,
@@ -225,6 +226,32 @@ const ROUTES_RAW: RouteDef[] = [
       {
         status: 409,
         description: "Proposal is merged (application/problem+json)",
+        problem: true,
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/proposals/{id}/merge",
+    tag: "Proposals",
+    summary: "Merge a proposal branch into main, behind the SHACL gate",
+    description:
+      "Replays the branch delta into main in one transaction (.SPEC.md §6, §7) and " +
+      "leaves the branch queryable. A refusal is a 200 with `merged: false` and the " +
+      "`sh:ValidationResult`s that blocked it — the request was legal and the gate " +
+      "ran; 409 is reserved for a proposal that is ALREADY merged, which no retry " +
+      "fixes. Nothing auto-merges (§4): this is a human action.",
+    params: [{ name: "id", description: "Proposal id" }],
+    responses: [
+      {
+        status: 200,
+        description: "Merge result — merged, or refused with blocking violations",
+        schema: MergeResponseSchema,
+      },
+      PROBLEM_404,
+      {
+        status: 409,
+        description: "Proposal is already merged (application/problem+json)",
         problem: true,
       },
     ],

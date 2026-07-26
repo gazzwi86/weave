@@ -2186,6 +2186,167 @@
         }
       }
     },
+    "/api/v1/proposals/{id}/merge": {
+      "post": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Merge a proposal branch into main, behind the SHACL gate",
+        "operationId": "post-proposals-id-merge",
+        "responses": {
+          "200": {
+            "description": "Merge result — merged, or refused with blocking violations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "merged": {
+                      "type": "boolean",
+                      "description": "false = the SHACL gate refused; nothing was written"
+                    },
+                    "blocking": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "focusNode": {
+                            "type": "string",
+                            "description": "sh:focusNode — the IRI that failed"
+                          },
+                          "resultPath": {
+                            "type": "string",
+                            "description": "sh:resultPath"
+                          },
+                          "inversePath": {
+                            "type": "boolean",
+                            "description": "true when resultPath is an sh:inversePath"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "sh:value — null for min-count/has-value"
+                          },
+                          "resultSeverity": {
+                            "type": "string",
+                            "enum": [
+                              "Violation",
+                              "Warning",
+                              "Info"
+                            ],
+                            "description": "sh:severity"
+                          },
+                          "sourceShape": {
+                            "type": "string",
+                            "description": "sh:sourceShape, as the shape id"
+                          },
+                          "sourceConstraintComponent": {
+                            "type": "string"
+                          },
+                          "resultMessage": {
+                            "type": "string",
+                            "description": "sh:resultMessage, verbatim"
+                          }
+                        },
+                        "required": [
+                          "focusNode",
+                          "resultPath",
+                          "inversePath",
+                          "value",
+                          "resultSeverity",
+                          "sourceShape",
+                          "sourceConstraintComponent",
+                          "resultMessage"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The violations that refused it. Empty on a merge that went through."
+                    },
+                    "added": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Triples added to main"
+                    },
+                    "removed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Triples removed from main"
+                    }
+                  },
+                  "required": [
+                    "merged",
+                    "blocking",
+                    "added",
+                    "removed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Proposal is already merged (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Replays the branch delta into main in one transaction (.SPEC.md §6, §7) and leaves the branch queryable. A refusal is a 200 with `merged: false` and the `sh:ValidationResult`s that blocked it — the request was legal and the gate ran; 409 is reserved for a proposal that is ALREADY merged, which no retry fixes. Nothing auto-merges (§4): this is a human action.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Proposal id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/governance": {
       "get": {
         "tags": [

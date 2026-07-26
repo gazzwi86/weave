@@ -14,9 +14,13 @@
  *     between gate and warning, and `sh:conforms` is false for a report holding ANY
  *     result at any severity — gating on it would block a merge over a Warning the
  *     product deliberately allows. So: violations block, warnings do not.
- *  4. NOTHING AUTO-MERGES (§4, absolute). This function is called by a human action and
- *     takes the actor's name; there is no threshold, no confidence score and no path
- *     that reaches it from an agent.
+ *  4. NOTHING AUTO-MERGES (§4, absolute). The only caller is a POST a human makes; there
+ *     is no threshold, no confidence score and no path that reaches it from an agent.
+ *     It does NOT take the actor's name — `replay()` attributes the activity to the
+ *     proposal's AUTHOR, which is not necessarily whoever pressed merge. §4 calls a
+ *     merge a person's own act, so the ledger is lying by one degree whenever those two
+ *     differ. Threading the session actor here is a store-signature change and a
+ *     product decision (`setMemberRole` records no actor either) — not a comment fix.
  *
  * WHAT IS VALIDATED IS THE STATE MERGE WOULD PRODUCE, not the branch and not main.
  * `loadBranchView(x, branch, MAIN_GRAPH)` materialises `(main ∪ adds) \ dels` under
@@ -40,9 +44,10 @@
  * subjects and IRI objects of the branch's own delta. A proposal cannot smuggle a
  * violation in, and cannot be held hostage by one it did not write.
  *
- * ponytail: no route. Wiring one is a change to `public/openapi.json`, which is a
- * contract decision for a human — the function is the round trip; the endpoint is a
- * conversation.
+ * THE ROUTE IS `POST /api/v1/proposals/{id}/merge` (added 2026-07-26, after the human
+ * contract decision this comment used to be waiting on). It is the ONLY caller, it
+ * returns a refusal as a 200 rather than an error, and it argues both — read it before
+ * changing `MergeResult`, because that interface is now public contract.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { addQuads, matchQuads, removeQuads, type Triple } from "../db/quads";

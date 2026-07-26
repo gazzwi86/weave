@@ -40,6 +40,7 @@ import { ModelsConfigSchema } from "@/lib/schemas/models";
 import { NotificationSchema } from "@/lib/schemas/notifications";
 import { ProposalSchema, TripleDiffSchema } from "@/lib/schemas/proposals";
 import type { Proposal, ProposalChange, ProposalsResponse } from "@/lib/schemas/proposals";
+import type { MergeResult } from "@/lib/store/merge";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
 import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
@@ -228,6 +229,43 @@ export const proposalsSlice = (): Promise<ProposalsResponse> =>
 
 export const findProposal = (id: string): Promise<Proposal | null> =>
   Promise.resolve(proposals.proposals.find((p) => p.id === id) ?? null);
+
+/**
+ * Merge, with no database and therefore no SHACL gate — there is no store to
+ * materialise the post-merge view against and no `shacl_shape` rows to run.
+ *
+ * So an UNRESOLVED CONFLICT stands in for a blocking violation: it is the one refusal
+ * the seed JSON can express, it lands in the same `blocking` shape, and it exercises
+ * the route's actual branch (200 + merged:false + a non-empty list). The real gate is
+ * `src/lib/store/merge.ts` and `pnpm e2e` drives it against the live stack.
+ */
+export function mergeProposal(id: string): Promise<MergeResult | null> {
+  const proposal = proposals.proposals.find((p) => p.id === id);
+  if (!proposal) return Promise.resolve(null);
+  const blocking: MergeResult["blocking"] = proposal.conflicts
+    .filter((c) => c.pick === null)
+    .map((c) => ({
+      focusNode: `urn:weave:conflict:${proposal.id}`,
+      resultPath: "",
+      inversePath: false,
+      value: null,
+      resultSeverity: "Violation",
+      sourceShape: "UnresolvedConflictShape",
+      sourceConstraintComponent: "sh:MinCountConstraintComponent",
+      resultMessage: c.question,
+    }));
+  const report: MergeResult["report"] = {
+    graph: "urn:weave:graph:main",
+    conforms: blocking.length === 0,
+    results: blocking,
+    shapes: [],
+    stats: { shapes: 0, violations: blocking.length, warnings: 0, info: 0 },
+  };
+  if (blocking.length > 0)
+    return Promise.resolve({ merged: false, report, blocking, added: 0, removed: 0 });
+  proposal.status = "merged";
+  return Promise.resolve({ merged: true, report, blocking: [], added: 1, removed: 0 });
+}
 
 export function addProposalChange(
   id: string,

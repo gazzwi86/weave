@@ -4,12 +4,14 @@ import { describe, expect, it } from "vitest";
 import { ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
 import { firstChaosFault } from "@/lib/chaos/testing";
 import type {
+  MergeResponse,
   Proposal,
   ProposalChange,
   ProposalsResponse,
 } from "@/lib/schemas/proposals";
 
 import { POST as postChange } from "./[id]/changes/route";
+import { POST as postMerge } from "./[id]/merge/route";
 import { GET as getOne } from "./[id]/route";
 import { GET as getAll } from "./route";
 
@@ -92,5 +94,55 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.errors?.length).toBeGreaterThan(0);
+  });
+});
+
+/*
+ * The gate itself needs a database (post-merge view + shapes) and is covered by
+ * `pnpm e2e`; `test/store-fixture.ts` stands an unresolved conflict in for a blocking
+ * violation so the route's own four branches are exercised here.
+ */
+describe("POST /api/v1/proposals/{id}/merge", () => {
+  const mergeReq = (id: string): Promise<Response> =>
+    postMerge(req(`/api/v1/proposals/${id}/merge`, { method: "POST" }), ctx({ id }));
+
+  it("200 with merged:false and the blocking violations when the gate refuses", async () => {
+    const res = await mergeReq("menu");
+    expect(res.status).toBe(200);
+    const body = await jsonOf<MergeResponse>(res);
+    expect(body.merged).toBe(false);
+    expect(body.blocking.length).toBeGreaterThan(0);
+    expect(body.blocking[0].resultSeverity).toBe("Violation");
+    expect(body.blocking[0].resultMessage).toBeTruthy();
+    expect(body.added + body.removed).toBe(0);
+  });
+
+  it("200 with merged:true when the gate passes", async () => {
+    const body = await jsonOf<MergeResponse>(await mergeReq("loyalty"));
+    expect(body.merged).toBe(true);
+    expect(body.blocking).toEqual([]);
+  });
+
+  it("409 problem+json when the proposal is already merged", async () => {
+    const problemBody = await expectProblem(
+      await mergeReq("supplier"),
+      409,
+      "https://weave.dev/problems/conflict",
+    );
+    expect(problemBody.detail).toContain("already merged");
+  });
+
+  it("404 problem+json for an unknown id", async () => {
+    const problemBody = await expectProblem(
+      await mergeReq("nope"),
+      404,
+      "https://weave.dev/problems/not-found",
+    );
+    expect(problemBody.status).toBe(404);
+  });
+
+  it("chaos-seeded: injects an annotated fault", async () => {
+    const res = await firstChaosFault(() => mergeReq("menu"));
+    expect(res.headers.get("x-chaos")).toBeTruthy();
   });
 });
