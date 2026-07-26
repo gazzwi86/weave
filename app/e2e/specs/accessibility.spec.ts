@@ -42,6 +42,22 @@ function describe_(v: Awaited<ReturnType<typeof gatedViolations>>[number]): stri
 }
 
 test.describe("Accessibility gate — axe-core, zero violations at moderate+", () => {
+  /*
+   * Reduced motion, for the same reason e2e/visual/surfaces.spec.ts uses it:
+   * axe samples computed style once, and the auth shell's nested entrance
+   * animations (`fade-in` on the backdrop × `pop-in` on the card) multiply to
+   * ~0.55 effective opacity while they run. Sampled mid-flight, that reported
+   * 7 phantom `color-contrast` nodes on /sign-in — `--color-text-muted` at
+   * 2.67:1 — that do not exist once the page settles (measured: re-running the
+   * same check after a 2s wait leaves exactly 1 node). Both animations declare
+   * `motion-reduce:animate-none`, so this pins the *resting* state, which is
+   * what 1.4.3 is about; it suppresses no real finding. Anything that fails at
+   * rest still fails here.
+   */
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+  });
+
   for (const surface of SURFACES) {
     test(`${surface} has no serious/critical/moderate axe violations`, async ({ page }) => {
       await asArchitect(page).opens(surface);

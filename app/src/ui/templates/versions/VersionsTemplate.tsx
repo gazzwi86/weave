@@ -151,9 +151,9 @@ function CurrentVersionCard({
 
 function SectionLabel({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <h6 className="m-0 mb-2.5 mt-5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle first:mt-0">
+    <h2 className="m-0 mb-2.5 mt-5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle first:mt-0">
       {children}
-    </h6>
+    </h2>
   );
 }
 

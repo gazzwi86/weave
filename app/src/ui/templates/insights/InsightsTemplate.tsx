@@ -175,9 +175,9 @@ export function InsightsTemplate({
           types in the {currentVersion} graph.
         </span>
       </div>
-      <h6 className="mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+      <h2 className="mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
         Insights — inferred, not asserted
-      </h6>
+      </h2>
       {insights.length === 0 ? (
         <EmptyState icon="brain" title="Nothing inferred">
           The reasoner found no new connections on the {currentVersion} graph — as the

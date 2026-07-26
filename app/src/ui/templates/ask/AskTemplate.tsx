@@ -439,9 +439,9 @@ export function AskTemplate({
             )}
           </SideCard>
         </div>
-        <h6 className="mt-6 mb-2 text-xs font-semibold tracking-[.06em] text-text-subtle uppercase">
+        <h2 className="mt-6 mb-2 text-xs font-semibold tracking-[.06em] text-text-subtle uppercase">
           Saved queries
-        </h6>
+        </h2>
         <div className="flex flex-wrap gap-2">
           {examples.map((example) => (
             <Button

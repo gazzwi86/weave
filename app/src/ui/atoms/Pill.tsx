@@ -18,13 +18,13 @@ export type PillVariant =
 
 const VARIANT_CLASSES: Record<PillVariant, string> = {
   neutral:
-    "text-xs font-semibold px-1.5 py-px tracking-[0.02em] bg-overlay text-text-subtle border border-border-strong",
+    "text-xs font-semibold px-1.5 py-px tracking-[0.02em] bg-overlay text-text-muted border border-border-strong",
   published: "text-sm font-medium px-[9px] py-[2px] text-success bg-success/12",
   merged: "text-sm font-medium px-[9px] py-[2px] text-success bg-success/12",
   draft: "text-sm font-medium px-[9px] py-[2px] text-warn bg-warn/12",
   open: "text-sm font-medium px-[9px] py-[2px] text-accent bg-accent-soft",
   unconfirmed:
-    "text-sm font-medium px-[9px] py-[2px] text-text-subtle bg-overlay border border-dashed border-border-strong",
+    "text-sm font-medium px-[9px] py-[2px] text-text-muted bg-overlay border border-dashed border-border-strong",
 };
 
 export interface PillProps extends HTMLAttributes<HTMLSpanElement> {

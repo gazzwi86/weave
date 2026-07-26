@@ -131,9 +131,9 @@ export function ResultsView({
           {speakers.length} sessions · {request.claims} claims
         </Pill>
       </div>
-      <h6 className={cx(SECTION_H, "mt-0")}>
+      <h2 className={cx(SECTION_H, "mt-0")}>
         Extracted claims — each links to the words it came from
-      </h6>
+      </h2>
       <div className="flex flex-col gap-2">
         {claims.map((claim) => (
           <ClaimCard
@@ -180,7 +180,7 @@ export function ResultsView({
           )
         }
       />
-      <h6 className={SECTION_H}>Wiki drafts from the narrative material</h6>
+      <h2 className={SECTION_H}>Wiki drafts from the narrative material</h2>
       {wikiDrafts.map((claim) => (
         <div
           key={claim.wikiDraft}
@@ -236,7 +236,7 @@ export function ResultsView({
           </>
         )}
       </div>
-      <h6 className={SECTION_H}>Transcript — the provenance behind every claim</h6>
+      <h2 className={SECTION_H}>Transcript — the provenance behind every claim</h2>
       <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="border-b border-border-soft px-4 py-2.5 text-sm text-text-subtle">
           {speakers.map((s, i) => `Session ${String(i + 1)} — ${s}`).join(" · then ")}.

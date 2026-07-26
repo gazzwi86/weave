@@ -57,7 +57,7 @@ export function FrontmatterPanel({
 }: Readonly<FrontmatterPanelProps>) {
   return (
     <div className={cx("rounded-lg border border-border bg-surface p-4", className)}>
-      <h6 className="mb-2.5 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[0.06em] text-text-subtle">
+      <h2 className="mb-2.5 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[0.06em] text-text-subtle">
         <Icon name="tag" size={13} />
         Frontmatter
         {onEdit !== undefined && (
@@ -65,7 +65,7 @@ export function FrontmatterPanel({
             Edit
           </Button>
         )}
-      </h6>
+      </h2>
       <KV k="type">
         <span className="font-mono text-sm">{type}</span>
       </KV>

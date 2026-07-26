@@ -110,7 +110,13 @@ function CoverageCard({
         Scaffolding drafts a page from the entity’s description and relationships —
         unconfirmed until a human saves it to a proposal.
       </p>
-      <div className="max-h-[250px] overflow-y-auto rounded-lg border border-border-soft px-2">
+      {/* Scrolls, so it must be reachable by keyboard alone (WCAG 2.1.1). */}
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="Entities with no wiki page"
+        className="max-h-[250px] overflow-y-auto rounded-lg border border-border-soft px-2 focus-visible:outline-2 focus-visible:outline-accent"
+      >
         {uncovered.map((e) => (
           <div
             key={e.id}
@@ -167,7 +173,7 @@ function HomePane({
         wikilinks connect pages to each other, and the same AI that mines documents keeps
         the two layers honest in both directions.
       </p>
-      <h6 className={SECTION_H}>Recently revised</h6>
+      <h2 className={SECTION_H}>Recently revised</h2>
       {recent.map((p) => (
         <button
           key={p.id}

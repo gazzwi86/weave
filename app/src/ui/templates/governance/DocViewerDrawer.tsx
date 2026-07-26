@@ -60,7 +60,7 @@ function StatementStubs({
           className="flex w-full cursor-pointer items-baseline gap-2 border-b border-border-soft px-1 py-2 text-left last:border-b-0 hover:bg-hover"
         >
           <b className="flex-none text-md font-semibold text-text">{s.name}</b>
-          <span className="flex-none rounded-sm bg-overlay px-1.5 py-px font-mono text-2xs font-bold text-text-subtle">
+          <span className="flex-none rounded-sm bg-overlay px-1.5 py-px font-mono text-2xs font-bold text-text-muted">
             {s.rfc}
           </span>
           <span className="min-w-0 flex-1 truncate text-sm text-text-muted">

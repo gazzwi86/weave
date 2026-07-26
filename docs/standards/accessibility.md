@@ -96,18 +96,28 @@ recommendation.
   versions) plus `/sign-in`, the one page every persona reaches before a session exists.
 - **Assertion:** each surface asserts zero violations at `serious`/`critical`/`moderate` impact
   (`results.violations.filter(...).toEqual([])`). A violation fails the job.
-- **Current status: RED.** All six surfaces fail as of 2026-07-26 — the gate reports real,
-  reproducible findings rather than being tuned to pass:
-  - `color-contrast` (serious) — every surface (7–33 nodes each), design-token contrast, not a
-    graph-canvas or E2E-harness issue.
-  - `heading-order` / `page-has-heading-one` (moderate) — every surface, an `h6` used without
-    the intervening levels, or no `h1` present.
-  - `scrollable-region-focusable` (serious) — glossary only, a scrollable region with no
-    keyboard access.
-  - `region` (moderate) — sign-in only, page content not contained by a landmark.
-  These are template/markup-level fixes (headings, landmarks, colour tokens), not one-line
-  changes and not files this gate's author owns — left failing and reported, per policy: an
-  honest red gate beats one narrowed until it's green.
+- **Resting state, not mid-animation.** The gate calls
+  `page.emulateMedia({ reducedMotion: "reduce" })`, the same thing `e2e/visual/surfaces.spec.ts`
+  does. axe samples computed style once; the auth shell's nested entrance animations (`fade-in` on
+  the backdrop × `pop-in` on the card) multiply to ~0.55 effective opacity while they run, which
+  reported 7 `color-contrast` nodes on `/sign-in` that do not exist a moment later. Both animations
+  declare `motion-reduce:animate-none`, so this pins the *resting* state — which is what 1.4.3 is
+  about. It suppresses no real finding: the reduced-motion and default runs returned identical
+  violation IDs and node counts on all five workspace surfaces.
+- **Current status: GREEN** as of 2026-07-26. All six surfaces return zero violations at
+  serious/critical/moderate. What the first red run found, and what fixed it:
+  - `color-contrast` (serious, 97 nodes) — one root cause: `--color-text-subtle` `#5C6779` at
+    3.22:1 on `--color-surface`, used as tertiary body text at 11.5–13.5px. **Token lifted to
+    `#7A8598`** (4.95:1 on surface; see `design/color.md`). Residuals fixed at the usage site:
+    overlay-backed pills → `--color-text-muted` (subtle is 4.25 on `overlay`); a `KChip` count at
+    `opacity-60`; the `ProposalCard` DEL chip's 14% danger tint → 8%.
+  - `heading-order` / `page-has-heading-one` (moderate) — every `h6` section header in `src/ui`
+    became an `h2` (Tailwind preflight resets heading type, so this is markup-only, zero pixels);
+    `ExploreTemplate` is pure canvas with no `PageHeader`, so it carries an `sr-only` `h1`.
+  - `scrollable-region-focusable` (serious) — the coverage-gap lists in `GlossaryTemplate` and
+    `WikiTemplate` (same shape, both fixed) took `tabIndex={0}` + `role="group"` + `aria-label`.
+  - `region` (moderate) — `AuthScreen`'s card is now a `<main>`, covering sign-in / sign-up /
+    check-email in one place.
 
 ## Definition of done (per UI surface)
 

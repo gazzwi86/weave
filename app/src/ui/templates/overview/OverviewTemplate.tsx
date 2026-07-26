@@ -127,9 +127,9 @@ export function OverviewTemplate({
         />
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
           <div>
-            <h6 className="m-0 mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+            <h2 className="m-0 mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
               Jump into the model
-            </h6>
+            </h2>
             {strata.map((stratum) => (
               <section key={stratum.id} aria-label={stratum.label}>
                 <div

@@ -136,7 +136,7 @@ const FileIcon = () => <Icon name="scroll" size={12} />;
 const FOCUS_RING =
   "[li:focus-visible>&]:ring-1 [li:focus-visible>&]:ring-inset [li:focus-visible>&]:ring-accent";
 const COUNT_PILL =
-  "ml-auto rounded-full border bg-overlay px-1.5 font-mono text-2xs text-text-subtle";
+  "ml-auto rounded-full border bg-overlay px-1.5 font-mono text-2xs text-text-muted";
 
 function FolderRow({ node, open }: Readonly<{ node: NavTreeNode; open: boolean }>) {
   return (

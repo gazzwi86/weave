@@ -641,6 +641,11 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
 
   return (
     <main className="relative h-full min-h-0 overflow-hidden">
+      {/*
+       * Explore is all canvas — no PageHeader, so nothing else supplies the
+       * page's h1 and every section heading below it would be a level skip.
+       */}
+      <h1 className="sr-only">Graph Explorer</h1>
       <CanvasView
         view={view}
         graph={graph}

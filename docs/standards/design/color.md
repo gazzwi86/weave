@@ -43,14 +43,24 @@ clears its floor on every surface it is used on.
 |---|---|---|---|---|---|---|
 | `--color-text-default` | `#E5EAF2` | 16.01 | 15.25 | 14.41 | 13.11 | Body, headings, primary content |
 | `--color-text-muted` | `#8A95A8` | 6.40 | 6.09 | 5.76 | 5.24 | Secondary text, labels, captions |
-| `--color-text-subtle` | `#5C6779` | 3.38 | 3.22 | 3.04 | 2.77 | Placeholder, disabled, non-text hints only |
+| `--color-text-subtle` | `#7A8598` | 5.19 | 4.95 | 4.67 | 4.25 | Tertiary text — eyebrow labels, captions, placeholder, disabled |
 | `--color-text-faint` | `#404B5E` | — | — | — | — | Decorative / dividers only — **never** for text |
 
 - `--color-text-default` and `--color-text-muted` clear 4.5:1 on every surface up to `overlay`
   (body-text floor) — safe for all running text.
-- `--color-text-subtle` clears 3:1 on `bg`, `surface`, and `raised` (3.04) and is for **large text
-  (≥24px / ≥18.66px bold) or non-text UI hints**, not body copy. On `overlay` (2.77) it falls below
-  3:1; use `--color-text-muted` on overlays.
+- `--color-text-subtle` **was `#5C6779`** (3.38 / 3.22 / 3.04 / 2.77) and was specified here as a
+  large-text/non-text token. The app used it as the standard tertiary text colour instead —
+  uppercase eyebrow labels, side-card headers, captions, all at 11.5–13.5px — and the axe gate
+  (`accessibility.md`) found 97 nodes failing 4.5:1 across the five gated surfaces. Restating the
+  rule would have meant rewriting ~225 call sites and deleting a whole tier of the text ramp, so
+  the **token** moved instead: lifted along the same hue ramp (`+0.098` OKLCH L, hue held; channel
+  deltas +30/+30/+31) to **`#7A8598`**, which clears the 4.5:1 body floor on `bg`, `surface`,
+  `raised` and the glass panel. It is now a real body-text token.
+- It still falls short on `overlay` (**4.25**). Overlay-backed chips and pills therefore use
+  `--color-text-muted` (5.24) — the same rule as before, now the only remaining restriction. A
+  value light enough to clear 4.5:1 on `overlay` would sit within ~9 sRGB units of
+  `--color-text-muted` and collapse the muted/subtle distinction, so the ramp keeps three tiers and
+  the overlay case is a usage rule.
 - Pure white `#FFFFFF` on `bg` = 19.34 — reserved for the wordmark and brand moments only.
 
 ## Border ramp (dark)
@@ -120,6 +130,12 @@ both the brand spectrum and the kind palette so an "error" never reads as a "Pro
 | `--color-warn` | `#F59E0B` | 9.01 | `rgba(245,158,11,0.10)` | warning, degraded, attention |
 | `--color-danger` | `#EF4444` | 5.14 | `rgba(239,68,68,0.10)` | error, blocked, failed |
 | `--color-info` | `#7DD3FC` | 11.60 | `rgba(125,211,252,0.10)` | info, neutral notice |
+
+The soft backgrounds are **≤10% alpha for a reason**: `--color-danger` (`#EF4444`) is the darkest
+status hue, and its own tint lightens the backdrop faster than it lightens the text. Measured on
+`--color-surface`: a 14% danger tint drops danger-on-tint to **4.29:1** (axe, `ProposalCard` DEL
+chip); 10% gives 4.49 — still short; **8% gives 4.58** and is what the deletion chip now uses.
+Success/warn/info are light enough that 10–14% is safe.
 
 Status is always paired with an icon and text (`AlertBanner` severity, toast `role="alert"`), never
 colour alone — see `accessibility.md`.

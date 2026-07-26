@@ -6,7 +6,7 @@ import { SideCard } from "./SideCard";
 describe("SideCard", () => {
   it("renders the uppercase title and body", () => {
     render(<SideCard title="Model health">rows here</SideCard>);
-    expect(screen.getByRole("heading", { level: 6, name: "Model health" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Model health" })).toBeTruthy();
     expect(screen.getByText("rows here")).toBeTruthy();
   });
 
@@ -16,7 +16,7 @@ describe("SideCard", () => {
         body
       </SideCard>,
     );
-    const heading = screen.getByRole("heading", { level: 6 });
+    const heading = screen.getByRole("heading", { level: 2 });
     expect(heading.querySelector("svg")).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ New goal" })).toBeTruthy();
   });

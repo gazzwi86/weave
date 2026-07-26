@@ -17,10 +17,12 @@ export function AuthScreen({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <ToastProvider>
       <div className="fixed inset-0 z-[500] flex items-center justify-center overflow-y-auto bg-bg text-text animate-[fade-in_.2s_var(--ease-out)] motion-reduce:animate-none">
-        <div className="glass my-6 w-[400px] max-w-[calc(100%-48px)] px-9 py-9 animate-[pop-in_.22s_var(--ease-out)] motion-reduce:animate-none">
+        {/* `main`, not `div`: the auth routes have no shell, so without a
+            landmark every word on the page sits outside one (axe `region`). */}
+        <main className="glass my-6 w-[400px] max-w-[calc(100%-48px)] px-9 py-9 animate-[pop-in_.22s_var(--ease-out)] motion-reduce:animate-none">
           <WeaveMark size={44} className="mx-auto block" />
           {children}
-        </div>
+        </main>
       </div>
     </ToastProvider>
   );

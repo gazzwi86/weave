@@ -48,7 +48,9 @@ export interface ProposalCardProps {
 const TAG_CHIPS: Record<ChangeTag, { prefix: string; className: string }> = {
   ADD: { prefix: "+", className: "text-success bg-success/14" },
   MOD: { prefix: "~", className: "text-warn bg-warn/14" },
-  DEL: { prefix: "−", className: "text-danger bg-danger/14" },
+  // Danger is the darkest status hue (#ef4444): its own 14% tint lifts the
+  // backdrop enough to drop the chip to 4.29:1. 8% keeps it red and clears AA.
+  DEL: { prefix: "−", className: "text-danger bg-danger/8" },
   PAGE: { prefix: "¶", className: "text-accent bg-accent-soft" },
 };
 

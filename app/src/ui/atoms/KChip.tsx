@@ -48,7 +48,8 @@ export function KChip({
         />
       )}
       {label}
-      {count !== undefined && <span className="opacity-60">{count}</span>}
+      {/* No opacity dim: muted at 60% over --color-raised is 2.91:1, below AA. */}
+      {count !== undefined && <span>{count}</span>}
     </button>
   );
 }

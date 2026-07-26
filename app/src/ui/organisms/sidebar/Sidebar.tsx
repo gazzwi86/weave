@@ -76,7 +76,7 @@ function SidebarItemButton({
       ) : null}
       <span className="flex-1 truncate text-left">{item.label}</span>
       {item.badge ? (
-        <span className="flex-none rounded-full border border-border-strong bg-overlay px-1.5 py-px text-xs font-semibold tracking-[.02em] text-text-subtle">
+        <span className="flex-none rounded-full border border-border-strong bg-overlay px-1.5 py-px text-xs font-semibold tracking-[.02em] text-text-muted">
           {item.badge}
         </span>
       ) : null}

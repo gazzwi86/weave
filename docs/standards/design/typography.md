@@ -114,11 +114,14 @@ These are floors; the WCAG thresholds themselves live in [`accessibility.md`](..
   only for chips/eyebrows). Body and any sustained-reading text is `--text-body` (15px) or larger.
 - **Contrast (computed in `color.md`):** body text uses `--color-text-default` (`#E5EAF2`, ≥13:1 on
   every surface) — clears the 4.5:1 normal-text floor with wide margin. `--color-text-muted`
-  (`#8A95A8`, ≥5.2:1) is safe for normal text. `--color-text-subtle` (`#5C6779`) is **large-text /
-  non-text only** (≥3:1 on `bg`/`surface`, fails on overlays) — never body copy.
+  (`#8A95A8`, ≥5.2:1) is safe for normal text. `--color-text-subtle` (**`#7A8598`** since the
+  2026-07-26 lift — it was `#5C6779` and large-text-only; see `color.md`) now clears 4.5:1 on `bg`
+  (5.19), `surface` (4.95), `raised` (4.67) and the glass panel, so it is a real body-text token at
+  any size. It still measures **4.25 on `--color-overlay`** — overlay-backed chips and pills take
+  `--color-text-muted`.
 - **Large-text floor (3:1)** applies at `--text-h3` (22px) and above, or `--text-h4` (18px) when
-  `--font-weight-bold`. Below that, the 4.5:1 floor applies — so `--text-body-sm`/`--text-label`/
-  `--text-caption` must use `--color-text-default` or `--color-text-muted`, never `subtle`.
+  `--font-weight-bold`. Below that, the 4.5:1 floor applies — which all three of `default`, `muted`
+  and `subtle` now clear, `subtle` everywhere except on `--color-overlay`.
 - **Zoom:** all sizes are `px` tokens but the root respects browser font-size; layout stays usable
   at 200% zoom with no clipping (WCAG 1.4.4).
 - **Line length:** sustained body copy is capped at ~70ch measure for readability; dense table/mono

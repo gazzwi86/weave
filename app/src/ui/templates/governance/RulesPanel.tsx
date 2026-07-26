@@ -66,9 +66,9 @@ export function RulesPanel({
           title="Worth fixing, not urgent — warnings are reported here and on Overview but never block a save or publish."
         />
       </KpiRow>
-      <h6 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+      <h2 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
         Shape health — pass rate per shape
-      </h6>
+      </h2>
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-5">
         {ruleHealth(rules).map((health) => (
           <div

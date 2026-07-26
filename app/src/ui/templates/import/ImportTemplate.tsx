@@ -88,7 +88,7 @@ function Snippet({ text }: Readonly<{ text: string }>) {
 function EvidencePane({ item }: Readonly<{ item?: QueueItem }>) {
   return (
     <div className="min-w-0">
-      <h6 className={cx(SECTION_H, "mb-2")}>Source evidence</h6>
+      <h2 className={cx(SECTION_H, "mb-2")}>Source evidence</h2>
       {item === undefined ? (
         <p className="mt-2 text-md text-text-subtle">Nothing selected.</p>
       ) : (
@@ -251,7 +251,7 @@ export function ImportTemplate({
           onConnectKey={onConnectKey}
         />
       )}
-      <h6 className={SECTION_H}>Import from a connected system</h6>
+      <h2 className={SECTION_H}>Import from a connected system</h2>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap gap-2">
           {sources.map((s) => (
@@ -306,7 +306,7 @@ export function ImportTemplate({
           against the current model.
         </span>
       </button>
-      <h6 className={SECTION_H}>In review</h6>
+      <h2 className={SECTION_H}>In review</h2>
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-border-soft px-4 py-3">
           <span className="text-accent">

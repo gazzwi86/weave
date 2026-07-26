@@ -102,9 +102,9 @@ function NotationSample({ connector }: Readonly<{ connector: ConnectorRow }>) {
 
 function SectionLabel({ children }: Readonly<{ children: string }>) {
   return (
-    <h6 className="mt-6 mb-2.5 text-xs font-semibold uppercase tracking-[.06em] text-text-subtle">
+    <h2 className="mt-6 mb-2.5 text-xs font-semibold uppercase tracking-[.06em] text-text-subtle">
       {children}
-    </h6>
+    </h2>
   );
 }
 

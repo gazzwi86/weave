@@ -22,7 +22,13 @@
   /* ---- text ---- */
   --color-text: #e5eaf2;
   --color-text-muted: #8a95a8;
-  --color-text-subtle: #5c6779;
+  /*
+   * text-subtle was #5c6779 — 3.22:1 on --color-surface, below the 4.5:1 AA
+   * body floor at every size the app uses it (11.5–13.5px). Lifted along the
+   * same hue ramp to 4.95:1 on surface / 4.67:1 on raised. Still fails on
+   * --color-overlay (4.25) — use text-muted there, as color.md says.
+   */
+  --color-text-subtle: #7a8598;
 
   /* ---- accent + status ---- */
   --color-accent: #22d3ee;

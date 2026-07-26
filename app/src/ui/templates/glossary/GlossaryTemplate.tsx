@@ -171,7 +171,13 @@ function CoverageCard({
           Ontology entities no glossary term describes yet. Drafting one with AI creates
           an unconfirmed term for a steward to sign off.
         </p>
-        <div className="max-h-[250px] overflow-y-auto rounded-lg border border-border-soft px-2">
+        {/* Scrolls, so it must be reachable by keyboard alone (WCAG 2.1.1). */}
+        <div
+          tabIndex={0}
+          role="group"
+          aria-label="Entities with no glossary term"
+          className="max-h-[250px] overflow-y-auto rounded-lg border border-border-soft px-2 focus-visible:outline-2 focus-visible:outline-accent"
+        >
           {gaps.map((gap) => {
             const ref = entities[gap.id];
             return (
