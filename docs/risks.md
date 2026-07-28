@@ -242,9 +242,19 @@ reasoning built on them was otherwise good.
     chef and an accounts clerk, adjudicating triple diffs on a POS integration and an
     ArchiMate `Serving` edge. §3's two-tier framing is honest but concentrates all
     judgement in one model owner, who becomes the throughput ceiling for every
-    contribution path. No artefact describes, budgets or staffs that role.
-16. **The self-drift detector still has no named owner** (`.think.md`, §10). Combined
-    with 14, the failure mode is concrete rather than folkloric.
+    contribution path. **Decided 2026-07-28: the role now has a name.** The Steward is
+    the ontology owner in the RBAC matrix (`docs/standards/rbac-multi-tenancy.md`);
+    merge, publish and SHACL-shape edits are Steward-and-Owner-only, and the first user
+    to sign up becomes both, so a deployment is never ownerless. That answers the
+    *naming* half of this finding, not the *staffing* half: nothing assigns a human to
+    the Steward seat in the seeded Bellbird organisation, and nothing budgets the
+    throughput cost the role concentrates — nor does UI enforcement exist yet, since
+    RBAC is server-side only for now (see §2, `docs/standards/rbac-multi-tenancy.md`).
+16. **The self-drift detector still has no named human owner.** The Steward role
+    (decided 2026-07-28, `docs/standards/rbac-multi-tenancy.md`) is the natural owner of
+    a detector that watches the model's own rot, but the detector itself is still P5
+    backlog and unbuilt, and no deployment has assigned a specific human to Steward yet.
+    Combined with 14, the failure mode is concrete rather than folkloric.
 17. **Governance numbers: the fix is not to enrich the seed.** Real validation reports
     11 violations and 3 warnings where the fixture authored 5 and 1. Two reviewers
     independently argued that a governance product whose demo data conforms to its own
