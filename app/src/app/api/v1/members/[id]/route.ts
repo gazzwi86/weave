@@ -9,6 +9,21 @@ type Ctx = { params: Promise<{ id: string }> };
 /**
  * PATCH /api/v1/members/{id} — change a member's role (demonstrative mutation).
  * Supports the `Idempotency-Key` request header.
+ *
+ * Owner only: `withChaos` → `requirePermission` gates this path on `member:update`
+ * (src/lib/auth/access.ts), which is the Owner row of .SPEC.md §2's matrix.
+ *
+ * ponytail: TWO ROLE VOCABULARIES, and this route writes the one that does NOT grant
+ * anything. `principal.role` is the DISPLAY role the Members screen shows — "Workspace
+ * admin" / "Modeller" / "Reviewer", CHECK-constrained in migrations/0003 — while the
+ * permission role is `member.role` (owner / steward / contributor / reader), which has
+ * no API surface at all: an Owner changes it with SQL. Ceiling: setting someone to
+ * "Workspace admin" here grants them nothing, and the screen lies about what it does.
+ * Upgrade path: this route writes both — Better Auth's own
+ * `/api/auth/organization/update-member-role` for the permission, `setMemberRole` for
+ * the label — with `PatchMemberSchema` widened to the four role names and 0003's
+ * `principal_person_role` CHECK migrated to match. Deliberately not done in the same
+ * change as the enforcement: the matrix had to be enforced before it was editable.
  */
 export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const instance = new URL(req.url).pathname;

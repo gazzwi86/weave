@@ -10,23 +10,37 @@
  * both the authenticated path (the default in `src/lib/api/test-utils.ts`) and the 401.
  * Whether a cookie is *valid* is Better Auth's job and is covered by `pnpm e2e` against
  * the live stack.
+ *
+ * THE ROLE comes off a second cookie, `weave-test-role`, and defaults to the founder's
+ * `"owner,steward"` — so a test that says nothing about roles keeps the permissions it
+ * had before the matrix existed. Only the `member.role` LOOKUP is faked here: the matrix
+ * itself (`@/lib/auth/access`, which is NOT aliased) is the shipped one, so a route test
+ * asserting a 403 is asserting against the real table.
  */
 export const TEST_SESSION_COOKIE = "better-auth.session_token=test-session";
+
+/** The role a request carries when it says nothing — the founder, Owner + Steward. */
+export const TEST_DEFAULT_ROLE = "owner,steward";
 
 const SESSION = {
   session: { id: "test-session", userId: "gareth" },
   user: { id: "gareth", email: "gareth@bellbird.coffee", name: "Gareth Williams" },
 };
 
+const hasSession = (headers: Headers): boolean =>
+  headers.get("cookie")?.includes("better-auth.session_token") === true;
+
 export const getAuth = (): {
   api: { getSession: (opts: { headers: Headers }) => Promise<typeof SESSION | null> };
 } => ({
   api: {
-    getSession: ({ headers }) =>
-      Promise.resolve(
-        headers.get("cookie")?.includes("better-auth.session_token") === true
-          ? SESSION
-          : null,
-      ),
+    getSession: ({ headers }) => Promise.resolve(hasSession(headers) ? SESSION : null),
   },
 });
+
+/** Stands in for the `member.role` read in src/lib/auth/index.ts. */
+export function sessionRole(req: Request): Promise<string | null> {
+  if (!hasSession(req.headers)) return Promise.resolve(null);
+  const role = /weave-test-role=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
+  return Promise.resolve(role ?? TEST_DEFAULT_ROLE);
+}

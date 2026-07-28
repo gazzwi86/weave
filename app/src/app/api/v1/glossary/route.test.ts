@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
+import { asRole, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
 import { firstChaosFault } from "@/lib/chaos/testing";
 import type { GlossaryResponse, Term } from "@/lib/schemas/terms";
 
@@ -59,5 +59,32 @@ describe("POST /api/v1/glossary/terms", () => {
       "https://weave.dev/problems/conflict",
     );
     expect(problemBody.status).toBe(409);
+  });
+});
+
+describe("RBAC on POST /api/v1/glossary/terms", () => {
+  const draft = (role: string): Promise<Response> =>
+    Promise.resolve(
+      POST(
+        jsonReq(
+          "/api/v1/glossary/terms",
+          "POST",
+          { term: `Term ${role}`, definition: "A definition long enough to pass." },
+          asRole(role),
+        ),
+      ),
+    );
+
+  it("a Contributor may create a term — contributing stays open (§3)", async () => {
+    expect((await draft("contributor")).status).toBe(201);
+  });
+
+  it("a Reader may not", async () => {
+    const body = await expectProblem(
+      await draft("reader"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("glossary:create");
   });
 });

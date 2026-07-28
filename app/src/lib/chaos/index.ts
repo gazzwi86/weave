@@ -14,7 +14,7 @@
  * Every injected fault sets an `x-chaos: <fault>` response header.
  * GET /api/v1/health reports the active mode and rates.
  */
-import { apiError, requireSession } from "../api/handler";
+import { apiError, requirePermission, requireSession } from "../api/handler";
 import { problem } from "../api/problems";
 
 export type ChaosMode = "off" | "low" | "high";
@@ -171,19 +171,24 @@ async function run<A extends unknown[]>(
 }
 
 /**
- * Wrap a route handler with authentication and per-request fault injection.
+ * Wrap a route handler with authentication, authorisation and per-request fault injection.
  *
  * This wrapper — not src/lib/api/handler.ts, which is a module of helpers — is what
- * every /api/v1 route actually goes through, so it is the one place the session check
- * belongs. The single route that does not use it is GET /api/v1/health, and that is
+ * every /api/v1 route actually goes through, so it is the one place the session and
+ * permission checks belong: a route cannot opt out of them without opting out of chaos
+ * and error handling too, which `e2e/api/contracts.spec.ts` notices. `requirePermission`
+ * is fail-closed on a mutating path it does not recognise, so the failure mode of a new
+ * route is a 403, not an open endpoint (see src/lib/auth/access.ts).
+ *
+ * The single route that does not use it is GET /api/v1/health, and that is
  * the whole exception list: a liveness probe an orchestrator calls with no cookie must
  * answer before anyone is signed in. Nothing else is exempt — /api/auth/* is Better
  * Auth's own surface and outside /api/v1 entirely, and public/openapi.json is a static
  * file served by the public/ path, not a route.
  *
- * The check runs before decideFault so an anonymous caller gets a 401 and never a chaos
- * 500/504 (and never reaches the handler on the latency path); nextRng is not advanced,
- * so a seeded fault sequence for authenticated traffic is unchanged.
+ * Both checks run before decideFault so a refused caller gets its 401/403 and never a
+ * chaos 500/504 (and never reaches the handler on the latency path); nextRng is not
+ * advanced, so a seeded fault sequence for permitted traffic is unchanged.
  *
  * Failure direction: a new route that forgets withChaos is both unauthenticated and
  * un-error-wrapped. That was already true of the error wrapping; nothing here makes it
@@ -191,7 +196,7 @@ async function run<A extends unknown[]>(
  */
 export function withChaos<A extends unknown[]>(handler: Handler<A>): Handler<A> {
   return async (req: Request, ...args: A): Promise<Response> => {
-    const denied = await requireSession(req);
+    const denied = (await requireSession(req)) ?? (await requirePermission(req));
     if (denied !== null) return denied;
     const url = new URL(req.url);
     const fault = decideFault(nextRng(url.pathname));

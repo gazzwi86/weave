@@ -27,6 +27,19 @@ export const PROBLEM_TYPES = {
     title: "Authentication required",
     status: 401,
   },
+  /*
+   * 401 is "who are you", 403 is "not allowed" — the signed-in caller is known and the
+   * role they hold does not carry the permission. `detail` names that permission, in
+   * the `resource:action` form src/lib/auth/access.ts uses, so a client is told what it
+   * lacks rather than only that it lacks something. Nothing structured: a new extension
+   * member would have to be added to ProblemSchema and would ride into every problem
+   * document in the contract, for a string the caller reads and does not branch on.
+   */
+  forbidden: {
+    type: `${BASE}/forbidden`,
+    title: "Permission denied",
+    status: 403,
+  },
   notFound: {
     type: `${BASE}/not-found`,
     title: "Resource not found",

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
+import { asRole, ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
 import { firstChaosFault } from "@/lib/chaos/testing";
 import type {
   MergeResponse,
@@ -144,5 +144,61 @@ describe("POST /api/v1/proposals/{id}/merge", () => {
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => mergeReq("menu"));
     expect(res.headers.get("x-chaos")).toBeTruthy();
+  });
+});
+
+/*
+ * .SPEC.md §2's matrix, at the two routes that split it: staging is open to a
+ * Contributor and merging is not. The matrix itself is table-tested in
+ * src/lib/auth/access.test.ts; these assert the wiring — `withChaos` →
+ * `requirePermission` — and the shape of the 403 document.
+ */
+describe("RBAC on the proposal routes", () => {
+  const stage = (role: string): Promise<Response> =>
+    Promise.resolve(
+      postChange(
+        jsonReq(
+          "/api/v1/proposals/menu/changes",
+          "POST",
+          { entity: "Oat milk", kind: "Component", tag: "ADD", note: "n" },
+          asRole(role),
+        ),
+        ctx({ id: "menu" }),
+      ),
+    );
+  const merge = (role: string): Promise<Response> =>
+    Promise.resolve(
+      postMerge(
+        req("/api/v1/proposals/menu/merge", { method: "POST", headers: asRole(role) }),
+        ctx({ id: "menu" }),
+      ),
+    );
+
+  it("a Contributor may stage a change — contributing stays open (§3)", async () => {
+    expect((await stage("contributor")).status).toBe(201);
+  });
+
+  it("a Reader may not stage a change", async () => {
+    const body = await expectProblem(
+      await stage("reader"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("graph:stage");
+    expect(body.instance).toBe("/api/v1/proposals/menu/changes");
+  });
+
+  it.each(["owner", "steward", "owner,steward"])("%s may merge", async (role) => {
+    expect((await merge(role)).status).toBe(200);
+  });
+
+  it.each(["contributor", "reader"])("%s may not merge", async (role) => {
+    const body = await expectProblem(
+      await merge(role),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.title).toBe("Permission denied");
+    expect(body.detail).toContain("graph:merge");
   });
 });

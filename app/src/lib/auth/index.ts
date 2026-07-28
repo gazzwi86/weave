@@ -16,11 +16,11 @@
  * no startup signal. BETTER_AUTH_URL only warns when unset, and callbacks then
  * derive the origin from the request, which is wrong behind a proxy.
  *
- * ponytail: authorisation is exactly what the organization plugin ships —
- * owner / admin / member, per organization. A bespoke RBAC matrix is an explicit
- * §2 non-goal. Ceiling: any permission that is not "who may administer this
- * workspace" has nowhere to live. Upgrade path: the plugin's own access-control
- * (`ac` + `dynamicAccessControl`) before anything bespoke.
+ * Authorisation is the four-role matrix in ./access.ts (.SPEC.md §2 "RBAC",
+ * decided 2026-07-28), handed to the organization plugin as `{ ac, roles }` — the
+ * upgrade path the previous note here pointed at, taken. The plugin's own defaults
+ * (owner/admin/member) are replaced, not extended: `admin` and `member` no longer
+ * exist, and `creatorRole` stays its default `owner`, which is one of ours.
  *
  * ponytail: no tenant column, anywhere. §7 "Tenancy" is one tenant per deployment
  * (BYO-cloud, one company per install), so organizations are teams *within* the
@@ -31,9 +31,11 @@
 import { betterAuth } from "better-auth";
 import { organization } from "better-auth/plugins";
 
-import { getPool } from "@/lib/db/pool";
+import { getPool, withTransaction } from "@/lib/db/pool";
 import { type SendMailInput, sendMail } from "@/lib/mail";
 
+import { ac, roles } from "./access";
+import { ensureMembership } from "./bootstrap";
 import { socialProvidersFromEnv } from "./providers";
 
 /*
@@ -96,8 +98,29 @@ const buildAuth = () =>
 
     socialProviders: socialProvidersFromEnv(process.env),
 
+    /*
+     * THE BOOTSTRAP (.SPEC.md §2 "RBAC"): first sign-up becomes Owner AND Steward.
+     *
+     * `user.create.after` and not the sign-in path: it fires once per account, for
+     * email/password and every social provider alike, and it is the only moment at
+     * which "is this deployment still ownerless" has a stable answer. A throw here
+     * fails the sign-up, which is the direction to fail — an account that exists with
+     * no membership can read but never write, and would need a hand-written row.
+     */
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await withTransaction((tx) => ensureMembership(tx, user.id));
+          },
+        },
+      },
+    },
+
     // No `sendInvitationEmail` yet — there is no accept-invitation route to link to.
-    plugins: [organization()],
+    // `ac` + `roles` replace owner/admin/member with the four in ./access.ts, so the
+    // plugin's own member endpoints and this app's routes read one matrix.
+    plugins: [organization({ ac, roles })],
   });
 
 let cached: ReturnType<typeof buildAuth> | undefined;
@@ -105,4 +128,34 @@ let cached: ReturnType<typeof buildAuth> | undefined;
 export function getAuth(): ReturnType<typeof buildAuth> {
   cached ??= buildAuth();
   return cached;
+}
+
+/**
+ * The role the request's caller holds — the raw `member.role` value, which may be the
+ * comma-separated `"owner,steward"`. `null` when there is no session, or when the user
+ * has no membership at all (an account created before migrations/0008 backfilled, or
+ * one whose bootstrap hook failed); both are denied by `can()`, which is the safe
+ * direction.
+ *
+ * A direct read of Better Auth's own `member` table rather than
+ * `auth.api.hasPermission`: that endpoint resolves the member through
+ * `session.activeOrganizationId`, which is null until something sets it, so using it
+ * would mean adding a session hook and having every permission check depend on it. With
+ * one organization per deployment (§7 "Tenancy") there is nothing to disambiguate — the
+ * user has one membership — and the matching is `can()`'s, which splits the column
+ * exactly the way the plugin's own `hasPermissionFn` does.
+ *
+ * ponytail: same second `getSession()` as `sessionActor` — `withChaos` already fetched
+ * one. Ceiling: two session lookups plus one member lookup on a mutating request; reads
+ * pay nothing, because `routePermission` returns null before this is called. Upgrade
+ * path is the same one `sessionActor` names — thread the session through the wrapper.
+ */
+export async function sessionRole(req: Request): Promise<string | null> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  if (session === null) return null;
+  const { rows } = await getPool().query<{ role: string }>(
+    `SELECT role FROM member WHERE "userId" = $1 ORDER BY "createdAt", id LIMIT 1`,
+    [session.user.id],
+  );
+  return rows[0]?.role ?? null;
 }

@@ -9,6 +9,16 @@
  */
 const SESSION_COOKIE = "better-auth.session_token=test-session";
 
+/**
+ * The cookie header for a caller holding `role` — `asRole("reader")` reads as the
+ * sentence it is. Without it a request carries the fixture's default `owner,steward`,
+ * so tests that predate the matrix keep working unchanged.
+ * `test/auth-fixture.ts` is what turns the second cookie into a `member.role` value.
+ */
+export const asRole = (role: string): { cookie: string } => ({
+  cookie: `${SESSION_COOKIE}; weave-test-role=${role}`,
+});
+
 const authed = (init?: RequestInit): Headers => {
   const headers = new Headers(init?.headers);
   if (!headers.has("cookie")) headers.set("cookie", SESSION_COOKIE);

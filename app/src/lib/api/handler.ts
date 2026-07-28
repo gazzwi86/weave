@@ -1,4 +1,5 @@
-import { getAuth } from "@/lib/auth";
+import { getAuth, sessionRole } from "@/lib/auth";
+import { can, routePermission } from "@/lib/auth/access";
 
 import { FilterError } from "./filter";
 import { PaginationError } from "./paginate";
@@ -34,8 +35,8 @@ export function apiError(e: unknown, instance: string): Response {
  * pulling `api/` into its matcher would also gate `/api/auth/*` and break sign-in itself,
  * and route unit tests call handlers directly, where a proxy is not in the path at all.
  *
- * This is AUTHENTICATION only — is there a session. Who may do what is the organization
- * plugin's owner/admin/member; a bespoke RBAC matrix is a §2 non-goal.
+ * This is AUTHENTICATION only — is there a session. Who may do what is
+ * `requirePermission` below, called from the same place for the same reason.
  */
 export async function requireSession(req: Request): Promise<Response | null> {
   const instance = new URL(req.url).pathname;
@@ -47,6 +48,44 @@ export async function requireSession(req: Request): Promise<Response | null> {
   }
   return problem("unauthorized", {
     detail: "Sign in — this endpoint requires an active session.",
+    instance,
+  });
+}
+
+/**
+ * Authorisation for /api/v1/* — the caller's role against the matrix in
+ * src/lib/auth/access.ts, or a 403 problem document naming the permission required.
+ *
+ * Called from `withChaos` immediately after `requireSession`, and the argument is the
+ * same one: that wrapper is the only thing every /api/v1 route passes through, so a
+ * check written there cannot be left out of a new route. What makes it a check and not
+ * a convention is that `routePermission` is fail-closed — a mutating method it does not
+ * describe is refused — so forgetting the table is a 403 in development rather than an
+ * ungated endpoint in production.
+ *
+ * Reads cost nothing: `routePermission` answers `null` for GET/HEAD before any session
+ * or database work happens, which is correct because every role in the matrix reads
+ * everything.
+ *
+ * 403 and not 404. Hiding a resource's existence is worth doing when the identifier is
+ * the secret; here the caller is signed in, the routes are in the published contract,
+ * and a 404 would tell a Contributor their merge failed for a reason they could try to
+ * fix. The honest answer is the permission they are missing.
+ */
+export async function requirePermission(req: Request): Promise<Response | null> {
+  const instance = new URL(req.url).pathname;
+  const required = routePermission(req.method, instance);
+  if (required === null) return null;
+  try {
+    if (required !== "unmapped" && can(await sessionRole(req), required)) return null;
+  } catch (e) {
+    return apiError(e, instance);
+  }
+  return problem("forbidden", {
+    detail:
+      required === "unmapped"
+        ? `No permission is mapped for ${req.method} ${instance} in src/lib/auth/access.ts, so it is denied.`
+        : `Your role does not carry the '${required}' permission required by this action.`,
     instance,
   });
 }

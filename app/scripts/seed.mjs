@@ -24,6 +24,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ensureMembership } from "../src/lib/auth/bootstrap.ts";
 import { addQuads } from "../src/lib/db/quads.ts";
 import { withTransaction } from "../src/lib/db/pool.ts";
 import { internTerm } from "../src/lib/db/terms.ts";
@@ -1004,6 +1005,28 @@ const DEMO_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-persona";
 const authId = (prefix, email) =>
   `seed-${prefix}-${createHash("sha256").update(email).digest("hex").slice(0, 24)}`;
 
+/**
+ * The demo workspace's RBAC roles (.SPEC.md §2, src/lib/auth/access.ts), one per
+ * persona, keyed by email so the mapping survives an edit to members.json.
+ *
+ * Gareth is the architect and the deployment's founder, so he holds the bootstrap
+ * grant — Owner AND Steward. Shelley holds a BARE Steward on purpose: the Steward is
+ * §3's "named ontology owner", the person who works the review queue, and Owner keeps
+ * merge only so the deployment is not locked out if that person leaves. With the two
+ * separated, the demo can show a Steward merging and still being refused the members
+ * screen, which is the whole point of the middle two rows of the matrix.
+ *
+ * Note these are the PERMISSION roles and are not `principal.role` ("Workspace admin",
+ * "Modeller", "Reviewer") which the Members screen displays — see seedMembers.
+ */
+const PERSONA_ROLES = {
+  "gareth@bellbird.coffee": "owner,steward", // architect / founder — §3 model owner
+  "shelley@bellbird.coffee": "steward", // ops manager — works the review queue
+  "matty@bellbird.coffee": "contributor", // head barista — SME who stages changes
+  "jordan@bellbird.coffee": "reader", // chef — reads, contributes through interviews
+  "liam@bellbird.coffee": "reader", // accounts — compliance/evidence reader
+};
+
 async function seedAccounts(x, members) {
   const people = members.filter((m) => m.type === "person" && m.email);
   const { rows: existing } = await x.query(
@@ -1012,7 +1035,6 @@ async function seedAccounts(x, members) {
   );
   const have = new Set(existing.map((r) => r.email));
   const pending = people.filter((m) => !have.has(m.email.toLowerCase()));
-  if (pending.length === 0) return 0;
 
   // The mock's clock again: a `now()` here would make the second seed differ from
   // the first on any database where the first run only got halfway.
@@ -1028,6 +1050,19 @@ async function seedAccounts(x, members) {
       `INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt")
        VALUES ($1, $2, 'credential', $2, $3, $4, $4) ON CONFLICT (id) DO NOTHING`,
       [authId("account", member.email), userId, await hashPassword(DEMO_PASSWORD), when],
+    );
+  }
+
+  // Membership runs for EVERY persona, not just the ones just created: the accounts
+  // may predate this file (the seed is idempotent and older databases exist), and a
+  // persona with no member row would be refused every mutation. `ensureMembership` is
+  // the same function the first-sign-up hook calls, so both paths agree on the shape
+  // of the rows and on there being exactly one organization.
+  for (const member of people) {
+    await ensureMembership(
+      x,
+      authId("user", member.email),
+      PERSONA_ROLES[member.email.toLowerCase()],
     );
   }
   return pending.length;

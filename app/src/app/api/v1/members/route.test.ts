@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetIdempotency } from "@/lib/api/idempotency";
-import { ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
+import { asRole, ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
 import { firstChaosFault } from "@/lib/chaos/testing";
 import type { Member } from "@/lib/schemas/members";
 
@@ -95,5 +95,34 @@ describe("PATCH /api/v1/members/{id}", () => {
       "https://weave.dev/problems/conflict",
     );
     expect(problemBody.status).toBe(409);
+  });
+});
+
+describe("RBAC on PATCH /api/v1/members/{id}", () => {
+  const patch = (role: string): Promise<Response> =>
+    Promise.resolve(
+      PATCH(
+        jsonReq("/api/v1/members/liam", "PATCH", { role: "Modeller" }, asRole(role)),
+        ctx({ id: "liam" }),
+      ),
+    );
+
+  it("an Owner may change a member's role", async () => {
+    expect((await patch("owner")).status).toBe(200);
+  });
+
+  it.each(["steward", "contributor", "reader"])("%s may not", async (role) => {
+    const body = await expectProblem(
+      await patch(role),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("member:update");
+    expect(body.status).toBe(403);
+  });
+
+  it("a Reader may still READ the members list", async () => {
+    const res = await GET(req("/api/v1/members", { headers: asRole("reader") }));
+    expect(res.status).toBe(200);
   });
 });

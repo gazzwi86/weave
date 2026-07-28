@@ -63,6 +63,22 @@ const PROBLEM_400 = {
   description: "Validation failed (application/problem+json)",
   problem: true,
 };
+/*
+ * Documented on the MUTATING routes only, because those are the only ones the matrix
+ * can refuse: every role in .SPEC.md §2's table reads everything, so no GET — and not
+ * POST /query, which is a read wearing a body — can ever answer 403.
+ *
+ * 401 is deliberately still absent everywhere. Authentication is a precondition of the
+ * whole /api/v1 surface rather than a per-operation outcome, and listing it 23 times
+ * would say nothing an OpenAPI security scheme should not say instead. 403 is different:
+ * it depends on WHICH operation is called, which is exactly what an operation documents.
+ */
+const PROBLEM_403 = {
+  status: 403,
+  description:
+    "Your role does not carry the permission this action requires (application/problem+json)",
+  problem: true,
+};
 const PROBLEM_404 = {
   status: 404,
   description: "Not found (application/problem+json)",
@@ -163,6 +179,7 @@ const ROUTES_RAW: RouteDef[] = [
     responses: [
       { status: 201, description: "Created term", schema: TermSchema },
       PROBLEM_400,
+      PROBLEM_403,
       {
         status: 409,
         description: "Term already exists (application/problem+json)",
@@ -222,6 +239,7 @@ const ROUTES_RAW: RouteDef[] = [
     responses: [
       { status: 201, description: "Staged change", schema: ProposalChangeSchema },
       PROBLEM_400,
+      PROBLEM_403,
       PROBLEM_404,
       {
         status: 409,
@@ -248,6 +266,7 @@ const ROUTES_RAW: RouteDef[] = [
         description: "Merge result — merged, or refused with blocking violations",
         schema: MergeResponseSchema,
       },
+      PROBLEM_403,
       PROBLEM_404,
       {
         status: 409,
@@ -339,6 +358,7 @@ const ROUTES_RAW: RouteDef[] = [
         headers: IDEMPOTENCY_RESPONSE_HEADERS,
       },
       PROBLEM_400,
+      PROBLEM_403,
       PROBLEM_404,
       {
         status: 409,
