@@ -6,6 +6,7 @@ import { Button } from "@ui/atoms/Button";
 import { Select } from "@ui/atoms/select/Select";
 import { TextArea } from "@ui/atoms/TextArea";
 import { TextInput } from "@ui/atoms/TextInput";
+import { SolidPicker } from "@ui/molecules/solid-picker/SolidPicker";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 
 /** One custom-property definition being authored. */
@@ -19,6 +20,8 @@ export interface TypeDraftProperty {
 export interface TypeDraft {
   name: string;
   stratum: string;
+  /** The 3D solid signing the type on the canvas (create mode; extend keeps the built-in's). */
+  solid: string;
   description: string;
   properties: TypeDraftProperty[];
 }
@@ -137,6 +140,7 @@ export function TypeFormDrawer({
 }: Readonly<TypeFormDrawerProps>) {
   const [name, setName] = useState("");
   const [stratum, setStratum] = useState(strata[0]?.id ?? "");
+  const [solid, setSolid] = useState("cube");
   const [description, setDescription] = useState("");
   const [rows, setRows] = useState<TypeDraftProperty[]>([emptyProperty()]);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -158,6 +162,7 @@ export function TypeFormDrawer({
     onSave({
       name: extend ? (targetLabel ?? "") : name.trim(),
       stratum,
+      solid,
       description: description.trim(),
       properties: cleaned,
     });
@@ -212,6 +217,8 @@ export function TypeFormDrawer({
                 setDescription(event.target.value);
               }}
             />
+            {/* Built-in types are read-only — the picker only exists for new custom types. */}
+            <SolidPicker value={solid} onChange={setSolid} />
           </>
         )}
         <div className="flex items-center justify-between border-t border-border-soft pt-4">

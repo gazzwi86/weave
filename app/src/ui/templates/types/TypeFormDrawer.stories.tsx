@@ -25,6 +25,8 @@ export const NewCustomType: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByRole("heading", { name: "New custom type" })).toBeInTheDocument();
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
+    // The semiotic palette: pick the solid that signs the type in 3D.
+    await userEvent.click(canvas.getByRole("radio", { name: /Cylinder/ }));
     // The repeatable custom-property field group: fill one, add & remove a row.
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "spice");
     await userEvent.type(canvas.getAllByLabelText("Label")[0], "Spice level");
@@ -36,6 +38,7 @@ export const NewCustomType: Story = {
     await expect(args.onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Menu item",
+        solid: "cylinder",
         properties: [
           expect.objectContaining({ key: "spice", label: "Spice level", kind: "enum" }),
         ],
@@ -50,8 +53,10 @@ export const ExtendBuiltIn: Story = {
     await expect(
       canvas.getByRole("heading", { name: "Add properties — Field" }),
     ).toBeInTheDocument();
-    // Extend mode hides the name field — only the property group shows.
+    // Extend mode hides the name field — only the property group shows. The
+    // solid picker stays hidden too: built-in shapes are read-only.
     await expect(canvas.queryByLabelText("Type name *")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("radio")).not.toBeInTheDocument();
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "region");
     await userEvent.click(canvas.getByRole("button", { name: "Add properties" }));
     await expect(args.onSave).toHaveBeenCalledWith(
