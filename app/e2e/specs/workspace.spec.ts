@@ -88,14 +88,13 @@ test.describe("Browsing the model", () => {
 
     await engineer.navigatesTo("explore");
 
-    // The 3D strata view is the only canvas. Headless Chromium has no WebGL,
-    // so Graph3D's flat-strata fallback renders — nodes stay selectable either
-    // way (the sr-only keyboard node list shadows the WebGL scene), so assert
-    // a node chip is in the DOM rather than a pixel of the scene.
+    // The 3D strata view is the only canvas. Under `navigator.webdriver`
+    // Graph3D skips WebGL entirely and renders the flat StrataFallback, so
+    // assert its node chips are actually visible rather than a pixel of a scene.
     await expect(page.locator('[aria-label="3D strata view"]')).toBeVisible();
     await expect(
       page.getByRole("button", { name: /^Order placed —/ }).first(),
-    ).toBeAttached();
+    ).toBeVisible();
     await engineer.sees("Relates-to");
   });
 });

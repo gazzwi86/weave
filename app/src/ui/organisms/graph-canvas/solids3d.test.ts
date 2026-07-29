@@ -14,13 +14,13 @@ const kind = (stratum: string, solid?: string): KindMeta => ({
 
 describe("solidFor", () => {
   it("prefers the kind's declared solid", () => {
-    expect(solidFor("actor", { solid: "octa" })).toBe("octa");
+    expect(solidFor({ solid: "octa" })).toBe("octa");
   });
 
-  it("falls back to the built-in mapping, then to sphere", () => {
-    expect(solidFor("gateway", {})).toBe("octa"); // seeded mapping
-    expect(solidFor("gateway", { solid: "blob" })).toBe("octa"); // invalid declared
-    expect(solidFor("mystery")).toBe("sphere"); // unknown kind
+  it("falls back to the uniform default for stale rows missing `solid`", () => {
+    expect(solidFor({})).toBe("cube");
+    expect(solidFor({ solid: "blob" })).toBe("cube"); // invalid declared
+    expect(solidFor()).toBe("cube"); // no meta at all
   });
 });
 

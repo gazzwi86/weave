@@ -38,32 +38,17 @@ function geometryFor(solid: SolidId): THREE.BufferGeometry {
   return geometry;
 }
 
-/** Built-in kind → solid fallback (mirrors the seed) — for kinds missing `solid`. */
-const KIND_SOLID: Readonly<Record<string, SolidId>> = {
-  domain: "icosa",
-  capability: "cube",
-  actor: "sphere",
-  constraint: "tetra",
-  event: "sphere",
-  task: "cube",
-  subprocess: "icosa",
-  gateway: "octa",
-  component: "cube",
-  func: "tetra",
-  service: "cylinder",
-  node: "icosa",
-  artefact: "icosa",
-  dataset: "cylinder",
-  dimension: "octa",
-  fact: "cube",
-  field: "tetra",
-};
+// ponytail: single uniform default, not a copy of the seed's 17-kind map —
+// `solid` is required in KindSchema so this only fires for a stale-seeded DB
+// whose live rows predate `solid` (the explore response isn't zod-parsed at
+// runtime). Restore a per-kind map only if uniform cubes prove worse there.
+const DEFAULT_SOLID: SolidId = "cube";
 
-/** The kind's declared solid when valid, else the built-in mapping, else sphere. */
-export function solidFor(kind: string, meta?: Readonly<{ solid?: string }>): SolidId {
+/** The kind's declared solid when valid, else a uniform default. */
+export function solidFor(meta?: Readonly<{ solid?: string }>): SolidId {
   const declared = meta?.solid;
   if (declared !== undefined && declared in GEOMETRY) return declared as SolidId;
-  return KIND_SOLID[kind] ?? "sphere";
+  return DEFAULT_SOLID;
 }
 
 const FALLBACK_COLOR = "#8a95a8";
@@ -86,6 +71,39 @@ function makeLabel(text: string, color: string, height: number): SpriteText | nu
   }
 }
 
+function disposeSprite(sprite: THREE.Sprite): void {
+  sprite.material.map?.dispose();
+  sprite.material.dispose();
+}
+
+// Materials vary only by (color, dimmed) — share one per pair across meshes,
+// like the geometry cache; selection re-pushes graphData, so per-call
+// allocation leaked a material per node per click.
+const materialCache = new Map<string, THREE.MeshLambertMaterial>();
+function materialFor(color: string, dimmed: boolean): THREE.MeshLambertMaterial {
+  const key = `${color}|${String(dimmed)}`;
+  const cached = materialCache.get(key);
+  if (cached !== undefined) return cached;
+  const material = new THREE.MeshLambertMaterial({
+    color,
+    transparent: true,
+    opacity: dimmed ? DIM_OPACITY : BASE_OPACITY,
+  });
+  materialCache.set(key, material);
+  return material;
+}
+
+// One selection label exists at a time — reuse it while the same node stays
+// selected, dispose its material + canvas texture when the selection moves.
+let selectionLabel: { key: string; sprite: SpriteText } | null = null;
+function selectionLabelFor(text: string): SpriteText | null {
+  if (selectionLabel?.key === text) return selectionLabel.sprite;
+  if (selectionLabel !== null) disposeSprite(selectionLabel.sprite);
+  const sprite = makeLabel(text, "#E6EAF2", 5);
+  selectionLabel = sprite === null ? null : { key: text, sprite };
+  return sprite;
+}
+
 /** One node as a semiotic solid in the kind's colour; the selection keeps a label. */
 export function solidNodeObject(args: {
   kind: string;
@@ -95,19 +113,15 @@ export function solidNodeObject(args: {
   selected: boolean;
 }): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
   const mesh = new THREE.Mesh(
-    geometryFor(solidFor(args.kind, args.meta)),
-    new THREE.MeshLambertMaterial({
-      color: args.meta?.color ?? FALLBACK_COLOR,
-      transparent: true,
-      opacity: args.dimmed ? DIM_OPACITY : BASE_OPACITY,
-    }),
+    geometryFor(solidFor(args.meta)),
+    materialFor(args.meta?.color ?? FALLBACK_COLOR, args.dimmed),
   );
   let scale = 1;
   if (args.kind === "domain") scale = DOMAIN_SCALE;
   if (args.selected) scale = SELECTED_SCALE;
   mesh.scale.setScalar(scale);
   if (args.selected) {
-    const label = makeLabel(args.name, "#E6EAF2", 5);
+    const label = selectionLabelFor(args.name);
     if (label !== null) {
       label.position.y = 10;
       mesh.add(label);
@@ -182,4 +196,23 @@ export function buildShelfOverlay(args: {
     }
   }
   return overlay;
+}
+
+/**
+ * Frees the overlay's GPU resources — rail line geometries/materials are
+ * per-rail (not shared), and each SpriteText owns a material + canvas texture.
+ * Used on every overlay rebuild and on unmount (`_destructor` only cleans the
+ * renderer).
+ */
+export function disposeShelfOverlay(overlay: THREE.Group): void {
+  overlay.parent?.remove(overlay);
+  overlay.traverse((obj) => {
+    if (obj instanceof THREE.Line) {
+      const line = obj as THREE.Line<THREE.BufferGeometry, THREE.Material>;
+      line.geometry.dispose();
+      line.material.dispose();
+    } else if (obj instanceof THREE.Sprite) {
+      disposeSprite(obj as THREE.Sprite);
+    }
+  });
 }

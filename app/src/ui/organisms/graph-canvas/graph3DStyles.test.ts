@@ -81,11 +81,11 @@ describe("graph3DAccessors", () => {
   const material = (n: Node3D): MeshLambertMaterial =>
     acc.nodeObject(n).material as MeshLambertMaterial;
 
-  it("builds each node's declared solid, sphere for unknown kinds", () => {
+  it("builds each node's declared solid, uniform cube for unknown kinds", () => {
     expect(acc.nodeObject(n3d[1]).geometry.type).toBe("SphereGeometry"); // actor
     expect(acc.nodeObject(n3d[2]).geometry.type).toBe("IcosahedronGeometry"); // domain
     expect(acc.nodeObject(n3d[3]).geometry.type).toBe("BoxGeometry"); // task
-    expect(acc.nodeObject(n3d[4]).geometry.type).toBe("SphereGeometry"); // ghost → fallback
+    expect(acc.nodeObject(n3d[4]).geometry.type).toBe("BoxGeometry"); // ghost → default
   });
 
   it("colours the mesh in the kind's hue, grey fallback for unknown kinds", () => {

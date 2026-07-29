@@ -6,12 +6,13 @@ import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 // (it needs `document`/WebGL at import time). `three` itself is a declared
 // dependency and is import-safe everywhere — solids3d.ts imports it statically.
 import type { ForceGraph3DInstance } from "3d-force-graph";
+import type { Group } from "three";
 
 import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 
 import { graph3DAccessors } from "./graph3DStyles";
-import { buildShelfOverlay } from "./solids3d";
+import { buildShelfOverlay, disposeShelfOverlay } from "./solids3d";
 import "./graph-canvas.css";
 import {
   strata3DLayout,
@@ -249,14 +250,32 @@ export function Graph3D({
   useEffect(() => {
     onSelectRef.current = onSelect;
   }, [onSelect]);
-  // The shelf overlay is built once, when the scene exists — a ref carries the
-  // freshest kinds/strata into that build-once effect without re-running it.
-  const metaRef = useRef({ kinds, strata });
-  useEffect(() => {
-    metaRef.current = { kinds, strata };
-  }, [kinds, strata]);
   const [status, setStatus] = useState<Status>("loading");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  // The shelf overlay follows kinds/strata: `kindShelves()` moves node Y when
+  // kinds change, so the rails must be rebuilt to match — disposing the old
+  // overlay's GPU resources first. Runs via the effect below once the scene
+  // exists; the async build effect calls the ref for the initial overlay.
+  const overlayRef = useRef<Group | null>(null);
+  const rebuildOverlay = useCallback(() => {
+    const graph = graphRef.current;
+    const el = containerRef.current;
+    if (graph === null || el === null) return;
+    if (overlayRef.current !== null) disposeShelfOverlay(overlayRef.current);
+    const overlay = buildShelfOverlay({
+      kinds,
+      strata,
+      resolveColor: cssColorResolver(el),
+    });
+    overlayRef.current = overlay;
+    graph.scene().add(overlay);
+  }, [kinds, strata]);
+  const rebuildOverlayRef = useRef(rebuildOverlay);
+  useEffect(() => {
+    rebuildOverlayRef.current = rebuildOverlay;
+    rebuildOverlay();
+  }, [rebuildOverlay]);
 
   // Re-push data + restyle whenever a filter/selection prop changes — the
   // instance is built once, so this never rebuilds the scene, only re-styles it.
@@ -353,13 +372,8 @@ export function Graph3D({
             setHoveredId(n?.id ?? null);
           });
         graph.cameraPosition({ x: 140, y: 360, z: 640 });
-        graph.scene().add(
-          buildShelfOverlay({
-            ...metaRef.current,
-            resolveColor: cssColorResolver(containerRef.current),
-          }),
-        );
         graphRef.current = graph;
+        rebuildOverlayRef.current();
         applyRef.current();
         dwell = setTimeout(
           () => {
@@ -374,6 +388,10 @@ export function Graph3D({
     return () => {
       cancelled = true;
       clearTimeout(dwell);
+      if (overlayRef.current !== null) {
+        disposeShelfOverlay(overlayRef.current);
+        overlayRef.current = null;
+      }
       graphRef.current?._destructor();
       graphRef.current = null;
     };
@@ -382,6 +400,7 @@ export function Graph3D({
   return (
     <div
       className={cx("gc-canvas relative h-full w-full overflow-hidden", className)}
+      role="group"
       aria-label="3D strata view"
     >
       {status !== "fallback" && (
