@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weave — 3D strata &amp; semiotics options (Bellbird Coffee)</title>
+<style>
+  :root{
+    --bg:#0A0E14; --panel:rgba(13,19,31,.86); --line:rgba(120,140,180,.16);
+    --text:#E6EAF2; --text-muted:#9AA7BD; --text-subtle:#5A6B8C; --accent:#22D3EE;
+    --accent-soft:rgba(34,211,238,.12);
+    --s-generics:#A78BFA; --s-triggers:#FBBF24; --s-technology:#38BDF8; --s-data:#4ADE80;
+  }
+  *{box-sizing:border-box; margin:0;}
+  html,body{height:100%;}
+  body{background:radial-gradient(1200px 700px at 60% 20%, #101828 0%, var(--bg) 60%);
+       color:var(--text); font:14px/1.45 Inter, system-ui, -apple-system, sans-serif; overflow:hidden;}
+  #graph{position:absolute; inset:0;}
+  .glass{background:var(--panel); border:1px solid var(--line); border-radius:12px;
+         backdrop-filter:blur(10px); box-shadow:0 10px 34px rgba(0,0,0,.4);}
+  .panel{position:absolute; z-index:10; padding:14px;}
+  #controls{top:14px; left:14px; width:252px;}
+  #palette{top:14px; right:14px; width:296px; max-height:calc(100% - 28px); overflow:auto;}
+  h1{font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px;}
+  .sub{font-size:11.5px; color:var(--text-muted); margin-bottom:10px;}
+  .grp{font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+       color:var(--text-subtle); margin:12px 0 5px;}
+  .grp:first-of-type{margin-top:0;}
+  .seg{display:flex; gap:2px; background:rgba(255,255,255,.04); border-radius:8px; padding:2px; flex-wrap:wrap;}
+  .seg button{flex:1 1 auto; background:none; border:none; color:var(--text-muted); font:600 12px/1 inherit;
+       font-family:inherit; padding:7px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;}
+  .seg button:hover{color:var(--text);}
+  .seg button.on{background:var(--accent-soft); color:var(--accent);}
+  .hint{font-size:11px; color:var(--text-subtle); margin-top:5px; line-height:1.4;}
+  .stratum-h{display:flex; align-items:center; gap:7px; font-size:11px; font-weight:700;
+       letter-spacing:.08em; text-transform:uppercase; margin:13px 0 6px;}
+  .stratum-h:first-of-type{margin-top:2px;}
+  .stratum-h .dot{width:8px; height:8px; border-radius:50%;}
+  .krow{display:grid; grid-template-columns:12px 86px 1fr; gap:8px; align-items:center; padding:4px 0;}
+  .krow .kdot{width:10px; height:10px; border-radius:3px;}
+  .krow .klabel{font-size:12.5px; font-weight:600;}
+  .krow select{width:100%; background:#111a2b; color:var(--text); border:1px solid var(--line);
+       border-radius:7px; font:12px inherit; font-family:inherit; padding:4px 5px;}
+  .meaning{grid-column:2 / 4; font-size:10.5px; color:var(--text-subtle); line-height:1.35; padding-bottom:3px;}
+  #legendfoot{bottom:14px; left:50%; transform:translateX(-50%); font-size:12px; color:var(--text-muted);
+       padding:8px 16px; white-space:nowrap;}
+  #legendfoot b{color:var(--text);}
+</style>
+</head>
+<body>
+<div id="graph"></div>
+
+<div class="glass panel" id="controls">
+  <h1>3D options — switcher</h1>
+  <div class="sub">Bellbird Coffee, 43 entities. Flip treatments live; drag to orbit, click a node to focus its neighbourhood, click space to clear.</div>
+
+  <div class="grp">Strata</div>
+  <div class="seg" id="seg-strata">
+    <button data-v="planes">4 planes (current)</button>
+    <button data-v="shelves" class="on">Kind shelves</button>
+  </div>
+
+  <div class="grp">Shelf treatment</div>
+  <div class="seg" id="seg-shelf">
+    <button data-v="slab">Slab + ledges</button>
+    <button data-v="rails" class="on">Rails</button>
+    <button data-v="tint">Tinted bands</button>
+  </div>
+  <div class="hint" id="shelf-hint">No fills — just a colour-coded rail per type. Lightest touch, most open.</div>
+
+  <div class="grp">Nodes</div>
+  <div class="seg" id="seg-nodes">
+    <button data-v="spheres">Spheres (current)</button>
+    <button data-v="solids" class="on">True solids</button>
+  </div>
+
+  <div class="grp">Type labels</div>
+  <div class="seg" id="seg-labels">
+    <button data-v="on" class="on">Shelf edges</button>
+    <button data-v="off">Off</button>
+  </div>
+</div>
+
+<div class="glass panel" id="palette">
+  <h1>Semiotic palette</h1>
+  <div class="sub">Shape is type identity — picked once per type. Reassign any type below; the scene and the meaning line update. This is the picker the type drawer gets.</div>
+  <div id="pal-rows"></div>
+</div>
+
+<div class="glass panel" id="legendfoot">
+  <b id="foot-mode"></b> · <span id="foot-count"></span>
+</div>
+
+<script src="https://unpkg.com/three@0.146/build/three.min.js"></script>
+<script src="https://unpkg.com/3d-force-graph@1.70/dist/3d-force-graph.min.js"></script>
+<script>
+/* ---------- data: lifted verbatim from refit-mock-v2.html (trimmed fields) ---------- */
+const STRATA = {
+  generics:  { label:'Generics',   color:'#A78BFA' },
+  triggers:  { label:'Triggers',   color:'#FBBF24' },
+  technology:{ label:'Technology', color:'#38BDF8' },
+  data:      { label:'Data',       color:'#4ADE80' },
+};
+const KINDS = {
+  domain:     { label:'Domain',      stratum:'generics',   color:'#9054FF' },
+  capability: { label:'Capability',  stratum:'generics',   color:'#A78BFA' },
+  actor:      { label:'Actor',       stratum:'generics',   color:'#C084FC' },
+  constraint: { label:'Driver',      stratum:'generics',   color:'#E879F9' },
+  event:      { label:'Event',       stratum:'triggers',   color:'#FBBF24' },
+  task:       { label:'Task',        stratum:'triggers',   color:'#F59E0B' },
+  subprocess: { label:'Sub-process', stratum:'triggers',   color:'#FB923C' },
+  gateway:    { label:'Gateway',     stratum:'triggers',   color:'#F97316' },
+  component:  { label:'Component',   stratum:'technology', color:'#3272FB' },
+  func:       { label:'Function',    stratum:'technology', color:'#22D3EE' },
+  service:    { label:'Service',     stratum:'technology', color:'#0EA5E9' },
+  node:       { label:'Node',        stratum:'technology', color:'#6366F1' },
+  artefact:   { label:'Artefact',    stratum:'data',       color:'#34D399' },
+  dataset:    { label:'Dataset',     stratum:'data',       color:'#10B981' },
+  dimension:  { label:'Dimension',   stratum:'data',       color:'#A3E635' },
+  fact:       { label:'Fact',        stratum:'data',       color:'#16A34A' },
+  field:      { label:'Field',       stratum:'data',       color:'#84CC16' },
+};
+const NODES = [
+  { id:'con-pci',     kind:'constraint', name:'PCI-DSS compliance', x:330,  y:92  },
+  { id:'con-food',    kind:'constraint', name:'Food safety 3.2.2A', x:472,  y:196 },
+  { id:'con-aws',     kind:'constraint', name:'AWS-only cloud',     x:500,  y:92  },
+  { id:'con-loyalty', kind:'constraint', name:'Loyalty growth initiative', x:897, y:196 },
+  { id:'dom-admin',   kind:'domain',     name:'Admin',          x:1180, y:92  },
+  { id:'dom-foh',     kind:'domain',     name:'Front of House', x:670,  y:92  },
+  { id:'dom-kitchen', kind:'domain',     name:'Kitchen',        x:840,  y:92  },
+  { id:'cap-inventory',kind:'capability',name:'Inventory',      x:1010, y:92  },
+  { id:'act-gm',      kind:'actor',      name:'Founder & GM',   x:755,  y:196 },
+  { id:'act-payroll', kind:'actor',      name:'Payroll officer',x:1180, y:196 },
+  { id:'act-shift',   kind:'actor',      name:'Shift lead',     x:1038, y:196 },
+  { id:'act-barista', kind:'actor',      name:'Barista',        x:613,  y:196 },
+  { id:'act-chef',    kind:'actor',      name:'Chef',           x:330,  y:196 },
+  { id:'ev-order',    kind:'event',      name:'Order placed',   x:330,  y:310 },
+  { id:'gw-route',    kind:'gateway',    name:'Drink or food?', x:424,  y:310 },
+  { id:'task-drink',  kind:'task',       name:'Make drink',     x:613,  y:282 },
+  { id:'task-food',   kind:'task',       name:'Prep food',      x:519,  y:366 },
+  { id:'ev-served',   kind:'event',      name:'Order served',   x:708,  y:310 },
+  { id:'task-loyalty',kind:'task',       name:'Accrue loyalty points', x:991, y:294 },
+  { id:'sub-eod',     kind:'subprocess', name:'End-of-day reconciliation', x:1086, y:294 },
+  { id:'sub-payroll', kind:'subprocess', name:'Payroll run',    x:1180, y:294 },
+  { id:'ev-stock',    kind:'event',      name:'Stock below par',x:897,  y:415 },
+  { id:'task-reorder',kind:'task',       name:'Raise purchase order', x:802, y:415 },
+  { id:'cmp-web',     kind:'component',  name:'Web ordering',   x:330,  y:515 },
+  { id:'cmp-square',  kind:'component',  name:'Square POS',     x:573,  y:515 },
+  { id:'svc-pay',     kind:'service',    name:'Payments API',   x:451,  y:515 },
+  { id:'cmp-loyal',   kind:'component',  name:'Loyalty platform', x:937, y:515 },
+  { id:'cmp-sf',      kind:'component',  name:'Salesforce CRM', x:816,  y:515 },
+  { id:'cmp-snow',    kind:'component',  name:'Snowflake',      x:694,  y:515 },
+  { id:'cmp-xero',    kind:'component',  name:'Xero',           x:1059, y:515 },
+  { id:'cmp-workday', kind:'component',  name:'Workday',        x:1180, y:515 },
+  { id:'cmp-marketman',kind:'component', name:'MarketMan',      x:330,  y:612 },
+  { id:'node-aws',    kind:'node',       name:'AWS ap-southeast-2', x:613, y:612 },
+  { id:'fn-roster',   kind:'func',       name:'Rostering',      x:897,  y:612 },
+  { id:'cmp-deputy',  kind:'component',  name:'Deputy',         x:1180, y:612 },
+  { id:'fact-inv',    kind:'fact',       name:'Inventory levels',   x:428,  y:710 },
+  { id:'fact-sales',  kind:'fact',       name:'Sales transactions', x:527,  y:710 },
+  { id:'fld-pan',     kind:'field',      name:'card_pan',           x:330,  y:710 },
+  { id:'dim-menu',    kind:'dimension',  name:'Menu items',         x:625,  y:710 },
+  { id:'dim-cust',    kind:'dimension',  name:'Customers',          x:822,  y:710 },
+  { id:'fact-loyal',  kind:'fact',       name:'Loyalty ledger',     x:921,  y:710 },
+  { id:'art-par',     kind:'artefact',   name:'PAR sheet',          x:724,  y:710 },
+  { id:'ds-staff',    kind:'dataset',    name:'Staff records',      x:1020, y:710 },
+];
+const EDGES = [
+  ['dom-admin','sub-payroll'], ['dom-admin','sub-eod'], ['dom-foh','task-drink'],
+  ['dom-kitchen','task-food'], ['dom-foh','cmp-square'], ['dom-admin','cmp-xero'],
+  ['dom-admin','cmp-workday'], ['act-gm','dom-foh'], ['act-gm','con-loyalty'],
+  ['act-barista','task-drink'], ['act-chef','task-food'],
+  ['act-shift','sub-eod'], ['act-payroll','sub-payroll'], ['act-shift','task-reorder'],
+  ['cmp-square','svc-pay'], ['fact-sales','fld-pan'], ['cap-inventory','task-reorder'],
+  ['cap-inventory','dom-foh'], ['cap-inventory','dom-kitchen'], ['cap-inventory','dom-admin'],
+  ['cmp-square','ev-order'], ['cmp-web','ev-order'], ['cmp-square','sub-eod'],
+  ['cmp-xero','sub-eod'], ['cmp-snow','sub-eod'], ['cmp-workday','sub-payroll'],
+  ['fn-roster','act-shift'], ['cmp-marketman','task-reorder'], ['cmp-loyal','task-loyalty'],
+  ['node-aws','cmp-web'], ['node-aws','cmp-snow'],
+  ['cmp-square','fact-sales'], ['cmp-square','dim-menu'], ['cmp-sf','dim-cust'],
+  ['cmp-loyal','fact-loyal'], ['cmp-marketman','fact-inv'], ['cmp-workday','ds-staff'],
+  ['cmp-deputy','fn-roster'], ['cmp-loyal','con-loyalty'], ['task-loyalty','con-loyalty'],
+  ['con-pci','cmp-square'], ['con-pci','svc-pay'], ['con-pci','fld-pan'],
+  ['con-food','task-food'], ['con-food','dom-kitchen'],
+  ['con-aws','node-aws'], ['con-aws','cmp-snow'], ['con-aws','cmp-web'],
+  ['con-loyalty','cmp-sf'], ['con-loyalty','dim-cust'],
+  ['ev-order','gw-route'], ['gw-route','task-drink'], ['gw-route','task-food'],
+  ['task-drink','ev-served'], ['task-food','ev-served'],
+  ['ev-order','task-loyalty'], ['ev-stock','task-reorder'],
+  ['art-par','fact-inv'], ['fact-sales','cmp-snow'], ['fact-loyal','cmp-snow'],
+];
+const nmap = Object.fromEntries(NODES.map(n => [n.id, n]));
+
+/* ---------- semiotic solid vocabulary ---------- */
+/* Six solids only — colour + shelf carry kind identity; the solid signs a coarser role.
+   Each solid: display label, the meaning it signs, and a geometry factory (unit scale ~7). */
+const SOLIDS = {
+  sphere:   { label:'Sphere',      hint:'Continuous and omnidirectional — agents and moments: it faces every way at once.',
+              geo:() => new THREE.SphereGeometry(6, 24, 16) },
+  cube:     { label:'Cube',        hint:'A solid unit — work, facts, machines: the load-bearing block.',
+              geo:() => new THREE.BoxGeometry(7.5, 7.5, 7.5) },
+  cylinder: { label:'Cylinder',    hint:'The drum — stores and conduits: capacity holding flow.',
+              geo:() => new THREE.CylinderGeometry(5.5, 5.5, 8, 22) },
+  octa:     { label:'Octahedron',  hint:'Balanced on a point — decisions and facets: where paths or views diverge.',
+              geo:() => new THREE.OctahedronGeometry(7) },
+  icosa:    { label:'Icosahedron', hint:'A many-faceted whole — domains, containers, infrastructure: composed of parts.',
+              geo:() => new THREE.IcosahedronGeometry(7) },
+  tetra:    { label:'Tetrahedron', hint:'The sharpest, smallest primitive — points of pressure, atoms of data.',
+              geo:() => new THREE.TetrahedronGeometry(7) },
+};
+/* default kind → solid assignment — unique within each stratum, so shelf
+   neighbours never share a shape; cross-stratum reuse is deliberate. */
+const shapeOf = {
+  domain:'icosa', capability:'cube', actor:'sphere', constraint:'tetra',
+  event:'sphere', task:'cube', subprocess:'icosa', gateway:'octa',
+  component:'cube', func:'tetra', service:'cylinder', node:'icosa',
+  artefact:'icosa', dataset:'cylinder', dimension:'octa', fact:'cube', field:'tetra',
+};
+
+/* ---------- state ---------- */
+const state = { strata:'shelves', shelf:'rails', nodes:'solids', labels:'on' };
+let focusSet = null;
+
+/* ---------- layout ---------- */
+const PLANES_Y = { generics:210, triggers:70, technology:-70, data:-210 };
+const SHELF_CENTER = { generics:255, triggers:85, technology:-85, data:-255 };
+const SHELF_GAP = 26, SX = 0.5, SZ = 0.8;
+const kindsIn = sid => Object.keys(KINDS).filter(k => KINDS[k].stratum === sid);
+const zCenters = {};
+Object.keys(STRATA).forEach(sid => {
+  const ys = NODES.filter(n => KINDS[n.kind].stratum === sid).map(n => n.y);
+  zCenters[sid] = ys.reduce((a,b) => a+b, 0) / ys.length;
+});
+function shelfY(kind){
+  const sid = KINDS[kind].stratum, ks = kindsIn(sid), i = ks.indexOf(kind);
+  return SHELF_CENTER[sid] - (i - (ks.length - 1)/2) * SHELF_GAP;
+}
+function graphData(){
+  const nodes = NODES.map(n => {
+    const sid = KINDS[n.kind].stratum;
+    const x = (n.x - 620) * SX;
+    const z = (n.y - zCenters[sid]) * SX * (state.strata === 'shelves' ? SZ : 1.6);
+    const y = state.strata === 'shelves' ? shelfY(n.kind) : PLANES_Y[sid];
+    return { id:n.id, kind:n.kind, x, y, z, fx:x, fy:y, fz:z };
+  });
+  return { nodes, links: EDGES.map(([a,b]) => ({ source:a, target:b })) };
+}
+
+/* ---------- node objects ---------- */
+function makeMesh(geoDef, color, opacity){
+  return new THREE.Mesh(geoDef(), new THREE.MeshLambertMaterial({ color, transparent:true, opacity }));
+}
+function nodeObject(n){
+  if (state.nodes === 'spheres') return undefined;           /* lib default sphere */
+  const dim = focusSet && !focusSet.has(n.id);
+  const obj = makeMesh(SOLIDS[shapeOf[n.kind]].geo, KINDS[n.kind].color, dim ? 0.12 : 0.95);
+  const s = n.kind === 'domain' ? 1.45 : 1;
+  obj.scale.set(s, s, s);
+  return obj;
+}
+const nodeColor = n => (focusSet && !focusSet.has(n.id)) ? 'rgba(110,120,145,0.12)' : KINDS[n.kind].color;
+const linkColor = l => {
+  const a = l.source.id || l.source, b = l.target.id || l.target;
+  return focusSet && !(focusSet.has(a) && focusSet.has(b)) ? 'rgba(110,120,145,0.05)' : '#5A6B8C';
+};
+
+/* ---------- overlay (planes / shelves) ---------- */
+let overlay = null;
+function textSprite(text, color, h, weight=600, opacity=1){
+  const fs = 46, pad = 10;
+  const c = document.createElement('canvas'), m = c.getContext('2d');
+  m.font = `${weight} ${fs}px Inter, system-ui, sans-serif`;
+  c.width = Math.ceil(m.measureText(text).width) + pad*2; c.height = fs + 20;
+  const x = c.getContext('2d');
+  x.font = `${weight} ${fs}px Inter, system-ui, sans-serif`; x.fillStyle = color; x.textBaseline = 'middle';
+  x.fillText(text, pad, c.height/2);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), transparent:true, opacity, depthWrite:false }));
+  spr.scale.set(h * c.width / c.height, h, 1);
+  return spr;
+}
+function rectOutline(w, d, color, opacity){
+  const pts = [[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,0,d/2],[-w/2,0,d/2],[-w/2,0,-d/2]]
+    .map(p => new THREE.Vector3(...p));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color, transparent:true, opacity, depthWrite:false }));
+  return line;
+}
+function buildOverlay(scene){
+  if (overlay){ scene.remove(overlay); overlay = null; }
+  overlay = new THREE.Group();
+  if (state.strata === 'planes'){
+    Object.entries(STRATA).forEach(([sid, s]) => {
+      const col = new THREE.Color(s.color);
+      const g = new THREE.Group();
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(660, 220),
+        new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.05, side:THREE.DoubleSide, depthWrite:false }));
+      plane.rotation.x = -Math.PI/2;
+      const grid = new THREE.GridHelper(660, 12, col, col);
+      grid.material.transparent = true; grid.material.opacity = .08; grid.material.depthWrite = false;
+      grid.scale.z = 220/660;
+      const label = textSprite(s.label, s.color, 15, 600, .55);
+      label.position.set(-330 - label.scale.x/2 - 8, 4, 0);
+      g.add(plane, grid, label);
+      g.position.y = PLANES_Y[sid];
+      overlay.add(g);
+    });
+  } else {
+    Object.entries(STRATA).forEach(([sid, s]) => {
+      const ks = kindsIn(sid), span = (ks.length - 1) * SHELF_GAP;
+      const col = new THREE.Color(s.color);
+      /* stratum frame */
+      if (state.shelf === 'slab'){
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(700, span + 34, 290),
+          new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.028, depthWrite:false }));
+        slab.position.y = SHELF_CENTER[sid];
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(slab.geometry),
+          new THREE.LineBasicMaterial({ color:col, transparent:true, opacity:.16, depthWrite:false }));
+        edges.position.y = SHELF_CENTER[sid];
+        overlay.add(slab, edges);
+      }
+      const sl = textSprite(s.label.toUpperCase(), s.color, 12, 700, state.shelf === 'tint' ? .5 : .65);
+      sl.position.set(-350 - sl.scale.x/2 - 6, SHELF_CENTER[sid] + span/2 + 20, 0);
+      overlay.add(sl);
+      /* kind shelves */
+      ks.forEach(kid => {
+        const k = KINDS[kid], y = shelfY(kid);
+        const g = new THREE.Group(); g.position.y = y;
+        if (state.shelf === 'tint'){
+          const p = new THREE.Mesh(new THREE.PlaneGeometry(640, 250),
+            new THREE.MeshBasicMaterial({ color:new THREE.Color(k.color), transparent:true, opacity:.05, side:THREE.DoubleSide, depthWrite:false }));
+          p.rotation.x = -Math.PI/2; g.add(p);
+        }
+        g.add(rectOutline(640, 250, new THREE.Color(k.color), state.shelf === 'rails' ? .3 : .14));
+        if (state.labels === 'on'){
+          const lbl = textSprite(k.label, k.color, 8, 600, .8);
+          lbl.position.set(330 + lbl.scale.x/2 + 6, 2, 0);
+          g.add(lbl);
+        }
+        overlay.add(g);
+      });
+    });
+  }
+  scene.add(overlay);
+}
+
+/* ---------- graph ---------- */
+const graph = ForceGraph3D({ controlType:'orbit' })(document.getElementById('graph'))
+  .backgroundColor('rgba(0,0,0,0)')
+  .showNavInfo(false)
+  .warmupTicks(0).cooldownTicks(0)
+  .enableNodeDrag(false)
+  .nodeRelSize(3)
+  .nodeVal(n => n.kind === 'domain' ? 9 : 3.5)
+  .nodeOpacity(.92)
+  .nodeColor(nodeColor)
+  .nodeLabel(n => `${nmap[n.id].name} — ${KINDS[n.kind].label} · ${STRATA[KINDS[n.kind].stratum].label}`)
+  .nodeThreeObject(nodeObject)
+  .linkColor(linkColor)
+  .linkOpacity(.5)
+  .linkDirectionalArrowLength(2.5).linkDirectionalArrowRelPos(1)
+  .onNodeClick(n => {
+    const set = new Set([n.id]);
+    EDGES.forEach(([a,b]) => { if (a === n.id) set.add(b); else if (b === n.id) set.add(a); });
+    focusSet = set; restyle();
+  })
+  .onBackgroundClick(() => { focusSet = null; restyle(); })
+  .graphData(graphData());
+graph.cameraPosition({ x:140, y:360, z:640 });
+buildOverlay(graph.scene());
+
+function restyle(){
+  graph.nodeColor(nodeColor).linkColor(linkColor).nodeThreeObject(nodeObject);
+}
+function rebuild(){
+  graph.graphData(graphData());
+  buildOverlay(graph.scene());
+  restyle();
+  updateFoot();
+}
+
+/* ---------- controls ---------- */
+const SHELF_HINTS = {
+  slab:'Stratum reads as a translucent slab; each type gets a faint ledge inside it.',
+  rails:'No fills — just a colour-coded rail per type. Lightest touch, most open.',
+  tint:'Each type shelf tinted in its own colour. Most explicit, most ink.',
+};
+function wireSeg(id, key, after){
+  const seg = document.getElementById(id);
+  seg.querySelectorAll('button').forEach(b => b.onclick = () => {
+    state[key] = b.dataset.v;
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    if (after) after();
+    rebuild();
+  });
+}
+wireSeg('seg-strata', 'strata');
+wireSeg('seg-shelf',  'shelf', () => { document.getElementById('shelf-hint').textContent = SHELF_HINTS[state.shelf]; });
+wireSeg('seg-nodes',  'nodes');
+wireSeg('seg-labels', 'labels');
+
+function updateFoot(){
+  document.getElementById('foot-mode').textContent =
+    (state.strata === 'shelves' ? `Kind shelves · ${ {slab:'slab + ledges', rails:'rails', tint:'tinted bands'}[state.shelf] }` : '4 strata planes (current)')
+    + ' · ' + (state.nodes === 'solids' ? 'true solids' : 'spheres');
+  document.getElementById('foot-count').textContent = `${NODES.length} entities · ${EDGES.length} relations`;
+}
+updateFoot();
+
+/* ---------- palette ---------- */
+function buildPalette(){
+  const host = document.getElementById('pal-rows');
+  host.innerHTML = Object.entries(STRATA).map(([sid, s]) =>
+    `<div class="stratum-h"><span class="dot" style="background:${s.color}"></span>${s.label}</div>` +
+    kindsIn(sid).map(kid => {
+      const k = KINDS[kid];
+      const opts = Object.entries(SOLIDS).map(([id, sd]) =>
+        `<option value="${id}" ${shapeOf[kid] === id ? 'selected' : ''}>${sd.label}</option>`).join('');
+      return `<div class="krow">
+        <span class="kdot" style="background:${k.color}"></span>
+        <span class="klabel">${k.label}</span>
+        <select data-kind="${kid}">${opts}</select>
+        <span class="meaning" id="mean-${kid}">${SOLIDS[shapeOf[kid]].hint}</span>
+      </div>`;
+    }).join('')
+  ).join('');
+  host.querySelectorAll('select').forEach(sel => sel.onchange = () => {
+    shapeOf[sel.dataset.kind] = sel.value;
+    document.getElementById('mean-' + sel.dataset.kind).textContent = SOLIDS[sel.value].hint;
+    restyle();
+  });
+}
+buildPalette();
+</script>
+</body>
+</html>
