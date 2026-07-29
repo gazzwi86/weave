@@ -285,7 +285,7 @@ function presentationRows(graph) {
   };
   for (const node of graph.nodes) put(expand(node.iri), { x: node.x, y: node.y });
   for (const [id, kind] of Object.entries(graph.kinds)) {
-    put(kindIri(id), { color: kind.color, shape: kind.shape });
+    put(kindIri(id), { color: kind.color, shape: kind.shape, solid: kind.solid });
   }
   for (const [id, connector] of Object.entries(graph.connectors)) {
     put(BELLBIRD + id, {

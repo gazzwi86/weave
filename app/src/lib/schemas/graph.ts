@@ -24,6 +24,17 @@ export const KindIdSchema = z.enum([
 ]);
 export type KindId = z.infer<typeof KindIdSchema>;
 
+/** The six-solid semiotic vocabulary — a type's 3D shape, picked once per type. */
+export const SolidIdSchema = z.enum([
+  "sphere",
+  "cube",
+  "cylinder",
+  "octa",
+  "icosa",
+  "tetra",
+]);
+export type SolidId = z.infer<typeof SolidIdSchema>;
+
 export const ConnectorIdSchema = z.enum([
   "owns",
   "assignment",
@@ -60,6 +71,7 @@ export const KindSchema = z.object({
   stratum: StratumIdSchema,
   color: z.string().describe("Hex color used on the canvas and legend"),
   shape: z.string().describe("Canvas glyph id (BPMN / ArchiMate flavoured)"),
+  solid: SolidIdSchema.describe("3D node solid — shape is type identity"),
   description: z.string(),
   properties: z
     .array(PropertyDefSchema)

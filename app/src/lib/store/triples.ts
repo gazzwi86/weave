@@ -119,6 +119,7 @@ const KINDS = `
              'stratum', st.id,
              'color', pr.pv->>'color',
              'shape', pr.pv->>'shape',
+             'solid', pr.pv->>'solid',
              'description', sj.v->>'${RDFS}comment',
              'properties', kp.props
            )) AS kind

@@ -38,6 +38,7 @@
       "stratum": "generics",
       "color": "#9054FF",
       "shape": "hexagon",
+      "solid": "icosa",
       "description": "A bounded area of the business that groups everything beneath it — e.g. Front of House."
     },
     "capability": {
@@ -45,6 +46,7 @@
       "stratum": "generics",
       "color": "#A78BFA",
       "shape": "roundsquare",
+      "solid": "cube",
       "description": "Something the business is able to do, independent of how or who — e.g. Inventory."
     },
     "actor": {
@@ -52,6 +54,7 @@
       "stratum": "generics",
       "color": "#C084FC",
       "shape": "circle",
+      "solid": "sphere",
       "description": "A person, team or role that owns, performs or approves work — e.g. Barista."
     },
     "constraint": {
@@ -59,6 +62,7 @@
       "stratum": "generics",
       "color": "#E879F9",
       "shape": "shield",
+      "solid": "tetra",
       "description": "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance."
     },
     "event": {
@@ -66,6 +70,7 @@
       "stratum": "triggers",
       "color": "#FBBF24",
       "shape": "ring",
+      "solid": "sphere",
       "description": "Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed."
     },
     "task": {
@@ -73,6 +78,7 @@
       "stratum": "triggers",
       "color": "#F59E0B",
       "shape": "roundrect",
+      "solid": "cube",
       "description": "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.",
       "superClass": "BehaviourElement"
     },
@@ -81,6 +87,7 @@
       "stratum": "triggers",
       "color": "#FB923C",
       "shape": "subproc",
+      "solid": "icosa",
       "description": "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.",
       "superClass": "BehaviourElement"
     },
@@ -89,6 +96,7 @@
       "stratum": "triggers",
       "color": "#F97316",
       "shape": "diamond",
+      "solid": "octa",
       "description": "A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?"
     },
     "component": {
@@ -96,6 +104,7 @@
       "stratum": "technology",
       "color": "#3272FB",
       "shape": "component",
+      "solid": "cube",
       "description": "A deployed piece of software — POS, CRM, warehouse, roster."
     },
     "func": {
@@ -103,6 +112,7 @@
       "stratum": "technology",
       "color": "#22D3EE",
       "shape": "chevron",
+      "solid": "tetra",
       "description": "A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering."
     },
     "service": {
@@ -110,6 +120,7 @@
       "stratum": "technology",
       "color": "#0EA5E9",
       "shape": "pill",
+      "solid": "cylinder",
       "description": "An interface a component exposes for other things to call — e.g. the Payments API.",
       "properties": [
         {
@@ -136,6 +147,7 @@
       "stratum": "technology",
       "color": "#6366F1",
       "shape": "box3d",
+      "solid": "icosa",
       "description": "The infrastructure a component runs on — server, region, device."
     },
     "artefact": {
@@ -143,6 +155,7 @@
       "stratum": "data",
       "color": "#34D399",
       "shape": "doc",
+      "solid": "icosa",
       "description": "A document or file the business produces and keeps — recipes, manuals, PAR sheets."
     },
     "dataset": {
@@ -150,6 +163,7 @@
       "stratum": "data",
       "color": "#10B981",
       "shape": "cylinder",
+      "solid": "cylinder",
       "description": "A governed, published collection — the semantic layer over the warehouse’s gold tables."
     },
     "dimension": {
@@ -157,6 +171,7 @@
       "stratum": "data",
       "color": "#A3E635",
       "shape": "parallelogram",
+      "solid": "octa",
       "description": "Who / what / where context for facts (star-schema dimension), served from the modelled layer."
     },
     "fact": {
@@ -164,6 +179,7 @@
       "stratum": "data",
       "color": "#16A34A",
       "shape": "cube",
+      "solid": "cube",
       "description": "A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals."
     },
     "field": {
@@ -171,6 +187,7 @@
       "stratum": "data",
       "color": "#84CC16",
       "shape": "tag",
+      "solid": "tetra",
       "description": "A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).",
       "properties": [
         {
