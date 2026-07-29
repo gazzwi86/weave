@@ -69,6 +69,11 @@ function cssColorResolver(el: HTMLElement): (color: string) => string {
 
 function hasWebGL(): boolean {
   try {
+    // Automated browsers (story tests, e2e) take the deterministic fallback:
+    // a WebGL scene is a per-instance requestAnimationFrame loop, and a dozen
+    // of them across parallel test iframes starve unrelated tests into flaky
+    // timeouts. Humans (incl. `pnpm storybook`) still get the real scene.
+    if (navigator.webdriver) return false;
     const probe = document.createElement("canvas");
     return Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
   } catch {
