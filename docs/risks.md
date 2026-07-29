@@ -243,13 +243,20 @@ reasoning built on them was otherwise good.
     ArchiMate `Serving` edge. §3's two-tier framing is honest but concentrates all
     judgement in one model owner, who becomes the throughput ceiling for every
     contribution path. **Decided 2026-07-28: the role now has a name.** The Steward is
-    the ontology owner in the RBAC matrix (`docs/standards/rbac-multi-tenancy.md`);
+    the ontology owner in the RBAC rank (`docs/standards/rbac-multi-tenancy.md`);
     merge, publish and SHACL-shape edits are Steward-and-Owner-only, and the first user
     to sign up becomes both, so a deployment is never ownerless. That answers the
     *naming* half of this finding, not the *staffing* half: nothing assigns a human to
     the Steward seat in the seeded Bellbird organisation, and nothing budgets the
-    throughput cost the role concentrates — nor does UI enforcement exist yet, since
-    RBAC is server-side only for now (see §2, `docs/standards/rbac-multi-tenancy.md`).
+    throughput cost the role concentrates. **Decided 2026-07-29:** the Members screen's
+    two role vocabularies (a cosmetic `principal.role` label the screen edited, and the
+    real `member.role`/rank it did not) are merged into one, and controls a role cannot
+    use are disabled with a stated, keyboard/screen-reader-reachable reason rather than
+    hidden — closing the misleading-screen and non-role-aware-UI gaps as design
+    decisions. Implementation is in flight alongside this document; treat it as decided,
+    not yet verified built, until a resumed session confirms it against the code. RBAC
+    enforcement remains server-side; the UI decision above is honesty, not a second
+    security boundary.
 16. **The self-drift detector still has no named human owner.** The Steward role
     (decided 2026-07-28, `docs/standards/rbac-multi-tenancy.md`) is the natural owner of
     a detector that watches the model's own rot, but the detector itself is still P5

@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: RBAC & Multi-Tenancy
-description: "Role-based access control matrix (Owner/Steward/Contributor/Reader) built on Better Auth's organization plugin, single-tenant-per-deployment isolation, and service-principal identity conventions."
+description: "Role-based access control as a single rank (Owner/Steward/Contributor/Reader) built on Better Auth's organization plugin, single-tenant-per-deployment isolation, and service-principal identity conventions."
 tags: [standards, rbac, multi-tenancy, security]
 timestamp: 2026-07-28T00:00:00Z
 resource: docs/standards/rbac-multi-tenancy.md
@@ -9,9 +9,10 @@ resource: docs/standards/rbac-multi-tenancy.md
 
 # RBAC & Multi-Tenancy Standards
 
-Authorization is a **role-based access control matrix, enforced in code** (decided
-2026-07-28, reversing the earlier "no bespoke RBAC" non-goal recorded in `.SPEC.md` §2).
-It is built on **Better Auth's organization plugin**: an organization is a workspace (a
+Authorization is **role-based access control, enforced in code** (decided 2026-07-28,
+reversing the earlier "no bespoke RBAC" non-goal recorded in `.SPEC.md` §2, and
+collapsed from a capability matrix to a single rank per role on 2026-07-29 — see "The
+rank" below). It is built on **Better Auth's organization plugin**: an organization is a workspace (a
 team), and membership + role within that organization is the authorization boundary.
 Roles are implemented with Better Auth's own `createAccessControl` and the organization
 plugin's access statements — **no new dependency**. Every route and store method shares
@@ -33,18 +34,59 @@ global scope).
 
 ## Authorization model
 
-### The matrix (decided 2026-07-28)
+### The rank (decided 2026-07-29, collapses the 2026-07-28 matrix)
 
-Four named roles, per organization. Each is additive — a higher role has every
-capability of the roles below it. This is the whole matrix; nothing beyond it is
-implemented or implied.
+The four roles are a **strict ladder** — `Owner ⊇ Steward ⊇ Contributor ⊇ Reader` — so
+every capability in the matrix below turned out to be expressible as "role rank ≥ N".
+The matrix collapsed to a single integer per role:
 
-| Capability | Owner | Steward | Contributor | Reader |
-|---|---|---|---|---|
-| Read graph, wiki, governance, audit, activity | yes | yes | yes | yes |
-| Stage proposal changes, edit wiki, run interviews, create glossary terms | yes | yes | yes | no |
-| Merge proposals, publish versions, edit SHACL shapes | yes | yes | no | no |
-| Manage members and roles, model keys, integrations | yes | no | no | no |
+| Role | Rank |
+|---|---|
+| Reader | 0 |
+| Contributor | 1 |
+| Steward | 2 |
+| Owner | 3 |
+
+| Capability | Minimum rank |
+|---|---|
+| Read graph, wiki, governance, audit, activity | Reader (0) |
+| Stage proposal changes, edit wiki, run interviews, create glossary terms | Contributor (1) |
+| Merge proposals, publish versions, edit SHACL shapes | Steward (2) |
+| Manage members and roles, model keys, integrations | Owner (3) |
+| Change a member's role | Owner (3) |
+
+A check is `member.rank >= requiredRank` everywhere. This is the whole authorization
+surface; nothing beyond it is implemented or implied.
+
+**One exception the rank cannot express.** The last-Owner-cannot-be-demoted rule is a
+*state invariant* ("is this the only remaining Owner"), not a rank threshold — no value
+of N makes `rank >= N` encode "and not the last one of you". It is enforced as a
+separate check alongside the rank comparison, not folded into it. This is the first
+crack in the single-rank story, and it is being recorded rather than hidden, because it
+previews exactly the kind of rule the rank cannot hold.
+
+**The decision, and the reasoning on both sides.** The user chose the rank knowingly,
+over a recommendation to keep the four-capability matrix. Record both arguments, because
+the tension is real:
+
+- **For the rank:** every rule the matrix expressed today reduces losslessly to a
+  threshold on one integer. A matrix is the more general structure, but a more general
+  structure that never diverges from a simpler one over its whole current ruleset is
+  unearned complexity — one comparison operator beats a lookup table with four identical
+  answers down every row it actually has.
+- **Against the rank:** it holds only as long as every principal sits on the ladder. The
+  first non-hierarchical principal breaks it, and that principal is foreseeable, not
+  hypothetical: P5's MCP agent, which may need to stage proposals (a Contributor-shaped
+  capability) but must **never** read interview transcripts (a Reader-shaped capability
+  it should not automatically get just because Reader sits below it on the ladder). A
+  principal whose permissions don't nest cannot be represented by "rank ≥ N" at all.
+
+**The upgrade path.** When that principal arrives (see "No Agent role yet" below),
+restore a capability matrix — rows are capabilities, columns are principals, cells are
+yes/no — checked against the hand-written role-expectation tests this standard's
+checklist already requires. Those tests were written against *behaviour* ("a Contributor
+may stage, may not merge"), not against the rank's internal representation, so they keep
+working as the acceptance bar through the rank-to-matrix upgrade.
 
 **The Steward is the ontology owner.** `docs/risks.md` item 15 (pre-P5 council) found
 this role missing entirely: reviewers with no modelling background were adjudicating
@@ -69,6 +111,29 @@ the plugin's access statements — the app's own role vocabulary (Owner/Steward/
 Contributor/Reader) is defined as access-control statements layered on Better Auth's
 membership primitive, not a parallel identity system, and not a new dependency.
 
+### One role vocabulary, not two (decided 2026-07-29)
+
+Two role vocabularies existed and are now merged into one. `principal.role` held
+display labels ("Workspace admin" / "Modeller" / "Reviewer") that the Members screen
+showed and edited; `member.role` held the real permission (Owner/Steward/Contributor/
+Reader) and had no API of its own. The Members screen therefore looked like access
+management and was not — a documented case set a member's `principal.role` to
+"Modeller" while their `member.role`, the value that actually gated anything, stayed
+Reader.
+
+The display labels are deleted. The Members screen shows and edits the real role —
+one vocabulary, one field, one source of truth. Two rules go with the merge, both
+server-enforced:
+
+- **Only an Owner may change a role.** A role change is itself gated at Owner rank
+  (see the rank table above).
+- **The last Owner cannot be demoted.** A deployment must always retain at least one
+  Owner; this is the state invariant the rank cannot express on its own (see above).
+
+This is a decision, not yet a verified fact about the running app — implementation is
+in flight in the same window as this document. Do not describe the Members screen or
+its API as built until a resumed session confirms it against the code.
+
 ### Resolution
 
 Effective role membership is resolved through Better Auth's organization/member APIs
@@ -77,10 +142,26 @@ and the `createAccessControl` statements above. Code must **not** hardcode role 
 
 ### Enforcement at the API boundary
 
-RBAC is enforced **server-side at the API boundary only**. **UI affordances are not yet
-role-aware** — this is a known gap, not a finished state: a Contributor still sees a
-Merge button in the current UI and gets a 403 when they press it. Client-side gating,
-where it exists, is cosmetic only and is never the security boundary.
+RBAC is enforced **server-side at the API boundary only**; the server check is the real
+boundary and stays so regardless of what the UI does. Client-side gating, where it
+exists, is never the security boundary.
+
+**Controls a role cannot use are disabled with a reason, not hidden (decided
+2026-07-29).** Hiding a control a role cannot use hides the model itself — it teaches
+nothing and, in a product whose two-tier pitch ("no expert needed to contribute") wants
+contributing to feel open, hiding also erases the honest signal that a two-tier design
+exists at all. A disabled control with a stated reason ("Merging requires the Steward
+or Owner role") teaches the model instead of concealing it. The server check remains
+the only security boundary; this is a UI honesty decision, not a second enforcement
+layer.
+
+**The accessibility consequence that follows.** A plain HTML `disabled` attribute is
+not enough: a disabled button drops out of the tab order and takes its explanation with
+it, so a keyboard or screen-reader user never learns why the control is unavailable.
+The reason must reach both — e.g. `aria-disabled` (which keeps the element focusable and
+announced) paired with a visible or `aria-describedby` reason, rather than the native
+`disabled` attribute alone. This is a decision, not yet a verified fact about the
+running app; implementation is in flight alongside this document.
 
 Two distinct denials, not to be confused:
 
@@ -134,9 +215,10 @@ export async function POST(req: Request) {
   document names the required permission.
 - Routing a user to a missing area returns a **403 state**, not a blank shell, and
   audits the denial.
-- Client-side gating is for UX only; it is never the security boundary. Making the UI
-  role-aware (hiding/disabling controls a role cannot use) is not yet done — tracked as
-  a known gap, not scheduled here.
+- Client-side gating is for UX only; it is never the security boundary. Controls a role
+  cannot use are `disabled` with a stated reason reachable by keyboard and screen reader
+  (see "Controls a role cannot use are disabled with a reason, not hidden" above) — not
+  hidden, and never treated as the security boundary.
 
 ### Revocation
 
@@ -206,13 +288,16 @@ principal, distinct from any human session:
 
 ## Checklist (generated code must satisfy)
 
-- [ ] Every API route declares a required capability from the matrix; no implicit allow.
+- [ ] Every API route declares a required capability, checked as `member.rank >=
+      requiredRank`; no implicit allow.
 - [ ] Unauthorised op → HTTP 403, `forbidden` problem type naming the required
       permission, **and** an audit entry.
-- [ ] Merge, publish and SHACL-shape-edit routes require Steward or Owner; admin routes
-      (members/roles, model keys, integrations) require Owner only.
+- [ ] Merge, publish and SHACL-shape-edit routes require Steward or Owner (rank ≥ 2);
+      admin routes (members/roles, model keys, integrations) require Owner only (rank ≥ 3).
 - [ ] The first-sign-up bootstrap path grants Owner and Steward together — never one
       without the other.
+- [ ] A role change is Owner-only, and the last Owner in a deployment cannot be demoted
+      — a state invariant checked alongside, not folded into, the rank comparison.
 - [ ] SPARQL exposed via the API is read-only by construction — an allowlist on the query
       form, and no reference to the update API from the query path.
 - [ ] `SERVICE` is rejected before execution, and a query carries a cost or time cap. Both
@@ -221,5 +306,7 @@ principal, distinct from any human session:
 - [ ] Background/automation actions carry a canonical principal IRI in PROV-O + every audit
       entry; machine auth is a scoped service principal, never a human's Better Auth session.
 - [ ] Per-customer (hosted multi-tenant) graph isolation is treated as backlog, not built now.
-- [ ] UI role-awareness is not required yet (known gap) — do not block a route on it, and
-      do not claim the UI hides controls it does not yet hide.
+- [ ] Controls a role cannot use are `disabled` with a stated, keyboard/screen-reader
+      -reachable reason — never hidden, and never the security boundary.
+- [ ] No Agent role exists yet (deferred to P5); do not add one, and do not assume every
+      principal fits the rank — the MCP agent principal will not.
