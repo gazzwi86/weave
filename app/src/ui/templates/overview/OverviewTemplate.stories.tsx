@@ -89,8 +89,7 @@ const meta = {
         label: "Rule violations (SHACL)",
         value: "2",
         tone: "bad",
-        explainer:
-          "Entities currently breaking a rule — blocks publishing.",
+        explainer: "Entities currently breaking a rule — blocks publishing.",
       },
       { id: "warnings", label: "Rule warnings (SHACL)", value: "3", tone: "warn" },
       { id: "owl", label: "OWL consistency", value: "passing", tone: "ok" },
@@ -126,9 +125,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args, canvas, userEvent }) => {
     // Derived copy renders and tiles navigate to the filtered Entities list.
-    await expect(
-      canvas.getByText(/43 entities across 17 types/),
-    ).toBeInTheDocument();
+    await expect(canvas.getByText(/43 entities across 17 types/)).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /Driver/ }));
     await expect(args.onOpenKind).toHaveBeenCalledWith("constraint");
   },

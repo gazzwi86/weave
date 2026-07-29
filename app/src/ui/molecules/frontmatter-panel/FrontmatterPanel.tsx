@@ -1,5 +1,6 @@
 import { Avatar } from "@ui/atoms/Avatar";
 import { Button } from "@ui/atoms/Button";
+import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { Pill } from "@ui/atoms/Pill";
@@ -30,6 +31,8 @@ export interface FrontmatterPanelProps {
   /** Open the entity in Explore. */
   onEntity: (id: string) => void;
   onEdit?: () => void;
+  /** Permission-gate attributes for Edit (see atoms/PermissionNote.tsx). */
+  editGate?: GatedProps;
   className?: string;
 }
 
@@ -53,6 +56,7 @@ export function FrontmatterPanel({
   revisedWhen,
   onEntity,
   onEdit,
+  editGate,
   className,
 }: Readonly<FrontmatterPanelProps>) {
   return (
@@ -61,7 +65,7 @@ export function FrontmatterPanel({
         <Icon name="tag" size={13} />
         Frontmatter
         {onEdit !== undefined && (
-          <Button size="sm" className="ml-auto" onClick={onEdit}>
+          <Button size="sm" className="ml-auto" {...editGate} onClick={onEdit}>
             Edit
           </Button>
         )}

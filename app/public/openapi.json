@@ -3206,7 +3206,7 @@
                       },
                       "role": {
                         "type": "string",
-                        "description": "One of the human roles, or 'agent · scoped' for software agents"
+                        "description": "The permission role: 'owner', 'steward', 'contributor', 'reader', the comma-separated bootstrap grant 'owner,steward', 'agent · scoped' for software agents, or 'none' for a person with no account yet"
                       },
                       "type": {
                         "type": "string",
@@ -3308,7 +3308,7 @@
                     },
                     "role": {
                       "type": "string",
-                      "description": "One of the human roles, or 'agent · scoped' for software agents"
+                      "description": "The permission role: 'owner', 'steward', 'contributor', 'reader', the comma-separated bootstrap grant 'owner,steward', 'agent · scoped' for software agents, or 'none' for a person with no account yet"
                     },
                     "type": {
                       "type": "string",
@@ -3447,9 +3447,10 @@
                   "role": {
                     "type": "string",
                     "enum": [
-                      "Workspace admin",
-                      "Modeller",
-                      "Reviewer"
+                      "owner",
+                      "steward",
+                      "contributor",
+                      "reader"
                     ]
                   }
                 },

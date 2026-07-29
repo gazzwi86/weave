@@ -11,7 +11,9 @@ const TABS = [
 
 describe("Tabs", () => {
   it("exposes the aria tabs pattern with a roving tabindex", () => {
-    render(<Tabs tabs={TABS} activeId="statements" onChange={vi.fn()} label="Governance" />);
+    render(
+      <Tabs tabs={TABS} activeId="statements" onChange={vi.fn()} label="Governance" />,
+    );
     expect(screen.getByRole("tablist", { name: "Governance" })).toBeTruthy();
     const active = screen.getByRole("tab", { name: "Statements" });
     expect(active.getAttribute("aria-selected")).toBe("true");

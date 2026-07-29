@@ -29,9 +29,7 @@ export const Open: Story = {
     await expect(canvas.getByText("~5")).toBeVisible();
     await expect(canvas.getByText("−1")).toBeVisible();
     await expect(canvas.getByText("4/12 reviewed")).toBeVisible();
-    await expect(canvas.getByRole("progressbar")).toHaveAccessibleName(
-      "4/12 reviewed",
-    );
+    await expect(canvas.getByRole("progressbar")).toHaveAccessibleName("4/12 reviewed");
     await expect(canvas.getByText("opened Jul 21")).toBeVisible();
   },
 };

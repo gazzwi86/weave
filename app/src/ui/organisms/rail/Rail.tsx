@@ -37,12 +37,7 @@ const stateOf = (section: RailSection, activeId?: string) => {
   return section.id === activeId ? ITEM_STATE.active : ITEM_STATE.idle;
 };
 
-export function Rail({
-  sections,
-  activeId,
-  onNavigate,
-  logo,
-}: Readonly<RailProps>) {
+export function Rail({ sections, activeId, onNavigate, logo }: Readonly<RailProps>) {
   return (
     <nav
       aria-label="Primary"

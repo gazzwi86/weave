@@ -57,6 +57,39 @@ test("entities register", async ({ page }) => {
 });
 
 /*
+ * THE DISABLED STATE IS A VISUAL CONTRACT. The three captures above are all the
+ * architect's — Owner AND Steward — so none of them holds a permission-gated
+ * control, and the 2026-07-29 "visible but disabled, with a reason" decision
+ * would have no pixel baseline at all. This one is the Reader's glossary: the
+ * "+ New term" button in its gated treatment (surface fill, `text-subtle` ink,
+ * plain border — components.md's disabled row) with the visible reason beside
+ * it. Its own context, because `beforeEach` restores the architect for the rest.
+ *
+ * SCOPED TO THE HEADER, not the page, and that is not a tolerance in disguise:
+ * a full-page capture of this surface diffs 5-6 pixels run to run on the topbar
+ * avatar's gradient edge and the search input's corner radius — ±1 per channel,
+ * pure renderer anti-aliasing, measured over three consecutive runs and present
+ * on the architect's captures too (they simply land under the 4-pixel budget).
+ * Cropping to the element under test keeps the ZERO colour tolerance the other
+ * three captures have while making this baseline about the gate and nothing
+ * else. Anything that moves the button or its reason still fails.
+ */
+test("glossary — gated for a Reader", async ({ browser }) => {
+  const context = await browser.newContext();
+  await restoreSession(context, ACCOUNTS.engineer.email);
+  const page = await context.newPage();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/glossary");
+  await expect(page.getByText("Batch brew")).toBeVisible();
+  const newTerm = page.getByRole("button", { name: "+ New term" });
+  await expect(newTerm).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator("main header").first()).toHaveScreenshot(
+    "glossary-gated.png",
+  );
+  await context.close();
+});
+
+/*
  * Explore is deliberately absent: the force-directed layout settles somewhere
  * new on every load, so a pixel baseline of it can only ever be flaky.
  */

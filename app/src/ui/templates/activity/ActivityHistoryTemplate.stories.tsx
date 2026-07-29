@@ -68,7 +68,9 @@ export const Timeline: Story = {
       await expect(canvas.getByText(/Agent swimlanes — 7 days/)).toBeVisible();
     });
     // Humans above, software agents below.
-    await expect(canvas.getByText(/Software agents · prov:actedOnBehalfOf/)).toBeVisible();
+    await expect(
+      canvas.getByText(/Software agents · prov:actedOnBehalfOf/),
+    ).toBeVisible();
     // Clicking a block opens its provenance detail (PROV sentence).
     await userEvent.click(canvas.getByRole("button", { name: /Published v14/ }));
     await waitFor(async () => {

@@ -116,10 +116,7 @@ export function DocViewerDrawer({
     >
       <div className="mb-3.5 flex flex-wrap items-center gap-2 border-b border-border-soft pb-3">
         <Pill>{doc.category}</Pill>
-        <span
-          className="font-mono text-2xs text-text-subtle"
-          title="Named policy graph"
-        >
+        <span className="font-mono text-2xs text-text-subtle" title="Named policy graph">
           named graph · {graphActive ? "active" : "off"}
         </span>
         <span className="text-sm text-text-subtle">

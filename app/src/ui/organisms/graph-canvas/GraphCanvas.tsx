@@ -146,8 +146,7 @@ function buildFilterCtx(args: {
     return flags.dim || flags.strDim;
   };
   const edgeDim = (edge: CanvasEdge): boolean => {
-    if (spotSet !== null)
-      return !(spotSet.has(edge.source) && spotSet.has(edge.target));
+    if (spotSet !== null) return !(spotSet.has(edge.source) && spotSet.has(edge.target));
     return (
       hiddenConnSet.has(edge.connector) ||
       endpointDimmed(edge.source) ||
@@ -226,7 +225,8 @@ function EdgeLayer({
   }));
   const priority = new Set(
     draws.flatMap((d, i) =>
-      selectedId !== null && (d.edge.source === selectedId || d.edge.target === selectedId)
+      selectedId !== null &&
+      (d.edge.source === selectedId || d.edge.target === selectedId)
         ? [i]
         : [],
     ),
@@ -493,7 +493,10 @@ function CanvasOverlays({
 function Minimap({
   dots,
   zoom,
-}: Readonly<{ dots: readonly (Point & { color: string })[]; zoom: number }>): JSX.Element {
+}: Readonly<{
+  dots: readonly (Point & { color: string })[];
+  zoom: number;
+}>): JSX.Element {
   const vb = viewBoxFor(zoom);
   const x = Math.max(0, Math.min(148, (vb.x * 148) / VIEW_W));
   const y = Math.max(0, Math.min(88, (vb.y * 88) / VIEW_H));

@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { CheckIcon } from "@ui/molecules/mutation-card/icons";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
@@ -51,6 +54,8 @@ export interface VersionsTemplateProps {
   onRequestChanges?: (proposalId: string, note: string, target?: string) => void;
   onViewOnCanvas: (versionId: string) => void;
   onViewRules?: () => void;
+  /** Reasons the signed-in role may not stage, merge or publish; `{}` = it may. */
+  gates?: Gates;
 }
 
 /** Session overlay per proposal id. */
@@ -91,13 +96,18 @@ function CurrentVersionCard({
   draftNote,
   onStartProposal,
   onOpenPublish,
+  gates = {},
 }: Readonly<{
   currentVersion: string;
   warningCount: number;
   draftNote: string;
   onStartProposal: () => void;
   onOpenPublish: () => void;
+  gates?: Gates;
 }>) {
+  const base = useId();
+  const stageNote = `${base}-stage`;
+  const publishNote = `${base}-publish`;
   const chip = (title: string, label: React.ReactNode) => (
     <span
       title={title}
@@ -113,7 +123,9 @@ function CurrentVersionCard({
     <section className="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border border-border bg-surface p-4">
       <div className="min-w-[220px] flex-1">
         <div className="flex items-center gap-[9px]">
-          <span className="font-mono text-[16px] font-bold text-text">{currentVersion}</span>
+          <span className="font-mono text-[16px] font-bold text-text">
+            {currentVersion}
+          </span>
           <span className="rounded-full bg-success/12 px-[9px] py-[2px] text-sm font-medium text-success">
             published
           </span>
@@ -121,9 +133,7 @@ function CurrentVersionCard({
         <div className="mt-2 flex flex-wrap gap-1.5">
           {chip(
             "No entity breaks a rule (SHACL is the rule language). Warnings don't block — this compliance snapshot was frozen when the version published.",
-            <>
-              Rules pass (SHACL) · {warningCount} warnings
-            </>,
+            <>Rules pass (SHACL) · {warningCount} warnings</>,
           )}
           {chip(
             "No two definitions contradict each other — every rule and relationship can be true at once.",
@@ -136,14 +146,21 @@ function CurrentVersionCard({
         </div>
         <div className="mt-2 text-sm text-text-muted">{draftNote}</div>
       </div>
-      <div className="flex flex-none flex-col gap-2">
-        <Button variant="gradient" size="md" onClick={onStartProposal}>
+      <div className="flex max-w-[300px] flex-none flex-col gap-2">
+        <Button
+          variant="gradient"
+          size="md"
+          {...gated(gates.stage, stageNote)}
+          onClick={onStartProposal}
+        >
           <Icon name="git" size={13} />
           Start a change proposal
         </Button>
-        <Button size="md" onClick={onOpenPublish}>
+        <PermissionNote id={stageNote} reason={gates.stage} />
+        <Button size="md" {...gated(gates.publish, publishNote)} onClick={onOpenPublish}>
           Review &amp; publish draft
         </Button>
+        <PermissionNote id={publishNote} reason={gates.publish} />
       </div>
     </section>
   );
@@ -168,9 +185,12 @@ export function VersionsTemplate({
   onRequestChanges,
   onViewOnCanvas,
   onViewRules,
+  gates,
 }: Readonly<VersionsTemplateProps>) {
   const { toast } = useToast();
-  const [overlays, setOverlays] = useState<Readonly<Partial<Record<string, Overlay>>>>({});
+  const [overlays, setOverlays] = useState<Readonly<Partial<Record<string, Overlay>>>>(
+    {},
+  );
   const [created, setCreated] = useState<readonly Proposal[]>([]);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [propFormOpen, setPropFormOpen] = useState(false);
@@ -285,6 +305,7 @@ export function VersionsTemplate({
           onOpenPublish={() => {
             setPublishOpen(true);
           }}
+          gates={gates}
         />
         <SectionLabel>Proposals</SectionLabel>
         <div>
@@ -329,6 +350,7 @@ export function VersionsTemplate({
                   merge(proposal, proposal.conflicts.length > 0);
                 }}
                 onViewRules={onViewRules}
+                gates={gates}
               />
             </ProposalCard>
           ))}
@@ -401,7 +423,9 @@ export function VersionsTemplate({
         open={requestingFor !== null}
         proposalName={view.find((p) => p.id === requestingFor)?.name ?? ""}
         ownerName={view.find((p) => p.id === requestingFor)?.owner ?? "the owner"}
-        targets={view.find((p) => p.id === requestingFor)?.changes.map((c) => c.entity) ?? []}
+        targets={
+          view.find((p) => p.id === requestingFor)?.changes.map((c) => c.entity) ?? []
+        }
         onClose={() => {
           setRequestingFor(null);
         }}
@@ -429,7 +453,10 @@ export function VersionsTemplate({
           if (stagingFor === null) return;
           await onStageChange(stagingFor, change);
           setStagingFor(null);
-          toast("success", `Staged “${change.entity}” on the proposal — ready for review.`);
+          toast(
+            "success",
+            `Staged “${change.entity}” on the proposal — ready for review.`,
+          );
         }}
       />
     </main>

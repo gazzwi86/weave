@@ -42,7 +42,10 @@ export function SettingsGeneralTemplate({
     }
     setDirty(false);
     onSave({ ...values, name: values.name.trim() });
-    toast("success", `Workspace settings saved — this workspace is “${values.name.trim()}”.`);
+    toast(
+      "success",
+      `Workspace settings saved — this workspace is “${values.name.trim()}”.`,
+    );
   };
 
   return (

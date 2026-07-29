@@ -238,7 +238,12 @@ type DrawerState = { mode: "create" | "edit"; id?: string };
 function deriveList(
   graph: ExploreGraphResponse,
   list: { data: readonly GraphNode[]; total?: number | null },
-  opts: { stratum: StratumId | null; kind: KindId | null; stratumOnly: boolean; page: number },
+  opts: {
+    stratum: StratumId | null;
+    kind: KindId | null;
+    stratumOnly: boolean;
+    page: number;
+  },
 ): {
   activeStratum: StratumId | null;
   fetched: readonly GraphNode[];
@@ -266,7 +271,9 @@ function saveDrawerEdit(
     drafts: readonly GraphNode[];
     fetched: readonly GraphNode[];
     setDrafts: (fn: (ds: readonly GraphNode[]) => readonly GraphNode[]) => void;
-    setEdits: (fn: (m: ReadonlyMap<string, GraphNode>) => ReadonlyMap<string, GraphNode>) => void;
+    setEdits: (
+      fn: (m: ReadonlyMap<string, GraphNode>) => ReadonlyMap<string, GraphNode>,
+    ) => void;
     setSelectedId: (id: string) => void;
   },
 ): void {
@@ -277,7 +284,8 @@ function saveDrawerEdit(
       return;
     }
     const base = ctx.fetched.find((n) => n.id === id);
-    if (base !== undefined) ctx.setEdits((m) => new Map(m).set(id, applyEdit(base, input)));
+    if (base !== undefined)
+      ctx.setEdits((m) => new Map(m).set(id, applyEdit(base, input)));
     return;
   }
   const node = draftNodeFromInput(input);
@@ -331,7 +339,9 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   const listQuery = useQuery({
     queryKey: ["entities", filter, stratumOnly ? "all" : page],
     queryFn: () =>
-      api<GraphNode[]>(listUrl(filter, stratumOnly ? 1 : page, stratumOnly ? 100 : PAGE_SIZE)),
+      api<GraphNode[]>(
+        listUrl(filter, stratumOnly ? 1 : page, stratumOnly ? 100 : PAGE_SIZE),
+      ),
   });
   const selectedDraft = drafts.find((d) => d.id === selectedId);
   const editOverride = selectedId === null ? undefined : edits.get(selectedId);
@@ -384,7 +394,13 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
 
   const handleSave = (input: NewEntityInput) => {
     if (drawer !== null) {
-      saveDrawerEdit(drawer, input, { drafts, fetched, setDrafts, setEdits, setSelectedId });
+      saveDrawerEdit(drawer, input, {
+        drafts,
+        fetched,
+        setDrafts,
+        setEdits,
+        setSelectedId,
+      });
     }
     setDrawer(null);
   };

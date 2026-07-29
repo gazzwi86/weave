@@ -13,6 +13,7 @@ import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { Term } from "@/lib/schemas/terms";
 
 import { GlossaryTemplate, type GlossaryEntityRef } from "./GlossaryTemplate";
+import { GATE_REASONS } from "../permissions";
 
 /* Bellbird fixtures — the same JSON the BFF serves; coverage derived the same
  * way the /api/v1/glossary route derives it (terms × graph nodes). */
@@ -189,10 +190,17 @@ export const TermEvidenceMissing: Story = {
     if (drawer === null) throw new Error("drawer did not open");
     const scoped = within(drawer);
     await waitFor(async () => {
-      await expect(scoped.getByText("No confidence score recorded for this term.")).toBeVisible();
+      await expect(
+        scoped.getByText("No confidence score recorded for this term."),
+      ).toBeVisible();
     });
     // Unconfirmed, so it is attributed to the batch AI draft run — and labelled
     // as a batch record so it is not mistaken for evidence about this term.
     await expect(scoped.getByText(/Batch run/)).toBeVisible();
   },
+};
+
+/** A READER: "+ New term" is visible, disabled, and names the role that can. */
+export const GatedForReader: Story = {
+  args: { gates: { glossary: GATE_REASONS.glossary } },
 };

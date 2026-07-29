@@ -70,9 +70,9 @@ export const StratumFocus: Story = {
   args: { stratumFocus: "technology" },
   play: async ({ canvasElement }) => {
     // Other strata fade (str-dim), the focused stratum stays lit.
-    await expect(
-      canvasElement.querySelector('[data-node-id="dom-foh"]'),
-    ).toHaveClass("gc-strdim");
+    await expect(canvasElement.querySelector('[data-node-id="dom-foh"]')).toHaveClass(
+      "gc-strdim",
+    );
     await expect(
       canvasElement.querySelector('[data-node-id="cmp-square"]'),
     ).not.toHaveClass("gc-strdim");

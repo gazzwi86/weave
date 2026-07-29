@@ -53,8 +53,7 @@ const OUT_ANIMATION_MS = 300;
 /* Module-level list updaters keep the provider's callbacks shallow. */
 const markOut = (id: number) => (list: ToastRecord[]) =>
   list.map((t) => (t.id === id ? { ...t, out: true } : t));
-const remove = (id: number) => (list: ToastRecord[]) =>
-  list.filter((t) => t.id !== id);
+const remove = (id: number) => (list: ToastRecord[]) => list.filter((t) => t.id !== id);
 
 /* mock `.toast.{type} .t-icon` backgrounds + icon colors */
 const TYPE_ICON_CLASSES: Record<ToastType, string> = {
@@ -152,10 +151,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
   const toast = useCallback(
     (type: ToastType, message: string, options?: ToastOptions) => {
       const id = nextId.current++;
-      setToasts((list) => [
-        ...list,
-        { id, type, message, out: false, ...options },
-      ]);
+      setToasts((list) => [...list, { id, type, message, out: false, ...options }]);
       // ponytail: timers aren't cleared on unmount — the provider lives for the app's lifetime.
       setTimeout(() => dismiss(id), options?.durationMs ?? DEFAULT_DURATION_MS);
     },

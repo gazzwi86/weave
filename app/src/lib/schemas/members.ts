@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-export const MemberRoleSchema = z.enum(["Workspace admin", "Modeller", "Reviewer"]);
+/**
+ * The ASSIGNABLE roles — src/lib/auth/access.ts's four, which is the same vocabulary
+ * `member.role` stores and `can()` reads (one vocabulary, decided 2026-07-29).
+ *
+ * `"owner,steward"` is not here: it is the bootstrap grant the first sign-up receives,
+ * not something an Owner hands out, so it can be READ back on a member and never sent.
+ */
+export const MemberRoleSchema = z.enum(["owner", "steward", "contributor", "reader"]);
 
 export const MemberSchema = z.object({
   id: z.string(),
@@ -10,7 +17,11 @@ export const MemberSchema = z.object({
   initials: z.string(),
   role: z
     .string()
-    .describe("One of the human roles, or 'agent · scoped' for software agents"),
+    .describe(
+      "The permission role: 'owner', 'steward', 'contributor', 'reader', the " +
+        "comma-separated bootstrap grant 'owner,steward', 'agent · scoped' for " +
+        "software agents, or 'none' for a person with no account yet",
+    ),
   type: z.enum(["person", "agent"]),
   status: z.enum(["active", "invited"]),
   lastActive: z.string(),

@@ -17,7 +17,6 @@ import { SettingsProfileTemplate } from "@ui/templates/settings/SettingsProfileT
 import { api, toProblem } from "@/lib/api/client";
 import type { Member } from "@/lib/schemas/members";
 
-
 export default function SettingsProfileRoute() {
   const router = useRouter();
   const query = useQuery({

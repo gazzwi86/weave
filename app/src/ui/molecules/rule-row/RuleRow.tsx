@@ -5,6 +5,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { SeverityBadge } from "@ui/atoms/SeverityBadge";
 import { cx } from "@ui/atoms/cx";
 import { PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
@@ -54,6 +55,12 @@ export interface RuleRowProps {
   onOpenInstance: (node: string) => void;
   onEdit?: () => void;
   onDelete?: () => void;
+  /**
+   * Permission-gate attributes for Edit/Retire (see atoms/PermissionNote.tsx).
+   * Pre-built by the caller so this row carries no policy of its own; the
+   * `aria-describedby` inside points at the panel's single visible reason.
+   */
+  editGate?: GatedProps;
   className?: string;
 }
 
@@ -79,7 +86,9 @@ function FailDetail({
     <>
       <div className="text-[14px] text-text">
         {severity === "violation" ? "⛔" : "⚠"} {fail.message}{" "}
-        <span className="font-mono text-2xs text-text-subtle">(sh:resultMessage, verbatim)</span>
+        <span className="font-mono text-2xs text-text-subtle">
+          (sh:resultMessage, verbatim)
+        </span>
       </div>
       <div className="flex flex-wrap gap-x-[18px] gap-y-1 text-sm text-text-muted">
         {kv("Focus node", fail.focus)}
@@ -124,6 +133,7 @@ export function RuleRow({
   onOpenInstance,
   onEdit,
   onDelete,
+  editGate,
   className,
 }: Readonly<RuleRowProps>) {
   const failing = fails.length > 0;
@@ -182,12 +192,22 @@ export function RuleRow({
         {(onEdit ?? onDelete) && (
           <span className="flex flex-none gap-1">
             {onEdit && (
-              <IconButton size="sm" aria-label={`Edit ${id}`} onClick={stop(onEdit)}>
+              <IconButton
+                size="sm"
+                aria-label={`Edit ${id}`}
+                {...editGate}
+                onClick={stop(onEdit)}
+              >
                 <PencilIcon />
               </IconButton>
             )}
             {onDelete && (
-              <IconButton size="sm" aria-label={`Retire ${id}`} onClick={stop(onDelete)}>
+              <IconButton
+                size="sm"
+                aria-label={`Retire ${id}`}
+                {...editGate}
+                onClick={stop(onDelete)}
+              >
                 <TrashIcon />
               </IconButton>
             )}
@@ -209,7 +229,8 @@ export function RuleRow({
             ))
           ) : (
             <div className="text-[14px] text-success">
-              ✓ Conforms — all {targets} targets pass.{note === undefined ? "" : ` ${note}`}
+              ✓ Conforms — all {targets} targets pass.
+              {note === undefined ? "" : ` ${note}`}
             </div>
           )}
           {failing && note !== undefined && (

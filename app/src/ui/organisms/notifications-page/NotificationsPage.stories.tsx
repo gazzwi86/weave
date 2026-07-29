@@ -66,9 +66,7 @@ export const Default: Story = {
     await expect(
       canvas.getByText("Proposal “Menu refresh Q3” awaits your review"),
     ).toBeVisible();
-    await expect(
-      canvas.getByText("Shelley Hamer accepted your invite"),
-    ).toBeVisible();
+    await expect(canvas.getByText("Shelley Hamer accepted your invite")).toBeVisible();
   },
 };
 

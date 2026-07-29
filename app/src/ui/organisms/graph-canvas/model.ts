@@ -225,7 +225,18 @@ export function strata3DLayout(args: {
     const x = (n.x - VIEW_W / 2) * SCALE_3D;
     const y = STRATUM_Y.get(stratum) ?? 0;
     const z = (n.y - (centreZ.get(stratum) ?? VIEW_H / 2)) * SCALE_3D * DEPTH_STRETCH;
-    return { id: n.id, kind: n.kind, stratum, name: n.name, x, y, z, fx: x, fy: y, fz: z };
+    return {
+      id: n.id,
+      kind: n.kind,
+      stratum,
+      name: n.name,
+      x,
+      y,
+      z,
+      fx: x,
+      fy: y,
+      fz: z,
+    };
   });
   const links: Link3D[] = args.edges.map((e) => ({
     source: e.source,
@@ -235,7 +246,12 @@ export function strata3DLayout(args: {
   }));
   if (args.showInferred === true)
     for (const e of args.inferredEdges ?? [])
-      links.push({ source: e.source, target: e.target, connector: e.connector, inferred: true });
+      links.push({
+        source: e.source,
+        target: e.target,
+        connector: e.connector,
+        inferred: true,
+      });
   return { nodes, links };
 }
 

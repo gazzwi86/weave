@@ -123,7 +123,9 @@ const GLYPHS: Readonly<Record<string, GlyphRenderer>> = {
   ),
 };
 
-const FALLBACK_GLYPH: GlyphRenderer = (c) => <circle className="gc-shape" r="18" fill={c} />;
+const FALLBACK_GLYPH: GlyphRenderer = (c) => (
+  <circle className="gc-shape" r="18" fill={c} />
+);
 
 /** The glyph for one kind, centred on the origin of the surrounding <g>. */
 export function NodeGlyph({
@@ -171,7 +173,14 @@ export function MarkerDefs(): JSX.Element {
       >
         <path d="M1 1 9 5 1 9Z" fill="#101828" stroke="#5A6B8C" strokeWidth="1.2" />
       </marker>
-      <marker id="gc-mk-dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6">
+      <marker
+        id="gc-mk-dot"
+        viewBox="0 0 10 10"
+        refX="5"
+        refY="5"
+        markerWidth="6"
+        markerHeight="6"
+      >
         <circle cx="5" cy="5" r="3.4" fill="#5A6B8C" />
       </marker>
       <marker
@@ -215,9 +224,14 @@ export function ConnectorSample({
         strokeWidth="1.6"
         strokeDasharray={connector.dash === "" ? undefined : connector.dash}
       />
-      {connector.markerStart === "dot" && <circle cx="4" cy={y} r="2.6" fill={SAMPLE_INK} />}
+      {connector.markerStart === "dot" && (
+        <circle cx="4" cy={y} r="2.6" fill={SAMPLE_INK} />
+      )}
       {connector.markerStart === "diamond" && (
-        <path d={`M0 ${String(y)} 4 ${String(y - 3)} 8 ${String(y)} 4 ${String(y + 3)}Z`} fill={SAMPLE_INK} />
+        <path
+          d={`M0 ${String(y)} 4 ${String(y - 3)} 8 ${String(y)} 4 ${String(y + 3)}Z`}
+          fill={SAMPLE_INK}
+        />
       )}
       {connector.markerEnd === "arrow" && (
         <path

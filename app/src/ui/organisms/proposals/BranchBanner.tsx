@@ -13,10 +13,7 @@ export interface BranchBannerProps {
   onExit: () => void;
 }
 
-export function BranchBanner({
-  proposalName,
-  onExit,
-}: Readonly<BranchBannerProps>) {
+export function BranchBanner({ proposalName, onExit }: Readonly<BranchBannerProps>) {
   return (
     <div
       role="status"
@@ -26,8 +23,8 @@ export function BranchBanner({
         <Icon name="git" size={14} />
       </span>
       <span>
-        Viewing proposal: <b className="font-semibold">{proposalName}</b> —
-        changes you make here stay on this proposal until it merges.
+        Viewing proposal: <b className="font-semibold">{proposalName}</b> — changes you
+        make here stay on this proposal until it merges.
       </span>
       <Button className="ml-auto h-[26px]" onClick={onExit}>
         Exit

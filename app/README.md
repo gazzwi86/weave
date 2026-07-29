@@ -125,6 +125,22 @@ with one query and the three-state render.
 Ops reference — dev loop, chaos, quality gates, OpenAPI, Storybook, CI.
 See [Commands](#commands) above for the day-to-day script table.
 
+### First run — set a secret before `docker compose up`
+
+`cp .env.example .env` is not enough: the app refuses to boot in production without
+`BETTER_AUTH_SECRET`, and the compose file deliberately has no default, so a stranger
+cloning this repo gets `required variable BETTER_AUTH_SECRET is missing a value` rather
+than a shared session-signing key baked into a public repo.
+
+```bash
+cp .env.example .env
+printf 'BETTER_AUTH_SECRET=%s\n' "$(openssl rand -base64 32)" >> .env
+docker compose up
+```
+
+`pnpm dev` is unaffected — the guard only fires under `NODE_ENV=production`, which is
+what the container sets.
+
 ### Signing in to the demo
 
 `pnpm seed` (and therefore `docker compose up`) creates one email/password account per

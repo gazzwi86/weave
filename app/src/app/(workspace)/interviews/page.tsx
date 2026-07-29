@@ -12,7 +12,10 @@ import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import { aiConfigured, InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate";
+import {
+  aiConfigured,
+  InterviewsTemplate,
+} from "@ui/templates/interviews/InterviewsTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { ModelsConfig } from "@/lib/schemas/models";
@@ -20,8 +23,11 @@ import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { Member } from "@/lib/schemas/members";
 import type { ProposalsResponse } from "@/lib/schemas/proposals";
 
+import { useGates } from "../useGates";
+
 export default function InterviewsPage() {
   const router = useRouter();
+  const gates = useGates();
   // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
   const modelsQuery = useQuery({
     queryKey: ["models-config"],
@@ -78,6 +84,7 @@ export default function InterviewsPage() {
 
   return (
     <InterviewsTemplate
+      gates={gates}
       requests={interviews.requests}
       session={interviews.session}
       results={interviews.results}

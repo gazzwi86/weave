@@ -6,9 +6,13 @@ import { TablePagination } from "./TablePagination";
 describe("TablePagination", () => {
   it("shows the honest range and marks the current page", () => {
     const onPageChange = vi.fn();
-    render(<TablePagination total={43} page={2} pageSize={20} onPageChange={onPageChange} />);
+    render(
+      <TablePagination total={43} page={2} pageSize={20} onPageChange={onPageChange} />,
+    );
     expect(screen.getByText("Showing 21–40 of 43")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "2" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
     fireEvent.click(screen.getByRole("button", { name: "3" }));
     expect(onPageChange).toHaveBeenCalledWith(3);
   });

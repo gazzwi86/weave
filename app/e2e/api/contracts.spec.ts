@@ -118,7 +118,7 @@ test.describe("RFC 9457 — every non-2xx is a problem document", () => {
 
   test("a role change on an agent principal conflicts", async ({ request }) => {
     const res = await request.patch("/api/v1/members/weave-agent", {
-      data: { role: "Modeller" },
+      data: { role: "contributor" },
     });
     await problemOf(res, 409, "conflict");
   });
@@ -275,22 +275,22 @@ test.describe("Idempotency-Key replay", () => {
 
     const first = await request.patch("/api/v1/members/matty", {
       headers: { "Idempotency-Key": key },
-      data: { role: "Reviewer" },
+      data: { role: "contributor" },
     });
     expect(first.status()).toBe(200);
     expect(first.headers()["idempotency-replayed"]).toBeUndefined();
-    expect((await first.json()) as Member).toMatchObject({ role: "Reviewer" });
+    expect((await first.json()) as Member).toMatchObject({ role: "contributor" });
 
     // Same key, DIFFERENT body: the stored response must win and the new role
     // must never land.
     const replay = await request.patch("/api/v1/members/matty", {
       headers: { "Idempotency-Key": key },
-      data: { role: "Workspace admin" },
+      data: { role: "reader" },
     });
     expect(replay.status()).toBe(200);
     expect(replay.headers()["idempotency-replayed"]).toBe("true");
-    expect((await replay.json()) as Member).toMatchObject({ role: "Reviewer" });
-    expect(await roleOf(request, "matty")).toBe("Reviewer");
+    expect((await replay.json()) as Member).toMatchObject({ role: "contributor" });
+    expect(await roleOf(request, "matty")).toBe("contributor");
 
     // Restore, with a fresh key so the write actually applies.
     const restore = await request.patch("/api/v1/members/matty", {
@@ -301,11 +301,18 @@ test.describe("Idempotency-Key replay", () => {
     expect(await roleOf(request, "matty")).toBe(original);
   });
 
+  /*
+   * These PATCHes now change REAL permissions, not the display labels they used to
+   * write. Two consequences worth keeping in mind before adding a case here: a target
+   * whose role another test signs in as will flake, and `original` must be a value the
+   * role enum accepts — the bootstrap grant "owner,steward" is not, so restoring an
+   * Owner+Steward would 400 and leave them demoted.
+   */
   test("without a key, each request applies", async ({ request }) => {
     const original = await roleOf(request, "shelley");
 
-    await request.patch("/api/v1/members/shelley", { data: { role: "Reviewer" } });
-    expect(await roleOf(request, "shelley")).toBe("Reviewer");
+    await request.patch("/api/v1/members/shelley", { data: { role: "contributor" } });
+    expect(await roleOf(request, "shelley")).toBe("contributor");
 
     await request.patch("/api/v1/members/shelley", { data: { role: original } });
     expect(await roleOf(request, "shelley")).toBe(original);
@@ -330,7 +337,7 @@ test.describe("Authentication — /api/v1 is closed, /api/v1/health is not", () 
 
   test("an anonymous write is refused too, and never applies", async ({ request }) => {
     const res = await request.patch("/api/v1/members/matty", {
-      data: { role: "Workspace admin" },
+      data: { role: "reader" },
     });
     const body = await problemOf(res, 401, "unauthorized");
     expect(body.instance).toBe("/api/v1/members/matty");

@@ -501,8 +501,12 @@ async function seedMembers(x, members, agents) {
     x,
     "principal",
     // `you` is not stored as such: it says "this row is the person asking", which is
-    // a property of the REQUEST. What IS stored is who the deployment demos as, and
-    // members.json's `you: true` is the one place the fixture states that.
+    // a property of the REQUEST. What IS stored is who the deployment demos as (the
+    // fallback for an unauthenticated read), and members.json's `you: true` is the one
+    // place the fixture states that.
+    //
+    // NO `role` — 0009 dropped the column. members.json's `role` is the PERMISSION,
+    // and it lands in Better Auth's `member` table via seedAccounts below.
     members.map((m) => ({
       is_persona: m.you === true,
       id: m.id,
@@ -511,7 +515,6 @@ async function seedMembers(x, members, agents) {
       title: m.title,
       email: m.email,
       initials: m.initials,
-      role: m.role,
       status: m.status,
       last_active: m.lastActive,
     })),
@@ -1005,9 +1008,12 @@ const DEMO_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-persona";
 const authId = (prefix, email) =>
   `seed-${prefix}-${createHash("sha256").update(email).digest("hex").slice(0, 24)}`;
 
-/**
- * The demo workspace's RBAC roles (.SPEC.md §2, src/lib/auth/access.ts), one per
- * persona, keyed by email so the mapping survives an edit to members.json.
+/*
+ * The demo workspace's RBAC roles (.SPEC.md §2, src/lib/auth/access.ts) come straight
+ * off members.json's `role` — the ONE role vocabulary (decided 2026-07-29). There used
+ * to be a `PERSONA_ROLES` map here, keyed by email, beside a JSON file keyed by email:
+ * the same duplication at the fixture layer that `principal.role` was at the schema
+ * layer, and it went the same way.
  *
  * Gareth is the architect and the deployment's founder, so he holds the bootstrap
  * grant — Owner AND Steward. Shelley holds a BARE Steward on purpose: the Steward is
@@ -1015,18 +1021,7 @@ const authId = (prefix, email) =>
  * merge only so the deployment is not locked out if that person leaves. With the two
  * separated, the demo can show a Steward merging and still being refused the members
  * screen, which is the whole point of the middle two rows of the matrix.
- *
- * Note these are the PERMISSION roles and are not `principal.role` ("Workspace admin",
- * "Modeller", "Reviewer") which the Members screen displays — see seedMembers.
  */
-const PERSONA_ROLES = {
-  "gareth@bellbird.coffee": "owner,steward", // architect / founder — §3 model owner
-  "shelley@bellbird.coffee": "steward", // ops manager — works the review queue
-  "matty@bellbird.coffee": "contributor", // head barista — SME who stages changes
-  "jordan@bellbird.coffee": "reader", // chef — reads, contributes through interviews
-  "liam@bellbird.coffee": "reader", // accounts — compliance/evidence reader
-};
-
 async function seedAccounts(x, members) {
   const people = members.filter((m) => m.type === "person" && m.email);
   const { rows: existing } = await x.query(
@@ -1059,11 +1054,7 @@ async function seedAccounts(x, members) {
   // the same function the first-sign-up hook calls, so both paths agree on the shape
   // of the rows and on there being exactly one organization.
   for (const member of people) {
-    await ensureMembership(
-      x,
-      authId("user", member.email),
-      PERSONA_ROLES[member.email.toLowerCase()],
-    );
+    await ensureMembership(x, authId("user", member.email), member.role);
   }
   return pending.length;
 }

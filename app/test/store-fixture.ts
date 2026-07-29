@@ -53,7 +53,7 @@ import type { NotificationsResponse } from "@/lib/schemas/notifications";
 const graph = GraphSchema.parse(graphJson);
 const terms = z.array(TermSchema).parse(termsJson);
 const goals = z.array(GoalSchema).parse(goalsJson);
-const members = z.array(MemberSchema).parse(membersJson);
+let members = z.array(MemberSchema).parse(membersJson);
 const notifications = z.array(NotificationSchema).parse(notificationsJson);
 const governance = z
   .object({
@@ -205,16 +205,42 @@ export function activityPage(
 
 // ── members ────────────────────────────────────────────────────────────────
 
+/** `setMemberRole` mutates in place, so a suite that changes roles must undo it. */
+export function resetMembers(): void {
+  members = z.array(MemberSchema).parse(membersJson);
+}
+
 export const listMembers = (): Promise<Member[]> => Promise.resolve(members);
 
 export const findMember = (id: string): Promise<Member | null> =>
   Promise.resolve(members.find((m) => m.id === id) ?? null);
 
-export function setMemberRole(id: string, role: string): Promise<Member | null> {
+const holdsOwner = (role: string): boolean =>
+  role.split(",").some((r) => r.trim() === "owner");
+
+/**
+ * Mirrors src/lib/store/members.ts — including the LAST-OWNER GUARD, which is a WHERE
+ * clause there and so unreachable from a test with no database. Re-stating it here is
+ * the price of the fixture; `pnpm e2e` runs the SQL one against the live stack.
+ */
+// Extra args (the caller's email) are ignored — the fixture has no session.
+export function setMemberRole(
+  id: string,
+  role: string,
+): Promise<
+  { ok: true; member: Member } | { ok: false; reason: "no-member" | "last-owner" }
+> {
   const member = members.find((m) => m.id === id);
-  if (!member) return Promise.resolve(null);
+  if (!member) return Promise.resolve({ ok: false, reason: "no-member" } as const);
+  if (
+    holdsOwner(member.role) &&
+    !holdsOwner(role) &&
+    !members.some((m) => m.id !== id && holdsOwner(m.role))
+  ) {
+    return Promise.resolve({ ok: false, reason: "last-owner" } as const);
+  }
   member.role = role;
-  return Promise.resolve(member);
+  return Promise.resolve({ ok: true, member } as const);
 }
 
 // ── proposals ──────────────────────────────────────────────────────────────

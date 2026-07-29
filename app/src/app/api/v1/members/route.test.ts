@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetIdempotency } from "@/lib/api/idempotency";
 import { asRole, ctx, expectProblem, jsonOf, jsonReq, req } from "@/lib/api/test-utils";
+import { can } from "@/lib/auth/access";
 import { firstChaosFault } from "@/lib/chaos/testing";
+// Relative, not `@/lib/store`: that alias points HERE at runtime but types as the real
+// store, which has no reset — the fixture's own escape hatch has to be named directly.
+import { resetMembers } from "../../../../../test/store-fixture";
 import type { Member } from "@/lib/schemas/members";
 
 import { PATCH } from "./[id]/route";
@@ -11,6 +15,9 @@ import { GET } from "./route";
 
 beforeEach(() => {
   resetIdempotency();
+  // `setMemberRole` mutates the shared fixture, and roles now MEAN something —
+  // a test that leaves Gareth demoted changes what the next test may do.
+  resetMembers();
 });
 
 describe("GET /api/v1/members", () => {
@@ -19,6 +26,19 @@ describe("GET /api/v1/members", () => {
     expect(body).toHaveLength(6);
     expect(body.find((m) => m.you)?.name).toBe("Gareth Williams");
     expect(body.some((m) => m.type === "agent")).toBe(true);
+  });
+
+  it("carries the caller's own permission role on the `you` entry", async () => {
+    // THE CONTRACT the role-aware UI reads: `you: true` marks the caller and `role` is
+    // the real `member.role`, so `can(role, cap)` on the client answers what the server
+    // will answer. Not a display label — one vocabulary.
+    const body = await jsonOf<Member[]>(await GET(req("/api/v1/members")));
+    const me = body.find((m) => m.you);
+    expect(me?.role).toBe("owner,steward");
+    expect(can(me?.role ?? null, "member:update")).toBe(true);
+    expect(can(body.find((m) => m.id === "matty")?.role ?? null, "member:update")).toBe(
+      false,
+    );
   });
 
   it("chaos-seeded: injects an annotated fault", async () => {
@@ -30,11 +50,11 @@ describe("GET /api/v1/members", () => {
 describe("PATCH /api/v1/members/{id}", () => {
   it("changes a member's role", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/liam", "PATCH", { role: "Modeller" }),
+      jsonReq("/api/v1/members/liam", "PATCH", { role: "contributor" }),
       ctx({ id: "liam" }),
     );
     expect(res.status).toBe(200);
-    expect((await jsonOf<Member>(res)).role).toBe("Modeller");
+    expect((await jsonOf<Member>(res)).role).toBe("contributor");
   });
 
   it("replays the stored response for a repeated Idempotency-Key", async () => {
@@ -51,11 +71,11 @@ describe("PATCH /api/v1/members/{id}", () => {
           ctx({ id: "jordan" }),
         ),
       );
-    const first = await patch("Modeller");
+    const first = await patch("contributor");
     expect(first.headers.get("idempotency-replayed")).toBeNull();
-    const replay = await patch("Workspace admin"); // same key → stored response, not re-applied
+    const replay = await patch("owner"); // same key → stored response, not re-applied
     expect(replay.headers.get("idempotency-replayed")).toBe("true");
-    expect((await jsonOf<Member>(replay)).role).toBe("Modeller");
+    expect((await jsonOf<Member>(replay)).role).toBe("contributor");
   });
 
   it("400 problem+json on an unknown role", async () => {
@@ -73,7 +93,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("404 problem+json for an unknown member", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/nope", "PATCH", { role: "Modeller" }),
+      jsonReq("/api/v1/members/nope", "PATCH", { role: "contributor" }),
       ctx({ id: "nope" }),
     );
     const problemBody = await expectProblem(
@@ -86,7 +106,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("409 problem+json for agent principals", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/weave-agent", "PATCH", { role: "Modeller" }),
+      jsonReq("/api/v1/members/weave-agent", "PATCH", { role: "contributor" }),
       ctx({ id: "weave-agent" }),
     );
     const problemBody = await expectProblem(
@@ -96,13 +116,45 @@ describe("PATCH /api/v1/members/{id}", () => {
     );
     expect(problemBody.status).toBe(409);
   });
+
+  it("409 problem+json rather than demote the deployment's last Owner", async () => {
+    // Gareth holds "owner,steward" and is the only Owner in the fixture.
+    const res = await PATCH(
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }),
+      ctx({ id: "gareth" }),
+    );
+    const body = await expectProblem(res, 409, "https://weave.dev/problems/conflict");
+    expect(body.detail).toContain("last Owner");
+  });
+
+  it("allows the demotion once a second Owner exists", async () => {
+    const promote = await PATCH(
+      jsonReq("/api/v1/members/shelley", "PATCH", { role: "owner" }),
+      ctx({ id: "shelley" }),
+    );
+    expect(promote.status).toBe(200);
+    const res = await PATCH(
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }),
+      ctx({ id: "gareth" }),
+    );
+    expect(res.status).toBe(200);
+    expect((await jsonOf<Member>(res)).role).toBe("steward");
+  });
+
+  it("lets the last Owner change role as long as they stay an Owner", async () => {
+    const res = await PATCH(
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "owner" }),
+      ctx({ id: "gareth" }),
+    );
+    expect(res.status).toBe(200);
+  });
 });
 
 describe("RBAC on PATCH /api/v1/members/{id}", () => {
   const patch = (role: string): Promise<Response> =>
     Promise.resolve(
       PATCH(
-        jsonReq("/api/v1/members/liam", "PATCH", { role: "Modeller" }, asRole(role)),
+        jsonReq("/api/v1/members/liam", "PATCH", { role: "contributor" }, asRole(role)),
         ctx({ id: "liam" }),
       ),
     );

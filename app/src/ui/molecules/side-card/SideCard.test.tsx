@@ -12,7 +12,11 @@ describe("SideCard", () => {
 
   it("renders header icon and right-aligned actions", () => {
     render(
-      <SideCard title="Goals" icon="target" actions={<button type="button">+ New goal</button>}>
+      <SideCard
+        title="Goals"
+        icon="target"
+        actions={<button type="button">+ New goal</button>}
+      >
         body
       </SideCard>,
     );

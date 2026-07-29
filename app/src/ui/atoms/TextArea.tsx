@@ -21,7 +21,13 @@ export function TextArea({
   const autoId = useId();
   const areaId = id ?? autoId;
   return (
-    <Field id={areaId} label={label} error={error} helper={helperText} className={className}>
+    <Field
+      id={areaId}
+      label={label}
+      error={error}
+      helper={helperText}
+      className={className}
+    >
       <textarea
         id={areaId}
         aria-invalid={error === undefined ? undefined : true}

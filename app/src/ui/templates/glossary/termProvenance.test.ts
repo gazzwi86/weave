@@ -60,7 +60,9 @@ describe("provenanceFor", () => {
   });
 
   it("falls back to the batch draft run for an unconfirmed term, flagged as such", () => {
-    const found = provenanceFor(term({ term: "Day dot", status: "unconfirmed" }), [BATCH]);
+    const found = provenanceFor(term({ term: "Day dot", status: "unconfirmed" }), [
+      BATCH,
+    ]);
     expect(found?.id).toBe("act-008");
     expect(found?.approximate).toBe(true);
     expect(found?.plan).toMatch(/Scan graph entities/);

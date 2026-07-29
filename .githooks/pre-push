@@ -3,7 +3,7 @@
 #
 # Runs `pnpm quality` (lint → test → CRAP → OpenAPI freshness, .SPEC.md §8)
 # plus Semgrep (measured at ~6s for the whole src/ tree — fast enough to run
-# here rather than being pushed out to `pnpm quality:full`).
+# here rather than being deferred to a slower, opt-in gate).
 #
 # schema:test is deliberately NOT run here — it needs a live migrated DB,
 # which a push-time hook can't assume exists.

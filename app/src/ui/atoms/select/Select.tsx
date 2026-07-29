@@ -30,7 +30,13 @@ export function Select({
   const autoId = useId();
   const selectId = id ?? autoId;
   return (
-    <Field id={selectId} label={label} error={error} helper={helperText} className={className}>
+    <Field
+      id={selectId}
+      label={label}
+      error={error}
+      helper={helperText}
+      className={className}
+    >
       <div className="relative">
         <select
           id={selectId}
@@ -39,7 +45,10 @@ export function Select({
           aria-describedby={describedBy({ id: selectId, error, helper: helperText })}
           className={inputClasses(
             error,
-            "w-full appearance-none pr-9 cursor-pointer hover:border-border-strong hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-raised",
+            // aria-disabled: the PERMISSION gate (atoms/PermissionNote.tsx) —
+            // the control stays focusable and announced; the caller drops the
+            // change handler. Colours are components.md's disabled input row.
+            "w-full appearance-none pr-9 cursor-pointer hover:border-border-strong hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-raised aria-disabled:cursor-not-allowed aria-disabled:bg-surface aria-disabled:text-text-subtle aria-disabled:hover:bg-surface",
           )}
           {...rest}
         >

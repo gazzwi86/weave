@@ -290,7 +290,8 @@ function KpiStrip({
     {
       value: currentVersion,
       label: "published",
-      title: "The frozen version answers are grounded in — edits stay on a draft until published.",
+      title:
+        "The frozen version answers are grounded in — edits stay on a draft until published.",
     },
   ];
   return (
@@ -372,7 +373,11 @@ function ViewSeg({
       </span>
       <button
         type="button"
-        className={cx(SEG_BUTTON, view === "2d" ? SEG_ON : SEG_OFF, "flex-1 justify-center")}
+        className={cx(
+          SEG_BUTTON,
+          view === "2d" ? SEG_ON : SEG_OFF,
+          "flex-1 justify-center",
+        )}
         title="Flat whiteboard — drag nodes and edit detail"
         onClick={() => {
           onChange("2d");
@@ -382,7 +387,11 @@ function ViewSeg({
       </button>
       <button
         type="button"
-        className={cx(SEG_BUTTON, view === "3d" ? SEG_ON : SEG_OFF, "flex-1 justify-center")}
+        className={cx(
+          SEG_BUTTON,
+          view === "3d" ? SEG_ON : SEG_OFF,
+          "flex-1 justify-center",
+        )}
         title="Fly the four strata as 3D layers · drag to orbit"
         onClick={() => {
           onChange("3d");
@@ -520,7 +529,13 @@ function SelectedInspector({
       new Map(Object.entries(graph.connectors)).get(edge.connector)?.label ??
       edge.connector;
     return [
-      { direction, connectorLabel, otherId, otherName: other.name, rationale: edge.rationale },
+      {
+        direction,
+        connectorLabel,
+        otherId,
+        otherName: other.name,
+        rationale: edge.rationale,
+      },
     ];
   });
   // Link types on this node, counted per connector — the Search Around rows.

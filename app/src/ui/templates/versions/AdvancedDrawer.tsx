@@ -118,7 +118,12 @@ function BranchDag({
           </g>
         );
       })}
-      <text x="30" y={baseY - 8} fill="var(--color-text-subtle)" className="font-mono text-[10px]">
+      <text
+        x="30"
+        y={baseY - 8}
+        fill="var(--color-text-subtle)"
+        className="font-mono text-[10px]"
+      >
         main
       </text>
     </svg>

@@ -38,6 +38,11 @@ export const getAuth = (): {
   },
 });
 
+/** Stands in for the session email read in src/lib/auth/index.ts. */
+export function sessionEmail(req: Request): Promise<string | null> {
+  return Promise.resolve(hasSession(req.headers) ? SESSION.user.email : null);
+}
+
 /** Stands in for the `member.role` read in src/lib/auth/index.ts. */
 export function sessionRole(req: Request): Promise<string | null> {
   if (!hasSession(req.headers)) return Promise.resolve(null);

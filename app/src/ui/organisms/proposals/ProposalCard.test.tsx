@@ -33,9 +33,7 @@ describe("ProposalCard", () => {
     expect(screen.getByText("−1")).toBeTruthy();
     expect(screen.queryByText(/¶/)).toBeNull(); // no PAGE changes
     expect(screen.getByText("1/4 reviewed")).toBeTruthy();
-    expect(
-      screen.getByRole("progressbar").getAttribute("aria-valuenow"),
-    ).toBe("25");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
     expect(screen.getByText("opened Jul 21")).toBeTruthy();
   });
 

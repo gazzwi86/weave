@@ -1,10 +1,6 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
-import {
-  QueryFormSchema,
-  QueryRequestSchema,
-  type QueryForm,
-} from "@/lib/schemas/query";
+import { QueryFormSchema, QueryRequestSchema, type QueryForm } from "@/lib/schemas/query";
 import { isReadOnlyQuery, query, queryForm } from "@/lib/sparql/store";
 
 import { serializeResult } from "./serialize";

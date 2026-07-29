@@ -9,14 +9,62 @@ import { ReviewProgress } from "./ReviewProgress";
 
 /* Bellbird's "Menu refresh Q3" proposal changelog (src/data/proposals.json). */
 const menuRefreshChanges: Omit<ChangeRowProps, "onReviewedChange">[] = [
-  { entity: "Winter mushroom toastie", kind: "Dimension", tag: "ADD", note: "new Menu items row with allergen links", reviewed: true },
-  { entity: "Oat-milk hot chocolate", kind: "Dimension", tag: "ADD", note: "new menu item — dairy-free flag set", reviewed: true },
-  { entity: "Allergen matrix v3", kind: "Artefact", tag: "ADD", note: "replaces the v2 sheet", reviewed: true },
-  { entity: "Menu items", kind: "Dimension", tag: "MOD", note: "definition changed — allergen link now required", reviewed: true },
-  { entity: "Order handling", kind: "Sub-process", tag: "ADD", note: "groups the placed → served flow; owner set on this branch", reviewed: false },
-  { entity: "Prep food", kind: "Task", tag: "MOD", note: "new Serving link from MarketMan (par check)", reviewed: false },
-  { entity: "Winter menu — why these dishes", kind: "Wiki page", tag: "PAGE", note: "rationale page drafted alongside the menu change", reviewed: false },
-  { entity: "Old supplier fax flow", kind: "Task", tag: "DEL", note: "retired", reviewed: false },
+  {
+    entity: "Winter mushroom toastie",
+    kind: "Dimension",
+    tag: "ADD",
+    note: "new Menu items row with allergen links",
+    reviewed: true,
+  },
+  {
+    entity: "Oat-milk hot chocolate",
+    kind: "Dimension",
+    tag: "ADD",
+    note: "new menu item — dairy-free flag set",
+    reviewed: true,
+  },
+  {
+    entity: "Allergen matrix v3",
+    kind: "Artefact",
+    tag: "ADD",
+    note: "replaces the v2 sheet",
+    reviewed: true,
+  },
+  {
+    entity: "Menu items",
+    kind: "Dimension",
+    tag: "MOD",
+    note: "definition changed — allergen link now required",
+    reviewed: true,
+  },
+  {
+    entity: "Order handling",
+    kind: "Sub-process",
+    tag: "ADD",
+    note: "groups the placed → served flow; owner set on this branch",
+    reviewed: false,
+  },
+  {
+    entity: "Prep food",
+    kind: "Task",
+    tag: "MOD",
+    note: "new Serving link from MarketMan (par check)",
+    reviewed: false,
+  },
+  {
+    entity: "Winter menu — why these dishes",
+    kind: "Wiki page",
+    tag: "PAGE",
+    note: "rationale page drafted alongside the menu change",
+    reviewed: false,
+  },
+  {
+    entity: "Old supplier fax flow",
+    kind: "Task",
+    tag: "DEL",
+    note: "retired",
+    reviewed: false,
+  },
 ];
 
 const meta = {
@@ -64,7 +112,9 @@ export const ChangelogWithProgress: Story = {
     const [changes, setChanges] = useState(menuRefreshChanges);
     const reviewed = changes.filter((c) => c.reviewed).length;
     const setReviewedAt = (index: number, next: boolean) => {
-      setChanges((prev) => prev.map((c, j) => (j === index ? { ...c, reviewed: next } : c)));
+      setChanges((prev) =>
+        prev.map((c, j) => (j === index ? { ...c, reviewed: next } : c)),
+      );
     };
     return (
       <div>
@@ -87,7 +137,9 @@ export const ChangelogWithProgress: Story = {
   play: async ({ canvas, userEvent }) => {
     const meter = canvas.getByRole("progressbar", { name: /reviewed/ });
     await expect(meter).toHaveAttribute("aria-valuenow", "50"); // 4 of 8
-    await userEvent.click(canvas.getByRole("checkbox", { name: "Mark Order handling reviewed" }));
+    await userEvent.click(
+      canvas.getByRole("checkbox", { name: "Mark Order handling reviewed" }),
+    );
     await expect(canvas.getByText("5/8 reviewed")).toBeInTheDocument();
     await expect(meter).toHaveAttribute("aria-valuenow", "63");
   },

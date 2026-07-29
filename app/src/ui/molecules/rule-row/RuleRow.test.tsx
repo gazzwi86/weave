@@ -74,7 +74,9 @@ describe("RuleRow", () => {
   it("conforms when nothing fails", () => {
     setup({ expanded: true, fails: [], note: "card_pan is tokenised." });
     expect(screen.getByText("pass").className).toContain("text-success");
-    expect(screen.getByText(/Conforms — all 17 targets pass\. card_pan is tokenised\./)).not.toBeNull();
+    expect(
+      screen.getByText(/Conforms — all 17 targets pass\. card_pan is tokenised\./),
+    ).not.toBeNull();
   });
 
   it("warning severity uses the amber count and glyph", () => {
@@ -85,8 +87,12 @@ describe("RuleRow", () => {
 
   it("edit/delete fire without toggling; hidden when handlers absent", () => {
     const { onEdit, onDelete, onToggle } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Edit DatasetClassificationShape" }));
-    fireEvent.click(screen.getByRole("button", { name: "Retire DatasetClassificationShape" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit DatasetClassificationShape" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retire DatasetClassificationShape" }),
+    );
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(onToggle).not.toHaveBeenCalled();

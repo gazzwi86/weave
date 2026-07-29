@@ -11,8 +11,14 @@ import { can, ROLE_NAMES, routePermission, type Permission } from "./access";
  *
  * The table below is .SPEC.md §2's, transcribed by hand from the decision and NOT
  * derived from access.ts — deriving it would only prove the file equals itself. Every
- * capability is checked against every role, so a permission that quietly widens (an
- * action added to the wrong `newRole`) fails here rather than in production.
+ * capability is checked against every role, so a permission that quietly widens (a
+ * capability moved to the wrong rank) fails here rather than in production.
+ *
+ * KEPT DELIBERATELY when access.ts collapsed to a rank on 2026-07-29. The rank can only
+ * express "role >= N"; this table can express anything, so it is the one artefact that
+ * can still DISAGREE with the implementation — and it is the spec to restore a real
+ * capability matrix against when P5's agent principal makes the rank untenable. Do not
+ * derive these expectations from RANK/MIN_RANK; that would delete the only check.
  */
 const YES = true;
 const NO = false;

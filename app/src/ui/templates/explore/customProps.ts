@@ -19,7 +19,8 @@ export function customPropertyRows(
   const rows: [string, string][] = [];
   for (const def of defs) {
     const raw = values[def.key];
-    if (raw !== undefined && raw !== "") rows.push([def.label, formatPropertyValue(def, raw)]);
+    if (raw !== undefined && raw !== "")
+      rows.push([def.label, formatPropertyValue(def, raw)]);
   }
   return rows;
 }

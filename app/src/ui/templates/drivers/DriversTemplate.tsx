@@ -44,7 +44,11 @@ export function DriversTemplate({
   const [goals, setGoals] = useState<Goal[]>([...initialGoals]);
   // `token` bumps on every open so the keyed GoalDrawer remounts with fresh
   // state (React's reset-with-a-key pattern — no reset effect).
-  const [drawer, setDrawer] = useState<{ open: boolean; goal: Goal | null; token: number }>({
+  const [drawer, setDrawer] = useState<{
+    open: boolean;
+    goal: Goal | null;
+    token: number;
+  }>({
     open: false,
     goal: null,
     token: 0,
@@ -81,10 +85,17 @@ export function DriversTemplate({
       links: values.links,
     };
     setGoals((cur) =>
-      editing === null ? [...cur, record] : cur.map((g) => (g.id === editing.id ? record : g)),
+      editing === null
+        ? [...cur, record]
+        : cur.map((g) => (g.id === editing.id ? record : g)),
     );
     closeDrawer();
-    toast("success", editing === null ? `Goal “${record.name}” added.` : `Goal “${record.name}” updated.`);
+    toast(
+      "success",
+      editing === null
+        ? `Goal “${record.name}” added.`
+        : `Goal “${record.name}” updated.`,
+    );
   };
 
   const confirmDelete = () => {
@@ -183,8 +194,8 @@ export function DriversTemplate({
             <SideCard title="Why drivers live here" icon="shield">
               <p className="m-0 text-md leading-relaxed text-text-muted">
                 Constraints and drivers are modelled outside Admin, Front of House and
-                Kitchen so every domain inherits them. Each card&rsquo;s links are the actual{" "}
-                <span className="font-mono text-xs">influences</span> /{" "}
+                Kitchen so every domain inherits them. Each card&rsquo;s links are the
+                actual <span className="font-mono text-xs">influences</span> /{" "}
                 <span className="font-mono text-xs">realizes</span> edges in the graph.
               </p>
             </SideCard>

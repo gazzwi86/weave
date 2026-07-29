@@ -67,7 +67,9 @@ export function PublishDrawer({
 
   const publish = () => {
     if (note.trim() === "") {
-      setNoteError("A release note is required — it becomes the version's change summary.");
+      setNoteError(
+        "A release note is required — it becomes the version's change summary.",
+      );
       return;
     }
     setNoteError(undefined);
@@ -148,16 +150,18 @@ export function PublishDrawer({
             </span>
             <PreflightRow>
               SHACL — pass ·{" "}
-              <b className="font-semibold text-warn">{warningCount} warnings</b> (don&rsquo;t
-              block)
+              <b className="font-semibold text-warn">{warningCount} warnings</b>{" "}
+              (don&rsquo;t block)
             </PreflightRow>
             <PreflightRow>
               OWL consistency — the model doesn&rsquo;t contradict itself
             </PreflightRow>
-            <PreflightRow>Provenance — every change carries who / when / why</PreflightRow>
+            <PreflightRow>
+              Provenance — every change carries who / when / why
+            </PreflightRow>
             <span className="mt-1.5 block text-xs leading-relaxed text-text-subtle">
-              A failing Violation-severity check blocks publish — fix the draft first. This
-              snapshot is frozen onto the version.
+              A failing Violation-severity check blocks publish — fix the draft first.
+              This snapshot is frozen onto the version.
             </span>
           </div>
           <TextArea
@@ -174,8 +178,8 @@ export function PublishDrawer({
           <p className="m-0 mt-3.5 text-sm leading-relaxed text-text-subtle">
             Publishing freezes these changes into immutable{" "}
             <b className="font-semibold text-text">{nextVersion}</b> (
-            <span className="font-mono text-xs">prov:wasRevisionOf {currentVersion}</span>),
-            notifies all members, and re-grounds every answer on the new version.
+            <span className="font-mono text-xs">prov:wasRevisionOf {currentVersion}</span>
+            ), notifies all members, and re-grounds every answer on the new version.
           </p>
         </>
       )}

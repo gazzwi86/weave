@@ -27,7 +27,13 @@ export interface TabsProps {
   className?: string;
 }
 
-export function Tabs({ tabs, activeId, onChange, label, className }: Readonly<TabsProps>) {
+export function Tabs({
+  tabs,
+  activeId,
+  onChange,
+  label,
+  className,
+}: Readonly<TabsProps>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndex = Math.max(
     0,

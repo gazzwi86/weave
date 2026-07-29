@@ -173,9 +173,9 @@ export const CreateTypeFlow: Story = {
   args: { onCreateType: fn(), onExtendType: fn() },
   play: async ({ args, canvas, userEvent }) => {
     // Any type row carries the "add property" affordance (built-ins included).
-    await expect(canvas.getAllByRole("button", { name: "+ property" }).length).toBeGreaterThan(
-      0,
-    );
+    await expect(
+      canvas.getAllByRole("button", { name: "+ property" }).length,
+    ).toBeGreaterThan(0);
     await userEvent.click(canvas.getByRole("button", { name: "New custom type" }));
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "spice");

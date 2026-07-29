@@ -120,8 +120,8 @@ export function OverviewTemplate({
           title="Overview"
           sub={
             <>
-              The living model of how Bellbird Coffee runs — {entityCount} entities
-              across {kindCount} types in four strata, published {currentVersion}.
+              The living model of how Bellbird Coffee runs — {entityCount} entities across{" "}
+              {kindCount} types in four strata, published {currentVersion}.
             </>
           }
         />
@@ -169,10 +169,7 @@ export function OverviewTemplate({
                     {row.label}
                   </span>
                   <span
-                    className={cx(
-                      "font-semibold",
-                      TONE_CLASSES[row.tone ?? "default"],
-                    )}
+                    className={cx("font-semibold", TONE_CLASSES[row.tone ?? "default"])}
                   >
                     {row.value}
                   </span>
@@ -192,9 +189,7 @@ export function OverviewTemplate({
                   />
                   <div className="min-w-0">
                     <span className="text-text">{change.text}</span>
-                    <span className="block text-sm text-text-subtle">
-                      {change.when}
-                    </span>
+                    <span className="block text-sm text-text-subtle">{change.when}</span>
                   </div>
                 </div>
               ))}

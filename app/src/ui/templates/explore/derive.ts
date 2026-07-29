@@ -101,8 +101,7 @@ export function askAnswerFrom(
   graph: ExploreGraphData,
   focusName = "Square POS",
 ): ExploreAskAnswer {
-  const focus =
-    graph.nodes.find((n) => n.name === focusName) ?? graph.nodes.at(0);
+  const focus = graph.nodes.find((n) => n.name === focusName) ?? graph.nodes.at(0);
   if (focus === undefined) return FALLBACK_ANSWER;
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
   const connMap = new Map(Object.entries(graph.connectors));

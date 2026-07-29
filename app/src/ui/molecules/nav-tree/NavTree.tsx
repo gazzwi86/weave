@@ -38,9 +38,7 @@ const isFolder = (
 
 /** Files under a node — the folder count pill (derived, never hardcoded). */
 const fileCount = (node: NavTreeNode): number =>
-  node.children
-    ? node.children.reduce((sum, child) => sum + fileCount(child), 0)
-    : 1;
+  node.children ? node.children.reduce((sum, child) => sum + fileCount(child), 0) : 1;
 
 function collectVisible(
   nodes: readonly NavTreeNode[],
@@ -290,12 +288,7 @@ export function NavTree({
   const ctx: TreeCtx = { collapsed, activeId, tabStopId, itemRefs, onItemClick };
 
   return (
-    <ul
-      role="tree"
-      aria-label={label}
-      onKeyDown={handleKeyDown}
-      className="text-md"
-    >
+    <ul role="tree" aria-label={label} onKeyDown={handleKeyDown} className="text-md">
       {nodes.map((node) => (
         <TreeItem key={node.id} node={node} ctx={ctx} />
       ))}

@@ -20,8 +20,11 @@ import type { GovernanceResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { NewChange, ProposalsResponse } from "@/lib/schemas/proposals";
 
+import { useGates } from "../useGates";
+
 export default function VersionsPage() {
   const router = useRouter();
+  const gates = useGates();
   const queryClient = useQueryClient();
 
   const proposalsQuery = useQuery({
@@ -61,6 +64,7 @@ export default function VersionsPage() {
   const slice = proposalsQuery.data.data;
   return (
     <VersionsTemplate
+      gates={gates}
       currentVersion={slice.currentVersion}
       versions={slice.versions}
       proposals={slice.proposals}

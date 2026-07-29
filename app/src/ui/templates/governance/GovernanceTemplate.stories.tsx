@@ -11,6 +11,7 @@ import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { GovernanceTemplate } from "./GovernanceTemplate";
+import { GATE_REASONS } from "../permissions";
 import {
   entityLookup,
   kindColors,
@@ -80,20 +81,22 @@ type Story = StoryObj<typeof meta>;
 export const Documents: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Governance")).toBeVisible();
-    await expect(
-      canvas.getByText(/sources are extracted into statements/),
-    ).toBeVisible();
+    await expect(canvas.getByText(/sources are extracted into statements/)).toBeVisible();
     // Brand Guidelines v3: 5 statements, 0 compiled, 5 annotation only —
     // derived from the statements list, never stored.
     const brand = within(
-      canvas.getByText("Brand Guidelines v3").closest("div[class*=rounded-lg]") as HTMLElement,
+      canvas
+        .getByText("Brand Guidelines v3")
+        .closest("div[class*=rounded-lg]") as HTMLElement,
     );
     expect(brand.getAllByText("5")).toHaveLength(2);
     await expect(brand.getByText("0")).toBeVisible();
     // Food Safety Manual v2: 2 statements, 0 compiled, 2 annotation only — the
     // allergen shape was retired because no allergen predicate exists to check.
     const food = within(
-      canvas.getByText("Food Safety Manual v2").closest("div[class*=rounded-lg]") as HTMLElement,
+      canvas
+        .getByText("Food Safety Manual v2")
+        .closest("div[class*=rounded-lg]") as HTMLElement,
     );
     expect(food.getAllByText("2")).toHaveLength(2);
     await expect(food.getByText("0")).toBeVisible();
@@ -123,7 +126,9 @@ export const ViewDocument: Story = {
     const foodCard = canvas
       .getByText("Food Safety Manual v2")
       .closest("div[class*=rounded-lg]") as HTMLElement;
-    await userEvent.click(within(foodCard).getByRole("button", { name: /View document/ }));
+    await userEvent.click(
+      within(foodCard).getByRole("button", { name: /View document/ }),
+    );
     // Wiki-page render: headings, the annotation highlight (= the extracted
     // statement's quote, verbatim) and the entity/wikilink chips.
     await untilVisible(() => body.getByRole("dialog"));
@@ -201,9 +206,7 @@ export const JumpToShape: Story = {
       "true",
     );
     // The shape's detail is expanded — CardDataShape conforms.
-    await expect(
-      canvas.getByText(/✓ Conforms — all 1 targets pass/),
-    ).toBeVisible();
+    await expect(canvas.getByText(/✓ Conforms — all 1 targets pass/)).toBeVisible();
   },
 };
 
@@ -219,7 +222,9 @@ export const Rules: Story = {
     await expect(canvas.getByText("33%")).toBeVisible();
     // Expand a failing shape → sh:ValidationResult detail, one row per focus node.
     await userEvent.click(
-      canvas.getByRole("button", { name: /Every component must have a domain or an actor/ }),
+      canvas.getByRole("button", {
+        name: /Every component must have a domain or an actor/,
+      }),
     );
     await expect(canvas.getByText("bellbird:component/marketman")).toBeVisible();
     // Fix with AI is the canned unavailable state with a retry action — one
@@ -234,7 +239,9 @@ export const RetireRule: Story = {
   args: { initialTab: "rules" },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: "Retire ServiceOwnerShape" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Retire ServiceOwnerShape" }),
+    );
     await untilVisible(() => body.getByText("Retire ServiceOwnerShape?"));
     await userEvent.click(body.getByRole("button", { name: "Retire" }));
     await untilVisible(() =>
@@ -271,7 +278,10 @@ export const AuthorRule: Story = {
     await userEvent.clear(drawer.getByLabelText("Message *"));
     await userEvent.click(drawer.getByRole("button", { name: "Commit rule" }));
     await expect(drawer.getByText(/A plain-English message is required/)).toBeVisible();
-    await userEvent.type(drawer.getByLabelText("Message *"), "Every task needs an owner.");
+    await userEvent.type(
+      drawer.getByLabelText("Message *"),
+      "Every task needs an owner.",
+    );
     await userEvent.click(drawer.getByRole("button", { name: "Commit rule" }));
     await untilVisible(() =>
       canvas.getByText(/committed — it now checks every edit at Violation severity/),
@@ -298,4 +308,9 @@ export const CompileStatement: Story = {
       "Allergen information SHOULD be linked and reviewed for every menu item at each menu change.",
     );
   },
+};
+
+/** A CONTRIBUTOR on the Rules tab: shapes are Steward work, and say so. */
+export const GatedForContributor: Story = {
+  args: { initialTab: "rules", gates: { shape: GATE_REASONS.shape } },
 };
