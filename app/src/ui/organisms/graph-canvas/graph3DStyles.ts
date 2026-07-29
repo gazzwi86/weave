@@ -1,3 +1,5 @@
+import type { Mesh } from "three";
+
 import {
   node3DDimmed,
   type ConnectorMeta,
@@ -6,9 +8,8 @@ import {
   type Node3D,
   type StratumMeta,
 } from "./model";
+import { solidNodeObject } from "./solids3d";
 
-const FALLBACK_COLOR = "#8a95a8";
-const DIM_NODE = "rgba(110,120,145,0.12)";
 const DIM_LINK = "rgba(110,120,145,0.05)";
 const INFERRED_LINK = "rgba(167,139,250,0.55)";
 const SOLID_LINK = "#5A6B8C";
@@ -17,8 +18,8 @@ const idOf = (ref: string | number | Node3D): string =>
   typeof ref === "object" ? ref.id : String(ref);
 
 export interface Graph3DAccessors {
-  nodeColor: (n: Node3D) => string;
-  nodeVal: (n: Node3D) => number;
+  /** The node's semiotic solid — colour/opacity/scale baked into the mesh. */
+  nodeObject: (n: Node3D) => Mesh;
   nodeLabel: (n: Node3D) => string;
   linkColor: (l: Link3D) => string;
   linkLabel: (l: Link3D) => string;
@@ -51,20 +52,22 @@ const isDimmed = (n: Node3D, p: Graph3DAccessorParams): boolean =>
     spotlightIds: p.spotlightIds,
   });
 
-/** Node styling accessors — colour/size/label. Split from links to keep CC low. */
+/** Node styling accessors — solid mesh + hover label. Split from links to keep CC low. */
 export function node3DAccessors(
   params: Graph3DAccessorParams,
-): Pick<Graph3DAccessors, "nodeColor" | "nodeVal" | "nodeLabel"> {
+): Pick<Graph3DAccessors, "nodeObject" | "nodeLabel"> {
   const { kinds, strata, selectedId } = params;
   const kindMap = new Map(Object.entries(kinds));
   const strataMap = new Map(Object.entries(strata));
   return {
-    nodeColor: (n) =>
-      isDimmed(n, params) ? DIM_NODE : (kindMap.get(n.kind)?.color ?? FALLBACK_COLOR),
-    nodeVal: (n) => {
-      if (n.id === selectedId) return 13;
-      return n.kind === "domain" ? 9 : 3.5;
-    },
+    nodeObject: (n) =>
+      solidNodeObject({
+        kind: n.kind,
+        name: n.name,
+        meta: kindMap.get(n.kind),
+        dimmed: isDimmed(n, params),
+        selected: n.id === selectedId,
+      }),
     nodeLabel: (n) =>
       `${n.name} — ${kindMap.get(n.kind)?.label ?? n.kind} · ${strataMap.get(n.stratum)?.label ?? n.stratum}`,
   };

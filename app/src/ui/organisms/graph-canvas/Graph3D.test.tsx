@@ -32,9 +32,6 @@ const graph3d = vi.hoisted(() => {
     "warmupTicks",
     "cooldownTicks",
     "enableNodeDrag",
-    "nodeRelSize",
-    "nodeResolution",
-    "nodeOpacity",
     "linkOpacity",
     "linkDirectionalArrowLength",
     "linkDirectionalArrowRelPos",
@@ -43,8 +40,7 @@ const graph3d = vi.hoisted(() => {
     "linkDirectionalParticleColor",
     "cameraPosition",
     "graphData",
-    "nodeColor",
-    "nodeVal",
+    "nodeThreeObject",
     "nodeLabel",
     "linkColor",
     "linkLabel",
@@ -53,6 +49,9 @@ const graph3d = vi.hoisted(() => {
     "width",
     "height",
   ].forEach(chain);
+  // The shelf overlay lands in the scene right after construction.
+  const sceneAdd = vi.fn();
+  instance.scene = () => ({ add: sceneAdd });
   instance.onNodeClick = (fn: (n: { id: string }) => void) => {
     handlers.click = fn;
     return instance;

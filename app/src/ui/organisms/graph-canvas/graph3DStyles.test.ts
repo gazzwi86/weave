@@ -1,3 +1,4 @@
+import type { MeshLambertMaterial } from "three";
 import { describe, expect, it } from "vitest";
 
 import { graph3DAccessors } from "./graph3DStyles";
@@ -13,9 +14,21 @@ import {
 } from "./model";
 
 const kinds: Record<string, KindMeta> = {
-  actor: { label: "Actor", stratum: "generics", color: "#a1a1a1", shape: "circle" },
-  domain: { label: "Domain", stratum: "generics", color: "#d2d2d2", shape: "box" },
-  task: { label: "Task", stratum: "triggers", color: "#111111", shape: "pill" },
+  actor: {
+    label: "Actor",
+    stratum: "generics",
+    color: "#a1a1a1",
+    shape: "circle",
+    solid: "sphere",
+  },
+  domain: {
+    label: "Domain",
+    stratum: "generics",
+    color: "#d2d2d2",
+    shape: "box",
+    solid: "icosa",
+  },
+  task: { label: "Task", stratum: "triggers", color: "#111111", shape: "pill", solid: "cube" },
 };
 const strata: Record<string, StratumMeta> = {
   generics: { label: "Generics", color: "#g" },
@@ -65,16 +78,30 @@ describe("graph3DAccessors", () => {
     selectedId: "a",
   });
 
-  it("colours dimmed / known / unknown nodes", () => {
-    expect(acc.nodeColor(n3d[3])).toBe("rgba(110,120,145,0.12)"); // hidden kind → DIM_NODE
-    expect(acc.nodeColor(n3d[1])).toBe("#a1a1a1"); // actor colour
-    expect(acc.nodeColor(n3d[4])).toBe("#8a95a8"); // unknown kind → FALLBACK
+  const material = (n: Node3D): MeshLambertMaterial =>
+    acc.nodeObject(n).material as MeshLambertMaterial;
+
+  it("builds each node's declared solid, sphere for unknown kinds", () => {
+    expect(acc.nodeObject(n3d[1]).geometry.type).toBe("SphereGeometry"); // actor
+    expect(acc.nodeObject(n3d[2]).geometry.type).toBe("IcosahedronGeometry"); // domain
+    expect(acc.nodeObject(n3d[3]).geometry.type).toBe("BoxGeometry"); // task
+    expect(acc.nodeObject(n3d[4]).geometry.type).toBe("SphereGeometry"); // ghost → fallback
   });
 
-  it("sizes selected / domain / plain nodes", () => {
-    expect(acc.nodeVal(n3d[0])).toBe(13); // selected
-    expect(acc.nodeVal(n3d[2])).toBe(9); // domain
-    expect(acc.nodeVal(n3d[1])).toBe(3.5); // plain
+  it("colours the mesh in the kind's hue, grey fallback for unknown kinds", () => {
+    expect(material(n3d[1]).color.getHexString()).toBe("a1a1a1"); // actor
+    expect(material(n3d[4]).color.getHexString()).toBe("8a95a8"); // unknown → FALLBACK
+  });
+
+  it("dims hidden-kind nodes via material opacity", () => {
+    expect(material(n3d[3]).opacity).toBeCloseTo(0.12); // hidden kind
+    expect(material(n3d[1]).opacity).toBeCloseTo(0.95); // lit
+  });
+
+  it("scales selected (×1.8) / domain (×1.45) / plain (×1) nodes", () => {
+    expect(acc.nodeObject(n3d[0]).scale.x).toBeCloseTo(1.8); // selected
+    expect(acc.nodeObject(n3d[2]).scale.x).toBeCloseTo(1.45); // domain
+    expect(acc.nodeObject(n3d[1]).scale.x).toBeCloseTo(1); // plain
   });
 
   it("labels a node with kind + stratum", () => {
@@ -120,13 +147,18 @@ describe("strata3DLayout", () => {
   const edges: CanvasEdge[] = [{ source: "a", target: "t", connector: "owns" }];
   const inferredEdges: CanvasEdge[] = [{ source: "a", target: "t", connector: "relates" }];
 
-  it("lifts nodes onto stratum planes and carries edges", () => {
+  it("lifts nodes onto kind shelves and carries edges", () => {
     const out = strata3DLayout({ nodes, edges, kinds, showInferred: false });
     expect(out.nodes).toHaveLength(3);
     const alice = out.nodes.find((n) => n.id === "a");
-    expect(alice?.y).toBe(210); // generics plane
+    // generics holds [actor, domain] — actor is index 0 of 2: 255 − (0−0.5)·26.
+    expect(alice?.y).toBe(268);
+    expect(alice?.z).toBe(0); // only generics node → its own depth centre
     expect(alice?.fx).toBe(alice?.x); // fixed position mirrors computed
-    expect(out.nodes.find((n) => n.id === "x")?.stratum).toBe(""); // unknown kind
+    expect(out.nodes.find((n) => n.id === "t")?.y).toBe(85); // lone triggers kind → centre
+    const loose = out.nodes.find((n) => n.id === "x");
+    expect(loose?.stratum).toBe(""); // unknown kind
+    expect(loose?.y).toBe(0); // no shelf → origin
     expect(out.links).toHaveLength(1); // no inferred
     expect(out.links[0]?.inferred).toBe(false);
   });

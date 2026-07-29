@@ -48,8 +48,32 @@ export const Default: Story = {
   },
 };
 
+/** The selected node scales up (~×1.8) and keeps its label sprite in-scene. */
 export const Selected: Story = {
   args: { selectedId: "cmp-square" },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => {
+      expect(canvasElement.querySelector('[aria-label="3D strata view"]')).not.toBeNull();
+    });
+  },
+};
+
+/**
+ * The six-solid semiotic vocabulary, one node per kind on its own shelf —
+ * sphere (agents/moments), cube (work/facts/machines), cylinder (stores),
+ * octa (decisions/facets), icosa (many-faceted wholes), tetra (pressure/atoms).
+ */
+export const SolidVocabulary: Story = {
+  args: {
+    nodes: Object.entries(graph.kinds).map(([kind, meta], index) => ({
+      id: kind,
+      kind,
+      name: meta.label,
+      x: 250 + (index % 6) * 150,
+      y: 250 + Math.floor(index / 6) * 100,
+    })),
+    edges: [],
+  },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
       expect(canvasElement.querySelector('[aria-label="3D strata view"]')).not.toBeNull();

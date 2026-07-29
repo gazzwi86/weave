@@ -31,6 +31,8 @@ export interface KindMeta {
   color: string;
   /** Glyph id (BPMN / ArchiMate flavoured) — see shapes.tsx. */
   shape: string;
+  /** 3D solid id ('sphere'|'cube'|'cylinder'|'octa'|'icosa'|'tetra') — see solids3d.ts. */
+  solid?: string;
   description?: string;
 }
 
@@ -191,20 +193,53 @@ export interface Link3D {
   inferred: boolean;
 }
 
-/** Generics float on top, Data sits at the base — the four strata read as layers. */
-const STRATUM_Y: ReadonlyMap<string, number> = new Map([
-  ["generics", 210],
-  ["triggers", 70],
-  ["technology", -70],
-  ["data", -210],
+/** Generics float on top, Data sits at the base — each stratum is a band of shelves. */
+export const SHELF_CENTER_Y: ReadonlyMap<string, number> = new Map([
+  ["generics", 255],
+  ["triggers", 85],
+  ["technology", -85],
+  ["data", -255],
 ]);
+/** Vertical gap between two kind shelves inside one stratum band. */
+export const SHELF_GAP = 26;
 const SCALE_3D = 0.5; // 2D px → 3D units
-const DEPTH_STRETCH = 1.6; // spread within-stratum rows into readable depth
+const DEPTH_STRETCH = 0.8; // spread within-stratum rows into readable depth
+
+/** One kind's shelf: its y level inside its stratum band. */
+export interface KindShelf {
+  kind: string;
+  stratum: string;
+  y: number;
+}
 
 /**
- * Lift the flat canvas into stacked 3D strata: x carries over, y becomes the
- * stratum plane, z is the node's in-stratum depth centred on its layer. Ported
- * 1:1 from refit-mock.html `w4cGraphData`.
+ * Every kind gets its own shelf (y level), grouped inside its stratum band and
+ * centred on the band: shelf y = centre − (kindIndex − (n−1)/2) · SHELF_GAP,
+ * where kindIndex is the kind's position among its stratum's kinds (schema order).
+ */
+export function kindShelves(kinds: Readonly<Record<string, KindMeta>>): KindShelf[] {
+  const byStratum = new Map<string, string[]>();
+  for (const [id, meta] of Object.entries(kinds)) {
+    byStratum.set(meta.stratum, [...(byStratum.get(meta.stratum) ?? []), id]);
+  }
+  const shelves: KindShelf[] = [];
+  for (const [stratum, ids] of byStratum) {
+    const centre = SHELF_CENTER_Y.get(stratum) ?? 0;
+    ids.forEach((kind, index) => {
+      shelves.push({
+        kind,
+        stratum,
+        y: centre - (index - (ids.length - 1) / 2) * SHELF_GAP,
+      });
+    });
+  }
+  return shelves;
+}
+
+/**
+ * Lift the flat canvas into shelved 3D strata: x carries over, y becomes the
+ * kind's shelf, z is the node's in-stratum depth centred on its layer. Ported
+ * from mock 3d-strata-semiotics (`graphData`, shelves treatment).
  */
 export function strata3DLayout(args: {
   nodes: readonly CanvasNode[];
@@ -215,15 +250,16 @@ export function strata3DLayout(args: {
 }): { nodes: Node3D[]; links: Link3D[] } {
   const kindMap = new Map(Object.entries(args.kinds));
   const stratumOf = (kind: string): string => kindMap.get(kind)?.stratum ?? "";
+  const shelfY = new Map(kindShelves(args.kinds).map((s) => [s.kind, s.y]));
   const centreZ = new Map<string, number>();
-  for (const sid of STRATUM_Y.keys()) {
+  for (const sid of SHELF_CENTER_Y.keys()) {
     const ys = args.nodes.filter((n) => stratumOf(n.kind) === sid).map((n) => n.y);
     centreZ.set(sid, ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : VIEW_H / 2);
   }
   const nodes: Node3D[] = args.nodes.map((n) => {
     const stratum = stratumOf(n.kind);
     const x = (n.x - VIEW_W / 2) * SCALE_3D;
-    const y = STRATUM_Y.get(stratum) ?? 0;
+    const y = shelfY.get(n.kind) ?? 0;
     const z = (n.y - (centreZ.get(stratum) ?? VIEW_H / 2)) * SCALE_3D * DEPTH_STRETCH;
     return { id: n.id, kind: n.kind, stratum, name: n.name, x, y, z, fx: x, fy: y, fz: z };
   });
