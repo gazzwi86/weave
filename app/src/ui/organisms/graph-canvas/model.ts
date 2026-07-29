@@ -1,7 +1,6 @@
 /**
  * Graph-canvas model — shared types + pure geometry for the Explore canvas.
- * Ported 1:1 from refit-mock.html (`edgeGeom`, `zoomGraph`, `STRATUM_OFFSET`);
- * the UI layer declares its own structural types so organisms stay decoupled
+ * The UI layer declares its own structural types so organisms stay decoupled
  * from the zod schemas (containers pass the BFF slices straight in).
  */
 
@@ -54,122 +53,11 @@ export interface StratumMeta {
   description?: string;
 }
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
-/* ---- canvas geometry (mock viewBox 0 0 1240 800) ---- */
+/* ---- source layout space (mock viewBox 0 0 1240 800) ---- */
 export const VIEW_W = 1240;
 export const VIEW_H = 800;
-/** Mock zoom bounds: viewBox width 400–3100 → zoom 0.4–3.1 (min ~0.4). */
-export const MIN_ZOOM = VIEW_W / 3100;
-export const MAX_ZOOM = VIEW_W / 400;
 
-export const clampZoom = (zoom: number): number =>
-  Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
-
-/** ViewBox for a zoom level, centred on the canvas (the mock zooms about centre). */
-export function viewBoxFor(zoom: number): { x: number; y: number; w: number; h: number } {
-  const w = VIEW_W / clampZoom(zoom);
-  const h = (w * VIEW_H) / VIEW_W;
-  return { x: (VIEW_W - w) / 2, y: (VIEW_H - h) / 2, w, h };
-}
-
-const EDGE_TRIM = 33;
-
-/**
- * Quadratic edge path between two node centres, trimmed clear of the glyphs,
- * with the label anchor riding the curve (mock `edgeGeom`, k = curve offset).
- */
-export function edgePath(
-  a: Point,
-  b: Point,
-  k = 14,
-): { d: string; labelX: number; labelY: number } {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const ax = a.x + ux * EDGE_TRIM;
-  const ay = a.y + uy * EDGE_TRIM;
-  const bx = b.x - ux * EDGE_TRIM;
-  const by = b.y - uy * EDGE_TRIM;
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
-  const ox = -uy * k;
-  const oy = ux * k;
-  return {
-    d: `M${String(ax)} ${String(ay)} Q ${String(mx + ox)} ${String(my + oy)} ${String(bx)} ${String(by)}`,
-    labelX: mx + ox * 0.9,
-    labelY: my + oy * 0.9,
-  };
-}
-
-/** Per-stratum vertical emphasis when a single stratum is focused (mock values). */
-export const STRATUM_OFFSET: ReadonlyMap<string, number> = new Map([
-  ["generics", -12],
-  ["triggers", -4],
-  ["technology", 4],
-  ["data", 12],
-]);
-
-/** Label distances below/above a glyph — wide shapes sit closer (mock `labelOffset`). */
-const CLOSE_SHAPES = new Set(["roundrect", "subproc", "pill", "parallelogram", "tag"]);
-export const labelOffset = (shape: string): number => (CLOSE_SHAPES.has(shape) ? 20 : 26);
-
-/* ---- edge-label declutter (collision avoidance) ---- */
-
-/** An edge label's axis-aligned box in viewBox units, centred on (x, y). */
-export interface LabelBox {
-  x: number;
-  y: number;
-  text: string;
-}
-
-const LABEL_CHAR_W = 6.2; // ~px per char at the 11.5px canvas font
-const LABEL_PAD_X = 8;
-const LABEL_H = 14;
-/** Below this zoom the canvas is too dense for stacked labels — priority only. */
-const LABEL_LOW_ZOOM = 0.7;
-
-const overlaps = (a: LabelBox, aw: number, b: LabelBox, bw: number): boolean =>
-  Math.abs(a.x - b.x) < (aw + bw) / 2 && Math.abs(a.y - b.y) < LABEL_H;
-
-const boxWidth = (text: string): number => text.length * LABEL_CHAR_W + LABEL_PAD_X;
-
-/**
- * Greedy label declutter: which edge labels to draw so they don't stack on top
- * of each other. `priority` indices (the selected node's edges) are always
- * kept; at low zoom only those show. Everything culled falls back to
- * hover-reveal, so no relationship type is ever lost — just quieted. Pure so it
- * carries a unit test (see model.test.ts) instead of inflating GraphCanvas.
- */
-export function visibleLabelIndices(args: {
-  boxes: readonly LabelBox[];
-  priority: ReadonlySet<number>;
-  zoom: number;
-}): Set<number> {
-  const { boxes, priority, zoom } = args;
-  const kept: { index: number; box: LabelBox; w: number }[] = [];
-  const place = (index: number, box: LabelBox): void => {
-    kept.push({ index, box, w: boxWidth(box.text) });
-  };
-  // Selected-node labels win unconditionally — they're the ones being read.
-  // (Priority indices come straight from the resolved edge list, so in-range.)
-  for (const index of priority) place(index, boxes[index]);
-  if (zoom >= LABEL_LOW_ZOOM) {
-    boxes.forEach((box, i) => {
-      if (priority.has(i)) return;
-      const w = boxWidth(box.text);
-      if (!kept.some((k) => overlaps(box, w, k.box, k.w))) place(i, box);
-    });
-  }
-  return new Set(kept.map((k) => k.index));
-}
-
-/* ---- 3D strata layout (mock wave4c `w4cGraphData`) ---- */
+/* ---- 3D strata layout (mock 3d-strata-semiotics, shelves) ---- */
 
 /** One node placed in the 3D scene — positions pinned (`f*`) so no simulation runs. */
 export interface Node3D {

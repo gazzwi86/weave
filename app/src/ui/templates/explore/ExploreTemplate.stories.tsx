@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fireEvent, fn, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
@@ -68,8 +68,9 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async ({ canvas, userEvent }) => {
-    // Select a node → the inspector opens with typed relationships + wiki row.
-    await userEvent.click(await canvas.findByRole("button", { name: "Square POS" }));
+    // Select a node (via the 3D view's keyboard-accessible node list) → the
+    // inspector opens with typed relationships + wiki row.
+    await userEvent.click(await canvas.findByRole("button", { name: /^Square POS —/ }));
     const inspector = await canvas.findByRole("complementary", {
       name: "Square POS inspector",
     });
@@ -85,39 +86,16 @@ export const Default: Story = {
   },
 };
 
-export const LegendFilterGreysOut: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /^Component\b/ }));
-    await waitFor(() => {
-      expect(
-        canvasElement.querySelector('[data-node-id="cmp-square"]'),
-      ).toHaveClass("gc-dim");
-    });
-    // Grey-out, not hide — and other kinds stay lit.
-    await expect(
-      canvasElement.querySelector('[data-node-id="dom-foh"]'),
-    ).not.toHaveClass("gc-dim");
+/** Legend toggles stay wired — the row reports its id and reset reappears. */
+export const LegendFilterToggles: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const row = canvas.getByRole("button", { name: /^Component\b/ });
+    await userEvent.click(row);
+    // Grey-out, not hide: the row stays listed, reading as un-pressed.
+    await expect(row).toHaveAttribute("aria-pressed", "false");
     // Reset clears the filter.
     await userEvent.click(canvas.getByRole("button", { name: "reset" }));
-    await waitFor(() => {
-      expect(
-        canvasElement.querySelector('[data-node-id="cmp-square"]'),
-      ).not.toHaveClass("gc-dim");
-    });
-  },
-};
-
-export const DragMovesNode: Story = {
-  play: async ({ canvas, canvasElement }) => {
-    const handle = await canvas.findByRole("button", { name: "Square POS" });
-    const nodeGroup = () => canvasElement.querySelector('[data-node-id="cmp-square"]');
-    const before = nodeGroup()?.getAttribute("transform");
-    fireEvent.pointerDown(handle, { clientX: 400, clientY: 300, pointerId: 7 });
-    fireEvent.pointerMove(handle, { clientX: 460, clientY: 340, pointerId: 7 });
-    fireEvent.pointerUp(handle, { clientX: 460, clientY: 340, pointerId: 7 });
-    await waitFor(() => {
-      expect(nodeGroup()?.getAttribute("transform")).not.toBe(before);
-    });
+    await expect(row).toHaveAttribute("aria-pressed", "true");
   },
 };
 
@@ -151,7 +129,7 @@ export const NewEntityFlow: Story = {
 
 export const AddRelationshipFromInspector: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Square POS" }));
+    await userEvent.click(await canvas.findByRole("button", { name: /^Square POS —/ }));
     await userEvent.click(
       await canvas.findByRole("button", { name: "+ Add relationship" }),
     );
@@ -170,53 +148,14 @@ export const AddRelationshipFromInspector: Story = {
 };
 
 export const AskSpotlights: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    // Ask → canned grounded answer + canvas spotlight (non-matches dim).
+  play: async ({ canvas, userEvent }) => {
+    // Ask → canned grounded answer; the spotlight set dims the 3D scene
+    // (material opacity — asserted in solids3d.test, not against the DOM).
     await userEvent.click(canvas.getByRole("button", { name: "Ask" }));
     await expect(
       await canvas.findByText(/entities are directly linked to Square POS/),
     ).toBeInTheDocument();
-    await waitFor(() => {
-      expect(canvasElement.querySelector('[data-node-id="cmp-square"]')).toHaveClass(
-        "gc-spot",
-      );
-    });
     await userEvent.click(canvas.getByRole("button", { name: "Close answer" }));
-  },
-};
-
-export const ViewToggleKeepsSelection: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    // Select a node in 2D.
-    await userEvent.click(await canvas.findByRole("button", { name: "Square POS" }));
-    await expect(
-      await canvas.findByRole("complementary", { name: "Square POS inspector" }),
-    ).toBeInTheDocument();
-    // Switch to 3D → the 2D canvas swaps out for the WebGL strata view, and the
-    // inspector (selection) survives the switch.
-    await userEvent.click(canvas.getByRole("button", { name: "3D" }));
-    await waitFor(() => {
-      expect(canvasElement.querySelector('[aria-label="3D strata view"]')).not.toBeNull();
-    });
-    await expect(canvasElement.querySelector('[aria-label="Model graph"]')).toBeNull();
-    await expect(
-      canvas.getByRole("complementary", { name: "Square POS inspector" }),
-    ).toBeInTheDocument();
-    // Back to 2D → still selected (maintained both directions).
-    await userEvent.click(canvas.getByRole("button", { name: "2D" }));
-    await waitFor(() => {
-      expect(canvasElement.querySelector('[aria-label="Model graph"]')).not.toBeNull();
-    });
-    await expect(
-      canvas.getByRole("complementary", { name: "Square POS inspector" }),
-    ).toBeInTheDocument();
-  },
-};
-
-export const Loading: Story = {
-  args: { ready: false },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Laying out the graph…")).toBeInTheDocument();
   },
 };
 
@@ -226,19 +165,14 @@ export const Loading: Story = {
  * grey-out-never-hide rule), so the walk stays in the context of the whole graph.
  */
 export const SearchAroundPivot: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(await canvas.findByRole("button", { name: "Square POS" }));
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /^Square POS —/ }));
     const group = await canvas.findByRole("group", {
       name: "Expand neighbours by link type",
     });
     await userEvent.click(within(group).getByRole("button", { name: /Serving/ }));
     // Square POS serves two things, so three nodes are lit and the rest dim.
     await expect(await canvas.findByText(/3 lit · Serving/)).toBeVisible();
-    await waitFor(() => {
-      expect(canvasElement.querySelector('[data-node-id="cmp-square"]')).toHaveClass(
-        "gc-spot",
-      );
-    });
     // Pivot: select a node the expansion lit, expand again — the set GROWS.
     const inspector = await canvas.findByRole("complementary", {
       name: "Square POS inspector",

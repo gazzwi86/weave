@@ -12,6 +12,7 @@ import { Spinner } from "@ui/atoms/Spinner";
 
 import { graph3DAccessors } from "./graph3DStyles";
 import { buildShelfOverlay } from "./solids3d";
+import "./graph-canvas.css";
 import {
   strata3DLayout,
   type CanvasEdge,

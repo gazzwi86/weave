@@ -22,9 +22,9 @@ type LegendKindMeta = KindMeta & { properties?: readonly LegendPropertyDef[] };
 /**
  * LegendPanel — the mock's merged legend + filter controller (Bloom pattern):
  * stratum-grouped kind rows and connector rows with live counts, click-to-
- * toggle grey-out, hover "only" isolate, reset, a custom property-filter form,
- * the connector-labels toggle, the inferred-links toggle and the zoom tools.
- * Counts are derived from the same node/edge arrays the canvas renders.
+ * toggle grey-out, hover "only" isolate, reset, a custom property-filter form
+ * and the inferred-links toggle. Counts are derived from the same node/edge
+ * arrays the canvas renders.
  */
 export interface PropertyFilter {
   property: string;
@@ -43,8 +43,6 @@ export interface LegendPanelProps {
   onToggleConnector: (id: string) => void;
   onIsolateKind: (id: string) => void;
   onIsolateConnector: (id: string) => void;
-  showEdgeLabels: boolean;
-  onToggleEdgeLabels: () => void;
   /** Row renders only when the reasoner produced a flagged edge set. */
   inferredCount?: number;
   showInferred?: boolean;
@@ -57,9 +55,6 @@ export interface LegendPanelProps {
   onReset: () => void;
   /** Footer meta, e.g. "17 types · published v14". */
   meta: string;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onZoomFit: () => void;
   className?: string;
 }
 
@@ -215,9 +210,6 @@ function PropertyFilterForm({
   );
 }
 
-const ZOOM_BUTTON_CLASS =
-  "flex h-[22px] w-[22px] cursor-pointer items-center justify-center rounded-[5px] border border-border bg-hover text-[13px] text-text-muted transition-colors duration-150 hover:border-accent hover:text-accent";
-
 export function LegendPanel({
   strata,
   kinds,
@@ -230,8 +222,6 @@ export function LegendPanel({
   onToggleConnector,
   onIsolateKind,
   onIsolateConnector,
-  showEdgeLabels,
-  onToggleEdgeLabels,
   inferredCount,
   showInferred = false,
   onToggleInferred,
@@ -241,9 +231,6 @@ export function LegendPanel({
   resetVisible,
   onReset,
   meta,
-  onZoomIn,
-  onZoomOut,
-  onZoomFit,
   className,
 }: Readonly<LegendPanelProps>) {
   const [folded, setFolded] = useState(false);
@@ -375,25 +362,6 @@ export function LegendPanel({
                 title="Toggle — matching edges grey out"
               />
             ))}
-            <LegendRow
-              off={!showEdgeLabels}
-              onToggle={onToggleEdgeLabels}
-              sample={
-                <svg className="shrink-0" width="26" height="9" viewBox="0 0 26 9" aria-hidden>
-                  <text
-                    x="13"
-                    y="7.5"
-                    textAnchor="middle"
-                    style={{ fontSize: "8.5px", fill: "#7E8CA8" }}
-                  >
-                    abc
-                  </text>
-                </svg>
-              }
-              name="Connector labels"
-              count={showEdgeLabels ? "on" : "off"}
-              title="Show the connector type as text on every edge"
-            />
             {inferredCount !== undefined && onToggleInferred !== undefined && (
               <LegendRow
                 off={!showInferred}
@@ -428,17 +396,6 @@ export function LegendPanel({
             />
             <div className="mt-1.5 flex items-center justify-between text-sm text-text-subtle">
               <span>{meta}</span>
-              <div className="flex gap-1">
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Zoom in" onClick={onZoomIn}>
-                  +
-                </button>
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Zoom out" onClick={onZoomOut}>
-                  −
-                </button>
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Fit" onClick={onZoomFit}>
-                  ⤢
-                </button>
-              </div>
             </div>
           </div>
         </>
