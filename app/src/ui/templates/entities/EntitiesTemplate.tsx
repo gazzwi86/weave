@@ -18,7 +18,7 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
  * (properties, typed relationships, glossary terms, wiki-page link row).
  * Pure presentation — rows, facet state and the inspector slice arrive via
  * props from the route container (list from /api/v1/entities, inspector from
- * /api/v1/entities/{id}).
+ * /api/v1/entities/\{id\}).
  */
 /** Re-exported so route containers can type chips without importing molecules. */
 export type EntitiesFilterChip = FilterBarChip;
@@ -258,7 +258,14 @@ function InspectorBody({
   );
 }
 
-function InspectorPane(props: Readonly<Pick<EntitiesTemplateProps, "inspector" | "onSelectEntity" | "onViewOnCanvas" | "onOpenWiki" | "onEditEntity">>) {
+function InspectorPane(
+  props: Readonly<
+    Pick<
+      EntitiesTemplateProps,
+      "inspector" | "onSelectEntity" | "onViewOnCanvas" | "onOpenWiki" | "onEditEntity"
+    >
+  >,
+) {
   const { inspector } = props;
   if (inspector.state === "loading") {
     return (
@@ -271,9 +278,7 @@ function InspectorPane(props: Readonly<Pick<EntitiesTemplateProps, "inspector" |
     );
   }
   if (inspector.state === "error") {
-    return (
-      <p className="m-0 text-sm leading-relaxed text-danger">{inspector.message}</p>
-    );
+    return <p className="m-0 text-sm leading-relaxed text-danger">{inspector.message}</p>;
   }
   if (inspector.state === "empty") {
     return (
@@ -321,8 +326,8 @@ export function EntitiesTemplate({
           tooltip={
             <Tooltip title="Entities">
               An entity is one real thing of a type — “End-of-day reconciliation” is an
-              entity of type Sub-process. Each gets a permanent identifier (IRI), so
-              links to it never break even if it is renamed.
+              entity of type Sub-process. Each gets a permanent identifier (IRI), so links
+              to it never break even if it is renamed.
             </Tooltip>
           }
           sub="Every entity in the model — filter by stratum and type, inspect, and jump to the canvas."

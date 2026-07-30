@@ -19,7 +19,7 @@ export interface TopbarProps {
   leading?: ReactNode;
   /** Crumbs in order; the first (section) renders emphasized, as in the mock. */
   breadcrumb: readonly string[];
-  /** Derived by the container from notifications data — shows the bell dot when > 0. */
+  /** Derived by the container from notifications data — shows the bell dot when `> 0`. */
   unreadCount: number;
   user: TopbarUser;
   notifications: readonly NotificationGroup[];

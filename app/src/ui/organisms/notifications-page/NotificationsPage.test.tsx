@@ -8,11 +8,7 @@ import {
   type PageNotification,
 } from "./NotificationsPage";
 
-const note = (
-  id: string,
-  category: string,
-  read: boolean,
-): PageNotification => ({
+const note = (id: string, category: string, read: boolean): PageNotification => ({
   id,
   category,
   read,

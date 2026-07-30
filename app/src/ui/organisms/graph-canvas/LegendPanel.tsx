@@ -6,7 +6,13 @@ import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
 import { cx } from "@ui/atoms/cx";
 
-import type { CanvasEdge, CanvasNode, ConnectorMeta, KindMeta, StratumMeta } from "./model";
+import type {
+  CanvasEdge,
+  CanvasNode,
+  ConnectorMeta,
+  KindMeta,
+  StratumMeta,
+} from "./model";
 import { ConnectorSample } from "./shapes";
 
 /** Custom-property def as the legend sees it (rides along on the kind meta). */
@@ -251,12 +257,7 @@ export function LegendPanel({
   );
 
   return (
-    <div
-      className={cx(
-        "glass flex max-h-[56vh] w-[252px] flex-col",
-        className,
-      )}
-    >
+    <div className={cx("glass flex max-h-[56vh] w-[252px] flex-col", className)}>
       <div
         className={cx(
           "flex flex-none items-center gap-2 px-3.5 pt-2.5 pb-2",
@@ -367,7 +368,13 @@ export function LegendPanel({
                 off={!showInferred}
                 onToggle={onToggleInferred}
                 sample={
-                  <svg className="shrink-0" width="26" height="9" viewBox="0 0 26 9" aria-hidden>
+                  <svg
+                    className="shrink-0"
+                    width="26"
+                    height="9"
+                    viewBox="0 0 26 9"
+                    aria-hidden
+                  >
                     <line
                       x1="1"
                       y1="4"

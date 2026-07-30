@@ -9,12 +9,7 @@ import { cx } from "./cx";
  * Severity pills are their own atom — see `SeverityBadge`.
  */
 export type PillVariant =
-  | "neutral"
-  | "published"
-  | "unconfirmed"
-  | "open"
-  | "draft"
-  | "merged";
+  "neutral" | "published" | "unconfirmed" | "open" | "draft" | "merged";
 
 const VARIANT_CLASSES: Record<PillVariant, string> = {
   neutral:

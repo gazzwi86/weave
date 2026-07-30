@@ -180,10 +180,18 @@ export function CanvasDock({
               </>
             }
           >
-            <Toggle checked={govOn} onChange={onToggleGov} aria-label="Constraints & drivers layer" />
+            <Toggle
+              checked={govOn}
+              onChange={onToggleGov}
+              aria-label="Constraints & drivers layer"
+            />
           </DockRow>
           <DockRow label="Provenance trails">
-            <Toggle checked={false} onChange={onProvenanceInfo} aria-label="Provenance trails layer" />
+            <Toggle
+              checked={false}
+              onChange={onProvenanceInfo}
+              aria-label="Provenance trails layer"
+            />
           </DockRow>
         </div>
       )}
@@ -191,10 +199,18 @@ export function CanvasDock({
         <div className="glass max-h-[520px] overflow-y-auto p-3.5">
           <PanelTitle>Overlays</PanelTitle>
           <DockRow label="Impact of selection">
-            <Toggle checked={impactOn} onChange={onToggleImpact} aria-label="Impact of selection overlay" />
+            <Toggle
+              checked={impactOn}
+              onChange={onToggleImpact}
+              aria-label="Impact of selection overlay"
+            />
           </DockRow>
           <DockRow label="Version diff">
-            <Toggle checked={false} onChange={onDiffInfo} aria-label="Version diff overlay" />
+            <Toggle
+              checked={false}
+              onChange={onDiffInfo}
+              aria-label="Version diff overlay"
+            />
           </DockRow>
         </div>
       )}

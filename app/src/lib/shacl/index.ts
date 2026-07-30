@@ -3,10 +3,10 @@
  *
  * The whole surface the governance slice needs:
  *
- *   const { report, computedAt, expiresAt } = await getReport(pool, getStore(), graph);
+ *   const \{ report, computedAt, expiresAt \} = await getReport(pool, getStore(), graph);
  *   report.results  // sh:ValidationResult[] — group by `sourceShape` for the rules tab
  *   report.shapes   // per-shape target counts (RuleSchema.targets)
- *   report.stats    // { shapes, violations, warnings, info }
+ *   report.stats    // \{ shapes, violations, warnings, info \}
  *   invalidate(graph)  // the explicit re-check button
  *
  * THE GATE IS `stats.violations > 0`, NOT `!conforms`. `sh:conforms` is false when the

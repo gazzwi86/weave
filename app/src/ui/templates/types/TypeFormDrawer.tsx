@@ -95,7 +95,9 @@ function PropertyRows({
               value={row.kind}
               className="flex-1"
               onChange={(event) => {
-                onChange(index, { kind: event.target.value as TypeDraftProperty["kind"] });
+                onChange(index, {
+                  kind: event.target.value as TypeDraftProperty["kind"],
+                });
               }}
             >
               {PROPERTY_KINDS.map((kind) => (
@@ -147,7 +149,9 @@ export function TypeFormDrawer({
 
   const extend = mode === "extend";
   const changeRow = (index: number, patch: Partial<TypeDraftProperty>) => {
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+    setRows((current) =>
+      current.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
   };
   const removeRow = (index: number) => {
     setRows((current) => current.filter((_, i) => i !== index));

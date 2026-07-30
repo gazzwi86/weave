@@ -1,5 +1,5 @@
 /**
- * Wiki slices. A page's metadata IS its frontmatter (0001's `wiki_page.frontmatter`,
+ * Wiki slices. A page's metadata IS its frontmatter (the baseline's `wiki_page.frontmatter`,
  * where the linked entities are the `resource` key the OKF exporter also reads), and
  * its body is stored as one markdown string, split back into paragraphs on read.
  *
@@ -7,7 +7,11 @@
  * copy of a contract that already exists in code (0003 says so at the section table).
  */
 import { getPool, type Executor } from "../db/pool";
-import { WikiPageTypeSchema, type WikiListResponse, type WikiPage } from "../schemas/wiki";
+import {
+  WikiPageTypeSchema,
+  type WikiListResponse,
+  type WikiPage,
+} from "../schemas/wiki";
 
 const META = `jsonb_strip_nulls(jsonb_build_object(
     'id', p.path,

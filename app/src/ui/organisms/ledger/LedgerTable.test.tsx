@@ -92,9 +92,7 @@ const FILTERS: LedgerFilters = {
   to: "2026-07-23",
 };
 
-function renderTable(
-  overrides: Partial<Parameters<typeof LedgerTable>[0]> = {},
-) {
+function renderTable(overrides: Partial<Parameters<typeof LedgerTable>[0]> = {}) {
   const onFilterChange = vi.fn();
   const onReset = vi.fn();
   render(
@@ -129,14 +127,10 @@ describe("LedgerTable", () => {
   it("expands a row to the PROV sentence and collapses it again", () => {
     renderTable();
     fireEvent.click(screen.getByText("Published v14"));
-    expect(
-      screen.getByText(/prov:wasAssociatedWith weave:gareth-williams/),
-    ).toBeTruthy();
+    expect(screen.getByText(/prov:wasAssociatedWith weave:gareth-williams/)).toBeTruthy();
     expect(screen.getByText(/prov:wasRevisionOf weave:v13/)).toBeTruthy();
     fireEvent.click(screen.getByText("Published v14"));
-    expect(
-      screen.queryByText(/prov:wasAssociatedWith weave:gareth-williams/),
-    ).toBeNull();
+    expect(screen.queryByText(/prov:wasAssociatedWith weave:gareth-williams/)).toBeNull();
   });
 
   it("expands via keyboard Enter", () => {

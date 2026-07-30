@@ -275,9 +275,9 @@ export function RuleDrawer({
             </Select>
           </div>
           <p className="m-0 mb-3.5 text-xs leading-relaxed text-text-subtle">
-            <b className="font-semibold text-danger">Violation</b> blocks the write at save
-            · <b className="font-semibold text-warn">Warning</b> / Info only report to the
-            health dashboard.
+            <b className="font-semibold text-danger">Violation</b> blocks the write at
+            save · <b className="font-semibold text-warn">Warning</b> / Info only report
+            to the health dashboard.
           </p>
           <TextArea
             label="Message *"

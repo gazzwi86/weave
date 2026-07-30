@@ -8,8 +8,8 @@ tags: [risks, product, strategy]
 The reports that produced this page (`council-ai-skeptic.md`, `council-concept.md`,
 `council-technical.md`) were adversarial reviews commissioned deliberately —
 their job was to argue against the product as hard as the evidence allowed. They
-are recorded here, in prose rather than bullet form, because `.SPEC.md` §10 and
-§11 already compress them into short "remediation council" and "open questions"
+are recorded here, in prose rather than bullet form, because `.SPEC.md` §10
+already compresses them into short "remediation council" and "open questions"
 blocks, and compression loses argumentative force. Every item below is tagged
 **PENDING HUMAN REVIEW** in `.SPEC.md` — none of this is an accepted position,
 a rejected position, or a build gate. The only reason to preserve the full
@@ -21,9 +21,9 @@ flattened into a label.
 
 The sharpest version of this argument (`council-ai-skeptic.md`, CB-2) starts from
 what the two substrates actually hold, not what the pitch says they hold. Every
-ontology edge, checked across all 60 in the mock, carried only
+ontology edge, checked across all 60 in the seed, carried only
 `{source, target, connector}` — no rationale, no properties, no confidence. The
-wiki, by contrast, carried the prose that actually explains *why* — "a named
+wiki, by contrast, carried the prose that actually explains _why_ — "a named
 customer orders 40% more often", "a rule nobody can staff on a Tuesday isn't a
 goal, it's a poster." The typed graph pointed at facts; the wiki supplied the
 only thing an agent could ground an answer in.
@@ -77,7 +77,7 @@ plainly:
 an accuracy risk. The SME-interview mechanism exists because the team correctly
 anticipated nobody would hand-author RDF/SHACL. But the fallback — an AI
 interviews the SME, stages a mutation, someone else reviews it — adds a
-*second* unpaid governance job (the reviewer) on top of the first (the
+_second_ unpaid governance job (the reviewer) on top of the first (the
 interviewee), for content the elicitation research itself flags as
 accuracy-risky (an interviewing LLM has been observed supplementing facts the
 SME never said). Two unpaid governance jobs is a heavier ask of a small
@@ -88,7 +88,7 @@ AI translator meant to reconcile them is unbuilt.
 ## Segment commitment
 
 `council-concept.md` traces a specific, checkable mismatch: the design borrows
-Palantir's *ceremony* — branching, proposal review, an Ontology Manager, SHACL
+Palantir's _ceremony_ — branching, proposal review, an Ontology Manager, SHACL
 severity gates, a 3D WebGL strata explorer — while missing both reference
 models' actual differentiators. Gotham's core value is its access-control and
 data-compartmentation (marking) model; nothing in the design compartmentalizes
@@ -117,12 +117,12 @@ once is the one option the critique rules out.
 that the engineering apparatus around the prototype is substantial: RFC 9457
 problem+json, RFC 5988 Link pagination, RFC 7644 SCIM filtering, a chaos-fault
 injection layer, CRAP maintainability scoring, OpenAPI generation with a
-drift-check, and an OpenTofu AWS module — wrapped around a prototype whose own
-"known limits" state that mutations persist in process memory only and a
-restart resets everything. This is real, careful work, not busywork, but it is
-scaffolding for a building whose schema-shape questions (dictionary encoding,
-named-graph identity, proposal atomicity — `.SPEC.md` §11) are still open
-MCQs. Contract-first is a defensible strategy; contract-first *ahead of* the
+drift-check, and an OpenTofu AWS module — wrapped, at the time, around a prototype
+whose mutations lived in process memory. The schema-shape questions that critique
+named (dictionary encoding, named-graph identity, proposal atomicity) are now decided
+and built, so the stage has caught up with the apparatus. The surviving half of the
+argument is about sequence: contract-first is a defensible strategy; contract-first
+_ahead of_ the
 feasibility spike that would prove the core premise (a real MCP round-trip
 against real data) risks building the loading dock before confirming the
 building fits the lot.
@@ -140,14 +140,11 @@ is a `no-restricted-imports` block on route handlers in `eslint.config.mjs`.
 Everything else holds today because the people writing the code are
 disciplined, not because a gate would catch a violation.
 
-The CRAP maintainability gate has a similar scope gap: it tracks `src/ui`
-only, so route handlers and BFF logic — a meaningful share of the actual
-complexity — contribute zero to the headline "worst CRAP" number. The
-maintainability score the team watches understates the app because it never
-looks at the containers or handlers at all. Neither finding is a defect in
-what was built; both are honest limits on how much the current gates actually
-guarantee, worth keeping visible so nobody mistakes "the gate is green" for
-"the whole system is covered."
+The CRAP scope gap this section also named is closed: coverage now spans `src/ui`,
+`src/lib` and `src/app`, so route handlers and store logic feed the headline number.
+The layering finding stands, and it is not a defect in what was built — it is an honest
+limit on how much the current gates guarantee, worth keeping visible so nobody mistakes
+"the gate is green" for "the whole system is covered."
 
 ---
 
@@ -159,27 +156,31 @@ what they cost if ignored, with the orchestrator's verification noted. Two were 
 and found **wrong**; they are recorded as such rather than quietly dropped, because the
 reasoning built on them was otherwise good.
 
-### Verified defects — fixed or in flight
+### Verified defects — all closed
 
 1. **`/api/v1/*` required no authentication, including writes.** Confirmed live:
    `PATCH /api/v1/members/liam` with no session returned 200 and persisted;
    `POST /api/v1/glossary/terms` returned 201 and wrote to the graph;
    `GET /api/v1/interviews` returned verbatim SME transcripts. This was a deliberate
    decision recorded in `src/proxy.ts` and it was wrong — it was argued as exposing
-   reads, and it exposed role escalation and arbitrary graph writes. Fix in flight.
+   reads, and it exposed role escalation and arbitrary graph writes. **Closed:** every
+   `/api/v1` route but `health` requires a session, and 401 is a contract test.
 2. **The oxigraph watermark is shared but the store is per-process.** `projection_state`
    is one row; the triples live in `globalThis`. A second process advances past rows it
    never applied and serves stale SPARQL permanently, at 200 OK, silently. Two processes
-   occur during any rolling deploy. Fix in flight.
+   occur during any rolling deploy. **Closed:** the watermark is per-process, and a
+   divergence is reported rather than hidden.
 3. **`/api/v1/health` cannot see any of this** — it returns `{status:"ok"}`
    unconditionally, never touching Postgres or reporting projection lag. Every silent
    divergence this architecture can produce is invisible to a load balancer or an
-   on-call human. Fix in flight.
+   on-call human. **Closed:** health reports projection lag and divergence, and answers
+   503 when the store has diverged.
 4. **RFC 9457 `internal` problems echo the raw `Error.message`** to unauthenticated
-   callers — a reconnaissance aid. Fix in flight.
+   callers — a reconnaissance aid. **Closed.**
 5. **`BETTER_AUTH_SECRET` ships a placeholder default in compose.** Nothing enforces an
    override, so every careless self-host would share one session-signing secret
-   published in this repo. Fix in flight.
+   published in this repo. **Closed:** compose declares it with no default and refuses
+   to start without one.
 
 ### Verified gaps between the spec and what exists
 
@@ -192,11 +193,13 @@ reasoning built on them was otherwise good.
    only `urn:weave:graph:main` has rows. A branch is indistinguishable from a
    nonexistent graph via SPARQL; SHACL cannot validate one (the validator needs class
    definitions that live in main); the triple diffs in the UI are authored strings with
-   no graph backing. §7's named-graphs-as-branches is sound in principle and unbuilt.
+   no graph backing. **Closed:** branches hold real quads, a diff is a set operation over
+   them, and merge runs behind a SHACL gate that blocks only the violations the merge
+   introduces.
 8. **PROV-O is not implemented.** `urn:weave:graph:prov` is empty and
    `prov:Activity` / `prov:Agent` / `actedOnBehalfOf` / `hadPlan` appear nowhere in the
-   codebase. The relational hash-chained ledger is real; the graph-queryable provenance
-   §4 calls a core principle is not.
+   codebase. **Closed:** the hash-chained ledger is projected into `urn:weave:graph:prov`,
+   so provenance is queryable inside the graph as §4 requires.
 9. **The shape vocabulary and the model vocabulary are disjoint.** Shapes validate
    `dataClassification`, `riskClassification`, `allergenMatrix`, `masking`; the graph
    contains none of those predicates. Nothing validates that a shape's path corresponds
@@ -212,15 +215,15 @@ reasoning built on them was otherwise good.
     class/concept punning — one URI that is both `owl:Class` and `skos:Concept`,
     explicitly "do not introduce a separate linking property". The seed uses separate
     URIs joined by `weave:describes`.
-12. **"Search Around"** — §5 calls it "the core pivot gesture" — does not exist in the
-    codebase. Zero matches.
+12. **"Search Around"** — §5 calls it "the core pivot gesture" — did not exist in the
+    codebase. **Closed:** per-link-type expansion is in the Explore inspector.
 
 ### Checked and found wrong
 
 - **"No write endpoint has ever existed."** False. `glossary/terms`, `members/[id]` and
   `proposals/[id]/changes` all export writes, declared `export const POST = withChaos(…)`
   rather than `export async function POST`, which is what the reviewer grepped for. Two
-  were executed by hand during this review. The *surviving* half of the point is real
+  were executed by hand during this review. The _surviving_ half of the point is real
   and is item 7: staging a change works, merging one has never happened, because branch
   graphs hold nothing.
 - **"The demo credentials do not work."** True at the moment it was checked, and
@@ -245,18 +248,17 @@ reasoning built on them was otherwise good.
     contribution path. **Decided 2026-07-28: the role now has a name.** The Steward is
     the ontology owner in the RBAC rank (`docs/standards/rbac-multi-tenancy.md`);
     merge, publish and SHACL-shape edits are Steward-and-Owner-only, and the first user
-    to sign up becomes both, so a deployment is never ownerless. That answers the
-    *naming* half of this finding, not the *staffing* half: nothing assigns a human to
+    to sign up becomes Owner, so a deployment is never ownerless. That answers the
+    _naming_ half of this finding, not the _staffing_ half: nothing assigns a human to
     the Steward seat in the seeded Bellbird organisation, and nothing budgets the
     throughput cost the role concentrates. **Decided 2026-07-29:** the Members screen's
     two role vocabularies (a cosmetic `principal.role` label the screen edited, and the
     real `member.role`/rank it did not) are merged into one, and controls a role cannot
     use are disabled with a stated, keyboard/screen-reader-reachable reason rather than
-    hidden — closing the misleading-screen and non-role-aware-UI gaps as design
-    decisions. Implementation is in flight alongside this document; treat it as decided,
-    not yet verified built, until a resumed session confirms it against the code. RBAC
-    enforcement remains server-side; the UI decision above is honesty, not a second
-    security boundary.
+    hidden. **Both are built**, and the bootstrap grant is Owner alone — the rank makes a
+    paired Steward grant meaningless. RBAC enforcement remains server-side; the UI
+    decision is honesty, not a second security boundary. The staffing half of the finding
+    is still open: nothing assigns a human to the Steward seat.
 16. **The self-drift detector still has no named human owner.** The Steward role
     (decided 2026-07-28, `docs/standards/rbac-multi-tenancy.md`) is the natural owner of
     a detector that watches the model's own rot, but the detector itself is still P5
@@ -266,7 +268,7 @@ reasoning built on them was otherwise good.
     11 violations and 3 warnings where the fixture authored 5 and 1. Two reviewers
     independently argued that a governance product whose demo data conforms to its own
     shapes proves nothing — showing real gaps is the value proposition. What must go is
-    the *contradiction*: authored pass/fail prose rendered beside computed results.
+    the _contradiction_: authored pass/fail prose rendered beside computed results.
 
 ### What the day's work did and did not buy
 
@@ -293,26 +295,25 @@ graph beat retrieval, will anyone maintain the model — was not touched.
 
 ### UX reviewer additions (same council, 2026-07-25)
 
-18. **Ask silently ignores free-text questions.** Typing a question and submitting fires
-    no network request and produces nothing. This is the analyst/SME persona's primary
-    workflow in §5. The route container says why in a comment — "There is no query
-    endpoint in the BFF" — so the surface is honest in source and silent in the UI. It
-    should answer, say it is not wired up, or disable the control. Verified live and in
-    source.
-19. **The accessibility gate does not exist.** `docs/standards/accessibility.md` claims
-    WCAG 2.1 AA enforced by a zero-violations axe-core CI gate. There is no axe
-    dependency and no axe usage anywhere in the repo — confirmed by grep. A compliance
-    officer citing that document as evidence would be citing nothing. Either build the
-    gate or delete the claim; under THE LAW an unbacked standard is stale content.
+18. **Ask silently ignored free-text questions**, because no query endpoint existed.
+    **Half closed:** `POST /api/v1/query` executes SPARQL on the read-only path and Ask
+    renders the result. Plain-language questions still need NL→SPARQL, which is P5, and
+    the surface says so rather than failing silently.
+19. **The accessibility gate did not exist** — the standard claimed a zero-violations
+    axe gate with no axe dependency anywhere in the repo. **Closed by building it:** axe
+    runs in `pnpm e2e` across ten surfaces at zero violations, and
+    `docs/standards/accessibility.md` records what is covered. This finding is the
+    template for the rest: a document describing a control that does not exist is worse
+    than silence.
 20. **The glossary review drawer lacks the two things a reviewer needs.** Clicking a term
     opens a working drawer with a Confirm action, but shows no confidence score and no
     link to provenance — while the full PROV-O record, including `prov:hadPlan` and the
     prompt text, sits in the activity ledger. The sign-off decision is made in one place
     and the evidence lives in another.
-21. **The "connect a key" degraded state could not be verified and may not exist.** §7
-    promises AI surfaces show a connect-key state when unconfigured. Grep finds no such
-    string, and the seed ships with a provider connected, so the path is unreachable
-    without deliberately breaking config.
+21. **The "connect a key" degraded state could not be verified.** §7 promises AI surfaces
+    show a connect-key state when unconfigured. **Closed:** the notice exists and is wired
+    to Ask, Import and Interviews. The seed still ships with a provider connected, so the
+    path is only reachable by unsetting the key deliberately.
 22. **No observable empty-graph state.** There is no story or fixture for a zero-entity
     workspace, so the genuine first-run experience — the one item 14 says is decisive —
     has never been looked at.

@@ -109,8 +109,8 @@ export function AddDocumentDrawer({
         }}
       />
       <p className="mb-0 mt-3.5 rounded-md border border-dashed border-border px-3 py-2 text-sm text-text-subtle">
-        Or drop a file on <b className="font-semibold text-text">Import</b> to extract it —
-        the staged statements land on the same review path.
+        Or drop a file on <b className="font-semibold text-text">Import</b> to extract it
+        — the staged statements land on the same review path.
       </p>
     </Drawer>
   );

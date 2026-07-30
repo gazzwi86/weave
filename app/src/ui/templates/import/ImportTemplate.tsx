@@ -16,7 +16,6 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { IMPORT_FILE, IMPORT_QUEUE, SCAN_SYSTEM, VANTA_SCAN } from "./importData";
 import type { StagedMutation } from "./importData";
 
-
 /* Re-exported so route containers can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";

@@ -25,7 +25,6 @@ import { ITEM_ROUTES } from "@ui/templates/workspace-shell/workspaceNav";
 import { api, toProblem } from "@/lib/api/client";
 import type { NotificationsResponse } from "@/lib/schemas/notifications";
 
-
 /** Per-id icon/tone presentation — the mock's `.ni` chips. */
 const PRESENTATION: Record<
   string,
@@ -39,7 +38,6 @@ const PRESENTATION: Record<
   "n-import-staged": { icon: "upload", tone: "model" },
   "n-invite-accepted": { icon: "user", tone: "member" },
 };
-
 
 export default function NotificationsRoute() {
   const router = useRouter();

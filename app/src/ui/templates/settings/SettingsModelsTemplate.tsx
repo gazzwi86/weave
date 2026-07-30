@@ -148,8 +148,8 @@ function TiersCard({ tiers }: Readonly<Pick<SettingsModelsTemplateProps, "tiers"
         </Select>
       </div>
       <p className="mt-2.5 text-xs text-text-subtle">
-        Choices come from the validated allow-list — an unknown model halts the run
-        rather than silently swapping.
+        Choices come from the validated allow-list — an unknown model halts the run rather
+        than silently swapping.
       </p>
       <div className="mt-3.5 flex justify-end">
         <Button
@@ -188,10 +188,7 @@ function BudgetCard({ budget }: Readonly<Pick<SettingsModelsTemplateProps, "budg
       return;
     }
     setDirty(false);
-    toast(
-      "success",
-      `Budget saved — $${String(capNumber)}/mo cap, alert at ${alertAt}.`,
-    );
+    toast("success", `Budget saved — $${String(capNumber)}/mo cap, alert at ${alertAt}.`);
   };
 
   return (
@@ -288,9 +285,7 @@ export function SettingsModelsTemplate({
     const existing = configured.some((p) => p.name === name);
     setConfigured((rows) => {
       const next: ProviderRow = { name, host, status: "connected" };
-      return existing
-        ? rows.map((r) => (r.name === name ? next : r))
-        : [...rows, next];
+      return existing ? rows.map((r) => (r.name === name ? next : r)) : [...rows, next];
     });
     setDrawerOpen(false);
     toast(
@@ -329,8 +324,8 @@ export function SettingsModelsTemplate({
           }
         >
           <p className="mb-1 text-[12.5px] leading-[1.55] text-text-subtle">
-            Each provider is added one at a time with its own key. The workspace
-            default serves runs unless a model tier below pins another.
+            Each provider is added one at a time with its own key. The workspace default
+            serves runs unless a model tier below pins another.
           </p>
           {configured.length === 0 ? (
             <p className="mt-2 text-md text-text-subtle">

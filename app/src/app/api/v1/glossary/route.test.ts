@@ -20,18 +20,34 @@ describe("GET /api/v1/glossary", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => GET(req("/api/v1/glossary")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a latency fault, which delays the REAL response and annotates it with the
+    // exact delay. Asserting the value is what makes this fail if injection breaks.
+    expect(res.headers.get("x-chaos")).toBe("latency;ms=3546");
+    expect(res.status).toBe(200);
   });
 });
+
+/**
+ * `glossary:create` starts at Contributor, and a request that names no role is a Reader
+ * (test/auth-fixture.ts) — so the drafting tests grant exactly Contributor. The RBAC
+ * block below is what asserts where the line is.
+ */
+const AS_CONTRIBUTOR = asRole("contributor");
 
 describe("POST /api/v1/glossary/terms", () => {
   it("creates an unconfirmed term (201)", async () => {
     const res = await POST(
-      jsonReq("/api/v1/glossary/terms", "POST", {
-        term: "Cold brew",
-        definition: "Coffee steeped cold for 12+ hours.",
-        entities: ["dim-menu"],
-      }),
+      jsonReq(
+        "/api/v1/glossary/terms",
+        "POST",
+        {
+          term: "Cold brew",
+          definition: "Coffee steeped cold for 12+ hours.",
+          entities: ["dim-menu"],
+        },
+        AS_CONTRIBUTOR,
+      ),
     );
     expect(res.status).toBe(201);
     const body = await jsonOf<Term>(res);
@@ -40,7 +56,9 @@ describe("POST /api/v1/glossary/terms", () => {
   });
 
   it("400 problem+json with field errors on an invalid draft", async () => {
-    const res = await POST(jsonReq("/api/v1/glossary/terms", "POST", { term: "" }));
+    const res = await POST(
+      jsonReq("/api/v1/glossary/terms", "POST", { term: "" }, AS_CONTRIBUTOR),
+    );
     const body = await expectProblem(
       res,
       400,
@@ -51,7 +69,12 @@ describe("POST /api/v1/glossary/terms", () => {
 
   it("409 problem+json on a duplicate term", async () => {
     const res = await POST(
-      jsonReq("/api/v1/glossary/terms", "POST", { term: "fifo", definition: "dupe" }),
+      jsonReq(
+        "/api/v1/glossary/terms",
+        "POST",
+        { term: "fifo", definition: "dupe" },
+        AS_CONTRIBUTOR,
+      ),
     );
     const problemBody = await expectProblem(
       res,

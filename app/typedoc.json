@@ -1,0 +1,11 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": ["src/lib"],
+  "entryPointStrategy": "expand",
+  "out": "docs-api",
+  "tsconfig": "tsconfig.json",
+  "skipErrorChecking": true,
+  "excludePrivate": true,
+  "readme": "none",
+  "name": "weave — src/lib reference"
+}

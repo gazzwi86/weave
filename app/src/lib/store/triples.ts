@@ -1,7 +1,7 @@
 /**
  * The shared vocabulary and the SQL pivot every graph-backed slice reads through.
  *
- * `scripts/seed.mjs` is the forward map (entity -> triples); this is the inverse it
+ * `scripts/seed.mjs` is the forward map (entity → triples); this is the inverse it
  * has to agree with, so the prefixes live here once rather than in each slice. The
  * pivot is done in SQL — one `jsonb_object_agg` per subject — rather than in
  * TypeScript, because the alternative is a loop per predicate per response shape and
@@ -20,10 +20,19 @@ export const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 export const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 export const SKOS = "http://www.w3.org/2004/02/skos/core#";
 
-export const iri = (value: string): Term => ({ kind: "iri", value });
-export const lit = (value: string): Term => ({ kind: "literal", value });
+// Narrowed deliberately: these always construct one member of the union, and typing
+// them as the whole `Term` threw that away at every call site — which is what made
+// `probe = iri(...)` in roundtrip.test.ts a type error against a correct annotation.
+export const iri = (value: string): Extract<Term, { kind: "iri" }> => ({
+  kind: "iri",
+  value,
+});
+export const lit = (value: string): Extract<Term, { kind: "literal" }> => ({
+  kind: "literal",
+  value,
+});
 
-/** Lowercase, punctuation-free, stable: "86'd" -> "86-d". Mirrors seed.mjs. */
+/** Lowercase, punctuation-free, stable: "86'd" → "86-d". Mirrors seed.mjs. */
 export function slug(text: string): string {
   return text
     .toLowerCase()
@@ -37,7 +46,7 @@ const after = (prefix: string): string => String(prefix.length + 1);
 /**
  * Subject-wise pivot of one named graph.
  *
- * `v` is predicate -> first object, `vs` is predicate -> all objects as an array;
+ * `v` is predicate → first object, `vs` is predicate → all objects as an array;
  * multi-valued predicates (skos:altLabel, weave:option) need the second, and
  * `jsonb_object_agg` would raise on the duplicate key without the GROUP BY.
  */

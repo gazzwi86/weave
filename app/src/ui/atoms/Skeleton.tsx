@@ -10,7 +10,11 @@ export interface SkeletonProps {
   className?: string;
 }
 
-export function Skeleton({ width = "100%", height = 12, className }: Readonly<SkeletonProps>) {
+export function Skeleton({
+  width = "100%",
+  height = 12,
+  className,
+}: Readonly<SkeletonProps>) {
   return (
     <span
       aria-hidden

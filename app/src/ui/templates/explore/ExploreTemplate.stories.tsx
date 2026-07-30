@@ -79,7 +79,9 @@ export const Default: Story = {
     await expect(inspector).toHaveTextContent("Serving");
     await expect(inspector).toHaveTextContent("Wiki page:");
     // Relationship click-through re-targets the inspector.
-    await userEvent.click(within(inspector).getByRole("button", { name: "Payments API" }));
+    await userEvent.click(
+      within(inspector).getByRole("button", { name: "Payments API" }),
+    );
     await expect(
       await canvas.findByRole("complementary", { name: "Payments API inspector" }),
     ).toBeInTheDocument();
@@ -177,7 +179,9 @@ export const SearchAroundPivot: Story = {
     const inspector = await canvas.findByRole("complementary", {
       name: "Square POS inspector",
     });
-    await userEvent.click(within(inspector).getByRole("button", { name: "Order placed" }));
+    await userEvent.click(
+      within(inspector).getByRole("button", { name: "Order placed" }),
+    );
     const group2 = await canvas.findByRole("group", {
       name: "Expand neighbours by link type",
     });

@@ -129,9 +129,9 @@ describe.skipIf(!process.env.DATABASE_URL)("quads (Postgres)", () => {
   });
 
   it("logs nothing when deleting a quad that is not there", async () => {
-    expect(await removeQuads(tx, GRAPH, [triple("urn:s9", "urn:p9", iri("urn:o9"))])).toBe(
-      0,
-    );
+    expect(
+      await removeQuads(tx, GRAPH, [triple("urn:s9", "urn:p9", iri("urn:o9"))]),
+    ).toBe(0);
     expect(await changeLogFor(1)).toEqual([]);
   });
 
@@ -147,7 +147,9 @@ describe.skipIf(!process.env.DATABASE_URL)("quads (Postgres)", () => {
       triple("urn:s2", "urn:p1", iri("urn:o1")),
     ]);
     expect((await matchQuads(tx, { g: iri(GRAPH) }, page)).total).toBe(3);
-    expect((await matchQuads(tx, { g: iri(GRAPH), s: iri("urn:s1") }, page)).total).toBe(2);
+    expect((await matchQuads(tx, { g: iri(GRAPH), s: iri("urn:s1") }, page)).total).toBe(
+      2,
+    );
     expect(
       (await matchQuads(tx, { g: iri(GRAPH), p: iri("urn:p1"), o: iri("urn:o1") }, page))
         .total,
@@ -176,7 +178,9 @@ describe.skipIf(!process.env.DATABASE_URL)("quads (Postgres)", () => {
     await addQuads(
       tx,
       GRAPH,
-      Array.from({ length: 5 }, (_, i) => triple(`urn:s${String(i)}`, "urn:p", iri("urn:o"))),
+      Array.from({ length: 5 }, (_, i) =>
+        triple(`urn:s${String(i)}`, "urn:p", iri("urn:o")),
+      ),
     );
     const first = await matchQuads(tx, { g: iri(GRAPH) }, { limit: 2, offset: 0 });
     expect(first.rows).toHaveLength(2);

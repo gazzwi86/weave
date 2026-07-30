@@ -89,7 +89,8 @@ export function link3DAccessors(
     endDim(l.target) ||
     (!l.inferred && hiddenConnectors.includes(l.connector));
   const touchesSelected = (l: Link3D): boolean =>
-    selectedId !== null && (idOf(l.source) === selectedId || idOf(l.target) === selectedId);
+    selectedId !== null &&
+    (idOf(l.source) === selectedId || idOf(l.target) === selectedId);
   const weightOf = (l: Link3D): string => connMap.get(l.connector)?.weight ?? "";
   return {
     linkColor: (l) => {

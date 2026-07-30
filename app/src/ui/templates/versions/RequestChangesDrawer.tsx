@@ -78,8 +78,8 @@ export function RequestChangesDrawer({
       }
     >
       <p className="m-0 mb-3.5 text-sm leading-relaxed text-text-muted">
-        Sends {ownerName} a note about what to update before this proposal can merge.
-        This doesn&apos;t change the model — it hands the proposal back for edits.
+        Sends {ownerName} a note about what to update before this proposal can merge. This
+        doesn&apos;t change the model — it hands the proposal back for edits.
       </p>
       <TextArea
         label="What needs changing *"

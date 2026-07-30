@@ -23,9 +23,7 @@ export const Removable: Story = {
 export const RemoveInteraction: Story = {
   args: { label: "kind = Process", onRemove: fn() },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Remove kind = Process" }),
-    );
+    await userEvent.click(canvas.getByRole("button", { name: "Remove kind = Process" }));
     await expect(args.onRemove).toHaveBeenCalledOnce();
   },
 };

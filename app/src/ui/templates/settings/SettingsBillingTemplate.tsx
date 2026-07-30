@@ -56,7 +56,9 @@ const COLUMNS: readonly DataTableColumn<UsageRow>[] = [
     id: "tokens",
     header: "Tokens",
     width: "120px",
-    render: (r) => <span className="font-mono text-[12.5px]">{formatTokens(r.tokens)}</span>,
+    render: (r) => (
+      <span className="font-mono text-[12.5px]">{formatTokens(r.tokens)}</span>
+    ),
   },
   {
     id: "runs",

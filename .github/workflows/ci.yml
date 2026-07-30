@@ -1,11 +1,16 @@
-# CI — runs the same gates as `.githooks/pre-push` (pnpm quality + semgrep) so a
-# push can't disagree with what a developer already verified locally.
+# CI — the whole gate. `.githooks/pre-push` is now only lint + typecheck + unit
+# tests, so everything slower than that lives here and nowhere else: the full
+# `pnpm quality` chain, Semgrep, the container build, the E2E suite and the
+# visual suite. Removing or disabling the `e2e` job below means pre-push
+# is the only gate left and it does not run any of this — put them back in the hook
+# if that ever happens.
 #
-# One job, no matrix: this repo has one supported Node version (pinned via
-# `packageManager` + the Dockerfile's `node:24-alpine`), one deploy target
-# (local/BYO-cloud compose), and no release automation yet. Add a matrix or a
-# deploy job only when a second target actually exists — see
-# docs/standards/patterns/github-actions-ts-nextjs.md.
+# Two jobs, no matrix: one supported Node version (pinned via `packageManager` +
+# the Dockerfile's `node:24-alpine`), one deploy target (local/BYO-cloud compose),
+# no release automation yet. Add a matrix or a deploy job only when a second target
+# actually exists — see docs/standards/patterns/github-actions-ts-nextjs.md.
+#
+# The two jobs run on different architectures, on purpose — see the `e2e` job.
 name: CI
 
 on:
@@ -113,3 +118,112 @@ jobs:
       - name: Semgrep
         working-directory: app
         run: pnpm semgrep
+
+  # E2E against the real container stack: builds the images from app/Dockerfile,
+  # brings up docker-compose.yml (Postgres + MinIO + Mailpit + migrate + seed + app)
+  # and runs the suites that need a running system: the `api` and `app` projects,
+  # then the visual baselines.
+  #
+  # ── Why arm64, and not ubuntu-latest ──────────────────────────────────────────
+  # `e2e/playwright.config.ts` keys screenshot baselines by `{platform}-{arch}`,
+  # because the pinned Playwright image renders differently on the two
+  # architectures. The only baseline set that exists is `linux-arm64`, produced by
+  # `pnpm e2e:update` on Apple silicon. On an amd64 runner the visual project would
+  # fail every test for a missing baseline.
+  #
+  # Three ways out; this is why the other two lost:
+  #   * Generate amd64 baselines under QEMU on the dev machine and commit both sets.
+  #     Rejected: it commits 4 PNGs, gated at `threshold: 0, maxDiffPixels: 4`, that
+  #     no one can compare against a real amd64 runner until it is too late — Skia
+  #     takes SSE paths there, not NEON. And `pnpm e2e:update` on a Mac only
+  #     refreshes the arm64 set, so the amd64 half rots silently between UI changes.
+  #     A baseline nobody can regenerate locally is not a gate, it is a tripwire.
+  #   * Drop the visual project from CI. Rejected: it is the suite that most needs a
+  #     pinned renderer, and pre-push no longer runs it either — it would be gated
+  #     nowhere.
+  #   * Run the visual job on arm64 (this). One baseline set, one architecture, and
+  #     `pnpm e2e:visual` on a developer's Mac is a faithful rehearsal of this job:
+  #     same arch, same pinned container, same pixels.
+  #
+  # `ubuntu-24.04-arm` is a standard GitHub-hosted runner (free on public repos,
+  # billed per-minute on private ones — not a larger-runner plan gate). The `api`
+  # and `app` projects come along for the ride because they need the same stack;
+  # nothing in them is arch-sensitive. `quality` stays on ubuntu-latest (amd64):
+  # it renders nothing pixel-exact.
+  #
+  # If this ever has to move to amd64, `pnpm e2e:update` must be re-run inside a
+  # native amd64 Playwright container and the baseline directory renamed — do not
+  # widen `maxDiffPixels` to paper over the arch difference.
+  e2e:
+    name: E2E + visual (container stack, arm64)
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      # docker-compose.yml declares BETTER_AUTH_SECRET with `:?` and no default, so
+      # compose refuses to start without one — deliberately (a published default key
+      # would let anyone forge a session). CI gets a throwaway per-run key; it signs
+      # cookies for the ~5 minutes this stack lives and is never reused.
+      - name: Generate a throwaway BETTER_AUTH_SECRET
+        run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" >> .env
+
+      # Builds `runner`, `migrator` and `seeder` from app/Dockerfile, then waits:
+      # `--wait` holds until db/minio/mailpit/app are healthy AND migrate/seed/
+      # minio-init have exited 0, so a failed migration fails here with its own log
+      # instead of as a wall of E2E timeouts.
+      - name: Build and start the stack
+        run: docker compose up -d --wait --build
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          package_json_file: app/package.json
+
+      - name: Set up Node (packageManager-pinned pnpm)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies (locked)
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      # The `app` project drives a real Chromium on the host; the `api` project does
+      # not need a browser but shares the runner. The visual project brings its own
+      # browsers inside mcr.microsoft.com/playwright.
+      - name: Install Playwright Chromium
+        working-directory: app
+        run: pnpm exec playwright install --with-deps chromium
+
+      # e2e/api/contracts.spec.ts + e2e/specs/*.spec.ts. E2E_BASE_URL
+      # matches the host port docker-compose.yml publishes (3001, not 3000 — see the
+      # comment on the `app` service's `ports`).
+      - name: E2E (api + app)
+        working-directory: app
+        env:
+          E2E_BASE_URL: http://localhost:3001
+        run: pnpm e2e
+
+      # Runs inside the pinned Playwright container on the compose network, hitting
+      # http://app:3000 — one of the two origins BETTER_AUTH_TRUSTED_ORIGINS defaults
+      # to. Same command a developer runs locally, byte for byte.
+      - name: Visual baselines
+        working-directory: app
+        run: pnpm e2e:visual
+
+      # A screenshot diff or a trace is the only useful evidence when this fails, and
+      # it lives on a runner that is about to be deleted.
+      - name: Upload Playwright artifacts
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-results
+          path: app/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose logs --no-color --tail=200

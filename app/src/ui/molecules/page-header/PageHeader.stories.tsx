@@ -22,8 +22,8 @@ export const Full: Story = {
   args: {
     tooltip: (
       <Tooltip title="Types">
-        The shapes an entity can take — framework types are read-only, extension
-        types are yours to shape.
+        The shapes an entity can take — framework types are read-only, extension types are
+        yours to shape.
       </Tooltip>
     ),
     sub: "31 framework types across four strata, plus 9 connector types. Framework types are read-only; extensions are yours to shape.",

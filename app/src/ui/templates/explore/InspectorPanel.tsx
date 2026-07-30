@@ -79,8 +79,8 @@ function SearchAround({
     <>
       <SectionLabel>Search around</SectionLabel>
       <p className="m-0 mb-1.5 text-xs leading-snug text-text-subtle">
-        Light up this entity&rsquo;s neighbours one link type at a time, then expand
-        again from whatever you land on.
+        Light up this entity&rsquo;s neighbours one link type at a time, then expand again
+        from whatever you land on.
       </p>
       <div
         role="group"

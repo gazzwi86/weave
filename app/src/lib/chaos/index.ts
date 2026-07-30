@@ -81,7 +81,7 @@ function mulberry32(a: number): () => number {
  * Per-path monotonic counter → the Nth call to a route is reproducible under a seed.
  * ponytail: module-level Map, per-process only — determinism ("same CHAOS_SEED ⇒
  * same fault sequence") holds within one process. A horizontally-scaled deployment
- * (web/worker split, >1 task) gives each process its own counter and silently
+ * (web/worker split, `>1` task) gives each process its own counter and silently
  * breaks the "same seed" claim; upgrade path is shared counter storage (Postgres/Redis).
  */
 const callCounts = new Map<string, number>();

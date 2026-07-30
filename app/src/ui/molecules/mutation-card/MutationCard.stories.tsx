@@ -6,7 +6,9 @@ import { MutationCard } from "./MutationCard";
 /* Bellbird's Import queue — staged from supplier-price-list.xlsx (mock MUTS). */
 const evidence = (
   <pre className="whitespace-pre-wrap rounded-md bg-overlay p-2.5 font-mono text-xs text-text-muted">
-    {"Sheet “Suppliers” · row 2\n\nSupplier          Portal\nBidfood           portal.bidfood.com.au\nAccount BB-20441  Rep: Danielle M."}
+    {
+      "Sheet “Suppliers” · row 2\n\nSupplier          Portal\nBidfood           portal.bidfood.com.au\nAccount BB-20441  Rep: Danielle M."
+    }
   </pre>
 );
 

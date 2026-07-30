@@ -78,7 +78,7 @@ const kindIri = (id) => `${WEAVE}${id[0].toUpperCase()}${id.slice(1)}`;
 
 /**
  * "Jul 18" -> 2026-07-18T00:00:00Z. Used only where a table demands a real
- * TIMESTAMPTZ (`proposal.merged_at`, guarded by 0001's proposal_merged_at check)
+ * TIMESTAMPTZ (`proposal.merged_at`, guarded by the baseline's proposal_merged_at check)
  * while the API renders the authored label beside it. Deterministic on purpose: a
  * clock reading here would make the second seed run differ from the first.
  */
@@ -161,7 +161,8 @@ function classTriples(graph) {
     add(s, iri(`${RDF}type`), iri(`${OWL}Class`));
     add(s, iri(`${RDFS}label`), lit(label));
     add(s, iri(`${RDFS}comment`), lit(comment));
-    if (superClass !== undefined) add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + superClass));
+    if (superClass !== undefined)
+      add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + superClass));
     return s;
   };
   for (const [name, cls] of Object.entries(graph.classes)) {
@@ -313,7 +314,8 @@ function nodeTriples(nodes) {
     add(s, iri(`${WEAVE}domain`), lit(node.domain));
     add(s, iri(`${WEAVE}updated`), lit(node.updated));
     add(s, iri(`${WEAVE}updatedBy`), lit(node.updatedBy));
-    if (node.description !== undefined) add(s, iri(`${RDFS}comment`), lit(node.description));
+    if (node.description !== undefined)
+      add(s, iri(`${RDFS}comment`), lit(node.description));
     for (const [key, value] of Object.entries(node.values ?? {})) {
       add(s, iri(BELLBIRD + key), lit(value));
     }
@@ -380,7 +382,7 @@ function termTriples(terms, nodeIriById) {
 }
 
 // ---------------------------------------------------------------------------
-// Provenance — append-only, hash-chained (0001)
+// Provenance — append-only, hash-chained (the baseline)
 // ---------------------------------------------------------------------------
 
 /** Ascending string compare, 0 when equal — so ties fall through to the next key. */
@@ -400,7 +402,7 @@ function canonical(value) {
 }
 
 /**
- * 0001 fixes what the chain covers — (seq, prev_hash, actor_id, activity, target,
+ * the baseline fixes what the chain covers — (seq, prev_hash, actor_id, activity, target,
  * payload, created_at) — but not the bytes. Defined here, once: sha256 over the
  * canonical JSON of those seven in that order, prev_hash as lowercase hex (null for
  * genesis), created_at as its ISO-8601 string. A verifier must reproduce exactly this.
@@ -443,7 +445,9 @@ async function seedProvenance(x, log) {
     .sort((a, b) => cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id));
   if (pending.length === 0) return 0;
 
-  const { rows: tip } = await x.query("SELECT hash FROM provenance ORDER BY seq DESC LIMIT 1");
+  const { rows: tip } = await x.query(
+    "SELECT hash FROM provenance ORDER BY seq DESC LIMIT 1",
+  );
   let prevHash = tip.length === 0 ? null : tip[0].hash;
 
   for (const activity of pending) {
@@ -501,8 +505,12 @@ async function seedMembers(x, members, agents) {
     x,
     "principal",
     // `you` is not stored as such: it says "this row is the person asking", which is
-    // a property of the REQUEST. What IS stored is who the deployment demos as, and
-    // members.json's `you: true` is the one place the fixture states that.
+    // a property of the REQUEST. What IS stored is who the deployment demos as (the
+    // fallback for an unauthenticated read), and members.json's `you: true` is the one
+    // place the fixture states that.
+    //
+    // NO `role` — the baseline never had the column. members.json's `role` is the PERMISSION,
+    // and it lands in Better Auth's `member` table via seedAccounts below.
     members.map((m) => ({
       is_persona: m.you === true,
       id: m.id,
@@ -511,7 +519,6 @@ async function seedMembers(x, members, agents) {
       title: m.title,
       email: m.email,
       initials: m.initials,
-      role: m.role,
       status: m.status,
       last_active: m.lastActive,
     })),
@@ -546,7 +553,12 @@ async function seedIntegrations(x, data) {
     })),
     ["name"],
   );
-  await upsert(x, "ingest_source", data.ingestSources.map((name) => ({ name })), ["name"]);
+  await upsert(
+    x,
+    "ingest_source",
+    data.ingestSources.map((name) => ({ name })),
+    ["name"],
+  );
 }
 
 async function seedModels(x, models) {
@@ -563,7 +575,12 @@ async function seedModels(x, models) {
     ["name"],
   );
   const tiers = Object.entries(models.tiers);
-  await upsert(x, "model_tier", tiers.map(([tier, t]) => ({ tier, hint: t.hint })), ["tier"]);
+  await upsert(
+    x,
+    "model_tier",
+    tiers.map(([tier, t]) => ({ tier, hint: t.hint })),
+    ["tier"],
+  );
   await upsert(
     x,
     "model_tier_option",
@@ -591,7 +608,12 @@ async function seedModels(x, models) {
     x,
     "ai_usage",
     Object.entries(models.usage30d).flatMap(([dimension, rows]) =>
-      rows.map((r) => ({ dimension, group_name: r.group, tokens: r.tokens, runs: r.runs })),
+      rows.map((r) => ({
+        dimension,
+        group_name: r.group,
+        tokens: r.tokens,
+        runs: r.runs,
+      })),
     ),
     ["dimension", "group_name"],
   );
@@ -632,7 +654,9 @@ async function seedProposals(x, data, versions) {
         // or a payload convention" — and this takes the payload branch: one authored
         // change is one row, and splitting it into two would misreport the change
         // count and lose the note that explains the pair.
-        kind: { ADD: "QUAD_ADD", MOD: "QUAD_ADD", DEL: "QUAD_DEL", PAGE: "PAGE_UPSERT" }[c.tag],
+        kind: { ADD: "QUAD_ADD", MOD: "QUAD_ADD", DEL: "QUAD_DEL", PAGE: "PAGE_UPSERT" }[
+          c.tag
+        ],
         payload: { entity: c.entity, kind: c.kind, tag: c.tag, note: c.note },
         reviewed: c.reviewed,
       })),
@@ -660,7 +684,15 @@ async function seedProposals(x, data, versions) {
     }
   }
 
-  await upsert(x, "version_diff", Object.entries(data.tripleDiffs).map(([version_id, d]) => ({ version_id, label: d.label })), ["version_id"]);
+  await upsert(
+    x,
+    "version_diff",
+    Object.entries(data.tripleDiffs).map(([version_id, d]) => ({
+      version_id,
+      label: d.label,
+    })),
+    ["version_id"],
+  );
   for (const [versionId, diff] of Object.entries(data.tripleDiffs)) {
     let seq = 0;
     const lines = diff.groups.flatMap((g) =>
@@ -722,7 +754,9 @@ async function seedInterviews(x, data) {
   await upsert(
     x,
     "interview_request_technique",
-    requests.flatMap((r) => r.technique.map((technique) => ({ request_id: r.id, technique }))),
+    requests.flatMap((r) =>
+      r.technique.map((technique) => ({ request_id: r.id, technique })),
+    ),
     ["request_id", "technique"],
   );
 
@@ -795,7 +829,7 @@ async function seedInterviews(x, data) {
       seq,
       utterance_id: idByRef.get(c.utterance),
       text: c.text,
-      // The API talks in whole percent (0-100); 0001 stores the 0-1 fraction a
+      // The API talks in whole percent (0-100); the baseline stores the 0-1 fraction a
       // confidence actually is. One multiplication at each edge, no lost precision.
       confidence: c.confidence / 100,
       technique: c.technique,
@@ -904,7 +938,12 @@ async function seedWiki(x, wiki, graphId) {
  * and cached ~1h per named graph.
  */
 async function seedGovernance(x, gov) {
-  await upsert(x, "gov_document", gov.documents.map((d) => ({ name: d.name, category: d.category })), ["name"]);
+  await upsert(
+    x,
+    "gov_document",
+    gov.documents.map((d) => ({ name: d.name, category: d.category })),
+    ["name"],
+  );
   // Definitions only. `fails` and `targets` are validation RESULTS: Gate 3 decided
   // those are computed on demand and cached ~1h per named graph (.TASKS.md item 5),
   // and seeding them would freeze a report that must be recomputed to mean anything.
@@ -1005,9 +1044,12 @@ const DEMO_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-persona";
 const authId = (prefix, email) =>
   `seed-${prefix}-${createHash("sha256").update(email).digest("hex").slice(0, 24)}`;
 
-/**
- * The demo workspace's RBAC roles (.SPEC.md §2, src/lib/auth/access.ts), one per
- * persona, keyed by email so the mapping survives an edit to members.json.
+/*
+ * The demo workspace's RBAC roles (.SPEC.md §2, src/lib/auth/access.ts) come straight
+ * off members.json's `role` — the ONE role vocabulary (decided 2026-07-29). There used
+ * to be a `PERSONA_ROLES` map here, keyed by email, beside a JSON file keyed by email:
+ * the same duplication at the fixture layer that `principal.role` was at the schema
+ * layer, and it went the same way.
  *
  * Gareth is the architect and the deployment's founder, so he holds the bootstrap
  * grant — Owner AND Steward. Shelley holds a BARE Steward on purpose: the Steward is
@@ -1015,18 +1057,7 @@ const authId = (prefix, email) =>
  * merge only so the deployment is not locked out if that person leaves. With the two
  * separated, the demo can show a Steward merging and still being refused the members
  * screen, which is the whole point of the middle two rows of the matrix.
- *
- * Note these are the PERMISSION roles and are not `principal.role` ("Workspace admin",
- * "Modeller", "Reviewer") which the Members screen displays — see seedMembers.
  */
-const PERSONA_ROLES = {
-  "gareth@bellbird.coffee": "owner,steward", // architect / founder — §3 model owner
-  "shelley@bellbird.coffee": "steward", // ops manager — works the review queue
-  "matty@bellbird.coffee": "contributor", // head barista — SME who stages changes
-  "jordan@bellbird.coffee": "reader", // chef — reads, contributes through interviews
-  "liam@bellbird.coffee": "reader", // accounts — compliance/evidence reader
-};
-
 async function seedAccounts(x, members) {
   const people = members.filter((m) => m.type === "person" && m.email);
   const { rows: existing } = await x.query(
@@ -1059,11 +1090,7 @@ async function seedAccounts(x, members) {
   // the same function the first-sign-up hook calls, so both paths agree on the shape
   // of the rows and on there being exactly one organization.
   for (const member of people) {
-    await ensureMembership(
-      x,
-      authId("user", member.email),
-      PERSONA_ROLES[member.email.toLowerCase()],
-    );
+    await ensureMembership(x, authId("user", member.email), member.role);
   }
   return pending.length;
 }

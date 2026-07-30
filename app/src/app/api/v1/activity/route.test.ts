@@ -38,6 +38,12 @@ describe("GET /api/v1/activity", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => GET(req("/api/v1/activity")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a server fault, so the 500 problem document and its `chaos: true` marker
+    // are the assertion. `toBeTruthy()` here could not fail — the helper only returns
+    // when the header is set.
+    expect(res.headers.get("x-chaos")).toBe("server");
+    const body = await expectProblem(res, 500, "https://weave.dev/problems/internal");
+    expect(body.chaos).toBe(true);
   });
 });

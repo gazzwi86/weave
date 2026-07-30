@@ -97,7 +97,9 @@ const ENTITY_COLUMNS: DataTableColumn<EntityRow>[] = [
     id: "updated",
     header: "Updated",
     width: "100px",
-    render: (row) => <span className="font-mono text-sm text-text-muted">{row.updated}</span>,
+    render: (row) => (
+      <span className="font-mono text-sm text-text-muted">{row.updated}</span>
+    ),
   },
 ];
 
@@ -126,7 +128,14 @@ export const RowLink: Story = {
   args: {
     onRowClick: fn(),
     selectedKey: "square-pos",
-    footer: <TablePagination total={ENTITIES.length} page={1} pageSize={20} onPageChange={fn()} />,
+    footer: (
+      <TablePagination
+        total={ENTITIES.length}
+        page={1}
+        pageSize={20}
+        onPageChange={fn()}
+      />
+    ),
   },
   play: async ({ args, canvas, userEvent }) => {
     const nameCell = canvas.getByText("Flat white");
@@ -181,7 +190,11 @@ const RULE_COLUMNS: DataTableColumn<RuleRow>[] = [
     header: "Rule",
     render: (row) => <b className="font-mono text-sm">{row.id}</b>,
   },
-  { id: "message", header: "Plain-English rule", render: (row) => <span className="text-text-muted">“{row.message}”</span> },
+  {
+    id: "message",
+    header: "Plain-English rule",
+    render: (row) => <span className="text-text-muted">“{row.message}”</span>,
+  },
   { id: "target", header: "Applies to", width: "110px", render: (row) => row.target },
   {
     id: "severity",
@@ -195,7 +208,13 @@ const RULE_COLUMNS: DataTableColumn<RuleRow>[] = [
     width: "80px",
     align: "right",
     render: (row) => (
-      <span className={row.severity === "violation" ? "font-semibold text-danger" : "font-semibold text-warn"}>
+      <span
+        className={
+          row.severity === "violation"
+            ? "font-semibold text-danger"
+            : "font-semibold text-warn"
+        }
+      >
         {row.fails}
       </span>
     ),

@@ -6,7 +6,13 @@ import { StatCard } from "./StatCard";
 
 describe("StatCard", () => {
   it("renders value, label and native title explainer", () => {
-    render(<StatCard value="18" label="active rules (shapes)" title="One machine-checked rule." />);
+    render(
+      <StatCard
+        value="18"
+        label="active rules (shapes)"
+        title="One machine-checked rule."
+      />,
+    );
     expect(screen.getByText("18")).toBeTruthy();
     expect(screen.getByTitle("One machine-checked rule.")).toBeTruthy();
   });
@@ -21,7 +27,13 @@ describe("StatCard", () => {
   });
 
   it("renders the optional sublabel", () => {
-    render(<StatCard value="61 · 87" label="human · AI" sublabel="(prov:Person / prov:SoftwareAgent)" />);
+    render(
+      <StatCard
+        value="61 · 87"
+        label="human · AI"
+        sublabel="(prov:Person / prov:SoftwareAgent)"
+      />,
+    );
     expect(screen.getByText("(prov:Person / prov:SoftwareAgent)")).toBeTruthy();
   });
 });

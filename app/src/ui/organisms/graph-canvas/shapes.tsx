@@ -34,9 +34,14 @@ export function ConnectorSample({
         strokeWidth="1.6"
         strokeDasharray={connector.dash === "" ? undefined : connector.dash}
       />
-      {connector.markerStart === "dot" && <circle cx="4" cy={y} r="2.6" fill={SAMPLE_INK} />}
+      {connector.markerStart === "dot" && (
+        <circle cx="4" cy={y} r="2.6" fill={SAMPLE_INK} />
+      )}
       {connector.markerStart === "diamond" && (
-        <path d={`M0 ${String(y)} 4 ${String(y - 3)} 8 ${String(y)} 4 ${String(y + 3)}Z`} fill={SAMPLE_INK} />
+        <path
+          d={`M0 ${String(y)} 4 ${String(y - 3)} 8 ${String(y)} 4 ${String(y + 3)}Z`}
+          fill={SAMPLE_INK}
+        />
       )}
       {connector.markerEnd === "arrow" && (
         <path

@@ -1,5 +1,5 @@
 /**
- * `shacl_shape` rows -> executable constraints.
+ * `shacl_shape` rows → executable constraints.
  *
  * WHAT THIS IS NOT. oxigraph ships no SHACL engine — its JS surface is
  * `Store / parse / quad / literal / …` and nothing else (checked, not assumed:
@@ -20,8 +20,8 @@
  * checked, which is worse than having no validator at all. Adding a component means
  * adding a branch here and a branch in `validate.ts`, deliberately.
  *
- * RFC 2119 -> `sh:severity` (.SPEC.md §7) is MUST -> Violation, SHOULD -> Warning,
- * MAY -> Info; `gov_statement.rfc` carries the keyword and `shacl_shape.severity` the
+ * RFC 2119 → `sh:severity` (.SPEC.md §7) is MUST → Violation, SHOULD → Warning,
+ * MAY → Info; `gov_statement.rfc` carries the keyword and `shacl_shape.severity` the
  * already-mapped result, so the mapping is applied at seed time, not here.
  *
  * ponytail: parsing a display string is not how you would store shapes if you were
@@ -106,7 +106,7 @@ const DIRECT_PATH_RE = /^sh:path\s+([^\s[\]]+)$/;
 const MIN_COUNT_RE = /^sh:minCount\s+(\d+)$/;
 const HAS_VALUE_RE = /^sh:hasValue\s+"([^"]*)"$/;
 
-/** `bellbird:classification` or `<https://…>` -> an absolute IRI. */
+/** `bellbird:classification` or `<https://…>` → an absolute IRI. */
 export function expandCurie(shapeId: string, token: string): string {
   if (token.startsWith("<") && token.endsWith(">")) return token.slice(1, -1);
   const colon = token.indexOf(":");
@@ -152,7 +152,7 @@ function parseSeverity(shapeId: string, severity: string): Severity {
 }
 
 /**
- * One row -> one executable shape. Pure and DB-free, which is the whole reason the
+ * One row → one executable shape. Pure and DB-free, which is the whole reason the
  * parsing lives apart from the SPARQL: this is the half that can be wrong in a way no
  * integration test would notice.
  */

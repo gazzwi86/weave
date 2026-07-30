@@ -37,7 +37,7 @@ export const WikiPageMetaSchema = z.object(WikiPageMetaFields);
 export type WikiPageMeta = z.infer<typeof WikiPageMetaSchema>;
 
 /** Full page: body paragraphs use the mock's markdown conventions
- * (`## ` headings, [[path|label]] wikilinks, {{ent:id}} / {{stmt:Name}} / {{gap:name}} chips). */
+ * (`## ` headings, [[path|label]] wikilinks, \{\{ent:id\}\} / \{\{stmt:Name\}\} / \{\{gap:name\}\} chips). */
 export const WikiPageSchema = z.object({
   ...WikiPageMetaFields,
   revisions: z.array(WikiRevisionSchema).optional(),

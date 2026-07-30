@@ -3,7 +3,7 @@ type: Standard
 title: RBAC & Multi-Tenancy
 description: "Role-based access control as a single rank (Owner/Steward/Contributor/Reader) built on Better Auth's organization plugin, single-tenant-per-deployment isolation, and service-principal identity conventions."
 tags: [standards, rbac, multi-tenancy, security]
-timestamp: 2026-07-28T00:00:00Z
+timestamp: 2026-07-30T00:00:00Z
 resource: docs/standards/rbac-multi-tenancy.md
 ---
 
@@ -22,7 +22,7 @@ enforce them is a defect.
 **Deployment model: one tenant per deployment.** Each customer runs their own instance
 (container + Postgres database). There is no shared database serving multiple customers, and
 no cross-customer data ever lives in the same rows. Within a single customer's deployment,
-Better Auth organizations model *that customer's own* teams/workspaces — this is
+Better Auth organizations model _that customer's own_ teams/workspaces — this is
 intra-customer multi-tenancy (workspaces), not multi-customer SaaS tenancy.
 
 A **hosted, multi-customer-per-database** deployment model (with per-tenant graph isolation via
@@ -34,32 +34,34 @@ global scope).
 
 ## Authorization model
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) in part — `src/lib/auth/access.test.ts` walks every exported non-GET handler under `src/app/api/v1` and fails if it is unmapped in `ROUTE_PERMISSIONS` (fail-closed), and role-expectation tests pin the rank table. The prose decisions here are **ADVISORY**. Accuracy note: the live mechanism is `withChaos` + `routePermission` (`src/lib/auth/access.ts`), not the `requireCapability` sketch shown below.
+
 ### The rank (decided 2026-07-29, collapses the 2026-07-28 matrix)
 
 The four roles are a **strict ladder** — `Owner ⊇ Steward ⊇ Contributor ⊇ Reader` — so
 every capability in the matrix below turned out to be expressible as "role rank ≥ N".
 The matrix collapsed to a single integer per role:
 
-| Role | Rank |
-|---|---|
-| Reader | 0 |
-| Contributor | 1 |
-| Steward | 2 |
-| Owner | 3 |
+| Role        | Rank |
+| ----------- | ---- |
+| Reader      | 0    |
+| Contributor | 1    |
+| Steward     | 2    |
+| Owner       | 3    |
 
-| Capability | Minimum rank |
-|---|---|
-| Read graph, wiki, governance, audit, activity | Reader (0) |
+| Capability                                                               | Minimum rank    |
+| ------------------------------------------------------------------------ | --------------- |
+| Read graph, wiki, governance, audit, activity                            | Reader (0)      |
 | Stage proposal changes, edit wiki, run interviews, create glossary terms | Contributor (1) |
-| Merge proposals, publish versions, edit SHACL shapes | Steward (2) |
-| Manage members and roles, model keys, integrations | Owner (3) |
-| Change a member's role | Owner (3) |
+| Merge proposals, publish versions, edit SHACL shapes                     | Steward (2)     |
+| Manage members and roles, model keys, integrations                       | Owner (3)       |
+| Change a member's role                                                   | Owner (3)       |
 
 A check is `member.rank >= requiredRank` everywhere. This is the whole authorization
 surface; nothing beyond it is implemented or implied.
 
 **One exception the rank cannot express.** The last-Owner-cannot-be-demoted rule is a
-*state invariant* ("is this the only remaining Owner"), not a rank threshold — no value
+_state invariant_ ("is this the only remaining Owner"), not a rank threshold — no value
 of N makes `rank >= N` encode "and not the last one of you". It is enforced as a
 separate check alongside the rank comparison, not folded into it. This is the first
 crack in the single-rank story, and it is being recorded rather than hidden, because it
@@ -84,7 +86,7 @@ the tension is real:
 **The upgrade path.** When that principal arrives (see "No Agent role yet" below),
 restore a capability matrix — rows are capabilities, columns are principals, cells are
 yes/no — checked against the hand-written role-expectation tests this standard's
-checklist already requires. Those tests were written against *behaviour* ("a Contributor
+checklist already requires. Those tests were written against _behaviour_ ("a Contributor
 may stage, may not merge"), not against the rank's internal representation, so they keep
 working as the acceptance bar through the rank-to-matrix upgrade.
 
@@ -100,11 +102,16 @@ moment it needs the model-owner role, not the moment it's authored. The Owner re
 merge alongside the Steward (rather than merge being Steward-exclusive) so a deployment
 is never locked out of its own ceremony if the Steward leaves.
 
-**Bootstrap.** The first user to sign up in a deployment becomes **both Owner and
-Steward** simultaneously. A deployment is never ownerless and never stewardless. The
-Owner may hand the Steward role to someone else later; Owner stays a separate,
-retained role rather than transferring wholesale, so admin/merge access survives a
-Steward handover.
+**Bootstrap.** The first user to sign up in a deployment becomes **Owner, and nothing
+else**; everyone after them lands Reader until an Owner promotes them. A deployment is
+never ownerless.
+
+Owner alone rather than Owner-and-Steward, which it granted until 2026-07-30: the roles
+are a rank, so `max(owner, steward)` is `owner` and the pair carried no extra capability.
+What it did carry was a `member.role` value the product's own role vocabulary does not
+accept, so editing the founder through the Members screen silently dropped the steward
+half and no request could put it back. A grant the API cannot express is a trap, not a
+grant.
 
 These roles map onto Better Auth's organization plugin via `createAccessControl` and
 the plugin's access statements — the app's own role vocabulary (Owner/Steward/
@@ -130,9 +137,8 @@ server-enforced:
 - **The last Owner cannot be demoted.** A deployment must always retain at least one
   Owner; this is the state invariant the rank cannot express on its own (see above).
 
-This is a decision, not yet a verified fact about the running app — implementation is
-in flight in the same window as this document. Do not describe the Members screen or
-its API as built until a resumed session confirms it against the code.
+Built and verified: `PATCH /api/v1/members/{id}` writes `member.role`, the display
+labels are gone, and the Members screen edits the real role.
 
 ### Resolution
 
@@ -158,10 +164,10 @@ layer.
 **The accessibility consequence that follows.** A plain HTML `disabled` attribute is
 not enough: a disabled button drops out of the tab order and takes its explanation with
 it, so a keyboard or screen-reader user never learns why the control is unavailable.
-The reason must reach both — e.g. `aria-disabled` (which keeps the element focusable and
-announced) paired with a visible or `aria-describedby` reason, rather than the native
-`disabled` attribute alone. This is a decision, not yet a verified fact about the
-running app; implementation is in flight alongside this document.
+The reason must reach both: `aria-disabled` keeps the element focusable and announced, paired
+with a reason the user can read or hear. The native `disabled` attribute alone is not
+acceptable. The accessibility gate that covers this is in
+[`accessibility.md`](accessibility.md).
 
 Two distinct denials, not to be confused:
 
@@ -184,43 +190,32 @@ Every request carries a Better Auth session; the app validates organization memb
 and role, and rejects unauthorised operations with **HTTP 403**, and the denial is
 recorded to the audit table (see [`audit-immutability.md`](audit-immutability.md)).
 
-```ts
-// Route handler helper — every mutating/reading route declares the capability it needs.
-function requireCapability(capability: Capability) {
-  return async (req: Request) => {
-    const ctx = await getRequestContext(req);
-    if (!ctx.member.can(capability)) {
-      await audit.record({
-        eventType: "rbac.denied",
-        actorPrincipalIri: ctx.principal.iri,
-        targetIri: capability,
-      });
-      throw new ProblemError("forbidden", 403, `${capability} requires a higher role.`);
-    }
-    return ctx;
-  };
-}
-
-export async function POST(req: Request) {
-  const ctx = await requireCapability("proposals.merge")(req);
-  // ...
-}
-```
+The enforcement point is `withChaos`, the single wrapper every `/api/v1` route passes
+through: it calls `requireSession` and then `requirePermission`, which resolves the route's
+required permission from one table and is **fail-closed** — a mutating method the table does
+not describe is refused. Forgetting the table is a 403 in development, not an ungated
+endpoint in production. A test walks the route directory to catch an unmapped route.
 
 **Rules:**
 
 - Every route declares its required capability via the helper — no implicit
   "logged-in means allowed".
-- A 403 denial **always** writes an audit entry before raising, and the problem
-  document names the required permission.
-- Routing a user to a missing area returns a **403 state**, not a blank shell, and
-  audits the denial.
+- A 403 problem document names the permission the caller is missing. It is 403 and not
+  404 deliberately: the caller is signed in and the route is in the published contract, so
+  the honest answer is which permission is absent.
+- Routing a user to an area their role cannot use returns a **403 state**, not a blank
+  shell.
+- **Denials are not audited today.** A successful role change appends a provenance
+  activity in the same transaction as the update; a refused one writes nothing. Auditing
+  denials is unbuilt — do not cite it as a control.
 - Client-side gating is for UX only; it is never the security boundary. Controls a role
   cannot use are `disabled` with a stated reason reachable by keyboard and screen reader
   (see "Controls a role cannot use are disabled with a reason, not hidden" above) — not
   hidden, and never treated as the security boundary.
 
 ### Revocation
+
+**ADVISORY** — the "mandatory" stale-session test below is not implemented as a named command.
 
 Member removal or a role change is enforced by short session TTL plus Better Auth's session
 invalidation on membership change. The next request bearing a stale session is rejected within
@@ -231,6 +226,8 @@ one latency.
 session is rejected within the bounded latency.
 
 ## Tenant-scoping enforcement (intra-deployment: organizations/workspaces)
+
+**ADVISORY** — deliberately: this section records what is NOT built.
 
 **Nothing scopes data by organization today, and that is deliberate.** Verified 2026-07-28:
 no migration defines an `organization_id` column, and no query in `app/src/lib/store/`
@@ -255,6 +252,8 @@ single global scope, so scoping can be introduced without rewriting every call s
 
 ### What IS enforced on the SPARQL surface
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) — `src/lib/sparql/store.test.ts` pins the read-only allowlist; `semgrep` (`.semgrep/weave.yml`, rule `no-sparql-interpolation`) catches interpolated query strings.
+
 Read-only execution is real and structural — `app/src/lib/sparql/store.ts` runs generated
 and caller-supplied queries through an allowlist on the query form, and the module never
 references the update API. `.SPEC.md` §7 makes this binding: a generated NL→SPARQL query or
@@ -272,6 +271,8 @@ shared, multi-customer database.
 
 ## Service-principal identity
 
+**ADVISORY**
+
 Background jobs (pg-boss) and any automation act under a named, least-privilege service
 principal, distinct from any human session:
 
@@ -283,21 +284,25 @@ principal, distinct from any human session:
     never a human's session token.
 - A principal attempting an out-of-scope action is **denied (least-privilege) and
   logged** to the audit table.
-- Secrets are read from a **managed secret store only** — never raw secret values passed
-  to a principal, never logged (see `rules/security.md`).
+- Secrets are read from the environment or a managed secret store — never inlined, never
+  logged.
 
 ## Checklist (generated code must satisfy)
 
+**ADVISORY** — except the route-permission sweep and read-only SPARQL items, covered by `pnpm test:unit` as labelled above.
+
 - [ ] Every API route declares a required capability, checked as `member.rank >=
-      requiredRank`; no implicit allow.
+    requiredRank`; no implicit allow.
 - [ ] Unauthorised op → HTTP 403, `forbidden` problem type naming the required
-      permission, **and** an audit entry.
+      permission.
 - [ ] Merge, publish and SHACL-shape-edit routes require Steward or Owner (rank ≥ 2);
       admin routes (members/roles, model keys, integrations) require Owner only (rank ≥ 3).
-- [ ] The first-sign-up bootstrap path grants Owner and Steward together — never one
-      without the other.
-- [ ] A role change is Owner-only, and the last Owner in a deployment cannot be demoted
-      — a state invariant checked alongside, not folded into, the rank comparison.
+- [ ] The first-sign-up bootstrap path grants Owner alone, and it must be a value the
+      role vocabulary accepts.
+- [ ] A role change is Owner-only, and the last Owner in a deployment cannot be demoted —
+      a state invariant enforced in the UPDATE's own WHERE clause so two concurrent
+      demotions cannot both pass, returning 409 `conflict`.
+- [ ] A successful role change appends a provenance activity in the same transaction.
 - [ ] SPARQL exposed via the API is read-only by construction — an allowlist on the query
       form, and no reference to the update API from the query path.
 - [ ] `SERVICE` is rejected before execution, and a query carries a cost or time cap. Both

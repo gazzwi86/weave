@@ -4,6 +4,9 @@ import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { Tabs } from "@ui/molecules/tabs/Tabs";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
@@ -57,6 +60,8 @@ export interface GovernanceTemplateProps {
   /** Deep-link to a document's editable wiki page (`/wiki?page=…`) — the
    * view-document Edit hand-off (W2 dual-surface). Falls back to a toast. */
   onEditDocument?: (docName: string) => void;
+  /** Reasons the signed-in role may not edit shapes; `{}` = it may. */
+  gates?: Gates;
 }
 
 const TABS = [
@@ -64,6 +69,9 @@ const TABS = [
   { id: "statements", label: "Statements" },
   { id: "rules", label: "Rules" },
 ] as const;
+
+/** Literal id — this template renders once per page, so it cannot collide. */
+const SHAPE_NOTE = "gate-governance-shape";
 
 const NEW_LABEL: Record<GovTab, string> = {
   docs: "Add document",
@@ -104,6 +112,7 @@ export function GovernanceTemplate({
   onOpenEntity,
   onOpenWikilink,
   onEditDocument,
+  gates = {},
 }: Readonly<GovernanceTemplateProps>) {
   const { toast } = useToast();
   const openEntity =
@@ -119,6 +128,9 @@ export function GovernanceTemplate({
   >({});
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const drawers = useGovernanceDrawers();
+  // Only the Rules tab's "New rule" writes a SHACL shape. "Add document" is a
+  // wiki page and "New statement" is an extraction hint — neither is Steward-only.
+  const shapeGate = tab === "rules" ? gates.shape : undefined;
 
   const openStatements = (docName: string) => {
     setDocFilter(docName);
@@ -174,10 +186,15 @@ export function GovernanceTemplate({
           title="Governance"
           sub="How the business governs itself — the source documents, the statements extracted from them, and the rules that enforce the checkable ones."
           actions={
-            <Button size="md" onClick={onNew}>
-              <Icon name="zap" size={12} />
-              {NEW_LABEL[tab]}
-            </Button>
+            <div className="flex max-w-[260px] flex-col items-end gap-1.5">
+              <Button size="md" {...gated(shapeGate, SHAPE_NOTE)} onClick={onNew}>
+                <Icon name="zap" size={12} />
+                {NEW_LABEL[tab]}
+              </Button>
+              {/* One visible reason per surface; every gated shape control on
+                  the page points its aria-describedby here. */}
+              <PermissionNote id={SHAPE_NOTE} reason={gates.shape} />
+            </div>
           }
         />
         <PipelineStrip />
@@ -254,6 +271,7 @@ export function GovernanceTemplate({
               });
             },
             onRetireRule: drawers.setRetiring,
+            editGate: gated(gates.shape, SHAPE_NOTE),
           }}
         />
       </div>

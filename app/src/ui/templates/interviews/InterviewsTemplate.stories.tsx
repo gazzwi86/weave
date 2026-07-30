@@ -6,6 +6,7 @@ import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import { InterviewsTemplate } from "./InterviewsTemplate";
+import { GATE_REASONS } from "../permissions";
 
 const DATA = interviewsJson as unknown as InterviewsResponse;
 
@@ -126,4 +127,9 @@ export const NoRequests: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("No interviews yet")).toBeInTheDocument();
   },
+};
+
+/** A READER: "New interview" is visible, disabled, and names the role. */
+export const GatedForReader: Story = {
+  args: { gates: { interview: GATE_REASONS.interview } },
 };

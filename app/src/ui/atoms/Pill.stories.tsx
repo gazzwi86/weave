@@ -16,7 +16,9 @@ export const Neutral: Story = { args: { children: "24" } };
 export const Published: Story = { args: { variant: "published", children: "published" } };
 
 /** Dashed border — AI-suggested, awaiting confirmation. */
-export const Unconfirmed: Story = { args: { variant: "unconfirmed", children: "unconfirmed" } };
+export const Unconfirmed: Story = {
+  args: { variant: "unconfirmed", children: "unconfirmed" },
+};
 
 export const Open: Story = { args: { variant: "open", children: "open" } };
 

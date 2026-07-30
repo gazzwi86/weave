@@ -103,9 +103,7 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M21 12H9" />
     </>
   ),
-  msg: (
-    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />
-  ),
+  msg: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" />,
   "panel-close": (
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />

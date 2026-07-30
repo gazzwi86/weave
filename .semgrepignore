@@ -1,3 +1,7 @@
+# ponytail: no custom rule pack — `pnpm semgrep` runs `--config auto` (.SPEC.md §8).
+# Must live at the repo ROOT: semgrep resolves this file against the git project
+# root, not cwd, so the app/.semgrepignore that duplicated it was inert (measured:
+# identical 623-file target list with and without) and was deleted.
 app/.next/
 app/coverage/
 app/storybook-static/

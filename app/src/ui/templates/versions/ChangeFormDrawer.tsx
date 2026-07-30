@@ -54,7 +54,12 @@ const TYPES: readonly {
   tag: NewChange["tag"];
 }[] = [
   { id: "add", label: "Add an entity", hint: "A new thing in the model.", tag: "ADD" },
-  { id: "modify", label: "Modify an entity", hint: "Change an existing thing.", tag: "MOD" },
+  {
+    id: "modify",
+    label: "Modify an entity",
+    hint: "Change an existing thing.",
+    tag: "MOD",
+  },
   { id: "remove", label: "Remove an entity", hint: "Delete a thing.", tag: "DEL" },
   {
     id: "relationship",
@@ -73,14 +78,21 @@ function validateEntityField(opts: {
   if (opts.isExisting) {
     return opts.entityPicked ? {} : { entityId: "Pick the entity this change touches." };
   }
-  return opts.entity.trim() === "" ? { entity: "Name the entity this change touches." } : {};
+  return opts.entity.trim() === ""
+    ? { entity: "Name the entity this change touches." }
+    : {};
 }
 
 /** Field errors for the relationship branch. */
-function validateRelFields(from: string, rel: string, to: string): Record<string, string> {
+function validateRelFields(
+  from: string,
+  rel: string,
+  to: string,
+): Record<string, string> {
   const next: Record<string, string> = {};
   if (from.trim() === "") next.from = "Name the entity the relationship starts from.";
-  if (rel.trim() === "") next.rel = "Say how they relate — e.g. serves, owns, relates to.";
+  if (rel.trim() === "")
+    next.rel = "Say how they relate — e.g. serves, owns, relates to.";
   if (to.trim() === "") next.to = "Name the entity the relationship points to.";
   return next;
 }
@@ -141,7 +153,12 @@ export function ChangeFormDrawer({
         note: note.trim(),
       };
     } else if (isExisting && picked !== undefined) {
-      change = { entity: picked.name, kind: picked.kindLabel, tag: active.tag, note: note.trim() };
+      change = {
+        entity: picked.name,
+        kind: picked.kindLabel,
+        tag: active.tag,
+        note: note.trim(),
+      };
     } else {
       change = { entity: entity.trim(), kind, tag: active.tag, note: note.trim() };
     }
@@ -269,13 +286,16 @@ export function ChangeFormDrawer({
       }
     >
       <p className="m-0 mb-4 text-sm leading-relaxed text-text-muted">
-        Adds one draft edit to <b className="font-semibold text-text">{proposalName}</b> for
-        review. It stages onto the proposal — it does <b className="font-semibold text-text">not</b>{" "}
-        publish or touch the live model until the proposal is merged and released.
+        Adds one draft edit to <b className="font-semibold text-text">{proposalName}</b>{" "}
+        for review. It stages onto the proposal — it does{" "}
+        <b className="font-semibold text-text">not</b> publish or touch the live model
+        until the proposal is merged and released.
       </p>
 
       <fieldset className="mb-4 border-0 p-0">
-        <legend className="mb-2 block text-sm font-medium text-text">What kind of change?</legend>
+        <legend className="mb-2 block text-sm font-medium text-text">
+          What kind of change?
+        </legend>
         <div className="grid grid-cols-2 gap-2">
           {TYPES.map((t) => (
             <button

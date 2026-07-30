@@ -37,9 +37,7 @@ export function EmptyState({
           <Icon name={icon} size={22} strokeWidth={1.6} />
         </span>
       )}
-      {title !== undefined && (
-        <b className="block text-text mt-2.5 mb-1.5">{title}</b>
-      )}
+      {title !== undefined && <b className="block text-text mt-2.5 mb-1.5">{title}</b>}
       <div>{children}</div>
       {action !== undefined && <div className="mt-3">{action}</div>}
     </div>

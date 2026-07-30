@@ -45,11 +45,7 @@ function DrawerDemo({
         }
         footer={
           <>
-            <button
-              type="button"
-              className={LINE_BTN}
-              onClick={() => setOpen(false)}
-            >
+            <button type="button" className={LINE_BTN} onClick={() => setOpen(false)}>
               Cancel
             </button>
             <button
@@ -83,8 +79,8 @@ function DrawerDemo({
             />
           </label>
           <p className="text-sm leading-[1.5] text-text-subtle">
-            Changes are staged onto your working draft and appear in the audit
-            trail with provenance.
+            Changes are staged onto your working draft and appear in the audit trail with
+            provenance.
           </p>
         </div>
       </Drawer>
@@ -124,9 +120,7 @@ export const SaveFromFooter: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Edit type" }));
     const dialog = canvas.getByRole("dialog");
-    await userEvent.click(
-      within(dialog).getByRole("button", { name: "Save changes" }),
-    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await expect(args.onSave).toHaveBeenCalledOnce();
     await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull());
   },

@@ -109,10 +109,20 @@ export function MutationCard({
         {evidence !== undefined && <div className="mt-2">{evidence}</div>}
       </div>
       <div className="flex flex-none gap-1">
-        <IconButton size="sm" aria-label="Approve" className="text-success" onClick={act(onApprove)}>
+        <IconButton
+          size="sm"
+          aria-label="Approve"
+          className="text-success"
+          onClick={act(onApprove)}
+        >
           <CheckIcon />
         </IconButton>
-        <IconButton size="sm" aria-label="Reject" className="text-danger" onClick={act(onReject)}>
+        <IconButton
+          size="sm"
+          aria-label="Reject"
+          className="text-danger"
+          onClick={act(onReject)}
+        >
           <Icon name="x" size={13} strokeWidth={2.4} />
         </IconButton>
         <IconButton size="sm" aria-label="Edit" onClick={act(onEdit)}>

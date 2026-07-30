@@ -12,6 +12,8 @@ verification: "rdflib prepareQuery OK for SELECT and CONSTRUCT; rdflib Dataset()
 
 # Semantic Web — SPARQL Query & Update (rdf)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 SPARQL 1.1 against the RDF store: quads persisted in Postgres, served through the in-process
 `oxigraph` npm package (loaded into memory at app boot, the same store in every environment —
 not a dev/test-only substitute). Read with `SELECT` (tabular) and `CONSTRUCT` (subgraph

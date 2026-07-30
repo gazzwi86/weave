@@ -86,7 +86,8 @@ export function DocumentsPanel({
                   SHACL
                 </span>
                 <span>
-                  <b className="font-semibold text-text">{stats.recorded}</b> annotation only
+                  <b className="font-semibold text-text">{stats.recorded}</b> annotation
+                  only
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">

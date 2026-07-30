@@ -16,10 +16,26 @@ export interface SolidOption {
 
 export const SOLID_OPTIONS: readonly SolidOption[] = [
   { id: "sphere", label: "Sphere", meaning: "agents and moments — faces every way" },
-  { id: "cube", label: "Cube", meaning: "work, facts, machines — the load-bearing block" },
-  { id: "cylinder", label: "Cylinder", meaning: "stores and conduits — capacity holding flow" },
-  { id: "octa", label: "Octahedron", meaning: "decisions and facets — where paths diverge" },
-  { id: "icosa", label: "Icosahedron", meaning: "many-faceted whole — composed of parts" },
+  {
+    id: "cube",
+    label: "Cube",
+    meaning: "work, facts, machines — the load-bearing block",
+  },
+  {
+    id: "cylinder",
+    label: "Cylinder",
+    meaning: "stores and conduits — capacity holding flow",
+  },
+  {
+    id: "octa",
+    label: "Octahedron",
+    meaning: "decisions and facets — where paths diverge",
+  },
+  {
+    id: "icosa",
+    label: "Icosahedron",
+    meaning: "many-faceted whole — composed of parts",
+  },
   { id: "tetra", label: "Tetrahedron", meaning: "points of pressure, atoms of data" },
 ];
 
@@ -57,7 +73,9 @@ export function SolidPicker({ value, onChange, className }: Readonly<SolidPicker
             className="translate-y-px accent-(--color-accent)"
           />
           <span className="font-semibold">{option.label}</span>
-          <span className="min-w-0 flex-1 text-xs text-text-subtle">{option.meaning}</span>
+          <span className="min-w-0 flex-1 text-xs text-text-subtle">
+            {option.meaning}
+          </span>
         </label>
       ))}
     </fieldset>

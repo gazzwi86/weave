@@ -23,7 +23,12 @@ const SELECT_RESULT: QueryResponse = {
   truncated: false,
 };
 
-const ASK_RESULT: QueryResponse = { form: "ASK", tookMs: 1, boolean: true, truncated: false };
+const ASK_RESULT: QueryResponse = {
+  form: "ASK",
+  tookMs: 1,
+  boolean: true,
+  truncated: false,
+};
 
 const DESCRIBE_RESULT: QueryResponse = {
   form: "DESCRIBE",
@@ -75,7 +80,9 @@ type Story = StoryObj<typeof meta>;
 export const SelectTable: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByText("4 bindings")).toBeInTheDocument();
-    await expect(canvas.getByRole("columnheader", { name: "?target" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("columnheader", { name: "?target" }),
+    ).toBeInTheDocument();
     await userEvent.type(canvas.getByLabelText("SPARQL query"), "X");
     await expect(args.onSparqlChange).toHaveBeenCalled();
     await userEvent.click(canvas.getByRole("button", { name: "Run" }));

@@ -7,11 +7,7 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { Graph3D } from "@ui/organisms/graph-canvas/Graph3D";
 import { LegendPanel, type PropertyFilter } from "@ui/organisms/graph-canvas/LegendPanel";
-import type {
-  CanvasEdge,
-  KindMeta,
-  StratumMeta,
-} from "@ui/organisms/graph-canvas/model";
+import type { CanvasEdge, KindMeta, StratumMeta } from "@ui/organisms/graph-canvas/model";
 
 import { AskPanel } from "./AskPanel";
 import { CanvasDock, type DockPanelId } from "./CanvasDock";
@@ -271,7 +267,8 @@ function KpiStrip({
     {
       value: currentVersion,
       label: "published",
-      title: "The frozen version answers are grounded in — edits stay on a draft until published.",
+      title:
+        "The frozen version answers are grounded in — edits stay on a draft until published.",
     },
   ];
   return (
@@ -382,7 +379,13 @@ function SelectedInspector({
       new Map(Object.entries(graph.connectors)).get(edge.connector)?.label ??
       edge.connector;
     return [
-      { direction, connectorLabel, otherId, otherName: other.name, rationale: edge.rationale },
+      {
+        direction,
+        connectorLabel,
+        otherId,
+        otherName: other.name,
+        rationale: edge.rationale,
+      },
     ];
   });
   // Link types on this node, counted per connector — the Search Around rows.

@@ -11,23 +11,32 @@
 #   2. A secrets/PII scan of the staged diff (docs/standards/secrets-scanning.md)
 #      — SME interview content makes this load-bearing, not decoration.
 #
-# Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ...  (matches the WEAVE_SCRUB=off
-# convention in secrets-scanning.md). Never persist this in a shell rc file.
+# Escape hatches — two, on purpose:
+#   WEAVE_SKIP_HOOKS=1        skips the *slow* gates (ESLint here, the whole suite
+#                             pre-push, the commit-msg format check).
+#   WEAVE_SKIP_SECRET_SCAN=1  skips the secret/PII scan below. Nothing else does.
+#
+# One variable used to do both, which meant "this lint failure is noise, let me
+# push" also turned off secret detection for the same commit. Skipping a slow gate
+# is a routine judgement call; skipping the scanner that stops a real credential
+# reaching git history should take a second, deliberate, differently-named act.
+# Never persist either in a shell rc file. (Both are documented in
+# docs/standards/secrets-scanning.md.)
 
 set -euo pipefail
-
-if [ "${WEAVE_SKIP_HOOKS:-}" = "1" ]; then
-  echo "pre-commit: skipped (WEAVE_SKIP_HOOKS=1)"
-  exit 0
-fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 
 # ── 1. Secrets / PII scan on staged content ────────────────────────────────
-# Reuses the pattern classes from docs/standards/secrets-scanning.md's
-# "generated-code secret gate" (AWS keys, provider API keys, DB DSNs) plus
-# the PII shapes the intake scrubber covers (emails, phone numbers). Scans
-# the staged diff (added lines only), not the whole working tree.
+# Runs even under WEAVE_SKIP_HOOKS=1 — see the header.
+if [ "${WEAVE_SKIP_SECRET_SCAN:-}" = "1" ]; then
+  echo "pre-commit: secret scan skipped (WEAVE_SKIP_SECRET_SCAN=1)"
+else
+# Credential shapes only (AWS keys, provider API keys, tokens, private keys, DB
+# DSNs) — see docs/standards/secrets-scanning.md. No email/phone/PII patterns:
+# they false-positive on this repo's own seed data and demo accounts, so PII in
+# interview content is a review responsibility, not this hook's. Scans the staged
+# diff (added lines only), not the whole working tree.
 # A staged binary file produces no +lines at all, so the scan below reads nothing
 # and waves it through — an AKIA key inside a .bin committed clean. Same hole for any
 # path marked -diff in .gitattributes. --numstat reports "-\t-\t<path>" for exactly
@@ -42,7 +51,7 @@ binary_staged="$(git diff --cached --numstat --diff-filter=ACM -- . ':!**/pnpm-l
 if [ -n "$binary_staged" ]; then
   echo "pre-commit: BLOCKED — binary file staged, the secret scan cannot read it:" >&2
   printf '  %s\n' $binary_staged >&2
-  echo "Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ..." >&2
+  echo "Escape hatch: WEAVE_SKIP_SECRET_SCAN=1 git commit ..." >&2
   exit 1
 fi
 
@@ -83,11 +92,18 @@ done
 if [ "$hit" -eq 1 ]; then
   echo "" >&2
   echo "Remediation: redact the value (real secrets/tokens/DSNs never get committed)." >&2
-  echo "See docs/standards/secrets-scanning.md. Escape hatch: WEAVE_SKIP_HOOKS=1 git commit ..." >&2
+  echo "See docs/standards/secrets-scanning.md. Escape hatch: WEAVE_SKIP_SECRET_SCAN=1 git commit ..." >&2
   exit 1
 fi
+fi # end secret scan
 
 # ── 2. ESLint on staged TS files ────────────────────────────────────────────
+if [ "${WEAVE_SKIP_HOOKS:-}" = "1" ]; then
+  echo "pre-commit: ESLint skipped (WEAVE_SKIP_HOOKS=1)"
+  echo "pre-commit: ok"
+  exit 0
+fi
+
 # (macOS ships bash 3.2 — no `mapfile`, hence the read loop.)
 staged_ts=()
 while IFS= read -r f; do

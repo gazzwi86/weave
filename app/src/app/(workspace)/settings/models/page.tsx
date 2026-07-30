@@ -16,7 +16,6 @@ import { SettingsModelsTemplate } from "@ui/templates/settings/SettingsModelsTem
 import { api, toProblem } from "@/lib/api/client";
 import type { ModelsConfig } from "@/lib/schemas/models";
 
-
 export default function SettingsModelsRoute() {
   const query = useQuery({
     queryKey: ["models-config"],

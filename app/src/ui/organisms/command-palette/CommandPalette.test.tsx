@@ -28,10 +28,7 @@ describe("filterPalette", () => {
 
   it("matches the type column too (mock behaviour)", () => {
     expect(filterPalette(ITEMS, "create").map((i) => i.id)).toEqual(["a1"]);
-    expect(filterPalette(ITEMS, "constitution").map((i) => i.id)).toEqual([
-      "p1",
-      "p2",
-    ]);
+    expect(filterPalette(ITEMS, "constitution").map((i) => i.id)).toEqual(["p1", "p2"]);
   });
 
   it("returns nothing on no match", () => {

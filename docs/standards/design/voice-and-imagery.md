@@ -9,30 +9,32 @@ resource: docs/standards/design/voice-and-imagery.md
 
 # Voice & Imagery
 
-This file owns the **brand expression** layer of the Weave design system: how Weave *sounds*
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
+This file owns the **brand expression** layer of the Weave design system: how Weave _sounds_
 (its house voice), how the mark is used, and how imagery — the gradient, glow, illustration, and
-empty-states — carries the dark-first, graph-native identity. The *values* (gradient defs, glow
+empty-states — carries the dark-first, graph-native identity. The _values_ (gradient defs, glow
 tokens) and their **usage rules** live in [`color.md`](color.md) and [`tokens.md`](tokens.md);
 this file adds the **narrative** — why the spectrum means what it means and how to wield it — not
 a second copy of the rules.
 
 The single visual idea everything threads back to: **the node/edge graph**. The Weave mark is a
-"W" drawn as a node-graph in the brand spectrum on deep navy. Weave models a company *as a graph*
-and renders it *as a graph* — so the motif is not decoration, it is the product's thesis.
+"W" drawn as a node-graph in the brand spectrum on deep navy. Weave models a company _as a graph_
+and renders it _as a graph_ — so the motif is not decoration, it is the product's thesis.
 
 ## Weave's house voice
 
 Weave sounds like a senior systems architect who is genuinely excited about the work and refuses
 to waste your time. Premium, alive, precise — never hype, never cute.
 
-| Principle | Do | Don't |
-|---|---|---|
-| **Precise over impressive** | "Weave found 3 policies with no owning capability." | "Weave's AI magically discovers hidden insights!" |
-| **Active & direct** | "Model your business. Generate the app." | "Your business can be modelled by Weave." |
-| **Confident, not loud** | State the capability plainly; let it land. | Exclamation marks, ALL-CAPS urgency, "revolutionary". |
-| **AI as infrastructure, not a mascot** | "Weave generated the pipeline." | "Powered by AI!" / "Ask our AI assistant!" (2026 best practice buries the AI-as-feature framing — see research). |
-| **Honest about state** | "Data source unavailable — retry." (matches the defined offline/stale states) | Hiding failure, blank screens, hallucinated confidence. |
-| **Graph-native vocabulary** | nodes, edges, kinds, the graph, the model, trace, spotlight. | generic "items", "things", "stuff". |
+| Principle                              | Do                                                                            | Don't                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Precise over impressive**            | "Weave found 3 policies with no owning capability."                           | "Weave's AI magically discovers hidden insights!"                                                                |
+| **Active & direct**                    | "Model your business. Generate the app."                                      | "Your business can be modelled by Weave."                                                                        |
+| **Confident, not loud**                | State the capability plainly; let it land.                                    | Exclamation marks, ALL-CAPS urgency, "revolutionary".                                                            |
+| **AI as infrastructure, not a mascot** | "Weave generated the pipeline."                                               | "Powered by AI!" / "Ask our AI assistant!" (2026 best practice buries the AI-as-feature framing — see research). |
+| **Honest about state**                 | "Data source unavailable — retry." (matches the defined offline/stale states) | Hiding failure, blank screens, hallucinated confidence.                                                          |
+| **Graph-native vocabulary**            | nodes, edges, kinds, the graph, the model, trace, spotlight.                  | generic "items", "things", "stuff".                                                                              |
 
 - **Sentence case** everywhere — UI labels, buttons, headings, nav. Never Title Case or ALL-CAPS
   for emphasis (the only all-caps is the `--text-overline` eyebrow, a typographic device, not a
@@ -48,11 +50,11 @@ The Weave mark is the node-graph "W" + the "eave" wordmark in white, on deep nav
 
 ### Lockups
 
-| Lockup | Use |
-|---|---|
-| **Full** (node-W + "eave" wordmark) | Primary — marketing, app top-left, login, docs header |
-| **Mark only** (node-W) | Favicon, app collapsed nav, avatar, loading state, social icon |
-| **Wordmark only** ("Weave", Geist) | Inline in body text where the mark would be too heavy |
+| Lockup                              | Use                                                            |
+| ----------------------------------- | -------------------------------------------------------------- |
+| **Full** (node-W + "eave" wordmark) | Primary — marketing, app top-left, login, docs header          |
+| **Mark only** (node-W)              | Favicon, app collapsed nav, avatar, loading state, social icon |
+| **Wordmark only** ("Weave", Geist)  | Inline in body text where the mark would be too heavy          |
 
 ### Clear-space & sizing
 
@@ -77,32 +79,32 @@ The Weave mark is the node-graph "W" + the "eave" wordmark in white, on deep nav
 The full **usage rules** (when the gradient may appear, glass reserved for canvas/overlays/modals/
 Cmd-K, the DO/DON'T list, the `gradientDrift` reduced-motion fallback) are **owned by
 [`color.md`](color.md)** ("Gradient & glow usage rules") and [`tokens.md`](tokens.md) (`--glow-brand`,
-`shadow`). This section adds only the *brand narrative* — what the imagery is *saying*:
+`shadow`). This section adds only the _brand narrative_ — what the imagery is _saying_:
 
 - **The spectrum is the living graph.** The seven stops (cyan→teal→magenta→purple→amber→lime→blue)
   are the colours of the node-W. When the gradient appears — hero, the mark, the active-node halo,
-  the Cmd-K accent edge, the living-graph signature moment — it says *"this is the graph, alive."*
+  the Cmd-K accent edge, the living-graph signature moment — it says _"this is the graph, alive."_
   That is why the gradient is an **event, not a texture** (`color.md`): a graph lights up at a
   moment of attention, it is not a constant wash.
-- **Glow = focus / life.** A glow means *this node/surface is the live one right now*. It is the
+- **Glow = focus / life.** A glow means _this node/surface is the live one right now_. It is the
   visual echo of a graph node activating. Reserve it for the moment of focus; a permanently glowing
   UI reads as noise and costs Lighthouse.
 - **Glass = depth without colour.** Translucent layers on the deep navy separate overlays from the
   canvas without adding hue — used only where `color.md`/`tokens.md` permit (graph canvas overlays,
   modals, command palette). Flat-fast everywhere else.
 - **The base canvas is calm.** Deep navy, off-white text, flat surfaces, generous whitespace
-  (5–9 core elements, progressive disclosure — research §2). The vibrancy is *earned* by contrast
+  (5–9 core elements, progressive disclosure — research §2). The vibrancy is _earned_ by contrast
   with that calm; if everything glows, nothing does.
 
 ## Illustration & empty-states
 
 Weave's product is abstract (ontologies, graphs, data) — illustration is **diagrammatic, not
-decorative**. The house illustration language *is* the node/edge motif.
+decorative**. The house illustration language _is_ the node/edge motif.
 
 - **Style:** line + duotone on navy, built from the same 24px grid and node/edge motif as the
   icons ([`iconography.md`](iconography.md)). Nodes (filled, optionally haloed) joined by thin
   edges — a literal mini-graph — rather than stock characters or generic blob-art.
-- **Empty-states** are a brand moment *and* a next action, never a dead end:
+- **Empty-states** are a brand moment _and_ a next action, never a dead end:
   - Show a quiet node/edge spot illustration (line, with at most one spectrum-haloed node as the
     focal point), a one-line plain-spoken explanation in house voice, and the **primary action**
     (e.g. "Model your first capability", "Run a SPARQL query").
@@ -124,8 +126,8 @@ decorative**. The house illustration language *is* the node/edge motif.
 - **DON'T** wash body content, cards, default buttons, or data-viz series in the brand gradient
   (kinds own the data-viz palette — `color.md`).
 - **DON'T** use stock photography, mascots, or "AI sparkle" clichés.
-- **DON'T** restate the gradient/glow *rules* here — they live in `color.md`/`tokens.md`; this
-  file is the *why*, those are the *when*.
+- **DON'T** restate the gradient/glow _rules_ here — they live in `color.md`/`tokens.md`; this
+  file is the _why_, those are the _when_.
 
 ## Definition of done (voice & imagery)
 

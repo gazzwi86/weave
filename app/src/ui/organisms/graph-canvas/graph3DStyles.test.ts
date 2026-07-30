@@ -28,7 +28,13 @@ const kinds: Record<string, KindMeta> = {
     shape: "box",
     solid: "icosa",
   },
-  task: { label: "Task", stratum: "triggers", color: "#111111", shape: "pill", solid: "cube" },
+  task: {
+    label: "Task",
+    stratum: "triggers",
+    color: "#111111",
+    shape: "pill",
+    solid: "cube",
+  },
 };
 const strata: Record<string, StratumMeta> = {
   generics: { label: "Generics", color: "#g" },
@@ -112,8 +118,12 @@ describe("graph3DAccessors", () => {
   it("colours links: solid / dimmed-endpoint / hidden-connector / missing-endpoint / inferred", () => {
     expect(acc.linkColor(mkLink("a", "b", "owns", false))).toBe("#5A6B8C"); // solid
     expect(acc.linkColor(mkLink("a", "h", "owns", false))).toBe("rgba(110,120,145,0.05)"); // end dimmed
-    expect(acc.linkColor(mkLink("a", "b", "serving", false))).toBe("rgba(110,120,145,0.05)"); // hidden connector
-    expect(acc.linkColor(mkLink("zzz", "b", "owns", false))).toBe("rgba(110,120,145,0.05)"); // missing endpoint
+    expect(acc.linkColor(mkLink("a", "b", "serving", false))).toBe(
+      "rgba(110,120,145,0.05)",
+    ); // hidden connector
+    expect(acc.linkColor(mkLink("zzz", "b", "owns", false))).toBe(
+      "rgba(110,120,145,0.05)",
+    ); // missing endpoint
     expect(acc.linkColor(mkLink("a", "b", "owns", true))).toBe("rgba(167,139,250,0.55)"); // inferred
   });
 
@@ -145,7 +155,9 @@ describe("strata3DLayout", () => {
     { id: "x", kind: "unmapped", name: "Loose", x: 100, y: 100 }, // unknown kind → stratum ""
   ];
   const edges: CanvasEdge[] = [{ source: "a", target: "t", connector: "owns" }];
-  const inferredEdges: CanvasEdge[] = [{ source: "a", target: "t", connector: "relates" }];
+  const inferredEdges: CanvasEdge[] = [
+    { source: "a", target: "t", connector: "relates" },
+  ];
 
   it("lifts nodes onto kind shelves and carries edges", () => {
     const out = strata3DLayout({ nodes, edges, kinds, showInferred: false });
@@ -164,7 +176,13 @@ describe("strata3DLayout", () => {
   });
 
   it("appends inferred links only when asked", () => {
-    const out = strata3DLayout({ nodes, edges, kinds, inferredEdges, showInferred: true });
+    const out = strata3DLayout({
+      nodes,
+      edges,
+      kinds,
+      inferredEdges,
+      showInferred: true,
+    });
     expect(out.links).toHaveLength(2);
     expect(out.links.some((l) => l.inferred)).toBe(true);
   });

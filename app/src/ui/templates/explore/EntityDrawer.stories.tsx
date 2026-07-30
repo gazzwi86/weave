@@ -80,7 +80,9 @@ export const EditPrefilled: Story = {
     },
   },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByRole("heading", { name: "Edit entity" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { name: "Edit entity" }),
+    ).toBeInTheDocument();
     await expect(canvas.getByLabelText("Name *")).toHaveValue("Payments API");
     await expect(canvas.getByLabelText("SLA tier")).toHaveValue("gold");
     await userEvent.selectOptions(canvas.getByLabelText("SLA tier"), "silver");

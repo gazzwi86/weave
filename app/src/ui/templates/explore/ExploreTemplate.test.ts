@@ -40,7 +40,12 @@ describe("expandAround", () => {
       connectorLabel: "Serving",
       edges: EDGES,
     });
-    expect([...second.ids].sort((a, b) => a.localeCompare(b))).toEqual(["a", "b", "d", "e"]);
+    expect([...second.ids].sort((a, b) => a.localeCompare(b))).toEqual([
+      "a",
+      "b",
+      "d",
+      "e",
+    ]);
     // The same link type twice is one label, not two.
     expect(second.labels).toEqual(["Serving"]);
   });
@@ -60,7 +65,12 @@ describe("expandAround", () => {
       connectorLabel: "Manages",
       edges: EDGES,
     });
-    expect([...second.ids].sort((a, b) => a.localeCompare(b))).toEqual(["a", "b", "c", "d"]);
+    expect([...second.ids].sort((a, b) => a.localeCompare(b))).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
     expect(second.labels).toEqual(["Serving", "Manages"]);
   });
 });

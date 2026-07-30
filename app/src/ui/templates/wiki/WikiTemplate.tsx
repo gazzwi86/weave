@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
+import { PermissionNote, gated, type GatedProps } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { Pill } from "@ui/atoms/Pill";
 import { SearchInput } from "@ui/atoms/SearchInput";
 import { Select } from "@ui/atoms/select/Select";
@@ -43,6 +46,9 @@ import { buildWikiTree } from "./wikiTree";
  * (entities without pages, scaffold action). All display data is derived from
  * the wiki / graph / governance slices via props.
  */
+/** Literal id — this template renders once per page, so it cannot collide. */
+const WIKI_NOTE = "gate-wiki-edit";
+
 export interface WikiTemplateProps {
   pages: readonly WikiPageMeta[];
   sections: Readonly<Record<string, string>>;
@@ -66,6 +72,8 @@ export interface WikiTemplateProps {
    */
   onStageChange?: (change: NewChange, outcome: StageOutcome) => void;
   onOpenEntity?: (id: string) => void;
+  /** Reasons the signed-in role may not edit the wiki; `{}` = it may. */
+  gates?: Gates;
 }
 
 /** Outcome of a staged PAGE change — the caller drives exactly one. */
@@ -86,12 +94,14 @@ function CoverageCard({
   onScaffold,
   covered,
   total,
+  editGate,
 }: Readonly<{
   uncovered: readonly WikiEntityRef[];
   scaffolded: ReadonlySet<string>;
   onScaffold: (e: WikiEntityRef) => void;
   covered: number;
   total: number;
+  editGate?: GatedProps;
 }>) {
   const pct = total === 0 ? 0 : Math.round((covered / total) * 100);
   return (
@@ -135,6 +145,7 @@ function CoverageCard({
               <Button
                 className="flex-none"
                 title="AI drafts an unconfirmed page from this entity’s description and relationships"
+                {...editGate}
                 onClick={() => {
                   onScaffold(e);
                 }}
@@ -255,6 +266,8 @@ interface PageViewProps {
   onEdit: () => void;
   onHistory: () => void;
   onDelete: () => void;
+  /** Permission-gate attributes for the write actions (edit / delete). */
+  editGate?: GatedProps;
 }
 
 function PageView({
@@ -265,6 +278,7 @@ function PageView({
   onEdit,
   onHistory,
   onDelete,
+  editGate,
 }: Readonly<PageViewProps>) {
   return (
     <div>
@@ -275,6 +289,7 @@ function PageView({
         <Button
           className="border-danger/40 text-danger hover:border-danger"
           size="md"
+          {...editGate}
           onClick={onDelete}
         >
           Delete
@@ -283,7 +298,7 @@ function PageView({
           <Icon name="git" size={12} />
           History
         </Button>
-        <Button variant="gradient" size="md" onClick={onEdit}>
+        <Button variant="gradient" size="md" {...editGate} onClick={onEdit}>
           Edit page
         </Button>
       </div>
@@ -352,6 +367,7 @@ interface AsidePaneProps {
   onEntity: (id: string) => void;
   onEdit: () => void;
   onHistory: () => void;
+  editGate?: GatedProps;
 }
 
 function AsidePane({
@@ -365,6 +381,7 @@ function AsidePane({
   onEntity,
   onEdit,
   onHistory,
+  editGate,
 }: Readonly<AsidePaneProps>) {
   if (current === undefined) {
     return (
@@ -392,6 +409,7 @@ function AsidePane({
           onScaffold={onScaffold}
           covered={entityCount - uncovered.length}
           total={entityCount}
+          editGate={editGate}
         />
       </>
     );
@@ -410,6 +428,7 @@ function AsidePane({
         revisedWhen={current.when}
         onEntity={onEntity}
         onEdit={onEdit}
+        editGate={editGate}
       />
       <Button className="mb-4 mt-3 w-full justify-center" onClick={onHistory}>
         View history
@@ -479,8 +498,8 @@ function NewPageDrawer({
       <div className="flex flex-col gap-3 p-5">
         <p className="m-0 text-sm leading-[1.55] text-text-muted">
           Start a free-standing page — culture, rationale or context that isn’t tied to a
-          specific entity. It stages onto <b className="text-text">“{proposalName}”</b> as a
-          PAGE change, unconfirmed until someone edits and saves it.
+          specific entity. It stages onto <b className="text-text">“{proposalName}”</b> as
+          a PAGE change, unconfirmed until someone edits and saves it.
         </p>
         <TextInput
           label="Title"
@@ -522,6 +541,7 @@ export function WikiTemplate({
   onSelectPage,
   onStageChange,
   onOpenEntity,
+  gates = {},
 }: Readonly<WikiTemplateProps>) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -684,21 +704,39 @@ export function WikiTemplate({
             return next;
           });
           onSelectPage(doomed.id);
-          toast("error", `Couldn’t delete “${doomed.title}”. It’s still here — try again.`);
+          toast(
+            "error",
+            `Couldn’t delete “${doomed.title}”. It’s still here — try again.`,
+          );
         },
       },
     );
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] px-8 py-7">
+    /*
+     * ONE <main>, AND IT STARTS AT THE PAGE HEADER. This was a <div> with the
+     * centre column marked <main>, which left PageHeader's <header> outside every
+     * landmark — and a <header> that is not inside main/aside/section/article is a
+     * `banner`, so it collided with the Topbar's. Measured on /wiki 2026-07-30:
+     * landmark-no-duplicate-banner ×1 + landmark-unique ×2. Every other template
+     * already roots itself in <main> (settings, glossary, entities, governance…);
+     * this one and InterviewsTemplate were the two that did not.
+     */
+    <main className="mx-auto max-w-[1400px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Wiki"
         sub="The long-form layer of the model — why things are the way they are. Every page is typed markdown whose frontmatter links it to the entities it explains; page edits ride the same proposals as model changes."
       />
       <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px]">
-        <aside>
+        {/*
+         * Both asides carry a name: an <aside> is a `complementary` landmark
+         * whether or not it sits inside <main>, and two unnamed complementary
+         * landmarks are indistinguishable in a landmark list (axe
+         * landmark-unique). The names are what a screen-reader user picks between.
+         */}
+        <aside aria-label="Pages">
           <SearchInput
             aria-label="Filter pages"
             placeholder="Filter pages…"
@@ -723,6 +761,7 @@ export function WikiTemplate({
           </button>
           <Button
             className="mb-2 w-full justify-center"
+            {...gated(gates.wiki, WIKI_NOTE)}
             onClick={() => {
               setNewPageOpen(true);
             }}
@@ -730,6 +769,9 @@ export function WikiTemplate({
             <Icon name="scroll" size={12} />
             New page
           </Button>
+          {/* One visible reason per surface; every gated wiki control on the
+              page points its aria-describedby here. */}
+          <PermissionNote id={WIKI_NOTE} reason={gates.wiki} className="mb-2" />
           {tree.length === 0 ? (
             <p className="px-2 py-1.5 text-sm text-text-subtle">
               No page matches “{search}”.
@@ -750,7 +792,7 @@ export function WikiTemplate({
             concept ID = file path.
           </p>
         </aside>
-        <main className="min-w-0">
+        <div className="min-w-0">
           <MainPane
             activeId={activeId}
             current={current}
@@ -770,13 +812,14 @@ export function WikiTemplate({
             onDelete={() => {
               setConfirmingDelete(true);
             }}
+            editGate={gated(gates.wiki, WIKI_NOTE)}
             onCancelEdit={() => {
               setEditing(false);
             }}
             onSave={save}
           />
-        </main>
-        <aside>
+        </div>
+        <aside aria-label="Page details">
           <AsidePane
             current={current}
             visiblePages={visiblePages}
@@ -792,6 +835,7 @@ export function WikiTemplate({
             onHistory={() => {
               setHistoryOpen(true);
             }}
+            editGate={gated(gates.wiki, WIKI_NOTE)}
           />
         </aside>
       </div>
@@ -820,6 +864,6 @@ export function WikiTemplate({
           setConfirmingDelete(false);
         }}
       />
-    </div>
+    </main>
   );
 }

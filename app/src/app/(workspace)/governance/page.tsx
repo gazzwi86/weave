@@ -16,7 +16,10 @@ import { Suspense } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import { GovernanceTemplate, type GovTab } from "@ui/templates/governance/GovernanceTemplate";
+import {
+  GovernanceTemplate,
+  type GovTab,
+} from "@ui/templates/governance/GovernanceTemplate";
 import {
   entityLookup,
   kindColors,
@@ -28,6 +31,8 @@ import { api, toProblem } from "@/lib/api/client";
 import type { GovernanceResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { WikiPage } from "@/lib/schemas/wiki";
+
+import { useGates } from "../useGates";
 
 /** Fetch each document's wiki page; a 404 (no page yet) is a valid absence. */
 async function fetchDocPages(
@@ -50,6 +55,7 @@ const TABS: readonly GovTab[] = ["docs", "statements", "rules"];
 
 function GovernanceContainer() {
   const router = useRouter();
+  const gates = useGates();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const initialTab = TABS.find((t) => t === tabParam);
@@ -82,6 +88,7 @@ function GovernanceContainer() {
   const graph = graphQuery.data?.data;
   return (
     <GovernanceTemplate
+      gates={gates}
       documents={slice.documents}
       statements={slice.statements}
       rules={slice.rules}

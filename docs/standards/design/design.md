@@ -9,15 +9,17 @@ resource: docs/standards/design/design.md
 
 # Design
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This is the **north-star** of the Weave design system and the parent of every child standard. It
-is authored in the **x.ai / Google-Stitch 9-section `DESIGN.md` format** so that it *is* the
+is authored in the **x.ai / Google-Stitch 9-section `DESIGN.md` format** so that it _is_ the
 agent-consumable design document — compiled, with resolved token values from
 [`tokens.md`](tokens.md), into the distributed `DESIGN.md` that coding agents read.
 
 > **Authored vs generated (read this).** Per [`tokens.md`](tokens.md), the children are the
-> *human-authored source*; `DESIGN.md` and `tokens.json` are *generated artefacts*. This file is
+> _human-authored source_; `DESIGN.md` and `tokens.json` are _generated artefacts_. This file is
 > the **human-authored parent** structured in the 9-section format; the **distributed `DESIGN.md`**
-> is *this document compiled with resolved literal token values* (hexes, sizes, durations) pulled
+> is _this document compiled with resolved literal token values_ (hexes, sizes, durations) pulled
 > from the children via the `tokens.md` pipeline. The two never compete: humans edit these
 > children; agents read the compiled output. This file does not duplicate the children's tables —
 > it summarises and points to them, and supplies the §1 atmosphere and §9 agent guide that only a
@@ -26,10 +28,10 @@ agent-consumable design document — compiled, with resolved token values from
 ## Design principles
 
 1. **Dark-first, light-adapted.** The deep navy canvas is the brand and the primary theme; light
-   is a real but secondary theme adapted from the *same* token source (`tokens.md`).
+   is a real but secondary theme adapted from the _same_ token source (`tokens.md`).
 2. **Graph-native.** The node/edge graph is the product's thesis and its recurring visual idea —
    from the mark to the canvas to the empty-states (`voice-and-imagery.md`).
-3. **The gradient is an event, not a texture.** Vibrancy is *earned* by contrast with a calm navy
+3. **The gradient is an event, not a texture.** Vibrancy is _earned_ by contrast with a calm navy
    base; gradient/glow/glass are reserved for brand moments and key surfaces (`color.md`).
 4. **Colour is never alone.** Every kind pairs colour with a shape + glyph; every status pairs
    colour with icon + text (1.4.1) — `color.md`, `iconography.md`, `accessibility.md`.
@@ -47,17 +49,17 @@ agent-consumable design document — compiled, with resolved token values from
 
 The value-bearing standards this north-star compiles from:
 
-| Child | Owns |
-|---|---|
-| [`tokens.md`](tokens.md) | The token taxonomy, dark↔light theming, and the compile pipeline (the hub). |
-| [`color.md`](color.md) | The navy ramp, brand spectrum + gradients, status, and the 14 BPMO kind palette (OKLCH dark/light variants, computed contrast, paired shapes — OQ-08). |
-| [`typography.md`](typography.md) | Geist Sans + Geist Mono, the type scale, mono usage. |
-| [`iconography.md`](iconography.md) | Icon style/grid/sizing, the kind shape rendering, the `--shape-kind-*` set, the node/edge motif construction. |
-| [`voice-and-imagery.md`](voice-and-imagery.md) | Weave's house voice, logo usage, gradient/glow/glass narrative, illustration & empty-states. |
-| [`motion.md`](motion.md) | The motion tokens applied: micro-interactions, page/route transitions, the signature living-graph keyframe bodies, the Framer Motion mapping, and per-animation reduced-motion fallbacks. |
-| [`components.md`](components.md) | Per-component anatomy + state tables (button, input, card, badge, nav/tabs, modal, popover, toast, inspector, FAB, the first-class Cmd-K palette), glass-vs-flat elevation. |
-| [`layout-grid.md`](layout-grid.md) | The 8pt rhythm applied, breakpoint behaviour, the app-shell composition, the bento dashboard grid, container max-widths, density modes. |
-| [`data-viz.md`](data-viz.md) | The living-graph node/edge aesthetic on Cytoscape.js, the chart/widget styling, the categorical series palette + heat ramp, and the accessible-data-viz rules. |
+| Child                                          | Owns                                                                                                                                                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tokens.md`](tokens.md)                       | The token taxonomy, dark↔light theming, and the compile pipeline (the hub).                                                                                                               |
+| [`color.md`](color.md)                         | The navy ramp, brand spectrum + gradients, status, and the 14 BPMO kind palette (OKLCH dark/light variants, computed contrast, paired shapes — OQ-08).                                    |
+| [`typography.md`](typography.md)               | Geist Sans + Geist Mono, the type scale, mono usage.                                                                                                                                      |
+| [`iconography.md`](iconography.md)             | Icon style/grid/sizing, the kind shape rendering, the `--shape-kind-*` set, the node/edge motif construction.                                                                             |
+| [`voice-and-imagery.md`](voice-and-imagery.md) | Weave's house voice, logo usage, gradient/glow/glass narrative, illustration & empty-states.                                                                                              |
+| [`motion.md`](motion.md)                       | The motion tokens applied: micro-interactions, page/route transitions, the signature living-graph keyframe bodies, the Framer Motion mapping, and per-animation reduced-motion fallbacks. |
+| [`components.md`](components.md)               | Per-component anatomy + state tables (button, input, card, badge, nav/tabs, modal, popover, toast, inspector, FAB, the first-class Cmd-K palette), glass-vs-flat elevation.               |
+| [`layout-grid.md`](layout-grid.md)             | The 8pt rhythm applied, breakpoint behaviour, the app-shell composition, the bento dashboard grid, container max-widths, density modes.                                                   |
+| [`data-viz.md`](data-viz.md)                   | The living-graph node/edge aesthetic on Cytoscape.js, the chart/widget styling, the categorical series palette + heat ramp, and the accessible-data-viz rules.                            |
 
 **Cross-referenced, not duplicated:** [`accessibility.md`](../accessibility.md) (WCAG AA,
 contrast floors, ARIA, keyboard, reduced-motion, axe gate).
@@ -187,13 +189,13 @@ This is the section an agent reads to stay on-brand. The literal values resolve 
 
 **Example component prompts**
 
-- *Button (primary):* "Geist Sans 13px semibold, `--space-3`/`--space-5` padding,
+- _Button (primary):_ "Geist Sans 13px semibold, `--space-3`/`--space-5` padding,
   `--radius-base`, fill `--color-accent-primary`, `--ring-focus` on keyboard focus, sentence case."
-- *KPI card:* "`--color-surface` card, `--radius-base`, `--shadow-1`, label in
+- _KPI card:_ "`--color-surface` card, `--radius-base`, `--shadow-1`, label in
   `--color-text-muted` `--text-label`, value in **Geist Mono** `--text-h2` tabular-nums."
-- *Graph node:* "filled circle at `--color-kind-{key}`, kind shape/glyph inside, `--glow-brand`
+- _Graph node:_ "filled circle at `--color-kind-{key}`, kind shape/glyph inside, `--glow-brand`
   halo when active only; thin `--color-border` edges brightening to accent on focus."
-- *Empty-state:* "node/edge line spot illustration on navy, one focal spectrum-haloed node, house
+- _Empty-state:_ "node/edge line spot illustration on navy, one focal spectrum-haloed node, house
   voice one-liner, one primary action; static frame under reduced-motion."
 
 **Iteration checklist (enforce before done)**

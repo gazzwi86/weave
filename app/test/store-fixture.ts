@@ -39,7 +39,11 @@ import { MemberSchema, type Member } from "@/lib/schemas/members";
 import { ModelsConfigSchema } from "@/lib/schemas/models";
 import { NotificationSchema } from "@/lib/schemas/notifications";
 import { ProposalSchema, TripleDiffSchema } from "@/lib/schemas/proposals";
-import type { Proposal, ProposalChange, ProposalsResponse } from "@/lib/schemas/proposals";
+import type {
+  Proposal,
+  ProposalChange,
+  ProposalsResponse,
+} from "@/lib/schemas/proposals";
 import type { MergeResult } from "@/lib/store/merge";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
@@ -53,7 +57,7 @@ import type { NotificationsResponse } from "@/lib/schemas/notifications";
 const graph = GraphSchema.parse(graphJson);
 const terms = z.array(TermSchema).parse(termsJson);
 const goals = z.array(GoalSchema).parse(goalsJson);
-const members = z.array(MemberSchema).parse(membersJson);
+let members = z.array(MemberSchema).parse(membersJson);
 const notifications = z.array(NotificationSchema).parse(notificationsJson);
 const governance = z
   .object({
@@ -79,7 +83,10 @@ const wiki = z
   })
   .parse(wikiJson);
 const integrations = z
-  .object({ integrations: z.array(IntegrationSchema), ingestSources: z.array(z.string()) })
+  .object({
+    integrations: z.array(IntegrationSchema),
+    ingestSources: z.array(z.string()),
+  })
   .parse(integrationsJson);
 const models = ModelsConfigSchema.parse(modelsJson);
 const interviews = InterviewsResponseSchema.parse(interviewsJson);
@@ -89,7 +96,9 @@ const slice = <T>(rows: T[], page: Page): { rows: T[]; total: number } => ({
   total: rows.length,
 });
 
-const shaclCounts = (rules: readonly Rule[]): { violations: number; warnings: number } => {
+const shaclCounts = (
+  rules: readonly Rule[],
+): { violations: number; warnings: number } => {
   const count = (sev: Rule["severity"]): number =>
     rules.reduce((n, r) => n + (r.severity === sev ? r.fails.length : 0), 0);
   return { violations: count("violation"), warnings: count("warning") };
@@ -205,16 +214,70 @@ export function activityPage(
 
 // ── members ────────────────────────────────────────────────────────────────
 
+/** `setMemberRole` mutates in place, so a suite that changes roles must undo it. */
+export function resetMembers(): void {
+  members = z.array(MemberSchema).parse(membersJson);
+  roleChangeLog = [];
+}
+
 export const listMembers = (): Promise<Member[]> => Promise.resolve(members);
 
 export const findMember = (id: string): Promise<Member | null> =>
   Promise.resolve(members.find((m) => m.id === id) ?? null);
 
-export function setMemberRole(id: string, role: string): Promise<Member | null> {
+const holdsOwner = (role: string): boolean =>
+  role.split(",").some((r) => r.trim() === "owner");
+
+/**
+ * Mirrors src/lib/store/members.ts — including the LAST-OWNER GUARD, which is a WHERE
+ * clause there and so unreachable from a test with no database. Re-stating it here is
+ * the price of the fixture.
+ *
+ * THIS COPY IS NOT COVERAGE OF THAT GUARD. Delete the `EXISTS` from the real
+ * UPDATE_ROLE_SQL and every unit test asserting the 409 stays green, because they assert
+ * against the re-implementation below. The test that fails is
+ * `e2e/api/contracts.spec.ts` → "The last Owner cannot be demoted", which PATCHes the
+ * live API over HTTP; verified by deleting the clause and watching only that one break.
+ * Keep the two rules in step, and change nothing here expecting the e2e test to notice.
+ */
+// Extra args (the caller's email) are ignored — the fixture has no session.
+/*
+ * `actor` is recorded, not ignored. The real `setMemberRole` writes a provenance
+ * activity naming whoever pressed the button, and §4 makes that the point of the
+ * audit trail — so a fixture that dropped the argument left the only compliance-
+ * relevant part of a role change with no unit coverage at all. `roleChangeLog`
+ * below is what a test asserts against.
+ */
+export interface RoleChange {
+  actor: string;
+  id: string;
+  from: string;
+  to: string;
+}
+let roleChangeLog: RoleChange[] = [];
+
+/** The role changes recorded since the last reset, oldest first. */
+export const roleChanges = (): readonly RoleChange[] => roleChangeLog;
+
+export function setMemberRole(
+  id: string,
+  role: string,
+  actor: string,
+): Promise<
+  { ok: true; member: Member } | { ok: false; reason: "no-member" | "last-owner" }
+> {
   const member = members.find((m) => m.id === id);
-  if (!member) return Promise.resolve(null);
+  if (!member) return Promise.resolve({ ok: false, reason: "no-member" } as const);
+  if (
+    holdsOwner(member.role) &&
+    !holdsOwner(role) &&
+    !members.some((m) => m.id !== id && holdsOwner(m.role))
+  ) {
+    return Promise.resolve({ ok: false, reason: "last-owner" } as const);
+  }
+  roleChangeLog.push({ actor, id, from: member.role, to: role });
   member.role = role;
-  return Promise.resolve(member);
+  return Promise.resolve({ ok: true, member } as const);
 }
 
 // ── proposals ──────────────────────────────────────────────────────────────

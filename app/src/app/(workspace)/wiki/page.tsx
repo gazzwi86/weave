@@ -22,11 +22,14 @@ import type { GovernanceResponse } from "@/lib/schemas/governance";
 import type { NewChange, ProposalsResponse } from "@/lib/schemas/proposals";
 import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
 
+import { useGates } from "../useGates";
+
 // Fallback proposal wiki edits ride on when no OPEN proposal resolves.
 const FALLBACK_PROPOSAL = { id: "menu", name: "Menu refresh Q3" };
 
 function WikiContainer() {
   const router = useRouter();
+  const gates = useGates();
   const queryClient = useQueryClient();
   // ?page=<path> — deep links from governance doc viewers and entity inspectors.
   const pageParam = useSearchParams().get("page");
@@ -116,6 +119,7 @@ function WikiContainer() {
 
   return (
     <WikiTemplate
+      gates={gates}
       pages={wikiQuery.data.data.pages}
       sections={wikiQuery.data.data.sections}
       entities={entities}

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { createHash } from "node:crypto";
 
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import type { PoolClient } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -16,6 +15,7 @@ import {
   graphFileName,
   PUBLISHED_GRAPH,
 } from ".";
+import { s3Fetch, signS3Request } from "./s3";
 
 describe("graphFileName", () => {
   it("maps a graph IRI to a stable file name under graphs/", () => {
@@ -97,20 +97,9 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
     const first = await buildExportTar(tx);
     const key = await exportVersion(tx, "test-determinism");
 
-    const s3 = new S3Client({
-      region: process.env.S3_REGION,
-      endpoint: process.env.S3_ENDPOINT,
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
-        secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
-      },
-    });
-    const got = await s3.send(
-      new GetObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key }),
-    );
-    if (got.Body === undefined) throw new Error("no body returned by the object store");
-    const downloaded = Buffer.from(await got.Body.transformToByteArray());
+    // Read back through the SAME signer that wrote it — no SDK on either side.
+    const got = await s3Fetch({ method: "GET", key });
+    const downloaded = Buffer.from(await got.arrayBuffer());
     const second = await buildExportTar(tx);
 
     console.log("built #1   ", sha256(first));
@@ -119,5 +108,26 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
 
     expect(sha256(downloaded)).toBe(sha256(first));
     expect(sha256(second)).toBe(sha256(first));
+  });
+
+  /*
+   * Proof that the round-trip above proved something: the bucket is NOT anonymous, so a
+   * signature computed with the wrong secret is refused. Without this, a MinIO that had
+   * been left world-writable would make every signing bug invisible.
+   */
+  it("is really authenticated — a wrong secret is refused", async () => {
+    const { url, headers } = signS3Request(
+      {
+        endpoint: process.env.S3_ENDPOINT ?? "",
+        bucket: process.env.S3_BUCKET ?? "",
+        region: process.env.S3_REGION ?? "",
+        accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
+        secretAccessKey: "not-the-secret",
+      },
+      { method: "GET", key: exportKey("test-determinism") },
+    );
+    const res = await fetch(url, { headers });
+    console.log("wrong secret →", res.status, (await res.text()).slice(0, 120));
+    expect(res.status).toBe(403);
   });
 });

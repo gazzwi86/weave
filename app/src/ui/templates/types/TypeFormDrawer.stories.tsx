@@ -23,7 +23,9 @@ type Story = StoryObj<typeof meta>;
 
 export const NewCustomType: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByRole("heading", { name: "New custom type" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { name: "New custom type" }),
+    ).toBeInTheDocument();
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
     // The semiotic palette: pick the solid that signs the type in 3D.
     await userEvent.click(canvas.getByRole("radio", { name: /Cylinder/ }));

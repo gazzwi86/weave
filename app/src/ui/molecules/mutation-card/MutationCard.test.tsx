@@ -24,7 +24,9 @@ describe("MutationCard", () => {
     expect(screen.getByText("ADD entity")).not.toBeNull();
     expect(screen.getByText("Add Component: Bidfood supplier portal")).not.toBeNull();
     expect(
-      screen.getByRole("progressbar", { name: "Confidence" }).getAttribute("aria-valuenow"),
+      screen
+        .getByRole("progressbar", { name: "Confidence" })
+        .getAttribute("aria-valuenow"),
     ).toBe("92");
   });
 

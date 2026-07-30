@@ -1,6 +1,6 @@
 /**
  * Idempotency-Key replay (§8: the mutating routes advertise safe retries). Same key
- * on the same route -> the STORED response is replayed with an
+ * on the same route → the STORED response is replayed with an
  * `idempotency-replayed: true` header, so a retry can never apply a second time.
  *
  * Backed by `idempotency_replay` in Postgres (migration 0004), not a per-process

@@ -31,17 +31,24 @@ export function IconButton({
   className,
   type = "button",
   children,
+  onClick,
   ...rest
 }: Readonly<IconButtonProps>) {
+  // Same permission gate as Button (see atoms/PermissionNote.tsx): focusable and
+  // announced, but inert — the handler is dropped, not merely styled away.
+  const isGated = rest["aria-disabled"] === true || rest["aria-disabled"] === "true";
   return (
     <button
       type={type}
+      onClick={isGated ? undefined : onClick}
       className={cx(
-        "relative inline-flex items-center justify-center rounded-md border-none cursor-pointer",
+        "relative inline-flex items-center justify-center rounded-md border-none",
         "transition-colors duration-150",
-        active
-          ? "bg-accent-soft text-accent"
-          : "bg-transparent text-text-muted hover:bg-hover hover:text-text",
+        isGated ? "cursor-not-allowed bg-surface text-text-subtle" : "cursor-pointer",
+        !isGated &&
+          (active
+            ? "bg-accent-soft text-accent"
+            : "bg-transparent text-text-muted hover:bg-hover hover:text-text"),
         "disabled:opacity-50 disabled:cursor-not-allowed",
         SIZE_CLASSES[size],
         className,

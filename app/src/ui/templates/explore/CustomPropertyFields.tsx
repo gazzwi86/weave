@@ -17,7 +17,11 @@ export interface CustomPropertyFieldsProps {
   onChange: (key: string, value: string) => void;
 }
 
-const TEXT_TYPE: Record<string, string> = { number: "number", date: "date", text: "text" };
+const TEXT_TYPE: Record<string, string> = {
+  number: "number",
+  date: "date",
+  text: "text",
+};
 
 function labelFor(def: CustomPropertyDef): string {
   return def.required ? `${def.label} *` : def.label;

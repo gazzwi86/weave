@@ -34,7 +34,10 @@ export interface IntegrationCardProps {
   className?: string;
 }
 
-function StatusLine({ status, lastSync }: Readonly<Pick<IntegrationCardProps, "status" | "lastSync">>) {
+function StatusLine({
+  status,
+  lastSync,
+}: Readonly<Pick<IntegrationCardProps, "status" | "lastSync">>) {
   if (status === "connected")
     return (
       <>
@@ -72,7 +75,9 @@ export function IntegrationCard({
     <div
       className={cx(
         "flex flex-col gap-[9px] rounded-lg border bg-surface p-3.5 transition-[border-color] duration-150",
-        status === "error" ? "border-warn/50" : "border-border hover:border-border-strong",
+        status === "error"
+          ? "border-warn/50"
+          : "border-border hover:border-border-strong",
         className,
       )}
     >

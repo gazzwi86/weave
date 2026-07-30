@@ -11,7 +11,11 @@ export interface ReviewProgressProps {
   className?: string;
 }
 
-export function ReviewProgress({ reviewed, total, className }: Readonly<ReviewProgressProps>) {
+export function ReviewProgress({
+  reviewed,
+  total,
+  className,
+}: Readonly<ReviewProgressProps>) {
   const label = `${String(reviewed)}/${String(total)} reviewed`;
   return (
     <span className={cx("flex min-w-[120px] items-center gap-[7px]", className)}>
@@ -20,7 +24,9 @@ export function ReviewProgress({ reviewed, total, className }: Readonly<ReviewPr
         label={label}
         className="min-w-[60px] max-w-[180px] flex-1"
       />
-      <span className="whitespace-nowrap font-mono text-xs text-text-subtle">{label}</span>
+      <span className="whitespace-nowrap font-mono text-xs text-text-subtle">
+        {label}
+      </span>
     </span>
   );
 }

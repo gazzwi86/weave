@@ -33,7 +33,13 @@ describe("termTriples", () => {
   });
 
   it("omits broader entirely when there is none — no empty-string fact", () => {
-    const triples = termTriples({ ...term, broader: "", aka: [], narrower: [], related: [] });
+    const triples = termTriples({
+      ...term,
+      broader: "",
+      aka: [],
+      narrower: [],
+      related: [],
+    });
     expect(triples.some((t) => t.p.value === `${SKOS}broader`)).toBe(false);
     expect(triples).toHaveLength(4);
   });

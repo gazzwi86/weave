@@ -51,10 +51,7 @@ const TONE_CLASSES: Record<NotificationTone, string> = {
   warn: "text-warn",
 };
 
-export function matchesTab(
-  n: PageNotification,
-  tabId: string | undefined,
-): boolean {
+export function matchesTab(n: PageNotification, tabId: string | undefined): boolean {
   if (tabId === undefined || tabId === "all") return true;
   if (tabId === "unread") return !n.read;
   return n.category === tabId;

@@ -4,7 +4,7 @@
  * Postgres is the single system of record, so Better Auth runs on its built-in
  * Kysely adapter straight over the `pg` Pool — no ORM in between. Better Auth owns
  * its own tables; the DDL lives in migrations/0002_auth.sql and is CLI-generated,
- * never hand-written (same rule 0001_init.sql states for pg-boss).
+ * never hand-written (same rule 0003_baseline.sql states for pg-boss).
  *
  * Mounted at /api/auth/[...all]. Deliberately NOT under /api/v1 — that prefix is
  * the frozen BFF contract in public/openapi.json and Better Auth's routes are not
@@ -133,7 +133,7 @@ export function getAuth(): ReturnType<typeof buildAuth> {
 /**
  * The role the request's caller holds — the raw `member.role` value, which may be the
  * comma-separated `"owner,steward"`. `null` when there is no session, or when the user
- * has no membership at all (an account created before migrations/0008 backfilled, or
+ * has no membership at all (an account created before the 0003 baselineed, or
  * one whose bootstrap hook failed); both are denied by `can()`, which is the safe
  * direction.
  *
@@ -145,11 +145,25 @@ export function getAuth(): ReturnType<typeof buildAuth> {
  * user has one membership — and the matching is `can()`'s, which splits the column
  * exactly the way the plugin's own `hasPermissionFn` does.
  *
- * ponytail: same second `getSession()` as `sessionActor` — `withChaos` already fetched
- * one. Ceiling: two session lookups plus one member lookup on a mutating request; reads
- * pay nothing, because `routePermission` returns null before this is called. Upgrade
- * path is the same one `sessionActor` names — thread the session through the wrapper.
+ * ponytail: same repeated `getSession()` as `sessionActor` and `sessionEmail` —
+ * `withChaos` already fetched one and threw it away. Ceiling: PATCH /members/\{id\} now
+ * costs three session lookups (requireSession, sessionRole, sessionEmail) plus one
+ * member lookup; a GET pays one, and an unauthenticated read pays nothing because
+ * `routePermission` returns null before any of this. Upgrade path is the one
+ * `sessionActor` names — thread the session through the wrapper, which changes the
+ * signature of every route in the app.
  */
+/**
+ * The caller's email address, or `null` when there is no session — the key the members
+ * slice joins a `principal` row to a Better Auth account on (the 0003 baseline). It is
+ * what turns `you: true` from "who this deployment demos as" into "the caller", and so
+ * what lets the browser read the caller's OWN role off GET /api/v1/members.
+ */
+export async function sessionEmail(req: Request): Promise<string | null> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  return session?.user.email ?? null;
+}
+
 export async function sessionRole(req: Request): Promise<string | null> {
   const session = await getAuth().api.getSession({ headers: req.headers });
   if (session === null) return null;

@@ -62,11 +62,7 @@
       "rfc": "MUST",
       "shape": null,
       "modelledAs": "con-aws",
-      "dictates": [
-        "node-aws",
-        "cmp-snow",
-        "cmp-web"
-      ]
+      "dictates": ["node-aws", "cmp-snow", "cmp-web"]
     },
     {
       "name": "Data residency — AU",
@@ -75,10 +71,7 @@
       "quote": "Customer data MUST stay in Australian regions; pipelines must not replicate it offshore.",
       "rfc": "MUST",
       "shape": null,
-      "dictates": [
-        "cmp-snow",
-        "dim-cust"
-      ]
+      "dictates": ["cmp-snow", "dim-cust"]
     },
     {
       "name": "Preferred stack",
@@ -87,10 +80,7 @@
       "quote": "New services SHOULD use the confirmed stack unless a decision record justifies otherwise.",
       "rfc": "SHOULD",
       "shape": null,
-      "dictates": [
-        "cmp-web",
-        "svc-pay"
-      ]
+      "dictates": ["cmp-web", "svc-pay"]
     },
     {
       "name": "Tone of voice",

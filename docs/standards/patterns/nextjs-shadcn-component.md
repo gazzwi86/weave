@@ -11,6 +11,8 @@ stack: typescript
 
 # Frontend — Next.js 15 Server Page + shadcn/ui Client Form (typescript)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Deployment model:** the app ships as a **single Next.js 15 App Router container** (deployed to
 AWS Fargate), running a normal per-request server — there is no static export and no separate
 backend. The Next.js **route handlers are the API** (see
@@ -30,9 +32,9 @@ selector E2E uses).
 
 ```tsx
 // app/projects/[projectId]/settings/page.tsx  — Server Component (no 'use client')
-import { getProjectSettings } from '@/lib/services/projects';
-import { requireSession } from '@/lib/auth/server';
-import { ProjectSettingsForm } from './ProjectSettingsForm';
+import { getProjectSettings } from "@/lib/services/projects";
+import { requireSession } from "@/lib/auth/server";
+import { ProjectSettingsForm } from "./ProjectSettingsForm";
 
 export default async function ProjectSettingsPage({
   params,
@@ -45,7 +47,9 @@ export default async function ProjectSettingsPage({
 
   return (
     <main className="mx-auto max-w-2xl p-6" data-testid="project-settings-page">
-      <h1 className="text-2xl font-semibold tracking-tight">Project settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Project settings
+      </h1>
       <ProjectSettingsForm projectId={projectId} initialData={initialData} />
     </main>
   );
@@ -54,18 +58,18 @@ export default async function ProjectSettingsPage({
 
 ```tsx
 // app/projects/[projectId]/settings/ProjectSettingsForm.tsx  — Client Component
-'use client';
+"use client";
 
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 const FormSchema = z.object({
-  displayName: z.string().min(1, 'Name is required').max(120),
+  displayName: z.string().min(1, "Name is required").max(120),
   description: z.string().max(2000),
 });
 type FormValues = z.infer<typeof FormSchema>;
@@ -92,12 +96,12 @@ export function ProjectSettingsForm({ projectId, initialData }: Props) {
     // The browser holds no credential of its own — the Better Auth session cookie is sent
     // automatically by `fetch`. The route handler re-validates and enforces RBAC/SHACL.
     const res = await fetch(`/api/v1/projects/${projectId}/settings`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(values),
     });
     if (!res.ok) {
-      setError('root', { message: await extractMessage(res) }); // surfaced in a role="alert" region below
+      setError("root", { message: await extractMessage(res) }); // surfaced in a role="alert" region below
     }
   }
 
@@ -117,11 +121,18 @@ export function ProjectSettingsForm({ projectId, initialData }: Props) {
           id="displayName"
           data-testid="settings-display-name"
           aria-invalid={errors.displayName ? true : undefined}
-          aria-describedby={errors.displayName ? 'displayName-error' : undefined}
-          {...register('displayName')}
+          aria-describedby={
+            errors.displayName ? "displayName-error" : undefined
+          }
+          {...register("displayName")}
         />
         {errors.displayName ? (
-          <p id="displayName-error" role="alert" className="text-sm text-destructive" data-testid="settings-display-name-error">
+          <p
+            id="displayName-error"
+            role="alert"
+            className="text-sm text-destructive"
+            data-testid="settings-display-name-error"
+          >
             {errors.displayName.message}
           </p>
         ) : null}
@@ -133,24 +144,39 @@ export function ProjectSettingsForm({ projectId, initialData }: Props) {
           id="description"
           data-testid="settings-description"
           aria-invalid={errors.description ? true : undefined}
-          aria-describedby={errors.description ? 'description-error' : undefined}
-          {...register('description')}
+          aria-describedby={
+            errors.description ? "description-error" : undefined
+          }
+          {...register("description")}
         />
         {errors.description ? (
-          <p id="description-error" role="alert" className="text-sm text-destructive" data-testid="settings-description-error">
+          <p
+            id="description-error"
+            role="alert"
+            className="text-sm text-destructive"
+            data-testid="settings-description-error"
+          >
             {errors.description.message}
           </p>
         ) : null}
       </div>
 
       {errors.root ? (
-        <p role="alert" className="text-sm text-destructive" data-testid="settings-form-error">
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+          data-testid="settings-form-error"
+        >
           {errors.root.message}
         </p>
       ) : null}
 
-      <Button type="submit" disabled={isSubmitting} data-testid="settings-submit">
-        {isSubmitting ? 'Saving…' : 'Save changes'}
+      <Button
+        type="submit"
+        disabled={isSubmitting}
+        data-testid="settings-submit"
+      >
+        {isSubmitting ? "Saving…" : "Save changes"}
       </Button>
     </form>
   );
@@ -161,11 +187,11 @@ async function extractMessage(res: Response): Promise<string> {
   // error object, stack, or PII.
   try {
     const body = (await res.json()) as { error?: { message?: string } };
-    if (typeof body.error?.message === 'string') return body.error.message;
+    if (typeof body.error?.message === "string") return body.error.message;
   } catch {
     // fall through to the generic message below
   }
-  return 'Could not save changes. Please try again.';
+  return "Could not save changes. Please try again.";
 }
 ```
 

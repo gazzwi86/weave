@@ -11,6 +11,8 @@ stack: typescript
 
 # Linting — ESLint Flat Config with typescript-eslint + SonarJS (typescript)
 
+**ADVISORY** — reference pattern. The live config is `app/eslint.config.mjs` (run by `pnpm lint`), which pins only cyclomatic and cognitive complexity, both at 15 — not the six budgets shown here.
+
 ## Intent
 
 The flat config (`eslint.config.mjs`) is the single enforcement point for the
@@ -24,14 +26,14 @@ cyclomatic `<= 10`, cognitive `<= 15`, function `<= 50` lines, file `<= 300` lin
 
 ```js
 // eslint.config.mjs
-import eslint from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import sonarjs from 'eslint-plugin-sonarjs';
+import eslint from "@eslint/js";
+import tseslint from "typescript-eslint";
+import sonarjs from "eslint-plugin-sonarjs";
 // Next.js flat configs (from eslint-config-next). `core-web-vitals` bundles
 // @next/next + eslint-plugin-react-hooks (rules-of-hooks / exhaustive-deps) +
 // jsx-a11y + react; `typescript` layers Next's TS rules. Both are spreadable arrays.
-import nextVitals from 'eslint-config-next/core-web-vitals';
-import nextTs from 'eslint-config-next/typescript';
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
 export default tseslint.config(
   eslint.configs.recommended,
@@ -49,26 +51,35 @@ export default tseslint.config(
     },
     rules: {
       // --- Complexity budget (complexity.md) — all `error`, all block merge ---
-      complexity: ['error', 10], // cyclomatic <= 10
-      'sonarjs/cognitive-complexity': ['error', 15], // cognitive <= 15
-      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
-      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
-      'max-params': ['error', 5],
-      'max-depth': ['error', 4],
+      complexity: ["error", 10], // cyclomatic <= 10
+      "sonarjs/cognitive-complexity": ["error", 15], // cognitive <= 15
+      "max-lines-per-function": [
+        "error",
+        { max: 50, skipBlankLines: true, skipComments: true },
+      ],
+      "max-lines": [
+        "error",
+        { max: 300, skipBlankLines: true, skipComments: true },
+      ],
+      "max-params": ["error", 5],
+      "max-depth": ["error", 4],
 
       // --- Strictness: never silently widen types ---
-      '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      '@typescript-eslint/no-floating-promises': 'error',
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_" },
+      ],
+      "@typescript-eslint/no-floating-promises": "error",
 
       // --- SonarJS maintainability ---
-      'sonarjs/no-identical-functions': 'error',
-      'sonarjs/no-duplicate-string': ['warn', { threshold: 3 }],
+      "sonarjs/no-identical-functions": "error",
+      "sonarjs/no-duplicate-string": ["warn", { threshold: 3 }],
     },
   },
   {
     // Config and generated output are exempt from the budget.
-    ignores: ['.next/', 'node_modules/', 'coverage/', 'eslint.config.mjs'],
+    ignores: [".next/", "node_modules/", "coverage/", "eslint.config.mjs"],
   },
 );
 ```

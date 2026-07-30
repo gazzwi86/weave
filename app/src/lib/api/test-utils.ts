@@ -11,8 +11,10 @@ const SESSION_COOKIE = "better-auth.session_token=test-session";
 
 /**
  * The cookie header for a caller holding `role` — `asRole("reader")` reads as the
- * sentence it is. Without it a request carries the fixture's default `owner,steward`,
- * so tests that predate the matrix keep working unchanged.
+ * sentence it is. Without it a request carries the fixture's default, which is `reader`:
+ * the LEAST privileged role, deliberately. It used to be `owner,steward`, and that meant
+ * every success-case assertion would have passed with the permission matrix opened wide.
+ * A test that needs to succeed must now name the role it needs.
  * `test/auth-fixture.ts` is what turns the second cookie into a `member.role` value.
  */
 export const asRole = (role: string): { cookie: string } => ({

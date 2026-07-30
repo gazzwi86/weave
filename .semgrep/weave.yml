@@ -1,0 +1,110 @@
+# Custom SAST rules generated from .SPEC.md invariants (.AGENT_HARDENING_SPEC.md §6).
+# Each rule names the binding rule it enforces. Run: semgrep --config .semgrep .
+rules:
+  - id: no-write-to-main-graph
+    message: >-
+      .SPEC.md §4 (one mutation grammar): the published graph urn:weave:graph:main
+      is written only through the sanctioned paths — the proposal merge
+      (src/lib/store/merge.ts) and glossary term drafting (src/lib/store/glossary.ts).
+      Route this write through a proposal + merge instead.
+    severity: ERROR
+    languages: [typescript]
+    patterns:
+      - pattern-either:
+          - pattern: addQuads($X, MAIN_GRAPH, ...)
+          - pattern: removeQuads($X, MAIN_GRAPH, ...)
+          - pattern: addQuads($X, "urn:weave:graph:main", ...)
+          - pattern: removeQuads($X, "urn:weave:graph:main", ...)
+    paths:
+      include:
+        - src/lib
+        - src/app
+      exclude:
+        - src/lib/store/merge.ts
+        - src/lib/store/glossary.ts
+        - "*.test.ts"
+
+  - id: no-sparql-interpolation
+    message: >-
+      .SPEC.md §7 (read-only query path): SPARQL must not be assembled by
+      interpolating variables into the string handed to query(). Build terms with
+      the escaping helpers (sparqlLiteral in src/lib/shacl/validate.ts, iri/lit in
+      src/lib/store/triples.ts) or validate the value first (assertGraphIri) and
+      suppress with a justified nosemgrep.
+    severity: ERROR
+    languages: [generic]
+    # ponytail: catches interpolation/concatenation INLINE in the query() call only.
+    # A tainted string built in a variable and passed in is beyond a regex rule —
+    # upgrade path is semgrep taint mode if that shape ever ships.
+    patterns:
+      - pattern-either:
+          - pattern-regex: '\bquery\(\s*`[^`]*\$\{'
+          - pattern-regex: '\bquery\(\s*(?:"[^"]*"|''[^'']*'')\s*\+'
+    paths:
+      include:
+        - src
+      exclude:
+        - "*.test.ts"
+        - "*.test.tsx"
+
+  - id: no-second-count-query
+    message: >-
+      .SPEC.md §4 (numbers rule): totals come from COUNT(*) OVER() in the SAME
+      statement as the rows (src/lib/db/page.ts queryPage), never from a separate
+      COUNT query that can disagree with what was rendered.
+    severity: ERROR
+    languages: [generic]
+    # ponytail: flags any COUNT(*) not immediately windowed with OVER. Narrow by
+    # design — a standalone aggregate that is legitimately not paired with a rows
+    # query does not exist in this codebase today; revisit if one ever should.
+    patterns:
+      - pattern-regex: '(?i)\bCOUNT\(\s*\*\s*\)(?!\s*OVER\b)'
+    paths:
+      include:
+        - src/lib/db
+        - src/app/api
+      exclude:
+        - "*.test.ts"
+        # The sanctioned wrapper itself: queryPage's count(*) OVER() lives here,
+        # and its doc comment names the forbidden shape in prose.
+        - src/lib/db/page.ts
+
+  - id: no-mutating-route-without-permission
+    message: >-
+      .SPEC.md RBAC fail-closed: every /api/v1 mutation passes through withChaos
+      (src/lib/chaos), which runs requirePermission against ROUTE_PERMISSIONS
+      (src/lib/auth/access.ts). A bare exported handler bypasses the permission
+      check. Wrap it: export const POST = withChaos(async (req) => ...). The
+      access.test.ts sweep enforces table membership; this rule catches the shape.
+    severity: ERROR
+    languages: [typescript]
+    patterns:
+      - pattern-either:
+          - pattern: |
+              export async function $METHOD(...) { ... }
+          - patterns:
+              - pattern: export const $METHOD = $WRAP(...)
+              - pattern-not: export const $METHOD = withChaos(...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(POST|PUT|PATCH|DELETE)$
+    paths:
+      include:
+        - src/app/**/route.ts
+
+  - id: no-threshold-from-env
+    message: >-
+      .AGENT_HARDENING_SPEC.md §4 (thresholds are frozen in code, F6): quality
+      thresholds like CRAP_MAX live in a tracked file, never in an environment
+      variable an agent can quietly relax.
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern: process.env.$VAR
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: .*_MAX$
+    paths:
+      include:
+        - src
+        - scripts

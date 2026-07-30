@@ -46,3 +46,7 @@ storybook-static
 # playwright e2e artefacts (baselines under e2e/**/__screenshots__ ARE committed)
 /test-results
 /playwright-report
+.claude/worktrees/
+
+# TypeDoc — generated locally (postinstall + pre-commit), never committed.
+/docs-api

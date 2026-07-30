@@ -3,6 +3,7 @@
 import { cx } from "@ui/atoms/cx";
 import { KpiRow } from "@ui/molecules/stat/KpiRow";
 import { StatCard } from "@ui/molecules/stat/StatCard";
+import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { RuleRow } from "@ui/molecules/rule-row/RuleRow";
 import type { RuleFail } from "@ui/molecules/rule-row/RuleRow";
 
@@ -26,6 +27,8 @@ export interface RulesPanelProps {
   onOpenInstance: (node: string) => void;
   onEditRule: (rule: Rule) => void;
   onRetireRule: (rule: Rule) => void;
+  /** Gate attributes for the per-row Edit/Retire actions. */
+  editGate?: GatedProps;
 }
 
 const HEALTH_TONE = {
@@ -44,6 +47,7 @@ export function RulesPanel({
   onOpenInstance,
   onEditRule,
   onRetireRule,
+  editGate,
 }: Readonly<RulesPanelProps>) {
   return (
     <div>
@@ -76,7 +80,9 @@ export function RulesPanel({
             title={`${String(health.failing)} failing of in-scope targets`}
             className="rounded-lg border border-border bg-surface px-3 py-2.5"
           >
-            <div className="truncate font-mono text-2xs text-text-subtle">{health.id}</div>
+            <div className="truncate font-mono text-2xs text-text-subtle">
+              {health.id}
+            </div>
             <div
               className={cx(
                 "mt-0.5 font-mono text-[18px] font-semibold",
@@ -118,15 +124,17 @@ export function RulesPanel({
             onDelete={() => {
               onRetireRule(rule);
             }}
+            editGate={editGate}
           />
         ))}
       </div>
       <p className="mb-0 mt-2.5 text-xs leading-relaxed text-text-subtle">
         Severity is the gate/monitor split:{" "}
         <b className="font-semibold text-danger">Violation</b> blocks the write at save ·{" "}
-        <b className="font-semibold text-warn">Warning</b> and Info only report here. Every
-        result row is a <span className="font-mono text-2xs">sh:ValidationResult</span> —
-        focus node, path, value, message.
+        <b className="font-semibold text-warn">Warning</b> and Info only report here.
+        Every result row is a{" "}
+        <span className="font-mono text-2xs">sh:ValidationResult</span> — focus node,
+        path, value, message.
       </p>
     </div>
   );

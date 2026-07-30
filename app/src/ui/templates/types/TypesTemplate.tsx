@@ -84,7 +84,9 @@ function NotationSample({ connector }: Readonly<{ connector: ConnectorRow }>) {
         strokeWidth={connector.weight === "w2" ? 2 : 1.4}
         strokeDasharray={connector.dash === "" ? undefined : connector.dash}
       />
-      {connector.markerStart === "dot" && <circle cx="5" cy="6" r="3" fill="currentColor" />}
+      {connector.markerStart === "dot" && (
+        <circle cx="5" cy="6" r="3" fill="currentColor" />
+      )}
       {connector.markerStart === "diamond" && (
         <path d="M2 6 7 2 12 6 7 10 Z" fill="currentColor" />
       )}
@@ -188,7 +190,12 @@ const TYPE_COLUMNS: readonly DataTableColumn<TypeRow>[] = [
 ];
 
 const CONNECTOR_COLUMNS: readonly DataTableColumn<ConnectorRow>[] = [
-  { id: "connector", header: "Connector", width: "200px", render: (row) => <b>{row.label}</b> },
+  {
+    id: "connector",
+    header: "Connector",
+    width: "200px",
+    render: (row) => <b>{row.label}</b>,
+  },
   {
     id: "notation",
     header: "Notation",
