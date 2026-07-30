@@ -9,24 +9,82 @@ import type { ModelsConfig } from "../schemas/models";
 import type { NotificationsResponse } from "../schemas/notifications";
 
 // `unread` is COUNT(*) FILTER over the very rows returned beside it — never a column
-// and never a second statement (§4).
+// and never a second statement (§4). `read` is per-member (migration 0015):
+// `notification.read` is the seeded default, OVERRIDDEN when the caller's member id
+// has a `notification_read` row — the join, not the base column, decides "unread"
+// for the count too, so the bell, the flyout and this page can never disagree.
 const NOTIFICATIONS_SQL = `
   SELECT jsonb_build_object(
     'items', COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-      'id', id, 'category', category, 'read', read, 'title', title, 'body', body,
-      'context', context, 'when', when_label,
+      'id', n.id, 'category', n.category,
+      'read', n.read OR nr.notification_id IS NOT NULL,
+      'title', n.title, 'body', n.body,
+      'context', n.context, 'when', n.when_label,
       'link', jsonb_strip_nulls(jsonb_build_object(
-                'section', link_section, 'sub', link_sub, 'tab', link_tab))
-    )) ORDER BY id), '[]'::jsonb),
-    'unread', count(*) FILTER (WHERE NOT read)
+                'section', n.link_section, 'sub', n.link_sub, 'tab', n.link_tab))
+    )) ORDER BY n.id), '[]'::jsonb),
+    'unread', count(*) FILTER (WHERE NOT (n.read OR nr.notification_id IS NOT NULL))
   ) AS slice
-  FROM notification`;
+  FROM notification n
+  LEFT JOIN notification_read nr
+    ON nr.notification_id = n.id AND nr.member_id = $1`;
 
 export async function notificationsSlice(
+  memberId: string,
   x: Executor = getPool(),
 ): Promise<NotificationsResponse> {
-  const { rows } = await x.query<{ slice: NotificationsResponse }>(NOTIFICATIONS_SQL);
+  const { rows } = await x.query<{ slice: NotificationsResponse }>(NOTIFICATIONS_SQL, [
+    memberId,
+  ]);
   return rows[0].slice;
+}
+
+// `ON CONFLICT DO NOTHING`: a member reopening an already-read notification (or a
+// retried request) is a no-op, not a constraint error — the state "read by this
+// member" is idempotent by construction, so there is no separate Idempotency-Key
+// path to wire (unlike PATCH /members/{id}, which has a real side effect to replay).
+const MARK_READ_SQL = `
+  INSERT INTO notification_read (notification_id, member_id)
+  SELECT id, $2 FROM notification WHERE id = $1
+  ON CONFLICT (notification_id, member_id) DO NOTHING
+  RETURNING notification_id`;
+
+/** PATCH /api/v1/notifications/\{id\} — false when no such notification exists. */
+export async function markNotificationRead(
+  id: string,
+  memberId: string,
+  x: Executor = getPool(),
+): Promise<boolean> {
+  const { rows } = await x.query<{ notification_id: string }>(MARK_READ_SQL, [
+    id,
+    memberId,
+  ]);
+  if (rows.length > 0) return true;
+  const { rows: exists } = await x.query<{ id: string }>(
+    "SELECT id FROM notification WHERE id = $1",
+    [id],
+  );
+  return exists.length > 0;
+}
+
+// One INSERT covers every currently-unread notification for this member — the
+// slice's own WHERE NOT read/EXISTS logic, reused so "unread" can never mean two
+// different things between this write and the read above.
+const MARK_ALL_READ_SQL = `
+  INSERT INTO notification_read (notification_id, member_id)
+  SELECT n.id, $1 FROM notification n
+  LEFT JOIN notification_read nr
+    ON nr.notification_id = n.id AND nr.member_id = $1
+  WHERE NOT n.read AND nr.notification_id IS NULL
+  ON CONFLICT (notification_id, member_id) DO NOTHING`;
+
+/** POST /api/v1/notifications/read-all — returns the now-all-read slice. */
+export async function markAllNotificationsRead(
+  memberId: string,
+  x: Executor = getPool(),
+): Promise<NotificationsResponse> {
+  await x.query(MARK_ALL_READ_SQL, [memberId]);
+  return notificationsSlice(memberId, x);
 }
 
 const INTEGRATIONS_SQL = `

@@ -30,5 +30,11 @@ export {
 } from "./proposals";
 export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
 export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
-export { integrationsSlice, modelsSlice, notificationsSlice } from "./settings";
+export {
+  integrationsSlice,
+  markAllNotificationsRead,
+  markNotificationRead,
+  modelsSlice,
+  notificationsSlice,
+} from "./settings";
 export { wikiList, wikiPage } from "./wiki";

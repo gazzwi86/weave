@@ -4,14 +4,16 @@
  * ── CONTAINER ───────────────────────────────────────────────────────────────
  * Notifications route: one query against the notifications slice; rows map to
  * the template with a per-id presentation map (the JSON stores content only).
- * Read state is local: navigating a row marks it read; mark-all-read zeroes
- * the lot. Row links resolve against the routes that exist — the rest no-op
- * until their screens land.
+ * Read state is server-side and per member (migration 0015): navigating a row
+ * PATCHes it read, mark-all-read POSTs the bulk endpoint, and both invalidate
+ * the ["notifications"] query the workspace chrome's bell reads too — so a
+ * reload, or the bell in the topbar, can never disagree with this page. Row
+ * links resolve against the routes that exist — the rest no-op until their
+ * screens land.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
@@ -41,12 +43,23 @@ const PRESENTATION: Record<
 
 export default function NotificationsRoute() {
   const router = useRouter();
-  const [readIds, setReadIds] = useState<readonly string[]>([]);
-  const [allRead, setAllRead] = useState(false);
+  const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api<NotificationsResponse>("/api/v1/notifications"),
+  });
+  const markRead = useMutation({
+    mutationFn: (id: string) =>
+      api(`/api/v1/notifications/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ read: true }),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const markAllRead = useMutation({
+    mutationFn: () => api("/api/v1/notifications/read-all", { method: "POST" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
   if (query.isPending) return <LoadingPane label="Loading notifications" />;
@@ -59,7 +72,7 @@ export default function NotificationsRoute() {
   const rows = items.map((n) => ({
     id: n.id,
     category: n.category,
-    read: allRead || n.read || readIds.includes(n.id),
+    read: n.read,
     title: n.title,
     body: n.body,
     context: n.context,
@@ -72,7 +85,7 @@ export default function NotificationsRoute() {
     <NotificationsTemplate
       notifications={rows}
       onNavigate={(id) => {
-        setReadIds((ids) => [...ids, id]);
+        markRead.mutate(id);
         const target = items.find((n) => n.id === id);
         const route =
           target === undefined
@@ -84,7 +97,7 @@ export default function NotificationsRoute() {
           );
       }}
       onMarkAllRead={() => {
-        setAllRead(true);
+        markAllRead.mutate();
       }}
     />
   );

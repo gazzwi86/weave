@@ -53,3 +53,15 @@ export function sessionRole(req: Request): Promise<string | null> {
   const role = /weave-test-role=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
   return Promise.resolve(role ?? TEST_DEFAULT_ROLE);
 }
+
+/**
+ * Stands in for the `member.id` read in src/lib/auth/index.ts. Defaults to
+ * `SESSION.user.id` ("gareth", matching store-fixture.ts's `seed/data/members.json`
+ * row), overridable with the `weave-test-member` cookie (`asMember`,
+ * src/lib/api/test-utils.ts) for tests asserting a per-member boundary.
+ */
+export function sessionMemberId(req: Request): Promise<string | null> {
+  if (!hasSession(req.headers)) return Promise.resolve(null);
+  const id = /weave-test-member=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1];
+  return Promise.resolve(id ?? SESSION.user.id);
+}

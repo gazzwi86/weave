@@ -210,6 +210,18 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/agent-tokens\/[^/]+$/,
     permission: "graph:read",
   },
+  // Marking a notification read is a member managing their OWN inbox state —
+  // same seat as minting an agent token, not an admin action.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/notifications\/[^/]+$/,
+    permission: "graph:read",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/notifications\/read-all$/,
+    permission: "graph:read",
+  },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
   {

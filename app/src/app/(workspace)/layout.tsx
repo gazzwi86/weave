@@ -8,7 +8,13 @@
  * No markup beyond the template render (lint-enforced).
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -59,7 +65,6 @@ function bucketOf(when: string): string {
 /** Derive the flyout's day-bucketed rows from the BFF's flat item list. */
 function groupNotifications(
   items: readonly Notification[],
-  allRead: boolean,
 ): WorkspaceNotificationGroup[] {
   const buckets = new Map<string, WorkspaceNotificationItem[]>();
   for (const n of items) {
@@ -72,7 +77,7 @@ function groupNotifications(
       title: n.title,
       body: n.body,
       when: n.when,
-      read: allRead || n.read,
+      read: n.read,
     });
     buckets.set(label, rows);
   }
@@ -82,7 +87,7 @@ function groupNotifications(
 function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
-  const [allRead, setAllRead] = useState(false);
+  const queryClient = useQueryClient();
 
   /*
    * The AUTHORITATIVE session check. src/proxy.ts only sees whether a session
@@ -100,13 +105,28 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
     queryKey: ["notifications"],
     queryFn: () => api<NotificationsResponse>("/api/v1/notifications"),
   });
+  // Both mutations persist per-member read-state server-side (migration 0015) and
+  // invalidate the one query key every notification surface reads, so the bell,
+  // the flyout and /notifications can never disagree about what is unread.
+  const markRead = useMutation({
+    mutationFn: (id: string) =>
+      api(`/api/v1/notifications/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ read: true }),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+  const markAllRead = useMutation({
+    mutationFn: () => api("/api/v1/notifications/read-all", { method: "POST" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+  });
 
-  // Everything displayed is DERIVED: the unread count from the BFF's derived
-  // field (zeroed by local mark-all-read), flyout groups from the item list,
-  // the breadcrumb from the nav config + route. If the notifications slice
-  // fails (chaos!), the chrome degrades to an empty bell rather than erroring.
+  // Everything displayed is DERIVED: the unread count and read flags from the BFF's
+  // own per-member state, flyout groups from the item list, the breadcrumb from the
+  // nav config + route. If the notifications slice fails (chaos!), the chrome
+  // degrades to an empty bell rather than erroring.
   const items = notifQuery.data?.data.items ?? [];
-  const unreadCount = allRead ? 0 : (notifQuery.data?.data.unread ?? 0);
+  const unreadCount = notifQuery.data?.data.unread ?? 0;
   const section = sectionForPath(pathname);
   const activeItemId = itemIdForPath(pathname);
   const crumb =
@@ -134,7 +154,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         email: session?.user.email ?? "",
       }}
       unreadCount={unreadCount}
-      notifications={groupNotifications(items, allRead)}
+      notifications={groupNotifications(items)}
       onNavigateSection={(id) => {
         const route = SECTION_ROUTES[id] as string | undefined;
         if (route !== undefined) router.push(route);
@@ -142,6 +162,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
       onSelectItem={navigateToItem}
       onPaletteOpen={() => undefined}
       onNotificationNavigate={(id) => {
+        markRead.mutate(id);
         const target = items.find((n) => n.id === id);
         const route =
           target === undefined
@@ -156,7 +177,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         router.push("/notifications");
       }}
       onMarkAllRead={() => {
-        setAllRead(true);
+        markAllRead.mutate();
       }}
       onProfile={() => {
         router.push("/settings/profile");
