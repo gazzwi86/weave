@@ -19,7 +19,7 @@ import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { ActivityResponse } from "@/lib/schemas/activity";
+import { ActivityTypeSchema, type ActivityResponse } from "@/lib/schemas/activity";
 
 /** The mock's default 7-day window. */
 const DEFAULT_FILTERS: ActivityLedgerFilters = {
@@ -29,17 +29,27 @@ const DEFAULT_FILTERS: ActivityLedgerFilters = {
   to: "2026-07-23",
 };
 
-const TYPE_OPTIONS = [
+/**
+ * Display labels for the ledger's activity types. Keyed off `ActivityTypeSchema`
+ * (the store/API's shared source of truth) so TS breaks the build if a type is
+ * added or removed here without updating its label — the dropdown can't drift
+ * from what the store actually records.
+ */
+const TYPE_LABELS: Record<(typeof ActivityTypeSchema.options)[number], string> = {
+  publish: "Publish",
+  merge: "Merge",
+  edit: "Edit",
+  ai: "AI draft",
+  ingest: "Import",
+  reasoning: "Reasoning",
+  interview: "Interview",
+  term: "Term",
+  member: "Member",
+};
+
+export const TYPE_OPTIONS = [
   { value: "all", label: "All" },
-  { value: "publish", label: "Publish" },
-  { value: "merge", label: "Merge" },
-  { value: "edit", label: "Edit" },
-  { value: "ai", label: "AI draft" },
-  { value: "ingest", label: "Import" },
-  { value: "reasoning", label: "Reasoning" },
-  { value: "interview", label: "Interview" },
-  { value: "term", label: "Term" },
-  { value: "member", label: "Member" },
+  ...ActivityTypeSchema.options.map((value) => ({ value, label: TYPE_LABELS[value] })),
 ];
 
 function searchOf(filters: ActivityLedgerFilters): string {
