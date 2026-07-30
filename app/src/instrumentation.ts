@@ -16,4 +16,16 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { projectBoot } = await import("./lib/sparql/sync");
   await projectBoot();
+
+  // The in-process pg-boss worker (§7). Handler modules register themselves on
+  // import; a failure only logs — the web surface must serve without the worker.
+  try {
+    const [{ startBoss }] = await Promise.all([
+      import("./lib/jobs/boss"),
+      import("./lib/jobs/handlers"),
+    ]);
+    await startBoss();
+  } catch (error) {
+    console.error("[jobs] worker failed to start:", error);
+  }
 }

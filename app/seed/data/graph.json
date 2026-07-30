@@ -203,7 +203,8 @@
       "markerEnd": "arrow",
       "weight": "w2",
       "domain": "GenericsElement",
-      "range": "Element"
+      "range": "Element",
+      "template": "{A} is accountable for {B}"
     },
     "assignment": {
       "label": "Assignment",
@@ -213,7 +214,8 @@
       "markerEnd": "arrow",
       "weight": "",
       "domain": "Actor",
-      "range": "BehaviourElement"
+      "range": "BehaviourElement",
+      "template": "{A} is assigned to carry out {B}"
     },
     "serving": {
       "label": "Serving",
@@ -223,7 +225,8 @@
       "markerEnd": "open",
       "weight": "",
       "domain": "Element",
-      "range": "Element"
+      "range": "Element",
+      "template": "{A} provides its functionality to {B}"
     },
     "relates": {
       "label": "Relates-to",
@@ -233,7 +236,8 @@
       "markerEnd": "",
       "weight": "w1",
       "domain": "Element",
-      "range": "Element"
+      "range": "Element",
+      "template": "{A} is associated with {B}"
     },
     "manages": {
       "label": "Manages",
@@ -243,7 +247,8 @@
       "markerEnd": "arrow",
       "weight": "",
       "domain": "Component",
-      "range": "DataElement"
+      "range": "DataElement",
+      "template": "{A} administers {B}"
     },
     "composed": {
       "label": "Composed-of",
@@ -253,7 +258,8 @@
       "markerEnd": "",
       "weight": "",
       "domain": "Element",
-      "range": "Element"
+      "range": "Element",
+      "template": "{B} is a structural part of {A}"
     },
     "influences": {
       "label": "Influences",
@@ -263,7 +269,8 @@
       "markerEnd": "open",
       "weight": "",
       "domain": "Constraint",
-      "range": "Element"
+      "range": "Element",
+      "template": "{A} shapes or dictates {B}"
     },
     "realizes": {
       "label": "Realizes",
@@ -273,7 +280,8 @@
       "markerEnd": "hollow",
       "weight": "",
       "domain": "Element",
-      "range": "Element"
+      "range": "Element",
+      "template": "{A} implements or delivers {B}"
     }
   },
   "inverses": {

@@ -260,6 +260,11 @@ function connectorTriples(graph) {
     const s = iri(BELLBIRD + id);
     property(s, connector);
     add(s, iri(`${WEAVE}connectorId`), lit(id));
+    // The readability layer (P5, 2026-07-30): a deterministic plain-language
+    // rendering of any claim using this connector — "{A} …verb… {B}". Claim
+    // cards render through it so the person confirming reads the exact fact,
+    // never an LLM paraphrase (src/lib/store/readability.ts).
+    add(s, iri(`${WEAVE}sentenceTemplate`), lit(connector.template));
   }
   for (const [name, inverse] of Object.entries(graph.inverses)) {
     const s = iri(WEAVE + name);
