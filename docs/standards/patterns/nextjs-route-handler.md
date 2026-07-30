@@ -9,12 +9,12 @@ topic: api
 stack: typescript
 ---
 
-# API — Next.js 15 App Router Route Handler (typescript)
+# API: Next.js 15 App Router Route Handler (typescript)
 
-**ADVISORY** — reference pattern; no command enforces this document.
+**ADVISORY**: reference pattern. No command enforces this document.
 
-**Deployment model:** the Next.js app is the **single BFF** — App Router route handlers under
-`app/api/**/route.ts` are the application's primary API surface, running inside the same
+**Deployment model:** the Next.js app is the **single BFF**. App Router route handlers under
+`app/api/**/route.ts` are the application's primary API surface. They run inside the same
 container as the UI (no separate backend service). Because a handler may read secrets it pins
 `runtime = 'nodejs'` (never edge).
 
@@ -26,7 +26,7 @@ typed `NextResponse`, map failures to a **single error envelope**,
 honour the status-code contract (`422` = SHACL/validation,
 `403` = RBAC denial, `429` = rate/quota with `Retry-After`), and never leak a secret,
 stack trace, or PII into the response. Business logic lives in a service module, not the
-handler — the handler stays under the 50-line budget and under cyclomatic 10.
+handler. The handler stays under the 50-line budget and under cyclomatic 10.
 
 ```ts
 // app/api/v1/projects/[projectId]/nodes/route.ts
@@ -162,37 +162,37 @@ declare function createNode(
 **Why**
 
 - `safeParse` on both the async `params` and the JSON body keeps all validation at the
-  boundary — nothing unvalidated reaches `createNode`. In Next.js 15 `ctx.params` is a
-  `Promise`; `await` it before parsing.
+  boundary: nothing unvalidated reaches `createNode`. In Next.js 15 `ctx.params` is a
+  `Promise`. `await` it before parsing.
 - One `ErrorEnvelope` shape (`{ error: { code, message, status, details?, request_id } }`)
   so clients branch on the stable `code` slug, never on `message` text.
 - The status-code contract is explicit: `400` malformed path, `422` failed validation
-  (well-formed but breaks a constraint — the SHACL surface returns the same), `429` carries
+  (well-formed but breaks a constraint, the SHACL surface returns the same), `429` carries
   `Retry-After`, `201` returns the created resource. RBAC denials from the service surface as
-  `403` (audited server-side — see `audit-immutability.md`).
-- `X-Request-Id` is echoed on every response so a UI error pivots to the trace/audit entry.
-- The handler stays thin (well under 50 lines, cyclomatic < 10); business logic is delegated
-  to a service module.
+  `403` (audited server-side, see `audit-immutability.md`).
+- Every response echoes `X-Request-Id` so a UI error pivots to the trace/audit entry.
+- The handler stays thin (well under 50 lines, cyclomatic < 10). Business logic belongs
+  in a service module.
 
 **Security**
 
-- `route.ts` runs **only** on the server — secrets (values from the secret store, OAuth
-  client secrets) are read here and never serialised into the response body or
-  a client component's props.
+- `route.ts` runs **only** on the server. The handler reads secrets (values from the
+  secret store, OAuth client secrets) here and never serialises them into the response
+  body or a client component's props.
 - `toServiceError` collapses any non-`ServiceError` into a generic `internal_error` 500: no
   stack trace, DSN, token, or PII ever reaches the client. `message` is human-readable only.
-- Input is validated and typed before use — no `any`, no unchecked `req.json()`; a malformed
-  body resolves to `null` and fails `safeParse` rather than throwing.
-- `runtime = 'nodejs'` keeps this off the edge so Node-only secret retrieval works; never move
-  a secret-reading handler to the edge runtime.
+- The handler validates and types input before use: no `any`, no unchecked `req.json()`.
+  A malformed body resolves to `null` and fails `safeParse` rather than throwing.
+- `runtime = 'nodejs'` keeps this off the edge so Node-only secret retrieval works. Never
+  move a secret-reading handler to the edge runtime.
 
 **Anti-patterns**
 
-- Returning a `{ detail: ... }` or a bare `{ error: string }` shape — breaks the single
+- Returning a `{ detail: ... }` or a bare `{ error: string }` shape: this breaks the single
   envelope contract.
-- Trusting `ctx.params` synchronously (Next.js 14 shape) — in 15 it is a Promise; using it
-  unawaited is a type error under strict.
-- Doing DB/SPARQL/service work inline in the handler — pushes it over the complexity/line
+- Trusting `ctx.params` synchronously (Next.js 14 shape). In 15 it is a Promise. Unawaited
+  use is a type error under strict.
+- Doing DB/SPARQL/service work inline in the handler: this pushes it over the complexity/line
   budget and mixes the boundary with business logic.
 - Leaking `err.message` or `err.stack` from an unknown error straight into the response.
 - Omitting `Retry-After` on a `429`, or using `200` for a create instead of `201`.

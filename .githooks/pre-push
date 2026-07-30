@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-push — fast gates only: lint, typecheck, unit tests.
+# pre-push — fast gates only: prose lint, lint, typecheck, unit tests.
 #
 # It used to run the whole `pnpm quality` chain plus Semgrep. The expensive parts of
 # that are the `storybook` vitest project (every story in a real Chromium) and the
@@ -27,7 +27,7 @@ fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 
-( cd "$repo_root/app" && pnpm lint && pnpm typecheck && pnpm test:unit ) || {
+( cd "$repo_root/app" && pnpm prose && pnpm lint && pnpm typecheck && pnpm test:unit ) || {
   echo "" >&2
   echo "pre-push: fast gate failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git push ... to bypass." >&2
   echo "(CI runs the full quality suite, Semgrep, e2e and the visual suite on the push.)" >&2

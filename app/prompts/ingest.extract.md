@@ -21,10 +21,10 @@ Rules:
 - Every candidate MUST carry the exact source sentence, verbatim, as `quote`.
 - Use only kinds and connectors from the ontology summary above. If the text
   clearly describes an entity of a type the ontology lacks, emit it as
-  `unknown_type` with your suggested type name — it will be auto-rejected with a
+  `unknown_type` with your suggested type name: it will be auto-rejected with a
   "propose the type first" explanation, which is the correct outcome.
-- Rate `confidence` 0–1: how directly the text states the fact (1.0 = verbatim
-  assertion; below 0.5 = you are reading between lines — prefer omitting).
+- Rate `confidence` 0 to 1: how directly the text states the fact (1.0 = verbatim
+  assertion; below 0.5 = you are reading between lines: prefer omitting).
 - These claims were previously rejected by a reviewer; do NOT re-propose them:
 
 {{rejected_claims}}

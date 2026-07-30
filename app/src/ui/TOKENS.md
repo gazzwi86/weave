@@ -1,4 +1,4 @@
-# Design tokens — mock → Tailwind v4 mapping
+# Design tokens: mock → Tailwind v4 mapping
 
 Source of truth: the `<style>` `:root` blocks in `/prototype.html` (main block at
 the top of the file + the wave-2a strata block). Tokens live in `src/ui/tokens.css`
@@ -42,7 +42,7 @@ Glass panels use a fixed 12px (baked into the `glass` utility).
 
 ## Spacing
 
-Mock `--sp-1…--sp-8` are 4/8/12/16/20/24/32px — exactly Tailwind's default 4px
+Mock `--sp-1…--sp-8` are 4/8/12/16/20/24/32px, exactly Tailwind's default 4px
 scale. **No custom tokens**: `--sp-1` = `p-1`, `--sp-4` = `p-4`, `--sp-8` = `p-8`.
 
 ## Type scale

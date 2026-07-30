@@ -9,7 +9,7 @@ resource: docs/standards/design/tokens.md
 
 # Design Tokens
 
-**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+**ADVISORY**: design guidance. No command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
 
 This is the **token hub** of the Weave design system. It defines the one token taxonomy, the
 naming convention, the dark-first ↔ light theming model, and the **compile pipeline** that turns
@@ -17,20 +17,20 @@ this human-authored spec into the machine artefacts everything else consumes.
 
 The design system is **dark-first, vibrant-gradient, graph-native**: a deep navy canvas, a
 full-spectrum brand gradient (cyan → teal → magenta → purple → amber → lime → blue), white text,
-and the node/edge motif from the Weave mark. Dark is the primary theme; light is a real but
-secondary theme adapted from the _same_ source. Premium, alive, graph-native — references: Linear,
-x.ai, Vercel.
+and the node/edge motif from the Weave mark. Dark is the primary theme. Light is a real but
+secondary theme adapted from the _same_ source. Premium, alive, graph-native (references: Linear,
+x.ai, Vercel).
 
 `color.md` and `typography.md` are the two value-bearing children of this hub. This file owns the
-**structure and the pipeline**; they own the **palette and the type scale**. Nothing here restates
-WCAG numbers — those live in [`accessibility.md`](../accessibility.md).
+**structure and the pipeline**. They own the **palette and the type scale**. Nothing here restates
+WCAG numbers: those live in [`accessibility.md`](../accessibility.md).
 
-## The spec is the source; tokens.json is the artefact
+## The spec is the source: tokens.json is the artefact
 
 This design spec is **not a free-standing style doc**. It is the human-authored source of
 truth that compiles to a machine target:
 
-1. **DTCG `tokens.json`** — the W3C Design Tokens Community Group interchange format (stable Oct
+1. **DTCG `tokens.json`**: the W3C Design Tokens Community Group interchange format (stable Oct
    2025), the shape Figma / Tokens Studio / Style Dictionary all speak.
 2. From that one file: CSS custom properties for the Weave SPA.
 
@@ -42,9 +42,9 @@ docs/standards/design/*.md   (human source — this dir)
        └──► Style Dictionary ──► app.css   (:root + @media prefers-color-scheme → CSS custom properties)
 ```
 
-A second generated artefact, **`DESIGN.md`** (x.ai / Google-Stitch 9-section format), is compiled
-from these children for agent consumption. Children are _authored_; `DESIGN.md` and `tokens.json`
-are _generated_. They never compete — see the build step below.
+The build compiles a second generated artefact, **`DESIGN.md`** (x.ai / Google-Stitch 9-section
+format), from these children for agent consumption. Humans author the children. The build
+generates `DESIGN.md` and `tokens.json`. They never compete: see the build step below.
 
 ## DTCG authoring shape
 
@@ -82,14 +82,14 @@ other tokens with `{group.token}` alias syntax. Group with nested objects.
 
 DTCG `$type` values used by Weave: `color`, `dimension`, `fontFamily`, `fontWeight`, `duration`,
 `cubicBezier`, `number`, `shadow`, plus a `typography` composite. OKLCH is the canonical colour
-space for _authoring_ and reasoning (W3C DTCG v1 mandates it, HSL is deprecated for pro systems);
-each colour token carries a hex `$value` as the gamut-safe fallback for the emitted CSS. `color.md`
+space for _authoring_ and reasoning (W3C DTCG v1 mandates it and deprecates HSL for pro systems).
+Each colour token carries a hex `$value` as the gamut-safe fallback for the emitted CSS. `color.md`
 documents both the OKLCH and the hex for every brand/kind colour.
 
 ## Token taxonomy
 
 Eight top-level groups. Every Weave value lives in exactly one. No literal hex or px may appear in
-application or catalogue code — only `var(--token)`.
+application or catalogue code: only `var(--token)`.
 
 | Group        | DTCG `$type`                                          | Owns                                                                                                      | Defined in                                          |
 | ------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -102,9 +102,9 @@ application or catalogue code — only `var(--token)`.
 | `zIndex`     | `number`                                              | Stacking order                                                                                            | this file                                           |
 | `breakpoint` | `dimension`                                           | Responsive breakpoints                                                                                    | this file                                           |
 
-### `space` — 8pt grid
+### `space`: 8pt grid
 
-One base unit (`4px`) and a geometric-ish ramp; everything is a multiple of 4, the rhythm is 8.
+One base unit (`4px`) and a geometric-ish ramp. Everything is a multiple of 4, the rhythm is 8.
 This matches the x.ai `4 / 8 / 24 / 48` density and the prototype layout.
 
 | Token        | Value  | Typical use                      |
@@ -130,10 +130,10 @@ This matches the x.ai `4 / 8 / 24 / 48` density and the prototype layout.
 | `--radius-xl`   | `20px`   | hero / brand cards                        |
 | `--radius-full` | `9999px` | pills, avatars, graph node dot            |
 
-### `shadow` — elevation + glow + ring
+### `shadow`: elevation + glow + ring
 
 Flat-fast base, glow/glass reserved for key surfaces (graph canvas, overlays, modals, Cmd-K) and
-brand moments — so Lighthouse-100 and WCAG-AA hold (see `color.md` "glow usage" and `motion.md`).
+brand moments, so Lighthouse-100 and WCAG-AA hold (see `color.md` "glow usage" and `motion.md`).
 
 | Token              | Value                                                              | Use                                         |
 | ------------------ | ------------------------------------------------------------------ | ------------------------------------------- |
@@ -143,14 +143,14 @@ brand moments — so Lighthouse-100 and WCAG-AA hold (see `color.md` "glow usage
 | `--glow-brand`     | `0 0 24px rgba(34,211,238,0.30)`                                   | brand-moment / active-node halo (cyan stop) |
 | `--ring-focus`     | `0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-accent-primary)` | keyboard focus ring (≥3:1, WCAG 2.4.7)      |
 
-`--ring-focus` is the one elevation token that is **always on** — it is an accessibility primitive,
+`--ring-focus` is the one elevation token that is **always on**: it is an accessibility primitive,
 not decoration, and is exempt from the reduced-motion / flat-base rule.
 
 ### `motion`
 
-Duration and easing are the two scales; named keyframes are a closed contract. Only
+Duration and easing are the two scales. Named keyframes are a closed contract. Only
 `transform`/`opacity` animate (GPU-friendly). `motion.md` (a sibling child, when authored) and
-[`accessibility.md`](../accessibility.md) own the full reduced-motion fallback; the tokens are:
+[`accessibility.md`](../accessibility.md) own the full reduced-motion fallback. The tokens are:
 
 | Token                | Value                            | Use                                               |
 | -------------------- | -------------------------------- | ------------------------------------------------- |
@@ -176,7 +176,7 @@ sit outside it (they are ambient, not interactive) and have their own named dura
 Named keyframes (carried from Blushift, GPU-friendly only): `fadeIn`, `slideInPanel`, `pulseGlow`,
 `shimmer`, plus the signature `livingGraph` (the animated graph brand moment) and `gradientDrift`
 (brand surface). **Every keyframe ships a `@media (prefers-reduced-motion: reduce)` no-op or
-crossfade fallback** — this is a hard gate, cross-referenced to `accessibility.md` (Motion row).
+crossfade fallback**. This is a hard gate, cross-referenced to `accessibility.md` (Motion row).
 
 ### `zIndex`
 
@@ -193,35 +193,35 @@ crossfade fallback** — this is a hard gate, cross-referenced to `accessibility
 
 ### `breakpoint`
 
-Mobile-first; the SPA reflows usable at 320px (WCAG 1.4.10, see `accessibility.md`).
+Mobile-first: the SPA reflows usable at 320px (WCAG 1.4.10, see `accessibility.md`).
 
 | Token      | Min-width | Target                           |
 | ---------- | --------- | -------------------------------- |
 | `--bp-sm`  | `640px`   | large phone / small tablet       |
-| `--bp-md`  | `768px`   | tablet — subnav collapses        |
-| `--bp-lg`  | `1024px`  | laptop — side panel docks        |
-| `--bp-xl`  | `1280px`  | desktop — full graph + inspector |
-| `--bp-2xl` | `1536px`  | wide — bento dashboards          |
+| `--bp-md`  | `768px`   | tablet: subnav collapses         |
+| `--bp-lg`  | `1024px`  | laptop: side panel docks         |
+| `--bp-xl`  | `1280px`  | desktop: full graph + inspector  |
+| `--bp-2xl` | `1536px`  | wide: bento dashboards           |
 
 ## Naming convention
 
 `--{group}-{role}[-{variant}][-{state}]`, kebab-case, semantic-not-literal.
 
 - **Semantic over literal:** `--color-accent-primary`, never `--color-cyan-500` in app code. The
-  literal ramp exists inside `tokens.json` (e.g. `color.brand.cyan`); app surfaces reference the
+  literal ramp exists inside `tokens.json` (e.g. `color.brand.cyan`). App surfaces reference the
   _role_ alias so a re-theme is a token edit, not a find-replace.
 - **State suffix** for interactive variants: `-hover`, `-active`, `-soft` (low-alpha fill),
   `-strong`.
-- **Kinds** are addressed by their BPMO key: `--color-kind-process`, `--color-kind-system`, …,
+- **Kinds** use their BPMO key: `--color-kind-process`, `--color-kind-system`, …,
   `--color-kind-fallback` (see `color.md`). Each kind also has a paired `--shape-kind-*` glyph
   token (resolving PRD OQ-08).
 - DTCG group path maps 1:1 to the CSS variable: `color.accent.primary` → `--color-accent-primary`.
 
-## Dark-first ↔ light theming — one source, two themes
+## Dark-first ↔ light theming: one source, two themes
 
 There is **one** token source. Theme is a _value layer_, not a second token set: the dark values
-land on `:root`; the light values override the **same** custom-property names under
-`@media (prefers-color-scheme: light)`. Component CSS never branches on theme — it only ever reads
+land on `:root`. The light values override the **same** custom-property names under
+`@media (prefers-color-scheme: light)`. Component CSS never branches on theme: it only ever reads
 `var(--color-surface)` etc.
 
 ```css
@@ -250,44 +250,44 @@ The three existing sources reconcile as follows (see `color.md` for the full tab
 
 | Source                                                                                          | Role in the system                                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prototypes/Blushift/styles.css` (dark navy `#0A0E14` ramp + glows + keyframes)                 | **The dark base scaffold.** Closest existing thing to target; surfaces, text ramp, shadows, keyframes are adopted nearly verbatim.                                                                                        |
-| `prototypes/weave-prototype/.../tokens.css` (light, purple `#7c3aed` accent, `--kind-*` subset) | **Re-mapped as the light theme.** Its light tokens become the `prefers-color-scheme: light` override; its bare-purple accent is replaced by the brand-derived accent. Its `--kind-*` set is a subset of the canonical 14. |
+| `prototypes/Blushift/styles.css` (dark navy `#0A0E14` ramp + glows + keyframes)                 | **The dark base scaffold.** Closest existing thing to target. The system adopts surfaces, text ramp, shadows and keyframes nearly verbatim.                                                                                        |
+| `prototypes/weave-prototype/.../tokens.css` (light, purple `#7c3aed` accent, `--kind-*` subset) | **Re-mapped as the light theme.** Its light tokens become the `prefers-color-scheme: light` override. The brand-derived accent replaces its bare-purple accent. Its `--kind-*` set is a subset of the canonical 14. |
 | Brand mark / `logo.png` (navy + full-spectrum gradient + node motif)                            | **The identity layer.** Supplies `color.brand.*` spectrum stops, gradient defs, the accent, and the glow.                                                                                                                 |
 
 DTCG carries both themes either via the `$extensions` theming convention or two value files merged
-at build (`tokens.dark.json` + `tokens.light.json` over a shared `tokens.base.json`). Dark is base;
-light is the override set. A `[data-theme]` attribute hook may layer on top of `prefers-color-scheme`
+at build (`tokens.dark.json` + `tokens.light.json` over a shared `tokens.base.json`). Dark is base.
+Light is the override set. A `[data-theme]` attribute hook may layer on top of `prefers-color-scheme`
 for an explicit user toggle, but `prefers-color-scheme` is the default contract.
 
 ## Compile pipeline (normative)
 
-1. **Author** these markdown children. `color.md` and `typography.md` carry the literal values;
+1. **Author** these markdown children. `color.md` and `typography.md` carry the literal values.
    `tokens.md` carries structure/motion/space/etc.
 2. **Extract → `tokens.json`** (DTCG). One base file plus dark/light value layers. This is the
    single machine source. The extraction is mechanical: every table row with a `--token` becomes a
-   DTCG node. (Hand-maintained until a doc-extractor exists; `tokens.json` is the gate, not the
+   DTCG node. (Hand-maintained until a doc-extractor exists. `tokens.json` is the gate, not the
    prose.)
 3. **Style Dictionary → `app.css`.** Emits `:root` (dark) + `@media (prefers-color-scheme: light)`
    custom properties. Tailwind maps the same tokens to utility classes (the Geist/Vercel
-   token-as-class pattern; see `typography.md`).
-4. **Compile → `DESIGN.md`.** The agent-consumable 9-section x.ai/Stitch document (Visual Theme,
-   Color & Roles, Typography, Components, Layout, Depth/Elevation, Do's & Don'ts, Responsive, Agent
-   Prompt Guide) is generated from these children + `tokens.json`. Agents read `DESIGN.md`; humans
-   edit the children.
+   token-as-class pattern, see `typography.md`).
+4. **Compile → `DESIGN.md`.** The build generates the agent-consumable 9-section x.ai/Stitch
+   document (Visual Theme, Color & Roles, Typography, Components, Layout, Depth/Elevation,
+   Do's & Don'ts, Responsive, Agent Prompt Guide) from these children + `tokens.json`. Agents
+   read `DESIGN.md`. Humans edit the children.
 
 ### Versioning & provenance
 
-Every token change is versioned. Consumers read tokens at a **project-pinned version** so a brand
-edit never silently re-skins a published artefact. Bump semantics: a colour/scale _value_ change is
-a minor bump; adding or removing a token _name_ (e.g. a new kind, a renamed role) is a major bump,
-because it changes the contract components are built against.
+The pipeline versions every token change. Consumers read tokens at a **project-pinned version** so
+a brand edit never silently re-skins a published artefact. Bump semantics: a colour/scale _value_
+change is a minor bump. Adding or removing a token _name_ (e.g. a new kind, a renamed role) is a
+major bump, because it changes the contract that components build against.
 
-## Conformance — how tokens are gated
+## Conformance: how the machinery gates tokens
 
-This is enforced by **existing** machinery (`accessibility.md`); the design spec only names the
+**Existing** machinery (`accessibility.md`) enforces this. The design spec only names the
 bar:
 
-- **Zero literal hex/px** in catalogue and application components — only `var(--token)`. Raw
+- **Zero literal hex/px** in catalogue and application components: only `var(--token)`. Raw
   hex/px values are not permitted.
 - **Contrast is pre-verified at the token level** (`color.md` computes it), so correct token
   composition yields an axe-passing surface by construction (`accessibility.md`).
@@ -296,20 +296,20 @@ bar:
   family), GPU-only motion, flat-base surfaces, and glass/glow reserved for key surfaces keep the
   performance and a11y scores at 100.
 
-## Definition of done (token change)
+## Done definition (token change)
 
-- [ ] Value lives in exactly one taxonomy group; named by the convention (semantic, not literal).
-- [ ] Both dark and light values are defined (or the token is explicitly theme-invariant).
+- [ ] Value lives in exactly one taxonomy group. Name follows the convention (semantic, not literal).
+- [ ] The token defines both dark and light values (or is explicitly theme-invariant).
 - [ ] Any colour token has its computed contrast recorded in `color.md` and meets the relevant
-      floor (text ≥4.5:1, UI/large ≥3:1 — see `accessibility.md`).
-- [ ] `tokens.json` updated; `app.css` regenerates cleanly.
+      floor (text ≥4.5:1, UI/large ≥3:1, see `accessibility.md`).
+- [ ] `tokens.json` updated. `app.css` regenerates cleanly.
 - [ ] No literal hex/px introduced in any consuming component.
 - [ ] Version bumped per the semantics above.
 
 ## Cross-references (do not duplicate)
 
-- [`color.md`](color.md) — the navy ramp, brand spectrum + gradients, semantic colours, and the 14
+- [`color.md`](color.md): the navy ramp, brand spectrum + gradients, semantic colours, and the 14
   BPMO kind palette with computed contrast and paired shapes.
-- [`typography.md`](typography.md) — Geist Sans + Geist Mono, the type scale, mono usage.
-- [`accessibility.md`](../accessibility.md) — WCAG 2.1 AA, contrast floors, focus, ARIA,
+- [`typography.md`](typography.md): Geist Sans + Geist Mono, the type scale, mono usage.
+- [`accessibility.md`](../accessibility.md): WCAG 2.1 AA, contrast floors, focus, ARIA,
   `prefers-reduced-motion`. **This file does not restate WCAG numbers.**

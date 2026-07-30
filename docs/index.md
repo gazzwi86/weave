@@ -6,7 +6,7 @@ description: Human-facing documentation for Weave — what it is, how it is buil
 tags: [index, orientation]
 ---
 
-# Weave — knowledge bundle
+# Weave: knowledge bundle
 
 Documentation for **humans**: what Weave is, why it works the way it does, and the
 standards the code is held to. AI-facing notes live in code comments next to the code
@@ -15,7 +15,7 @@ they describe; this bundle is the narrative layer.
 This directory is an [Open Knowledge Format](https://okf.md/) bundle (OKF v0.1): a tree
 of Markdown files with YAML frontmatter, linked with `[[wikilinks]]`. That is the same
 format the product's own wiki uses, so this bundle compiles to RDF with the same
-mapping — see [[knowledge-capture]].
+mapping: see [[knowledge-capture]].
 
 ## Start here
 
@@ -26,17 +26,17 @@ mapping — see [[knowledge-capture]].
 | [[semantic-foundation]]      | What each W3C standard buys, and why the UI is built on the standards' own data models.                 |
 | [[knowledge-capture]]        | How prose becomes triples: the OKF wiki bridge, document ingest, and AI-led SME interviews.             |
 | [[explore-and-ux-rationale]] | Why the canvas is the hero, and which proven patterns were deliberately copied.                         |
-| [[how-this-was-built]]       | Why the codebase looks the way it does — the two artifacts, library choices, and conventions.           |
+| [[how-this-was-built]]       | Why the codebase looks the way it does: the two artifacts, library choices, and conventions.           |
 | [[mcp]]                      | Using the MCP server: minting an agent token, the tool set, and why there is no merge tool.             |
 | [[risks]]                    | The strongest arguments against the product as designed, kept so they keep getting answered.            |
 
-`research/` holds forward-looking research notes — currently
+`research/` holds forward-looking research notes: currently
 `research/elicitation-techniques.md`, the backlog of interview techniques beyond the
 five shipped Skills.
 
 ## Standards
 
-`standards/` holds the conventions the code is written to — code style, complexity
+`standards/` holds the conventions the code is written to: code style, complexity
 budgets, linting, TypeScript tooling, testing, git workflow, code review,
 accessibility, secrets scanning, and the semantic-web conventions. `standards/design/`
 is the design system (tokens, colour, typography, components, iconography, layout,
@@ -46,13 +46,13 @@ motion, data-viz, voice). `standards/patterns/` holds golden-path code patterns.
 
 This bundle explains; it does not decide. Authority lives elsewhere:
 
-- **`.SPEC.md`** (repo root) — the product and technical specification, including the
+- **`.SPEC.md`** (repo root): the product and technical specification, including the
   binding API/BFF contract. If this bundle and `.SPEC.md` disagree, `.SPEC.md` wins.
-- **`app/public/openapi.json`** — the machine-readable API contract, generated from the
+- **`app/public/openapi.json`**: the machine-readable API contract, generated from the
   zod schemas in `app/src/lib/schemas/`. Regenerate with `pnpm openapi`.
-- **`CLAUDE.md`** (repo root) — the rules an agent working in this repo must follow. It
+- **`CLAUDE.md`** (repo root): the rules an agent working in this repo must follow. It
   restates no decisions; it names the commands that prove one.
-- **The code** — implementation reasoning lives in comments beside the code: the ceiling,
+- **The code**: implementation reasoning lives in comments beside the code: the ceiling,
   the trap, the rejected alternative. If this bundle states an implementation detail, the
   detail is either wrong or duplicated.
 

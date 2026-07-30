@@ -7,7 +7,7 @@ timestamp: 2026-06-30T00:00:00Z
 resource: docs/standards/testing-ts.md
 ---
 
-# Testing Standards — TypeScript
+# Testing Standards: TypeScript
 
 ## Test-Driven Development (TDD)
 
@@ -66,8 +66,8 @@ describe("ComponentOrFunction", () => {
 
 ## Coverage and the CRAP gate
 
-Coverage is not gated on its own. It is measured (v8, `pnpm test`) and then consumed by
-the **CRAP gate** — MACHINE-ENFORCED by `pnpm crap`, threshold 30, run in CI after `pnpm gate`.
+Coverage is not gated on its own. The v8 run (`pnpm test`) measures it, and the
+**CRAP gate** consumes it: MACHINE-ENFORCED by `pnpm crap`, threshold 30, run in CI after `pnpm gate`.
 CRAP is `CC² × (1 − coverage)³ + CC` per function, so an uncovered complex function fails
 the build while an uncovered trivial one does not. That is the intended shape: coverage
 matters where complexity is.
@@ -77,7 +77,7 @@ store logic count toward the headline number, not only components.
 
 **The threshold is never raised.** Over the line means refactor or add tests.
 
-Coverage floors are **MACHINE-ENFORCED** (`pnpm test`) — statements 83 / branches 81 /
+Coverage floors are **MACHINE-ENFORCED** (`pnpm test`): statements 83 / branches 81 /
 functions 81 / lines 85, read from `app/gate-thresholds.json` by `vitest.config.ts` and
 guarded by the tripwire test. See `.SPEC.md` §11. Ratchet upward only.
 
@@ -85,7 +85,7 @@ guarded by the tripwire test. See `.SPEC.md` §11. Ratchet upward only.
 
 ### Always Mock:
 
-- External HTTP APIs — no mocking library is installed; stub the module boundary
+- External HTTP APIs. No mocking library exists here. Stub the module boundary
 - Time-dependent functions (`vi.useFakeTimers()`)
 - Random number generation (use seeded generators)
 - File system operations
@@ -97,7 +97,7 @@ guarded by the tripwire test. See `.SPEC.md` §11. Ratchet upward only.
 - React component rendering
 - State management internals
 
-## E2E — the Playwright layer
+## E2E: the Playwright layer
 
 Everything lives in `app/e2e/`, outside `src/`, so it never runs inside `pnpm test`
 (which runs in CI with no stack). Three projects, one config
@@ -118,18 +118,18 @@ E2E_BASE_URL=… pnpm e2e   # default http://localhost:3001
 ```
 
 **Run against the running stack, never a mocked one.** A mocked response cannot catch
-a broken query, a bad migration or an auth failure — the bugs the store swap actually
+a broken query, a bad migration or an auth failure: the bugs the store swap actually
 introduces. `globalSetup` (`app/e2e/preflight.ts`) fails with one sentence when the
 stack is down, instead of a wall of identical timeouts.
 
 **Chaos must be off.** `.SPEC.md` §8 forbids chaos injection during functional and
-integration runs; an injected 1% 504 is indistinguishable from a real regression.
+integration runs. An injected 1% 504 is indistinguishable from a real regression.
 Preflight reads `GET /api/v1/health` and refuses to start the suite unless
-`chaos.mode` is `off`. This is asserted, not assumed.
+`chaos.mode` is `off`. The preflight asserts this rather than assumes it.
 
 ### Persona helpers, not page objects
 
-Scenarios are written as the `.SPEC.md` §3 personas doing things, so a spec reads like
+Write scenarios as the `.SPEC.md` §3 personas doing things, so a spec reads like
 Given/When/Then without Cucumber's step-definition layer (which drifts from the code it
 describes) and without a page-object framework:
 
@@ -140,26 +140,26 @@ await architect.inspects("Order placed");
 await architect.sees("Relations");
 ```
 
-- Helpers live in `app/e2e/personas.ts` and **wrap** Playwright rather than hiding it —
-  a scenario can drop to raw `page` at any point, and a failure points at real code.
+- Helpers live in `app/e2e/personas.ts` and **wrap** Playwright rather than hiding it.
+  A scenario can drop to raw `page` at any point, and a failure points at real code.
 - One `await` per line. A `.opens().inspects()` dot-chain needs a promise queue, and a
   queue puts every stack trace inside the queue runner instead of on the line that broke.
 - Add a verb to the persona only when a second scenario needs it. No fixture DSL.
 
 ### Selectors
 
-Query the way a user perceives the page — `getByRole`, `getByLabel`, `getByText`.
+Query the way a user perceives the page: `getByRole`, `getByLabel`, `getByText`.
 This app carries **no `data-testid` attributes at all** and does not need them: every
 interactive element is already reachable by role and accessible name (`aria-label`
 on the canvas, `Pagination` on the paging strip, the table's `aria-label`). A test
-that cannot find its target by role is usually reporting an accessibility gap —
-fix the markup, don't add a test hook.
+that cannot find its target by role usually reports an accessibility gap.
+Fix the markup, do not add a test hook.
 
 ### Accessibility
 
 Wired, and part of `pnpm e2e` (`app/e2e/specs/accessibility.spec.ts`): axe against every
 covered surface, zero violations. Surfaces, exclusions and the rules that hold are in
-[`accessibility.md`](accessibility.md) — that document owns the record.
+[`accessibility.md`](accessibility.md). That document owns the record.
 
 ## Proving a test can fail
 
@@ -168,7 +168,7 @@ before you make it green.** For a fix, that means reproducing the bug in a test 
 a guard, delete the guard and watch the test catch it.
 
 A test nobody has seen fail is not evidence. Three tests that could not fail shipped in
-one week of this build — a tautology, a probe with reversed arguments, and a guard asserted
+one week of this build: a tautology, a probe with reversed arguments, and a guard asserted
 against its own re-implementation. Cheap mutation by hand catches exactly those.
 
 ## Visual Regression
@@ -177,14 +177,14 @@ Visual regression is the **design-token conformance** check: a drifted screensho
 a component's rendered colour / type / spacing / motion no longer matches the design system in
 [`design/design.md`](design/design.md) (the source compiled from `tokens.md` /
 `color.md` / `typography.md` / motion). Because every component consumes
-design tokens as CSS custom properties — never hard-coded values (see
-[`accessibility.md`](accessibility.md)) — a baseline diff is the cheapest signal that a token was
-bypassed or a token value regressed.
+design tokens as CSS custom properties, never hard-coded values (see
+[`accessibility.md`](accessibility.md)), a baseline diff is the cheapest signal of a
+bypassed token or a regressed token value.
 
-Whole product surfaces are captured against a committed baseline
+The suite captures whole product surfaces against a committed baseline
 (`app/e2e/visual/surfaces.spec.ts`). Component-state coverage lives in Storybook, which
-already renders every state; duplicating it here would mean two places to update for one
-design change. Surfaces get added as features land — the first set is deliberately small.
+already renders every state. Duplicating it here would mean two places to update for one
+design change. Surfaces get added as features land. The first set is deliberately small.
 
 ### Captures ALWAYS happen inside Linux/Docker
 
@@ -200,26 +200,26 @@ compose network so the app is reachable at `http://app:3000`.
 
 - macOS and Linux hint fonts differently. A baseline captured on a Mac fails forever on
   a Linux runner, so the visual project **skips itself unless `process.platform` is
-  `linux`** — a `-darwin` baseline cannot be committed by accident.
-- Architecture matters too. Baselines are stored under
+  `linux`**. A `-darwin` baseline can therefore never land by accident.
+- Architecture matters too. Baselines live under
   `e2e/visual/__screenshots__/{platform}-{arch}/`, because the image runs arm64 on Apple
   silicon and amd64 on most CI runners and those do not produce identical pixels.
-  Emulating amd64 on arm64 is not a fix — Chromium fails to make plain HTTP requests
+  Emulating amd64 on arm64 is not a fix: Chromium fails to make plain HTTP requests
   under qemu.
-- The Playwright npm version and the image tag are pinned to the same version. They must
+- The Playwright npm version and the image tag carry the same pinned version. They must
   move together.
 
 ### Determinism
 
 - Fixed viewport, `prefers-reduced-motion`, and `mask:` over any region rendering a
-  relative timestamp ("2h ago", "Yesterday") — those rot a baseline on their own
+  relative timestamp ("2h ago", "Yesterday"). Those rot a baseline on their own
   schedule.
 - **No `maxDiffPixelRatio`.** A clean run inside the pinned container diffs to exactly
   zero pixels, so the tolerance is zero. A 1% ratio on a 1280x800 page silently tolerates
-  ~10,000 changed pixels; measured, a heading letter-spacing regression moves 965 of
+  ~10,000 changed pixels. Measured: a heading letter-spacing regression moves 965 of
   them. A tolerance that large is not a gate.
-- Surfaces whose layout is non-deterministic (the force-directed Explore canvas) are
-  excluded rather than tolerated.
+- The suite excludes surfaces whose layout is non-deterministic (the force-directed
+  Explore canvas) rather than tolerating them.
 
 ### CI screenshot-diff gate
 

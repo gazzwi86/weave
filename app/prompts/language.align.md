@@ -12,11 +12,11 @@ workspace glossary, so the graph and the people stay in one language.
 
 For each surface term, one of:
 
-- `match` — it names an existing glossary term (possibly as a synonym → propose
+- `match`: it names an existing glossary term (possibly as a synonym → propose
   `altLabel`).
-- `conflict` — it is used with a meaning that CONTRADICTS the glossary definition;
+- `conflict`: it is used with a meaning that CONTRADICTS the glossary definition;
   quote both sides.
-- `new` — no glossary term covers it; propose a term with a one-sentence
+- `new`: no glossary term covers it; propose a term with a one-sentence
   plain-language definition drawn from how the source used it.
 
 Every proposal is staged for review; none applies automatically.

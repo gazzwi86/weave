@@ -10,15 +10,15 @@ resource: docs/standards/complexity.md
 # Complexity gates
 
 **Complexity as a budget.** The point is human comprehension debt: code a machine can
-parse but a person cannot is a failure mode. Two budgets are enforced, one score tracks
-the trend, and everything else here is advice.
+parse but a person cannot is a failure mode. The gate enforces two budgets, one score
+tracks the trend, and everything else here is advice.
 
 ## MACHINE-ENFORCED
 
 | Budget                             | Limit | Enforced by                                  |
 | ---------------------------------- | ----- | -------------------------------------------- |
-| Cyclomatic complexity per function | ≤ 15  | ESLint `complexity` — `pnpm lint`            |
-| Cognitive complexity per function  | ≤ 15  | `sonarjs/cognitive-complexity` — `pnpm lint` |
+| Cyclomatic complexity per function | ≤ 15  | ESLint `complexity`, via `pnpm lint`            |
+| Cognitive complexity per function  | ≤ 15  | `sonarjs/cognitive-complexity`, via `pnpm lint` |
 | CRAP score per function            | ≤ 30  | `pnpm crap`, run in CI           |
 
 Configuration is `app/eslint.config.mjs`. Both ESLint budgets are errors, not warnings,
@@ -26,22 +26,22 @@ and `pnpm lint` is the first step of the gate.
 
 CRAP is the one that tracks the trend: `CC² × (1 − coverage)³ + CC`, so complexity is only
 tolerated where tests cover it. **A rising CRAP score is a complexity smell.** Refactor or
-add tests. Never raise the threshold — it lives in `app/gate-thresholds.json`, the tripwire test
+add tests. Never raise the threshold: it lives in `app/gate-thresholds.json`, the tripwire test
 asserts it, and a Semgrep rule blocks reading it from the environment.
 
 ## ADVISORY
 
 No rule enforces these. They are review guidance, and a reviewer may cite them:
 
-- Function length ≤ 50 lines — a longer one is usually doing two things.
-- File length ≤ 300 lines — a longer one is usually two modules.
-- Parameters ≤ 5 — past that, pass an object.
-- Nesting depth ≤ 4 — deeper wants a helper.
+- Function length ≤ 50 lines: a longer one is usually doing two things.
+- File length ≤ 300 lines: a longer one is usually two modules.
+- Parameters ≤ 5: past that, pass an object.
+- Nesting depth ≤ 4: deeper wants a helper.
 
 ## Waivers
 
 An `eslint-disable` comment must carry a reason on the same line. There is no waiver log
-and no CI mirror of waivers; the diff is the record, which is why the reason has to be in
+and no CI mirror of waivers. The diff is the record, which is why the reason has to be in
 it. A disable with no reason is a review blocker.
 
 ## Why the numbers are soft

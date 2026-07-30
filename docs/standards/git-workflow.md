@@ -10,12 +10,12 @@ resource: docs/standards/git-workflow.md
 # Git Workflow
 
 **Stack-agnostic.** The repo's git hooks (`.githooks/` via `core.hooksPath`) are the only local
-hook system — never install a second hook manager (husky, lint-staged, etc.) in parallel.
-Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
+hook system. Never install a second hook manager (husky, lint-staged, etc.) in parallel.
+[`tooling-ts.md`](tooling-ts.md) covers language tooling.
 
-## Commit format — Conventional Commits
+## Commit format: Conventional Commits
 
-**MACHINE-ENFORCED** (`git commit`) — via `.githooks/commit-msg` (requires `git config core.hooksPath .githooks`, set once per clone). The subject-format rule is checked; body/LOC/commit-splitting rules below are **ADVISORY**.
+**MACHINE-ENFORCED** (`git commit`), via `.githooks/commit-msg` (requires `git config core.hooksPath .githooks`, set once per clone). The hook checks the subject-format rule. The body/LOC/commit-splitting rules below are **ADVISORY**.
 
 ```
 <type>(<scope>)?: <description>
@@ -46,16 +46,16 @@ Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
 - **Body:** explain WHY. The diff already shows WHAT.
 - **One logical change per commit.** Do not bundle unrelated changes.
 - **≤ 300 LOC additions per commit** where reasonable. Deletion-only commits
-  exempt. Generated-code commits (lockfiles, schema snapshots) exempt but must
-  be isolated into their own commit.
+  exempt. Generated-code commits (lockfiles, schema snapshots) exempt, but
+  each must sit in its own commit.
 - **Tests and implementation in separate commits** when possible
   (test-first TDD keeps this natural).
 
 ## Stacked PRs by construction
 
-**ADVISORY** — no command enforces stacking. Note: `.claude/scripts/restack.sh`, cited below, does not exist in this repo (spec F3); restack manually with `git rebase --onto`.
+**ADVISORY**: no command enforces stacking. Note: `.claude/scripts/restack.sh`, cited below, does not exist in this repo (spec F3). Restack manually with `git rebase --onto`.
 
-Every run produces **stacked PRs** — multiple small commits inside
+Every run produces **stacked PRs**: multiple small commits inside
 each PR, and PR N+1 branches off PR N (not `main`). This gives reviewers a
 readable history they can consume piece-by-piece instead of a single
 multi-thousand-line blob.
@@ -83,23 +83,23 @@ main
    `gh pr create --base <prev-branch>`.
 3. **Each PR description lists:** scope summary, per-commit diff summary,
    AC checklist, explicit dependencies on prior PRs.
-4. **After merge of PR N to main, restack the remaining stack** — rebase each
+4. **After merge of PR N to main, restack the remaining stack.** Rebase each
    still-open child onto the new `main` in stack order, then retarget its PR base.
    Skipping the restack is what lets children drift and conflict, especially if the
    base got fixes after they branched.
 5. **Restack with `--force-with-lease`, never a bare `--force`.** Force-with-lease on
-   a feature branch is safe — it aborts if the remote moved, so it cannot clobber a
+   a feature branch is safe: it aborts if the remote moved, so it cannot clobber a
    reviewer's push. A bare `--force`, and any force-push at `main`, stay banned.
-6. **Merge stack bases with a merge-commit or rebase-merge — never squash.** A
-   squash rewrites the shared commits the children are built on, so every child
+6. **Merge stack bases with a merge-commit or rebase-merge, never squash.** A
+   squash rewrites the shared commits under the children, so every child
    then conflicts on the whole base. Merge-commit/rebase-merge preserves those
    commits, so `git rebase --onto main` cleanly drops the already-merged ones.
 
 ### When NOT to stack
 
 - Hotfixes that must land immediately on `main` (emergency patch).
-- Experiments that will be discarded — prototype in a throwaway branch.
-- Single-commit changes (trivial docs fix). Stacking overhead isn't worth it.
+- Experiments you will discard: prototype in a throwaway branch.
+- Single-commit changes (trivial docs fix). Stacking overhead is not worth it.
 
 ## PR description template
 
@@ -140,19 +140,19 @@ main
 
 ## Code review
 
-**ADVISORY** — the CI review bot (`.github/workflows/claude-review.yml`) and the `claude-review` label flow do not exist in this repo; see the note atop `code-review.md` (spec F3).
+**ADVISORY**: the CI review bot (`.github/workflows/claude-review.yml`) and the `claude-review` label flow do not exist in this repo. See the note atop `code-review.md` (spec F3).
 
-Reviews follow the single rubric in [`code-review.md`](code-review.md) — priority-ordered
+Reviews follow the single rubric in [`code-review.md`](code-review.md): priority-ordered
 checklist, blocker/major/minor/nit severity, comment discipline, security checklist, and the
-new-user→feature flow check. Review is a human act here; no review bot is configured.
+new-user→feature flow check. Review is a human act here. No review bot exists.
 
-## Hooks — MACHINE-ENFORCED
+## Hooks (MACHINE-ENFORCED)
 
 Plain shell scripts in `.githooks/`, wired once per clone with
 `git config core.hooksPath .githooks`. Never install a second hook manager
 ([`tooling-ts.md`](tooling-ts.md)).
 
-**MACHINE-ENFORCED** (`git push`) — via `.githooks/` once `core.hooksPath` is set (`git config core.hooksPath .githooks`, once per clone; plain shell, no husky).
+**MACHINE-ENFORCED** (`git push`), via `.githooks/` once you set `core.hooksPath` (`git config core.hooksPath .githooks`, once per clone, plain shell, no husky).
 
 | Hook         | Runs                                                                    |
 | ------------ | ----------------------------------------------------------------------- |
@@ -164,25 +164,25 @@ Pre-push is deliberately the **fast** subset. The Storybook browser project, the
 run CRAP needs, OpenAPI freshness, Prettier, Semgrep, e2e and the visual suite all live in
 CI (`.github/workflows/ci.yml`), which runs the full `pnpm gate` plus coverage/CRAP, Semgrep plus
 `pnpm e2e` and `pnpm e2e:visual` on every push. A hook slow enough to annoy gets bypassed
-habitually, which is worse than a hook that checks less — **but that trade is only safe
+habitually, which is worse than a hook that checks less. **That trade is only safe
 because CI runs the rest.** If the CI workflow is ever removed, put them back in the hook.
 
 `pnpm schema:test` runs nowhere automatic: it needs a live migrated database, which a hook
 cannot assume.
 
-**Escape hatches:** `WEAVE_SKIP_HOOKS=1` skips the slow gates;
+**Escape hatches:** `WEAVE_SKIP_HOOKS=1` skips the slow gates.
 `WEAVE_SKIP_SECRET_SCAN=1` skips the secret scan and nothing else
 ([`secrets-scanning.md`](secrets-scanning.md)). Local iteration only. Never
-`git commit --no-verify` — it takes the secret scan with it.
+`git commit --no-verify`: it takes the secret scan with it.
 
 ## Worktree isolation
 
-**ADVISORY** — worktree isolation is orchestrator configuration; no command asserts it after the fact.
+**ADVISORY**: worktree isolation is orchestrator configuration. No command asserts it after the fact.
 
 **Every parallel agent fan-out uses `isolation: worktree`.** One agent, one worktree, so a
-collision is structurally impossible rather than discouraged — five agents on one working
+collision is structurally impossible rather than discouraged. Five agents on one working
 tree reformatted files, reverted a `package.json` edit and invalidated an idempotency proof
-in this build, and every one of those looked like a bug on re-run.
+in this build. Every one of those looked like a bug on re-run.
 
-The cost is real: worktrees must be merged back, and agents cannot see each other's
+The cost is real: you must merge each worktree back, and agents cannot see each other's
 in-flight state. Merge one at a time and run the gate after each merge.

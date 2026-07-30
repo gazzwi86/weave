@@ -17,6 +17,7 @@
     "test": "vitest run --coverage",
     "test:unit": "vitest run --project=unit",
     "gate": "node scripts/gate.mjs",
+    "prose": "node scripts/prose-lint.mjs",
     "sast": "semgrep --config ../.semgrep --error src scripts",
     "contract": "pnpm openapi:check",
     "audit": "node scripts/audit-check.mjs",

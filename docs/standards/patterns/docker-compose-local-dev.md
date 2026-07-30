@@ -10,26 +10,29 @@ stack: docker
 verification: "Matches the working docker-compose.yml at the repo root, read directly. python3 yaml.safe_load OK (valid YAML)."
 ---
 
-# Infra — local-dev stack: Postgres + MinIO + Mailpit (compose)
+# Infra local-dev stack: Postgres + MinIO + Mailpit (compose)
 
-**ADVISORY** — reference pattern; no command enforces this document.
+**ADVISORY**: reference pattern. No command enforces this document.
 
-**Intent.** Stand up the app's inner-loop dependencies with a single `docker compose up`:
-**`pgvector/pgvector`** as the one datastore — quads (loaded into the in-process `oxigraph`
-store at app boot via the watermarked projection, see [[architecture]] §4), `pgvector`
-embeddings, full-text search, and `pg-boss` job-queue tables all live in this one Postgres
-instance, the local substitute for Aurora — **MinIO** as the local substitute for S3 (export
-tarball storage), with a one-shot `minio-init` service that creates the export bucket, and
-**Mailpit** as the local substitute for outbound SMTP so emails sent by the app (e.g. Better
-Auth magic links) are captured, never actually delivered. A one-shot `migrate` service, built
-from the `migrator` stage of the app's own `Dockerfile`, applies `app/migrations` before the
-app boots. There is no standalone RDF-store container: SPARQL runs in-process via the
-`oxigraph` npm package inside the app container itself. Each long-running service has a
-healthcheck; one-shot services gate downstream services via `service_completed_successfully`;
-each stateful service has a named volume so data survives restarts.
+**Intent.** Stand up the app's inner-loop dependencies with a single `docker compose up`.
+**`pgvector/pgvector`** is the one datastore, the local substitute for Aurora. Quads (loaded
+into the in-process `oxigraph` store at app boot via the watermarked projection, see
+[[architecture]] §4), `pgvector` embeddings, full-text search, and `pg-boss` job-queue tables
+all live in this one Postgres instance. **MinIO** is the local substitute for S3 (export
+tarball storage), with a one-shot `minio-init` service that creates the export bucket.
 
-This is the golden pattern — it mirrors the actual `docker-compose.yml` at the repo root
-verbatim in shape. Treat that file as the source of truth if the two ever drift; update this
+**Mailpit** is the local substitute for outbound SMTP. It captures the emails the app sends
+(for example Better Auth magic links) and never actually delivers them.
+
+A one-shot `migrate` service, built from the `migrator` stage of the app's own `Dockerfile`,
+applies `app/migrations` before the app boots. There is no standalone RDF-store container:
+SPARQL runs in-process via the `oxigraph` npm package inside the app container itself. Each
+long-running service has a healthcheck. One-shot services gate downstream services via
+`service_completed_successfully`. Each stateful service has a named volume so data survives
+restarts.
+
+This is the golden pattern: it mirrors the actual `docker-compose.yml` at the repo root
+verbatim in shape. Treat that file as the source of truth if the two ever drift. Update this
 doc to match it, not the other way round.
 
 ```yaml
@@ -124,22 +127,22 @@ volumes:
 
 - **One store, one substitute.** Quads, `pgvector` embeddings, full-text search, and `pg-boss`
   job-queue tables all live in the same Postgres instance in production (Aurora Serverless v2)
-  and locally (`pgvector/pgvector:pg17`, which ships the `pgvector` extension pre-built). There
-  is nothing to keep in parity separately — one image, one healthcheck, one volume.
+  and locally (`pgvector/pgvector:pg17`, which ships the `pgvector` extension pre-built).
+  Nothing needs separate parity work: one image, one healthcheck, one volume.
 - **No standalone Oxigraph container.** SPARQL 1.1 support is the in-process `oxigraph` npm
   package running inside the `app` container, hydrated from Postgres via the watermarked
-  projection — not a separate service to stand up, healthcheck, or keep in
+  projection, not a separate service to stand up, healthcheck, or keep in
   version-lockstep.
 - **`migrate` as a one-shot, not app-startup logic.** Building it from the Dockerfile's
   `migrator` stage (rather than running migrations inline in `app`) keeps `pg` out of the Next
   standalone runtime's traced dependency set until app code actually imports it, and makes
   "did migrations apply" a separate, observable, retryable step gated by
   `service_completed_successfully` before `app` starts.
-- **`minio-init` as a one-shot.** MinIO doesn't provision buckets on boot; a tiny `mc mb
+- **`minio-init` as a one-shot.** MinIO does not provision buckets on boot. A tiny `mc mb
 --ignore-existing` one-shot against the healthy MinIO service is simpler than baking bucket
-  creation into app startup, and it's the same one-shot-plus-`service_completed_successfully`
+  creation into app startup, and it is the same one-shot-plus-`service_completed_successfully`
   pattern as `migrate`.
-- **MinIO for S3 parity**, **Mailpit for SMTP capture** — both are drop-in local substitutes for
+- **MinIO for S3 parity**, **Mailpit for SMTP capture**: both are drop-in local substitutes for
   managed AWS/SMTP services so the inner loop needs no real AWS credentials and never sends a
   real email.
 - **Named volumes + healthchecks** mean the `app` service (and integration tests) can gate on
@@ -149,30 +152,30 @@ volumes:
 **Security.**
 
 - **No real secrets in the file.** The only credentials are the Postgres and MinIO local-dev
-  passwords (`weave`/`weave`, `weave`/`weavesecret`), clearly inner-loop-only; production
-  credentials live in a managed secret store exclusively and are never committed here or in a
+  passwords (`weave`/`weave`, `weave`/`weavesecret`), clearly inner-loop-only. Production
+  credentials live in a managed secret store exclusively and never land here or in a
   `.env`. This file must never carry an AWS key, an API key, or a real DB DSN.
-- **Least surface.** Only the app plus its three inner-loop externals (Postgres, MinIO,
-  Mailpit — see [[architecture]] §2) plus the two migration/bucket one-shots are defined — no
-  admin UIs beyond what MinIO/Mailpit ship by default, and no extra services that widen the
-  local attack surface. Exactly three externals, nothing else — a fourth (a cache, a queue
-  service, a search service) is out of scope by design.
+- **Least surface.** The file defines only the app plus its three inner-loop externals
+  (Postgres, MinIO, Mailpit, see [[architecture]] §2) plus the two migration/bucket one-shots.
+  There are no admin UIs beyond what MinIO/Mailpit ship by default, and no extra services that
+  widen the local attack surface. Exactly three externals, nothing else. A fourth (a cache, a
+  queue service, a search service) is out of scope by design.
 
 **Anti-patterns.**
 
-- Adding a standalone Oxigraph (or any separate RDF-store) container — SPARQL is in-process in
-  the app; a second store would drift from the Postgres-resident quads and the watermarked
+- Adding a standalone Oxigraph (or any separate RDF-store) container. SPARQL is in-process in
+  the app. A second store would drift from the Postgres-resident quads and the watermarked
   projection.
-- Adding a separate cache/broker/queue service — the job queue is `pg-boss`, backed by the
-  same Postgres instance; no separate cache/broker exists in this stack, and adding one
+- Adding a separate cache/broker/queue service. The job queue is `pg-boss`, backed by the
+  same Postgres instance. No separate cache/broker exists in this stack, and adding one
   reintroduces the exact "another thing that behaves differently between a laptop and a cloud
   account" cost the three-externals rule exists to avoid.
-- Running migrations inline at `app` startup instead of the `migrate` one-shot — loses the
+- Running migrations inline at `app` startup instead of the `migrate` one-shot: this loses the
   observable, retryable, `service_completed_successfully`-gated step.
-- Skipping `minio-init` and relying on the app to lazily create its own bucket — couples
+- Skipping `minio-init` and relying on the app to lazily create its own bucket: this couples
   first-request latency to bucket provisioning and can race exporter writes.
 - Omitting healthchecks, then racing tests or the `app`/`migrate` services against a
   not-yet-ready Postgres/MinIO/Mailpit.
 - Adding extra services (a search engine, a secrets manager emulator, etc.) into this same file
-  when a task only needs the base stack — keep it minimal and layer extras via a compose
+  when a task only needs the base stack. Keep it minimal and layer extras via a compose
   override.

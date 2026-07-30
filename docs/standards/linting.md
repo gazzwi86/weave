@@ -11,9 +11,9 @@ resource: docs/standards/linting.md
 
 ## ESLint Configuration
 
-**MACHINE-ENFORCED** (`pnpm lint`) — but the config shown below is stale: the live config is `app/eslint.config.mjs` (flat config), which pins `complexity` at **15** (not 10) and does not configure `max-lines-per-function`, `max-lines` or `no-console`.
+**MACHINE-ENFORCED** (`pnpm lint`), but the config shown below is stale. The live config is `app/eslint.config.mjs` (flat config), which pins `complexity` at **15** (not 10). It does not configure `max-lines-per-function`, `max-lines` or `no-console`.
 
-Code quality is enforced through ESLint with the SonarJS plugin for complexity analysis.
+ESLint, with the SonarJS plugin for complexity analysis, enforces code quality.
 
 ### Required Plugins
 
@@ -45,7 +45,7 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
 
 ## Complexity Thresholds
 
-**ADVISORY** — except cyclomatic/cognitive, which `pnpm lint` enforces at 15/15. See `complexity.md` for the honest enforcement table.
+**ADVISORY**, except cyclomatic/cognitive, which `pnpm lint` enforces at 15/15. See `complexity.md` for the honest enforcement table.
 
 | Metric                | Threshold        | What It Measures                     | Action on Violation                    |
 | --------------------- | ---------------- | ------------------------------------ | -------------------------------------- |
@@ -64,7 +64,7 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
 
 ## TypeScript Strict Mode
 
-**MACHINE-ENFORCED** (`pnpm typecheck`) for `"strict": true` only — `noUncheckedIndexedAccess`, `noImplicitReturns` and `noFallthroughCasesInSwitch` are **not** set in `app/tsconfig.json`; those lines are **ADVISORY** until someone turns them on.
+**MACHINE-ENFORCED** (`pnpm typecheck`) for `"strict": true` only. `noUncheckedIndexedAccess`, `noImplicitReturns` and `noFallthroughCasesInSwitch` are **not** set in `app/tsconfig.json`. Those lines are **ADVISORY** until someone turns them on.
 
 ```json
 {
@@ -80,11 +80,11 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
 
 ## Pre-commit Checks
 
-**ADVISORY** — describes agent behaviour, not the hooks. The real local gates are `.githooks/pre-commit` (staged-file ESLint + secret scan) and `.githooks/pre-push` (`pnpm lint && pnpm typecheck && pnpm test:unit`); see `git-workflow.md`.
+**ADVISORY**: describes agent behaviour, not the hooks. The real local gates are `.githooks/pre-commit` (staged-file ESLint + secret scan) and `.githooks/pre-push` (`pnpm lint && pnpm typecheck && pnpm test:unit`). See `git-workflow.md`.
 
 The Engineer agent runs these before every commit:
 
-1. `eslint --fix` (auto-fix what's possible)
+1. `eslint --fix` (auto-fix what it can)
 2. `tsc --noEmit` (type check)
 3. `vitest run --changed` (run affected tests)
 
@@ -96,5 +96,5 @@ When the agent encounters lint errors:
 
 1. **Auto-fixable:** Apply `--fix` automatically.
 2. **Complexity violation:** Decompose the function (extract helper functions).
-3. **Type error:** Fix the type — never use `as any` or `@ts-ignore` without a comment.
+3. **Type error:** Fix the type. Never use `as any` or `@ts-ignore` without a comment.
 4. **Cannot resolve:** Document in QA failure report with recommendation.
