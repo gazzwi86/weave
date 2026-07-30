@@ -2,7 +2,7 @@
  * PROV-O ledger slice, read off the append-only `provenance` table.
  *
  * The display members the ledger renders (`when`, `day`, `dayFraction`, prov:used /
- * prov:generated) ride in `payload`, which is where 0001 puts everything that is not
+ * prov:generated) ride in `payload`, which is where the baseline puts everything that is not
  * one of the chained columns — so this is a jsonb projection, not a join.
  */
 import { queryPage, type Page } from "../db/page";

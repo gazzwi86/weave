@@ -80,5 +80,19 @@ npm audit --audit-level=high
 export function resolveLabel(entity: EntityNode, locale: string): string { /* ... */ }
 ```
 
-Public APIs require a TSDoc block. Internal helpers may omit them if the
-function body is self-evident.
+**MACHINE-ENFORCED:** `pnpm lint` runs `eslint-plugin-tsdoc`'s `tsdoc/syntax` rule over
+`src/**` and `e2e/**` — a malformed tag or an unescaped `{`, `}`, `<`, `>`, or `@` inside
+a doc comment fails the build. This checks SYNTAX only, so TypeDoc (below) can always
+parse a comment; it does **not** require `@param`/`@returns` — in TypeScript they
+restate the signature, and mandating them invites filler nobody reads. Whether a public
+API has a TSDoc block AT ALL remains ADVISORY (no command enforces presence).
+
+## API reference (TypeDoc)
+
+`pnpm docs:api` generates a local HTML reference for `src/lib` into `app/docs-api/`
+(gitignored, never committed — regenerate rather than read stale output). It runs
+automatically after `pnpm install` (`postinstall`, `|| true` so a TypeDoc failure never
+breaks install) and again on any commit that stages `app/src/lib/**` (`.githooks/pre-commit`,
+also non-blocking). It is not part of `pnpm quality` or CI — a lookup tool, not a gate.
+Delete it by removing the `docs:api`/`postinstall` scripts, the pre-commit block, and
+`typedoc.json`.

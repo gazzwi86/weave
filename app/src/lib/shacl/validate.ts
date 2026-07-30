@@ -29,7 +29,7 @@
  *      governance layer ran green while checking nothing — docs/risks.md item 9.
  *      `assertPathOccurs` makes that a thrown error rather than a report.
  *
- * ponytail: ONE graph, read literally — no branch union. `migrations/0001_init.sql`
+ * ponytail: ONE graph, read literally — no branch union. `migrations/0003_baseline.sql`
  * says a proposal branch graph holds a DELTA and that "merge replays the branch delta
  * into main", so a branch does not carry the `weave:kindId` class definitions and
  * `targetClass` will throw on it rather than mis-report. No branch graph exists yet
@@ -165,7 +165,7 @@ export function assertPathOccurs(
 }
 
 /**
- * The class IRI a `KindId` names, e.g. `dataset` -> `weave:Dataset`.
+ * The class IRI a `KindId` names, e.g. `dataset` → `weave:Dataset`.
  * Throws when the kind is absent: zero targets and "this graph does not define the
  * kind" are different answers, and only one of them is a pass.
  */

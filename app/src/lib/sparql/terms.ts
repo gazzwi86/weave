@@ -1,5 +1,5 @@
 /**
- * Dictionary rows -> oxigraph terms.
+ * Dictionary rows → oxigraph terms.
  *
  * The RDF/JS twin of `db/terms.ts`'s `toTerm`: same four columns
  * (kind, lexical, datatype, lang), same RDF 1.1 rules, different target type.

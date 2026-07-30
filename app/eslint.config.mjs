@@ -6,6 +6,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import tseslint from "typescript-eslint";
 import sonarjs from "eslint-plugin-sonarjs";
+import tsdoc from "eslint-plugin-tsdoc";
 import prettier from "eslint-config-prettier/flat";
 
 const seedMessage =
@@ -20,6 +21,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "storybook-static/**",
     "coverage/**",
+    "docs-api/**",
   ]),
   ...nextVitals,
   ...nextTs,
@@ -39,6 +41,7 @@ const eslintConfig = defineConfig([
         tsconfigRootDir: import.meta.dirname,
       },
     },
+    plugins: { tsdoc },
     rules: {
       // Complexity budgets (quality gate).
       complexity: ["error", 15],
@@ -48,6 +51,10 @@ const eslintConfig = defineConfig([
         "error",
         { ignoreArrowShorthand: true },
       ],
+      // TSDoc SYNTAX only — a malformed tag breaks TypeDoc's parser. This does NOT
+      // require @param/@returns: in TypeScript they restate the signature, and
+      // mandating them invites filler that satisfies the linter and informs nobody.
+      "tsdoc/syntax": "error",
     },
   },
 

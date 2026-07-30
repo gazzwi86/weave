@@ -31,7 +31,7 @@ export type Member = z.infer<typeof MemberSchema>;
 
 export const MembersResponseSchema = z.array(MemberSchema);
 
-/** PATCH /members/{id} body — role change only (demonstrative mutation). */
+/** PATCH /members/\{id\} body — role change only (demonstrative mutation). */
 export const PatchMemberSchema = z.object({
   role: MemberRoleSchema,
 });

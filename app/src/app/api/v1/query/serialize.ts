@@ -20,7 +20,7 @@ import type { QueryResult } from "@/lib/sparql/store";
  */
 export const ROW_CAP = 200;
 
-/** SELECT rows: Map<var, Term> → plain object of lexical values. */
+/** SELECT rows: `Map<var, Term>` → plain object of lexical values. */
 function bindings(raw: QueryResult): Pick<QueryResponse, "vars" | "rows" | "truncated"> {
   const maps = raw as Map<string, Term>[];
   const rows = maps

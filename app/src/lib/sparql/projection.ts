@@ -1,6 +1,6 @@
 /**
- * Postgres -> oxigraph watermarked projection (.SPEC.md §7, and the comment block at
- * the bottom of migrations/0001_init.sql, which is the binding statement of the rule).
+ * Postgres → oxigraph watermarked projection (.SPEC.md §7, and the comment block at
+ * the bottom of migrations/0003_baseline.sql, which is the binding statement of the rule).
  *
  * THE WATERMARK RULE. `change_log.version` is a BIGSERIAL, and sequences are not
  * transactional: a rolled-back transaction burns its version permanently and leaves a

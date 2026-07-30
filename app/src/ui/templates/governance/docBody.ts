@@ -64,7 +64,7 @@ interface Token {
   span: WikiSpan;
 }
 
-/** Earliest {{stmt:…}} / {{ent:…}} / [[path|label]] token at or after `from`. */
+/** Earliest \{\{stmt:…\}\} / \{\{ent:…\}\} / [[path|label]] token at or after `from`. */
 function nextToken(
   text: string,
   from: number,

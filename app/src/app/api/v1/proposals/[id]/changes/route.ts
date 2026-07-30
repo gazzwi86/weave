@@ -6,7 +6,7 @@ import { addProposalChange, findProposal } from "@/lib/store";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/proposals/{id}/changes — stage an ADD/MOD/DEL/PAGE change on a
+ * POST /api/v1/proposals/\{id\}/changes — stage an ADD/MOD/DEL/PAGE change on a
  * proposal branch (demonstrative mutation).
  */
 export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {

@@ -1,0 +1,27 @@
+# Agent-hardening actioning — scratchpad (delete at end)
+
+## Streams
+- A: gate command + frozen thresholds + tripwire test + audit allowlist wrapper (§4, §7)
+- B: custom semgrep rules + MACHINE-ENFORCED/ADVISORY labels on docs/standards + manifest test (§4 "claim without gate", §6)
+- C: harness — root CLAUDE.md, .claude/rules/, PreToolUse + Stop hooks, permissions.deny (§9)
+- D: SPARQL SERVICE rejection + query time cap on read path (§8.2)
+
+## Decisions / notes
+- "contract" step in gate = openapi:check (drift). Real contract e2e/api needs live stack → CI only.
+- pnpm audit has no native ignore → wrapper script with expiry-dated allowlist JSON.
+- A owns app/package.json edits; B only adds .semgrep/ + docs + test file → minimize merge conflicts.
+- §8.3 ontology-bounded claims + §8.4 injection detection: proposal/ingest pipeline lives in p5-ai-backends worktree → NOT touched here, noted for P5 merge.
+- §3 C4-from-ontology generator: SKIPPED (no §1 failure traces to it; spec §12 says such rules get deleted). Report to user.
+- §10 cron for slow suites + continuity: do at end via CronCreate (after merges).
+- Merge order: C (isolated paths) → D → B → A; gate after each per §11.
+
+## Go back to
+- [ ] gate writes marker file (.claude/gate-marker) for Stop hook — A creates, C consumes; agree path: app/../.claude/last-gate.json {ts, exit}
+- [ ] verify root CLAUDE.md existence (main seems to lack one; app/CLAUDE.md exists)
+- [ ] after merges: run full gate on main, update docs (docs/index.md? standards), delete this file
+
+## CI plan (task 5, after stream A merges)
+- quality job: replace `pnpm quality` with `pnpm gate` (identical command locally/CI, F1)
+- keep CRAP + coverage + storybook browser tests in CI (slow, out of local gate)
+- add `schedule:` cron trigger for e2e job + a drift job (standards-manifest test re-run) — durable, unlike session cron
+- session CronCreate: skip for slow suites (session-only, dies with session) — CI schedule covers §10; note in report

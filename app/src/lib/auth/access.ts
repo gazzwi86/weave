@@ -30,7 +30,7 @@
  * one integer per capability, and `roles` for the plugin DERIVED from the two rather
  * than hand-listed a second time.
  *
- * CEILING, precisely: every rule is currently expressible as "rank >= N". The first
+ * CEILING, precisely: every rule is currently expressible as `"rank >= N"`. The first
  * NON-HIERARCHICAL principal breaks that, and it is already scheduled — P5's MCP agent
  * role, which may stage proposals (contributor-ish) yet must never read interview
  * transcripts (below reader). That does not sit on a line at any rank. A second symptom

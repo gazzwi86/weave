@@ -7,7 +7,7 @@ import { findProposal, mergeProposal } from "@/lib/store";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/proposals/{id}/merge — replay a branch delta into main, behind the
+ * POST /api/v1/proposals/\{id\}/merge — replay a branch delta into main, behind the
  * SHACL gate (`lib/store/merge.ts`, .SPEC.md §6/§7). Nothing auto-merges: this is the
  * human action §4 requires, and there is no path to it from an agent.
  *

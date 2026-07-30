@@ -2,7 +2,7 @@
  * PROV-O for real: the relational write path and the GRAPH read path (.SPEC.md §7,
  * council item 8).
  *
- * The `provenance` table stays exactly what 0001 made it — append-only, hash-chained,
+ * The `provenance` table stays exactly what the baseline made it — append-only, hash-chained,
  * cheap to insert, indexed by actor and target. Nothing here changes that. What was
  * missing is the other half of §7's sentence: the same facts PROJECTED into
  * `urn:weave:graph:prov` as RDF, so provenance is queryable in SPARQL beside the model
@@ -159,7 +159,7 @@ export function canonical(value: unknown): string {
   return `{${entries.join(",")}}`;
 }
 
-/** The seven chained fields, in 0001's order. `prevHash` is lowercase hex or null. */
+/** The seven chained fields, in the baseline's order. `prevHash` is lowercase hex or null. */
 export function chainHash(row: {
   seq: string;
   prevHash: string | null;

@@ -72,7 +72,7 @@ export const MergeBlockerSchema = z.object({
 });
 export type MergeBlocker = z.infer<typeof MergeBlockerSchema>;
 
-/** POST /proposals/{id}/merge response — see the route for why a refusal is a 200. */
+/** POST /proposals/\{id\}/merge response — see the route for why a refusal is a 200. */
 export const MergeResponseSchema = z.object({
   merged: z.boolean().describe("false = the SHACL gate refused; nothing was written"),
   blocking: z
@@ -83,7 +83,7 @@ export const MergeResponseSchema = z.object({
 });
 export type MergeResponse = z.infer<typeof MergeResponseSchema>;
 
-/** POST /proposals/{id}/changes body. */
+/** POST /proposals/\{id\}/changes body. */
 export const NewChangeSchema = z.object({
   entity: z.string().min(1),
   kind: z.string().min(1),

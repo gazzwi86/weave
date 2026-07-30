@@ -121,4 +121,14 @@ if [ "${#staged_ts[@]}" -gt 0 ]; then
   }
 fi
 
+# ── 3. TypeDoc refresh (app/src/lib only) ───────────────────────────────────
+# ~2.3s cold (measured), so it runs on every commit that touches src/lib rather
+# than being conditional on anything finer — CRAP/coverage-class costs this is
+# not. It is a LOOKUP TOOL, not a gate: output is gitignored (docs-api/) and a
+# failure here must never block a commit, hence `|| true` with no exit check.
+src_lib_staged="$(git diff --cached --name-only --diff-filter=ACM -- 'app/src/lib/**' || true)"
+if [ -n "$src_lib_staged" ]; then
+  ( cd "$repo_root/app" && pnpm docs:api >/dev/null 2>&1 ) || echo "pre-commit: TypeDoc refresh failed (non-blocking, output may be stale)" >&2
+fi
+
 echo "pre-commit: ok"

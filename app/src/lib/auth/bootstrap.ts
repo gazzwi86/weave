@@ -24,7 +24,8 @@
  *
  * Every caller must be inside a transaction: the advisory lock is transaction-scoped and
  * is what stops two simultaneous first sign-ups from both deciding they are the founder,
- * or from racing on `organization_slug_uidx`.
+ * or from racing on `organization.slug`'s unique constraint (`organization_slug_key`;
+ * the duplicate `organization_slug_uidx` index was dropped in 0004).
  */
 import { randomUUID } from "node:crypto";
 
@@ -65,7 +66,7 @@ async function ensureOrganization(x: Executor): Promise<string> {
  * Give `userId` a member row, and answer with the role it holds.
  *
  * `role` given — the seeded personas, who have assigned roles — is authoritative: an
- * existing membership is corrected to it. That matters because migrations/0008 backfills
+ * existing membership is corrected to it. That matters because the 0003 baselines
  * a database that already had accounts and cannot know which persona is which; the seed
  * runs after it and says. It is also what NORMALISES a database bootstrapped before
  * 2026-07-30 — `seed/data/members.json` now says `owner` for the founder, so the next

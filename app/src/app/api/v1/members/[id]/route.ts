@@ -9,7 +9,7 @@ import { findMember, setMemberRole } from "@/lib/store";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * PATCH /api/v1/members/{id} — change a member's role (demonstrative mutation).
+ * PATCH /api/v1/members/\{id\} — change a member's role (demonstrative mutation).
  * Supports the `Idempotency-Key` request header.
  *
  * Owner only: `withChaos` → `requirePermission` gates this path on `member:update`

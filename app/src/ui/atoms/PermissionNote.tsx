@@ -27,8 +27,8 @@ import { Icon } from "./Icon";
  * Attributes that turn a control into its gated state, or nothing at all when
  * `reason` is undefined. Spread onto a `Button`, `IconButton` or `Select`:
  *
- *     <Button {...gated(gates.merge, noteId)} onClick={onMerge}>Merge</Button>
- *     <PermissionNote id={noteId} reason={gates.merge} />
+ *     `<Button {...gated(gates.merge, noteId)} onClick={onMerge}>Merge</Button>`
+ *     `<PermissionNote id={noteId} reason={gates.merge} />`
  *
  * `noteId` must be the id of the `PermissionNote` rendered from the SAME
  * `reason`, so the two appear and disappear together and `aria-describedby`

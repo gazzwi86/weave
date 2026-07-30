@@ -6,7 +6,7 @@
  *  1. ONE TRANSACTION. The tombstones are removed from main and the adds applied in the
  *     same transaction that marks the proposal merged. A half-merged branch is a
  *     published graph nobody proposed.
- *  2. THE BRANCH SURVIVES. Nothing here deletes a branch graph — §7 and 0001's comment
+ *  2. THE BRANCH SURVIVES. Nothing here deletes a branch graph — §7 and the baseline's comment
  *     block are explicit that the branch is the record of what was proposed and stays
  *     queryable after the merge. `read(branch)` keeps answering; it just stops differing
  *     from main.
@@ -166,7 +166,7 @@ const BRANCH_SQL = `
   FROM proposal p JOIN term t ON t.id = p.graph_id
   WHERE p.id = $1`;
 
-// `merged_label` is not decoration: 0001's CHECK ties it to the status, so a merge that
+// `merged_label` is not decoration: the baseline's CHECK ties it to the status, so a merge that
 // set only the timestamp would be rejected by the database.
 const MARK_MERGED_SQL = `
   UPDATE proposal

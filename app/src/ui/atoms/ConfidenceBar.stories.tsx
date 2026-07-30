@@ -17,5 +17,5 @@ export const High: Story = { args: { value: 96 } };
 /** 70–89 — warn fill. */
 export const Medium: Story = { args: { value: 78 } };
 
-/** < 70 — danger fill and the "low confidence" callout. */
+/** `< 70` — danger fill and the "low confidence" callout. */
 export const Low: Story = { args: { value: 55 } };
