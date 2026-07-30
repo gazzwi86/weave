@@ -50,13 +50,26 @@ describe("RuleRow", () => {
     expect(screen.queryByText(/Focus node/)).toBeNull();
   });
 
-  it("toggles on click and keyboard", () => {
+  /*
+   * The disclosure USED TO BE a `role="button"` div with a hand-rolled
+   * Enter/Space keydown handler, and this test asserted that handler by firing
+   * three synthetic keydowns. That shape is axe `nested-interactive` (serious,
+   * ×5 on /governance) because Edit and Retire sat inside it, so the row is a
+   * real <button> now and Enter/Space are the browser's default action, not the
+   * component's — which jsdom does not synthesise, and which is therefore proved
+   * by tabbing in e2e/specs/accessibility.spec.ts rather than faked here.
+   *
+   * What is worth asserting at this level is the STRUCTURE the axe rule is about,
+   * so the nesting cannot come back: a real button, no `role` override, and no
+   * focusable descendant inside it.
+   */
+  it("toggles on click from a real button with no interactive descendants", () => {
     const { onToggle } = setup();
     fireEvent.click(header());
-    fireEvent.keyDown(header(), { key: "Enter" });
-    fireEvent.keyDown(header(), { key: " " });
-    fireEvent.keyDown(header(), { key: "x" });
-    expect(onToggle).toHaveBeenCalledTimes(3);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(header().tagName).toBe("BUTTON");
+    expect(header().getAttribute("role")).toBeNull();
+    expect(header().querySelector("button, a, input, select, [tabindex]")).toBeNull();
   });
 
   it("expanded: renders each sh:ValidationResult with its actions", () => {

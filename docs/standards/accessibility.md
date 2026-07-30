@@ -92,8 +92,12 @@ recommendation.
   (`e2e/personas.ts`). There is no `vitest-axe`/`jest-axe` unit layer and no Lighthouse CI job
   in this repo — both were previously claimed here with nothing backing them; deleted rather
   than left aspirational.
-- **Scope:** the five authenticated §3 surfaces (overview, explore, entities, glossary,
-  versions) plus `/sign-in`, the one page every persona reaches before a session exists.
+- **Scope: TEN surfaces.** The five authenticated §3 surfaces (overview, explore, entities,
+  glossary, versions) plus `/sign-in`, the one page every persona reaches before a session
+  exists — and, since 2026-07-30, `/wiki`, `/governance?tab=rules`, `/interviews` and
+  `/settings/members`. Those four were measured but excluded when the gate was built; they are
+  in it now, at the same zero. The number only ever goes up: narrowing this list, or adding an
+  axe exclusion to make a surface pass, is the one change this policy forbids outright.
 - **Assertion:** each surface asserts zero violations at `serious`/`critical`/`moderate` impact
   (`results.violations.filter(...).toEqual([])`). A violation fails the job.
 - **Resting state, not mid-animation.** The gate calls
@@ -104,8 +108,32 @@ recommendation.
   declare `motion-reduce:animate-none`, so this pins the *resting* state — which is what 1.4.3 is
   about. It suppresses no real finding: the reduced-motion and default runs returned identical
   violation IDs and node counts on all five workspace surfaces.
-- **Current status: GREEN** as of 2026-07-26. All six surfaces return zero violations at
-  serious/critical/moderate. What the first red run found, and what fixed it:
+- **Current status: GREEN** as of 2026-07-30 — all **ten** surfaces at zero, measured against a
+  container built from HEAD. What the four newly-gated surfaces were failing on, and what fixed
+  it (before → after, real axe output in the commit):
+  - `nested-interactive` (serious, ×5, /governance) — `RuleRow` was a `role="button"` div with
+    the per-row Edit and Retire buttons **inside** it. Not cosmetic: the row announces as one
+    button and its two controls are unreachable through its own semantics. The disclosure is a
+    real `<button>` now and the two actions are its siblings, which also deleted the hand-rolled
+    Enter/Space handler and the `stopPropagation` wrappers the nesting needed.
+    `e2e/specs/accessibility.spec.ts` tabs through it — the axe rule going quiet is not on its
+    own proof that a keyboard user can operate the row.
+  - `landmark-one-main` / `landmark-no-duplicate-banner` / `landmark-unique` / `region`
+    (moderate, ×5 across /wiki and /interviews) — both templates were rooted in a `<div>`, which
+    left `PageHeader`'s `<header>` outside every landmark, and a `<header>` outside
+    main/aside/section/article **is** a `banner`, so it collided with the Topbar's. Both now
+    root in `<main>` like every other template, and `WikiTemplate`'s two `<aside>`s carry
+    distinct `aria-label`s (an unnamed `complementary` landmark cannot be told from another one).
+  - `color-contrast` (serious, ×9) — three usages, no token changed:
+    `KChip`'s `dimmed` state was `opacity-[.38]` = **1.81:1**, and opacity on text can never
+    clear AA because it fades the foreground toward the background by construction; it is real
+    colours now (`--color-text-subtle` on `--color-raised`, 4.67:1). `SeverityBadge`'s 12%
+    danger tint was **4.4:1** → 8% = 4.59:1, the same fix `design/color.md` already records for
+    the `ProposalCard` DEL chip. A kind hue used as 11.5px text on `bg-overlay` was **3.72:1**
+    (`component` `#3272FB`) → the hue is an `aria-hidden` dot at the ≥3:1 non-text floor and the
+    label is `--color-text-muted`; `design/color.md` only guarantees the kind ramp on the base
+    navy, which is not what the chip sits on.
+- What the first red run (2026-07-26) found on the original six, and what fixed it:
   - `color-contrast` (serious, 97 nodes) — one root cause: `--color-text-subtle` `#5C6779` at
     3.22:1 on `--color-surface`, used as tertiary body text at 11.5–13.5px. **Token lifted to
     `#7A8598`** (4.95:1 on surface; see `design/color.md`). Residuals fixed at the usage site:

@@ -46,6 +46,14 @@ clears its floor on every surface it is used on.
 | `--color-text-subtle` | `#7A8598` | 5.19 | 4.95 | 4.67 | 4.25 | Tertiary text — eyebrow labels, captions, placeholder, disabled |
 | `--color-text-faint` | `#404B5E` | — | — | — | — | Decorative / dividers only — **never** for text |
 
+**Disabled/faded text is a COLOUR, never an opacity.** `opacity` fades the foreground toward
+whatever is behind it, so it reduces contrast by construction and no starting token survives it:
+`KChip`'s `dimmed` state was `opacity-[.38]` over `--color-text-muted` and measured **1.81:1**
+(axe, serious ×5 on `/settings/members`, 2026-07-30). Faded now means `--color-text-subtle` on
+`--color-raised` (**4.67**) with `--color-border-soft` a step back from `border-strong` — the same
+substitution the permission-gating work made for disabled controls. There is no alpha value that
+makes body text at 11.5–13.5px legal; if a state needs to recede, it recedes down the text ramp.
+
 - `--color-text-default` and `--color-text-muted` clear 4.5:1 on every surface up to `overlay`
   (body-text floor) — safe for all running text.
 - `--color-text-subtle` **was `#5C6779`** (3.38 / 3.22 / 3.04 / 2.77) and was specified here as a
@@ -137,6 +145,12 @@ status hue, and its own tint lightens the backdrop faster than it lightens the t
 chip); 10% gives 4.49 — still short; **8% gives 4.58** and is what the deletion chip now uses.
 Success/warn/info are light enough that 10–14% is safe.
 
+`SeverityBadge`'s `violation`/`critical` pill hit the same wall independently and took the same
+fix (axe, serious ×3 on `/governance`, 2026-07-30): **12% measured 4.4:1** on `--color-surface` at
+11.5px, 8% is **4.59:1**. Treat 8% as the ceiling for danger, not a starting point — on
+`--color-raised` even 8% is only **4.33**, which is the same shape of usage rule as text-subtle on
+`overlay`. A danger badge that has to sit on `raised` needs the token lifted, not the tint thinned.
+
 Status is always paired with an icon and text (`AlertBanner` severity, toast `role="alert"`), never
 colour alone — see `accessibility.md`.
 
@@ -192,6 +206,17 @@ size or stroke alone). The `Shape · glyph` column gives both.
 
 Tokens: `--color-kind-process`, `--color-kind-activity`, … `--color-kind-class`,
 `--color-kind-fallback` (dark `:root`; light values under `@media prefers-color-scheme: light`).
+
+**The ≥4.5:1 guarantee above is on `#0A0E14` AND NOWHERE ELSE — so a kind hue is not a text
+colour on an elevated surface.** Every step up the ramp eats the margin: `System` `#3272FB` is
+4.55 on `bg`, 4.33 on `surface`, 4.09 on `raised` and **3.72 on `overlay`** — which is exactly
+what axe found on the `RuleRow` target chip (serious, `/governance`, 2026-07-30), a
+`bg-overlay` pill whose label took the kind hue. And the app's live hues are `seed/data/graph.json`,
+not this table: `#6366F1` there is **4.33 even on navy**, so "put it on navy" is a fix that a data
+change can undo. The rule, therefore: **on any surface above `bg`, the kind hue is a non-text
+signal** — an `aria-hidden` dot, judged against 1.4.11's 3:1 — and the label carries the meaning
+in `--color-text-muted`. `atoms/KChip`'s `dotColor` is the reference implementation; `RuleRow`'s
+target chip now matches it.
 `Process` keeps its prominent red and is the visually first-class kind (PRD FR-002).
 
 ### Biggest shifts — flagged
