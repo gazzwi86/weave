@@ -161,7 +161,8 @@ function classTriples(graph) {
     add(s, iri(`${RDF}type`), iri(`${OWL}Class`));
     add(s, iri(`${RDFS}label`), lit(label));
     add(s, iri(`${RDFS}comment`), lit(comment));
-    if (superClass !== undefined) add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + superClass));
+    if (superClass !== undefined)
+      add(s, iri(`${RDFS}subClassOf`), iri(WEAVE + superClass));
     return s;
   };
   for (const [name, cls] of Object.entries(graph.classes)) {
@@ -313,7 +314,8 @@ function nodeTriples(nodes) {
     add(s, iri(`${WEAVE}domain`), lit(node.domain));
     add(s, iri(`${WEAVE}updated`), lit(node.updated));
     add(s, iri(`${WEAVE}updatedBy`), lit(node.updatedBy));
-    if (node.description !== undefined) add(s, iri(`${RDFS}comment`), lit(node.description));
+    if (node.description !== undefined)
+      add(s, iri(`${RDFS}comment`), lit(node.description));
     for (const [key, value] of Object.entries(node.values ?? {})) {
       add(s, iri(BELLBIRD + key), lit(value));
     }
@@ -443,7 +445,9 @@ async function seedProvenance(x, log) {
     .sort((a, b) => cmp(a.createdAt, b.createdAt) || cmp(a.id, b.id));
   if (pending.length === 0) return 0;
 
-  const { rows: tip } = await x.query("SELECT hash FROM provenance ORDER BY seq DESC LIMIT 1");
+  const { rows: tip } = await x.query(
+    "SELECT hash FROM provenance ORDER BY seq DESC LIMIT 1",
+  );
   let prevHash = tip.length === 0 ? null : tip[0].hash;
 
   for (const activity of pending) {
@@ -549,7 +553,12 @@ async function seedIntegrations(x, data) {
     })),
     ["name"],
   );
-  await upsert(x, "ingest_source", data.ingestSources.map((name) => ({ name })), ["name"]);
+  await upsert(
+    x,
+    "ingest_source",
+    data.ingestSources.map((name) => ({ name })),
+    ["name"],
+  );
 }
 
 async function seedModels(x, models) {
@@ -566,7 +575,12 @@ async function seedModels(x, models) {
     ["name"],
   );
   const tiers = Object.entries(models.tiers);
-  await upsert(x, "model_tier", tiers.map(([tier, t]) => ({ tier, hint: t.hint })), ["tier"]);
+  await upsert(
+    x,
+    "model_tier",
+    tiers.map(([tier, t]) => ({ tier, hint: t.hint })),
+    ["tier"],
+  );
   await upsert(
     x,
     "model_tier_option",
@@ -594,7 +608,12 @@ async function seedModels(x, models) {
     x,
     "ai_usage",
     Object.entries(models.usage30d).flatMap(([dimension, rows]) =>
-      rows.map((r) => ({ dimension, group_name: r.group, tokens: r.tokens, runs: r.runs })),
+      rows.map((r) => ({
+        dimension,
+        group_name: r.group,
+        tokens: r.tokens,
+        runs: r.runs,
+      })),
     ),
     ["dimension", "group_name"],
   );
@@ -635,7 +654,9 @@ async function seedProposals(x, data, versions) {
         // or a payload convention" — and this takes the payload branch: one authored
         // change is one row, and splitting it into two would misreport the change
         // count and lose the note that explains the pair.
-        kind: { ADD: "QUAD_ADD", MOD: "QUAD_ADD", DEL: "QUAD_DEL", PAGE: "PAGE_UPSERT" }[c.tag],
+        kind: { ADD: "QUAD_ADD", MOD: "QUAD_ADD", DEL: "QUAD_DEL", PAGE: "PAGE_UPSERT" }[
+          c.tag
+        ],
         payload: { entity: c.entity, kind: c.kind, tag: c.tag, note: c.note },
         reviewed: c.reviewed,
       })),
@@ -663,7 +684,15 @@ async function seedProposals(x, data, versions) {
     }
   }
 
-  await upsert(x, "version_diff", Object.entries(data.tripleDiffs).map(([version_id, d]) => ({ version_id, label: d.label })), ["version_id"]);
+  await upsert(
+    x,
+    "version_diff",
+    Object.entries(data.tripleDiffs).map(([version_id, d]) => ({
+      version_id,
+      label: d.label,
+    })),
+    ["version_id"],
+  );
   for (const [versionId, diff] of Object.entries(data.tripleDiffs)) {
     let seq = 0;
     const lines = diff.groups.flatMap((g) =>
@@ -725,7 +754,9 @@ async function seedInterviews(x, data) {
   await upsert(
     x,
     "interview_request_technique",
-    requests.flatMap((r) => r.technique.map((technique) => ({ request_id: r.id, technique }))),
+    requests.flatMap((r) =>
+      r.technique.map((technique) => ({ request_id: r.id, technique })),
+    ),
     ["request_id", "technique"],
   );
 
@@ -907,7 +938,12 @@ async function seedWiki(x, wiki, graphId) {
  * and cached ~1h per named graph.
  */
 async function seedGovernance(x, gov) {
-  await upsert(x, "gov_document", gov.documents.map((d) => ({ name: d.name, category: d.category })), ["name"]);
+  await upsert(
+    x,
+    "gov_document",
+    gov.documents.map((d) => ({ name: d.name, category: d.category })),
+    ["name"],
+  );
   // Definitions only. `fails` and `targets` are validation RESULTS: Gate 3 decided
   // those are computed on demand and cached ~1h per named graph (.TASKS.md item 5),
   // and seeding them would freeze a report that must be recomputed to mean anything.

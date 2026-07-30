@@ -21,39 +21,39 @@ every displayed number is derived from that data (never hardcoded).
 
 ## Commands
 
-| Command                               | What                                         |
-| ------------------------------------- | -------------------------------------------- |
-| `pnpm dev`                            | Next.js dev server                           |
-| `pnpm storybook`                      | Storybook on :6006                           |
-| `pnpm build` / `pnpm build-storybook` | production builds                            |
-| `pnpm lint` / `pnpm format`           | ESLint / Prettier                            |
-| `pnpm test`                           | unit tests + story play tests, with coverage |
-| `pnpm crap`                           | CRAP report (auto-runs coverage if missing)  |
+| Command                               | What                                                        |
+| ------------------------------------- | ----------------------------------------------------------- |
+| `pnpm dev`                            | Next.js dev server                                          |
+| `pnpm storybook`                      | Storybook on :6006                                          |
+| `pnpm build` / `pnpm build-storybook` | production builds                                           |
+| `pnpm lint` / `pnpm format`           | ESLint / Prettier                                           |
+| `pnpm test`                           | unit tests + story play tests, with coverage                |
+| `pnpm crap`                           | CRAP report (auto-runs coverage if missing)                 |
 | `pnpm openapi` / `openapi:check`      | regenerate `public/openapi.json` / CI-style staleness check |
-| `pnpm quality`                        | lint + test + crap + openapi:check — the full gate |
+| `pnpm quality`                        | lint + test + crap + openapi:check — the full gate          |
 
 ## Routes
 
 All app screens live under `src/app/(workspace)/` (signed-in chrome) or
 `src/app/(auth)/` (glass-card auth shell). `/` redirects to `/overview`.
 
-| Route                                                             | Screen (template)                             | Notes                                             |
-| ----------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- |
-| `/overview`                                                       | OverviewTemplate                              | landing; stratum tiles → `/entities?kind=…`       |
-| `/explore`                                                        | ExploreTemplate                               | `?select=<node id>` pre-selects + opens inspector |
-| `/types`                                                          | TypesTemplate                                 |                                                   |
-| `/entities`                                                       | EntitiesTemplate                              | `?kind=<kind id>` filter; server-side SCIM paging |
-| `/ask`                                                            | AskTemplate                                   |                                                   |
-| `/wiki`                                                           | WikiTemplate                                  | `?page=<path>` opens a page directly              |
-| `/glossary`                                                       | GlossaryTemplate                              | terms + coverage panel                            |
-| `/versions`                                                       | VersionsTemplate                              |                                                   |
-| `/governance`                                                     | GovernanceTemplate                            | `?tab=docs\|statements\|rules` deep link          |
-| `/import` · `/insights` · `/interviews`                           | Import / Insights / Interviews templates      | Tools group                                       |
-| `/activity` · `/activity/history` · `/activity/runs`              | Activity templates                            | Activity rail section                             |
-| `/notifications`                                                  | NotificationsTemplate                         | rows navigate via the shared item-route map       |
-| `/settings` + `members` `notifications` `models` `billing` `integrations` `profile` | Settings templates          | Settings rail section                             |
-| `/sign-in` · `/sign-up` · `/check-email`                          | Auth templates                                | outside the workspace chrome; mock auth only      |
-| `/api-docs`                                                       | OpenAPI reader                                | reads `public/openapi.json`                       |
+| Route                                                                               | Screen (template)                        | Notes                                             |
+| ----------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| `/overview`                                                                         | OverviewTemplate                         | landing; stratum tiles → `/entities?kind=…`       |
+| `/explore`                                                                          | ExploreTemplate                          | `?select=<node id>` pre-selects + opens inspector |
+| `/types`                                                                            | TypesTemplate                            |                                                   |
+| `/entities`                                                                         | EntitiesTemplate                         | `?kind=<kind id>` filter; server-side SCIM paging |
+| `/ask`                                                                              | AskTemplate                              |                                                   |
+| `/wiki`                                                                             | WikiTemplate                             | `?page=<path>` opens a page directly              |
+| `/glossary`                                                                         | GlossaryTemplate                         | terms + coverage panel                            |
+| `/versions`                                                                         | VersionsTemplate                         |                                                   |
+| `/governance`                                                                       | GovernanceTemplate                       | `?tab=docs\|statements\|rules` deep link          |
+| `/import` · `/insights` · `/interviews`                                             | Import / Insights / Interviews templates | Tools group                                       |
+| `/activity` · `/activity/history` · `/activity/runs`                                | Activity templates                       | Activity rail section                             |
+| `/notifications`                                                                    | NotificationsTemplate                    | rows navigate via the shared item-route map       |
+| `/settings` + `members` `notifications` `models` `billing` `integrations` `profile` | Settings templates                       | Settings rail section                             |
+| `/sign-in` · `/sign-up` · `/check-email`                                            | Auth templates                           | outside the workspace chrome; mock auth only      |
+| `/api-docs`                                                                         | OpenAPI reader                           | reads `public/openapi.json`                       |
 
 Sidebar/rail wiring lives in one place:
 `src/ui/templates/workspace-shell/workspaceNav.tsx` exports the nav configs
@@ -147,13 +147,13 @@ what the container sets.
 human member of `seed/data/members.json`, so a fresh stack is sign-in-able without
 running the test suite first:
 
-| Email | Who | Password |
-| --- | --- | --- |
-| `gareth@bellbird.coffee` | Gareth Williams — Founder & GM, workspace admin | `bellbird-e2e-persona` |
-| `matty@bellbird.coffee` | Matty Young — head barista, modeller | `bellbird-e2e-persona` |
-| `shelley@bellbird.coffee` | Shelley Hamer — ops manager, modeller | `bellbird-e2e-persona` |
-| `jordan@bellbird.coffee` | Jordan Barnard — accounts, reviewer | `bellbird-e2e-persona` |
-| `liam@bellbird.coffee` | Liam Chapman — systems, reviewer | `bellbird-e2e-persona` |
+| Email                     | Who                                             | Password               |
+| ------------------------- | ----------------------------------------------- | ---------------------- |
+| `gareth@bellbird.coffee`  | Gareth Williams — Founder & GM, workspace admin | `bellbird-e2e-persona` |
+| `matty@bellbird.coffee`   | Matty Young — head barista, modeller            | `bellbird-e2e-persona` |
+| `shelley@bellbird.coffee` | Shelley Hamer — ops manager, modeller           | `bellbird-e2e-persona` |
+| `jordan@bellbird.coffee`  | Jordan Barnard — accounts, reviewer             | `bellbird-e2e-persona` |
+| `liam@bellbird.coffee`    | Liam Chapman — systems, reviewer                | `bellbird-e2e-persona` |
 
 The password is `E2E_PASSWORD` if set, otherwise the literal above — the same default
 `e2e/personas.ts` uses, deliberately, so the E2E suite finds these accounts and signs in
@@ -168,11 +168,11 @@ hashed, so a second `pnpm seed` writes nothing and never churns the stored hash.
 The BFF (`src/lib/chaos/`, wraps every `/api/v1/*` handler via `withChaos`)
 injects faults on a per-request roll:
 
-| env var                | effect                                                        |
-| ----------------------- | -------------------------------------------------------------- |
-| `CHAOS=low\|high`       | fault mode (default `off` — unset or any other value)          |
-| `CHAOS_SEED=<any>`      | deterministic fault sequence (seeded per-route call counter) instead of `Math.random` |
-| `CHAOS_MAX_DELAY_MS`    | clamps injected sleeps (latency + the 8s timeout hold) — mainly for tests |
+| env var              | effect                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `CHAOS=low\|high`    | fault mode (default `off` — unset or any other value)                                 |
+| `CHAOS_SEED=<any>`   | deterministic fault sequence (seeded per-route call counter) instead of `Math.random` |
+| `CHAOS_MAX_DELAY_MS` | clamps injected sleeps (latency + the 8s timeout hold) — mainly for tests             |
 
 Rates per mode (checked against one of `timeout → server → validation →
 latency`, in that priority order, first match wins):
@@ -206,9 +206,9 @@ Demo recipes:
 run in that order — first failure stops the chain.
 
 - **lint** — ESLint 9 flat config, see `eslint.config.mjs`: `eslint-config-next`
-  + `typescript-eslint` strict-type-checked + `sonarjs` + `complexity` both
-  capped at 15, plus the containers-only `no-restricted-imports` rule (only
-  guardrail actually enforced by config — see Architecture rules below).
+  - `typescript-eslint` strict-type-checked + `sonarjs` + `complexity` both
+    capped at 15, plus the containers-only `no-restricted-imports` rule (only
+    guardrail actually enforced by config — see Architecture rules below).
 - **test** — `vitest run --coverage` (jsdom unit tests + Storybook play tests
   in headless Chromium via `@storybook/addon-vitest`), writes
   `coverage/coverage-final.json` (istanbul format).
@@ -224,7 +224,7 @@ run in that order — first failure stops the chain.
   score off a full `pnpm test` run, not a `vitest run --coverage <pattern>`
   subset.
   **Ops finding (serialized coverage runs)**: concurrent `vitest run
-  --coverage` invocations on this checkout clobber each other — every run
+--coverage` invocations on this checkout clobber each other — every run
   cleans the shared `coverage/` tmp dir, so parallel runs die with ENOENT /
   "Invalid URL" during the coverage merge, and mid-run file edits from
   another writer flake the suite. Run repo-wide gates serialized, one

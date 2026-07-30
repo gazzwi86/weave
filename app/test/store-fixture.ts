@@ -39,7 +39,11 @@ import { MemberSchema, type Member } from "@/lib/schemas/members";
 import { ModelsConfigSchema } from "@/lib/schemas/models";
 import { NotificationSchema } from "@/lib/schemas/notifications";
 import { ProposalSchema, TripleDiffSchema } from "@/lib/schemas/proposals";
-import type { Proposal, ProposalChange, ProposalsResponse } from "@/lib/schemas/proposals";
+import type {
+  Proposal,
+  ProposalChange,
+  ProposalsResponse,
+} from "@/lib/schemas/proposals";
 import type { MergeResult } from "@/lib/store/merge";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
@@ -79,7 +83,10 @@ const wiki = z
   })
   .parse(wikiJson);
 const integrations = z
-  .object({ integrations: z.array(IntegrationSchema), ingestSources: z.array(z.string()) })
+  .object({
+    integrations: z.array(IntegrationSchema),
+    ingestSources: z.array(z.string()),
+  })
   .parse(integrationsJson);
 const models = ModelsConfigSchema.parse(modelsJson);
 const interviews = InterviewsResponseSchema.parse(interviewsJson);
@@ -89,7 +96,9 @@ const slice = <T>(rows: T[], page: Page): { rows: T[]; total: number } => ({
   total: rows.length,
 });
 
-const shaclCounts = (rules: readonly Rule[]): { violations: number; warnings: number } => {
+const shaclCounts = (
+  rules: readonly Rule[],
+): { violations: number; warnings: number } => {
   const count = (sev: Rule["severity"]): number =>
     rules.reduce((n, r) => n + (r.severity === sev ? r.fails.length : 0), 0);
   return { violations: count("violation"), warnings: count("warning") };

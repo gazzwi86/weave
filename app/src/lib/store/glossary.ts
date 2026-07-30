@@ -84,8 +84,7 @@ const NODE_IRIS_SQL = `
 /** The triples one glossary term is made of — the inverse of `seed.mjs`'s. */
 export function termTriples(term: Term): Triple[] {
   const s = iri(`${B}term/${slug(term.term)}`);
-  const concept = (name: string): ReturnType<typeof iri> =>
-    iri(`${B}term/${slug(name)}`);
+  const concept = (name: string): ReturnType<typeof iri> => iri(`${B}term/${slug(name)}`);
   const triples: Triple[] = [
     { s, p: iri(`${RDF}type`), o: iri(`${SKOS}Concept`) },
     { s, p: iri(`${SKOS}prefLabel`), o: lit(term.term) },

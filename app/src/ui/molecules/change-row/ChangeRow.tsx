@@ -66,12 +66,19 @@ export function ChangeRow({
       <Pill>{kind}</Pill>
       <ChangeTag
         variant={TAG_VARIANT[tag]}
-        title={tag === "PAGE" ? "Wiki page edits ride the same proposal as model changes" : undefined}
+        title={
+          tag === "PAGE"
+            ? "Wiki page edits ride the same proposal as model changes"
+            : undefined
+        }
       >
         {tag}
       </ChangeTag>
       <span
-        className={cx("min-w-[140px] flex-1 text-sm text-text-muted", reviewed && "opacity-55")}
+        className={cx(
+          "min-w-[140px] flex-1 text-sm text-text-muted",
+          reviewed && "opacity-55",
+        )}
       >
         {note}
       </span>

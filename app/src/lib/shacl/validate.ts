@@ -146,7 +146,11 @@ export function assertPopulated(store: Store, graph: string): void {
  * demote to an `sh:Info` result carried in the report, so the shape reports "not yet
  * applicable" instead of vanishing.
  */
-export function assertPathOccurs(store: Store, graph: string, shape: CompiledShape): void {
+export function assertPathOccurs(
+  store: Store,
+  graph: string,
+  shape: CompiledShape,
+): void {
   const occurs = query(
     `ASK { GRAPH <${graph}> { ?s <${shape.path.predicate}> ?o } }`,
     store,

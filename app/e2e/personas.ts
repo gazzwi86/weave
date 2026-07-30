@@ -89,7 +89,11 @@ export const PERSONA_PASSWORD = process.env.E2E_PASSWORD ?? "bellbird-e2e-person
  * `pnpm e2e:visual` runs the same setup as root inside a container, where a
  * written file would come back owned by root.
  */
-type Cookies = Parameters<BrowserContext["addCookies"]>[0];
+// Derived from storageState, not addCookies: Playwright's two cookie shapes differ —
+// addCookies accepts optional domain/path, storageState requires them — and only the
+// stricter one is assignable to both. Typing this from addCookies made the api project's
+// `storageState: { cookies }` a type error that no gate was running to catch.
+type Cookies = Awaited<ReturnType<BrowserContext["storageState"]>>["cookies"];
 
 /**
  * The cookies preflight captured for `email`, or `[]` if there are none yet.

@@ -97,7 +97,11 @@ describe("assertPathOccurs", () => {
 
   it("passes a path the graph actually asserts", () => {
     expect(() => {
-      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:dataClassification · sh:minCount 1"));
+      assertPathOccurs(
+        fixture(),
+        G,
+        compiled("sh:path bellbird:dataClassification · sh:minCount 1"),
+      );
     }).not.toThrow();
   });
 
@@ -107,10 +111,18 @@ describe("assertPathOccurs", () => {
   // control, and it must not look like a clean report.
   it("throws on a shape whose path nothing in the graph asserts", () => {
     expect(() => {
-      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"));
+      assertPathOccurs(
+        fixture(),
+        G,
+        compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"),
+      );
     }).toThrow(ShaclError);
     expect(() => {
-      assertPathOccurs(fixture(), G, compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"));
+      assertPathOccurs(
+        fixture(),
+        G,
+        compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"),
+      );
     }).toThrow(/occurs zero times/);
   });
 

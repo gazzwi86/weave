@@ -28,7 +28,9 @@ export const InterviewRequestSchema = z.object({
         "for the other three requests (no results detail exists yet), so it stays a " +
         "mock-authored number rather than a computed one.",
     ),
-  technique: z.array(z.string()).describe("Interview techniques in play, e.g. 'Laddering'"),
+  technique: z
+    .array(z.string())
+    .describe("Interview techniques in play, e.g. 'Laddering'"),
   when: z.string(),
 });
 export type InterviewRequest = z.infer<typeof InterviewRequestSchema>;
@@ -53,9 +55,16 @@ export const ClaimSchema = z.object({
   text: z.string(),
   confidence: z.number().int().min(0).max(100),
   technique: z.string(),
-  utterance: z.string().describe("Id of the transcript utterance this claim was extracted from"),
-  mutation: ClaimMutationSchema.optional().describe("Staged model change this claim proposes"),
-  wikiDraft: z.string().optional().describe("Wiki page title this claim would draft/support"),
+  utterance: z
+    .string()
+    .describe("Id of the transcript utterance this claim was extracted from"),
+  mutation: ClaimMutationSchema.optional().describe(
+    "Staged model change this claim proposes",
+  ),
+  wikiDraft: z
+    .string()
+    .optional()
+    .describe("Wiki page title this claim would draft/support"),
 });
 export type Claim = z.infer<typeof ClaimSchema>;
 

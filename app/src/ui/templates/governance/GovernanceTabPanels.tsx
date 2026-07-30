@@ -15,7 +15,12 @@ export interface GovernanceTabPanelsProps {
   rules: RulesPanelProps;
 }
 
-export function GovernanceTabPanels({ tab, docs, statements, rules }: Readonly<GovernanceTabPanelsProps>) {
+export function GovernanceTabPanels({
+  tab,
+  docs,
+  statements,
+  rules,
+}: Readonly<GovernanceTabPanelsProps>) {
   if (tab === "docs") return <DocumentsPanel {...docs} />;
   if (tab === "statements") return <StatementsPanel {...statements} />;
   return <RulesPanel {...rules} />;

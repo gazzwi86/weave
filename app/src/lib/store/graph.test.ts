@@ -49,7 +49,10 @@ describe("clauseSql", () => {
 
   it("cannot smuggle SQL through the value — it leaves as a parameter", () => {
     const params: unknown[] = [];
-    const sql = clauseSql({ attr: "name", op: "eq", value: "'; DROP TABLE quad --" }, params);
+    const sql = clauseSql(
+      { attr: "name", op: "eq", value: "'; DROP TABLE quad --" },
+      params,
+    );
     expect(sql).toBe("lower(name) = lower($1)");
     expect(params).toEqual(["'; DROP TABLE quad --"]);
   });

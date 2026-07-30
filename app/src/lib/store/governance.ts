@@ -118,7 +118,11 @@ export async function governanceSlice(
     targets: results.get(r.id)?.targets ?? 0,
     fails: results.get(r.id)?.fails ?? [],
   }));
-  return { ...rows[0].slice, rules, stats: { shapes: rules.length, ...shaclCounts(rules) } };
+  return {
+    ...rows[0].slice,
+    rules,
+    stats: { shapes: rules.length, ...shaclCounts(rules) },
+  };
 }
 
 /** Canonical SHACL numbers — always derived from the rules, never stored. */

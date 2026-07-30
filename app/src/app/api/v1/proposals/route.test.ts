@@ -103,7 +103,7 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
  * violation so the route's own four branches are exercised here.
  */
 describe("POST /api/v1/proposals/{id}/merge", () => {
-  const mergeReq = (id: string): Promise<Response> =>
+  const mergeReq = async (id: string): Promise<Response> =>
     postMerge(req(`/api/v1/proposals/${id}/merge`, { method: "POST" }), ctx({ id }));
 
   it("200 with merged:false and the blocking violations when the gate refuses", async () => {

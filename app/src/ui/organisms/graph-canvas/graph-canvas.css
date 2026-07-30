@@ -4,8 +4,16 @@
 
 .gc-canvas {
   background:
-    radial-gradient(ellipse 900px 600px at 30% 20%, rgb(34 211 238 / 0.05), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 78% 70%, rgb(167 139 250 / 0.045), transparent 60%),
+    radial-gradient(
+      ellipse 900px 600px at 30% 20%,
+      rgb(34 211 238 / 0.05),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse 700px 500px at 78% 70%,
+      rgb(167 139 250 / 0.045),
+      transparent 60%
+    ),
     var(--color-bg);
 }
 

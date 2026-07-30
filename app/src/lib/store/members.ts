@@ -106,8 +106,7 @@ export async function findMember(
  * it (an invited person who has never signed up); `last-owner` is the guard above.
  */
 export type SetRoleResult =
-  | { ok: true; member: Member }
-  | { ok: false; reason: "no-member" | "last-owner" };
+  { ok: true; member: Member } | { ok: false; reason: "no-member" | "last-owner" };
 
 /**
  * Role change — writes `member.role`, the permission. The caller has already refused

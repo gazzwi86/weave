@@ -26,7 +26,9 @@ const loaded = (): Store => {
 
 describe("queryForm", () => {
   it("skips comments and the PREFIX/BASE prologue", () => {
-    expect(queryForm("# a note\nPREFIX ex: <http://x#> SELECT * WHERE {}")).toBe("SELECT");
+    expect(queryForm("# a note\nPREFIX ex: <http://x#> SELECT * WHERE {}")).toBe(
+      "SELECT",
+    );
     expect(queryForm("BASE <http://x#> ASK {}")).toBe("ASK");
     expect(queryForm("   \n construct { }")).toBe("CONSTRUCT");
     expect(queryForm("")).toBe("");
@@ -35,7 +37,12 @@ describe("queryForm", () => {
 
 describe("isReadOnlyQuery", () => {
   it("accepts the four query forms", () => {
-    for (const form of ["SELECT * WHERE {}", "ASK {}", "CONSTRUCT {}", "DESCRIBE <urn:x>"]) {
+    for (const form of [
+      "SELECT * WHERE {}",
+      "ASK {}",
+      "CONSTRUCT {}",
+      "DESCRIBE <urn:x>",
+    ]) {
       expect(isReadOnlyQuery(form)).toBe(true);
     }
   });
@@ -63,7 +70,10 @@ describe("isReadOnlyQuery", () => {
 
 describe("query", () => {
   it("answers SELECT over a named graph", () => {
-    const result = query("SELECT ?o WHERE { GRAPH <urn:g> { <urn:s> <urn:p> ?o } }", loaded());
+    const result = query(
+      "SELECT ?o WHERE { GRAPH <urn:g> { <urn:s> <urn:p> ?o } }",
+      loaded(),
+    );
     const bindings = result as Map<string, Term>[];
     expect(bindings).toHaveLength(1);
     expect(bindings[0].get("o")?.value).toBe("hi");

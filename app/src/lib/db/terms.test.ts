@@ -36,10 +36,12 @@ describe("termTuple", () => {
 
   it("canonicalises a plain literal and an explicit xsd:string to one row", () => {
     const plain = termTuple({ kind: "literal", value: "x" }, NONE);
-    expect(termTuple({ kind: "literal", value: "x", datatype: XSD_STRING }, NONE)).toEqual(
-      plain,
+    expect(
+      termTuple({ kind: "literal", value: "x", datatype: XSD_STRING }, NONE),
+    ).toEqual(plain);
+    expect(keyOf(plain)).toBe(
+      keyOf({ kind: 2, lexical: "x", datatypeId: null, lang: null }),
     );
-    expect(keyOf(plain)).toBe(keyOf({ kind: 2, lexical: "x", datatypeId: null, lang: null }));
   });
 
   it("prefers lang over datatype (rdf:langString) and resolves custom datatypes", () => {
@@ -47,7 +49,10 @@ describe("termTuple", () => {
       termTuple({ kind: "literal", value: "x", lang: "en", datatype: "urn:d" }, NONE),
     ).toEqual({ kind: 2, lexical: "x", datatypeId: null, lang: "en" });
     expect(
-      termTuple({ kind: "literal", value: "3", datatype: "urn:d" }, new Map([["urn:d", "9"]])),
+      termTuple(
+        { kind: "literal", value: "3", datatype: "urn:d" },
+        new Map([["urn:d", "9"]]),
+      ),
     ).toEqual({ kind: 2, lexical: "3", datatypeId: "9", lang: null });
   });
 });
@@ -103,7 +108,11 @@ describe("toTerm", () => {
     expect(toTerm(0, "urn:a", null, null)).toEqual({ kind: "iri", value: "urn:a" });
     expect(toTerm(1, "b0", null, null)).toEqual({ kind: "bnode", value: "b0" });
     expect(toTerm(2, "x", null, null)).toEqual({ kind: "literal", value: "x" });
-    expect(toTerm(2, "x", null, "en")).toEqual({ kind: "literal", value: "x", lang: "en" });
+    expect(toTerm(2, "x", null, "en")).toEqual({
+      kind: "literal",
+      value: "x",
+      lang: "en",
+    });
     expect(toTerm(2, "3", "urn:d", null)).toEqual({
       kind: "literal",
       value: "3",
@@ -151,7 +160,11 @@ describe.skipIf(!process.env.DATABASE_URL)("term interning (Postgres)", () => {
     const [plain, tagged, typed, xsd] = await internTerms(tx, [
       { kind: "literal", value: "42" },
       { kind: "literal", value: "42", lang: "en" },
-      { kind: "literal", value: "42", datatype: "http://www.w3.org/2001/XMLSchema#integer" },
+      {
+        kind: "literal",
+        value: "42",
+        datatype: "http://www.w3.org/2001/XMLSchema#integer",
+      },
       { kind: "literal", value: "42", datatype: XSD_STRING },
     ]);
     expect(new Set([plain, tagged, typed]).size).toBe(3);

@@ -127,9 +127,9 @@ const urlPathOf = (file: string): string =>
 describe("every mutating /api/v1 route is mapped", () => {
   const mutations = routeFiles(V1).flatMap((file) => {
     const source = readFileSync(file, "utf8");
-    return [...source.matchAll(/^export (?:const|async function) (POST|PATCH|PUT|DELETE)/gm)].map(
-      (m) => [urlPathOf(file), m[1]] as const,
-    );
+    return [
+      ...source.matchAll(/^export (?:const|async function) (POST|PATCH|PUT|DELETE)/gm),
+    ].map((m) => [urlPathOf(file), m[1]] as const);
   });
 
   it("found the mutating routes at all", () => {

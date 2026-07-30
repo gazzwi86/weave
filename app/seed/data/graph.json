@@ -117,11 +117,7 @@
           "label": "SLA tier",
           "kind": "enum",
           "required": false,
-          "options": [
-            "bronze",
-            "silver",
-            "gold"
-          ]
+          "options": ["bronze", "silver", "gold"]
         },
         {
           "key": "owner",
@@ -178,12 +174,7 @@
           "label": "Data classification",
           "kind": "enum",
           "required": true,
-          "options": [
-            "public",
-            "internal",
-            "confidential",
-            "restricted"
-          ]
+          "options": ["public", "internal", "confidential", "restricted"]
         },
         {
           "key": "pii",

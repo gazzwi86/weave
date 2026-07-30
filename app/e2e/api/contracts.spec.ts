@@ -29,7 +29,7 @@ import { ACCOUNTS, sessionCookies } from "../personas";
  * Delete this one `test.use` and the whole file 401s — which is the point.
  */
 test.use({
-  storageState: { cookies: sessionCookies(ACCOUNTS.architect.email), origins: [] },
+  storageState: { cookies: [...sessionCookies(ACCOUNTS.architect.email)], origins: [] },
 });
 
 const PROBLEM_BASE = "https://weave.dev/problems";
