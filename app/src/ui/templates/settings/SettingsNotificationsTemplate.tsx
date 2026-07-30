@@ -12,8 +12,14 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
  * SettingsNotificationsTemplate — the mock's `#sub-set-notifications`:
  * notification preference toggles, grouped Model / Governance / Automations.
  * Toggles save on click (success toast, or optimistic flip + revert with an
- * error toast — the mock's standing failure demo on "Version published").
- * Preference state is UI-local: the BFF has no prefs endpoint.
+ * error toast — the mock's standing failure demo on "Version published", left
+ * untouched: it never calls `onToggle`, so it can't reach the real store).
+ *
+ * `prefs` holds only the OVERRIDES a member has saved (GET
+ * /api/v1/settings/notification-preferences — migrations/0015, sparse by
+ * design); absence means `row.defaultOn` applies, same fallback this template
+ * already used with local-only state. `onToggle` PATCHes the override via the
+ * container in `src/app/(workspace)/settings/notifications/page.tsx`.
  */
 interface PrefRow {
   id: string;
@@ -99,14 +105,24 @@ const GROUPS: readonly PrefGroup[] = [
 
 const REVERT_DELAY_MS = 600;
 
-export function SettingsNotificationsTemplate() {
+export interface SettingsNotificationsTemplateProps {
+  /** Saved overrides only — a missing id means `row.defaultOn` applies. */
+  prefs?: Partial<Record<string, boolean>>;
+  /** Persists a real (non-demo) toggle; not called for the failDemo row. */
+  onToggle?: (id: string, enabled: boolean) => void;
+}
+
+export function SettingsNotificationsTemplate({
+  prefs = {},
+  onToggle,
+}: Readonly<SettingsNotificationsTemplateProps>) {
   const { toast } = useToast();
-  const [on, setOn] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(GROUPS.flatMap((g) => g.rows.map((r) => [r.id, r.defaultOn]))),
-  );
+  // Local state seeds from `prefs` and layers the failDemo's optimistic
+  // flip/revert on top — the demo never reaches `prefs`/`onToggle`.
+  const [on, setOn] = useState<Partial<Record<string, boolean>>>(prefs);
 
   const flip = (row: PrefRow) => {
-    const next = !(on[row.id] ?? row.defaultOn);
+    const next = !(on[row.id] ?? prefs[row.id] ?? row.defaultOn);
     setOn((s) => ({ ...s, [row.id]: next }));
     if (row.failDemo === true) {
       // Failure path demo: optimistic flip, then revert + error toast.
@@ -116,6 +132,7 @@ export function SettingsNotificationsTemplate() {
       }, REVERT_DELAY_MS);
       return;
     }
+    onToggle?.(row.id, next);
     const custom = next ? row.onMessage : row.offMessage;
     toast("success", custom ?? `${row.name} ${next ? "enabled" : "disabled"}.`);
   };
@@ -143,7 +160,7 @@ export function SettingsNotificationsTemplate() {
                 </div>
                 <Toggle
                   aria-label={row.name}
-                  checked={on[row.id] ?? row.defaultOn}
+                  checked={on[row.id] ?? prefs[row.id] ?? row.defaultOn}
                   onChange={() => {
                     flip(row);
                   }}

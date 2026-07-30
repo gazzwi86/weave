@@ -39,7 +39,12 @@ import {
 } from "./interviews.ts";
 import { MemberSchema, MembersResponseSchema, PatchMemberSchema } from "./members.ts";
 import { ModelsConfigSchema } from "./models.ts";
+import {
+  NotificationPreferencesSchema,
+  PatchNotificationPreferenceSchema,
+} from "./notification-preferences.ts";
 import { NotificationsResponseSchema } from "./notifications.ts";
+import { PatchWorkspaceSchema, WorkspaceSchema } from "./workspace.ts";
 import {
   ChangeReviewSchema,
   MergeResponseSchema,
@@ -464,6 +469,60 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "Integrations slice — connectors + ingest sources",
     responses: [
       { status: 200, description: "Integrations", schema: IntegrationsResponseSchema },
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/settings/workspace",
+    tag: "Settings",
+    summary: "Settings → General slice — workspace identity",
+    responses: [{ status: 200, description: "Workspace", schema: WorkspaceSchema }],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/settings/workspace",
+    tag: "Settings",
+    summary: "Edit workspace identity (name, description, region)",
+    description:
+      "Owner-only (settings:manage) — same tier as model keys and integrations.",
+    body: PatchWorkspaceSchema,
+    responses: [
+      { status: 200, description: "Updated workspace", schema: WorkspaceSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/settings/notification-preferences",
+    tag: "Settings",
+    summary: "The caller's own notification preference overrides",
+    description:
+      "Sparse: a key is present only where the caller has flipped a preference " +
+      "away from its default. Absence means the default applies.",
+    responses: [
+      {
+        status: 200,
+        description: "Preference overrides",
+        schema: NotificationPreferencesSchema,
+      },
+    ],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/settings/notification-preferences",
+    tag: "Settings",
+    summary: "Flip one of the caller's own notification preferences",
+    description:
+      "Self-service — every role may edit their own preferences (settings:read).",
+    body: PatchNotificationPreferenceSchema,
+    responses: [
+      {
+        status: 200,
+        description: "The caller's full preference map, after the change",
+        schema: NotificationPreferencesSchema,
+      },
+      PROBLEM_400,
     ],
   },
   {

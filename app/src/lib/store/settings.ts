@@ -1,12 +1,15 @@
 /**
  * The Settings slices that are pure operational config (0003): notifications,
- * integrations, models & AI. One query each, one page each — no shared "settings"
- * response, because the three pages render nothing in common.
+ * integrations, models & AI, plus workspace identity (organization, 0002) and
+ * per-member notification preferences (0015). One query each, one page each — no
+ * shared "settings" response, because the pages render nothing in common.
  */
 import { getPool, type Executor } from "../db/pool";
 import type { IntegrationsResponse } from "../schemas/integrations";
 import type { ModelsConfig } from "../schemas/models";
 import type { NotificationsResponse } from "../schemas/notifications";
+import type { NotificationPreferences } from "../schemas/notification-preferences";
+import type { Workspace } from "../schemas/workspace";
 
 // `unread` is COUNT(*) FILTER over the very rows returned beside it — never a column
 // and never a second statement (§4).
@@ -80,4 +83,96 @@ const MODELS_SQL = `
 export async function modelsSlice(x: Executor = getPool()): Promise<ModelsConfig> {
   const { rows } = await x.query<{ slice: ModelsConfig }>(MODELS_SQL);
   return rows[0].slice;
+}
+
+// ── workspace (Settings → General) ──────────────────────────────────────────
+
+/*
+ * One organization per deployment (§7 "Tenancy" — see auth/bootstrap.ts), so
+ * `ORDER BY "createdAt" LIMIT 1` is a formality, not a real disambiguation: there
+ * is only ever one row once the bootstrap hook has run, which it must have for
+ * any /api/v1 route to be reachable (every route requires a session, and a
+ * session implies a completed sign-up).
+ *
+ * `description`/`region` are not Better Auth columns — they live in `metadata`
+ * (TEXT, CLI-generated, free-form), the same column Better Auth ships for exactly
+ * this rather than a hand-added migration on a table 0002's own header says to
+ * regenerate, not patch.
+ */
+const DEFAULT_REGION = "Australia (ap-southeast-2)";
+
+interface OrganizationMetadata {
+  description?: string;
+  region?: string;
+}
+
+const WORKSPACE_SQL = `
+  SELECT name, metadata FROM organization ORDER BY "createdAt" LIMIT 1`;
+
+export async function workspaceSlice(x: Executor = getPool()): Promise<Workspace> {
+  const result = await x.query<{ name: string; metadata: string | null }>(WORKSPACE_SQL);
+  if (result.rowCount === 0) {
+    throw new Error("no organization row — the bootstrap hook has not run yet");
+  }
+  const row = result.rows[0];
+  const meta =
+    row.metadata === null ? {} : (JSON.parse(row.metadata) as OrganizationMetadata);
+  return {
+    name: row.name,
+    description: meta.description ?? "",
+    region: meta.region ?? DEFAULT_REGION,
+  };
+}
+
+const UPDATE_WORKSPACE_SQL = `
+  UPDATE organization SET name = $1, metadata = $2
+  WHERE id = (SELECT id FROM organization ORDER BY "createdAt" LIMIT 1)`;
+
+export async function updateWorkspace(
+  next: Workspace,
+  x: Executor = getPool(),
+): Promise<Workspace> {
+  const metadata: OrganizationMetadata = {
+    description: next.description,
+    region: next.region,
+  };
+  await x.query(UPDATE_WORKSPACE_SQL, [next.name, JSON.stringify(metadata)]);
+  return next;
+}
+
+// ── notification preferences (Settings → Notifications) ────────────────────
+
+/*
+ * Sparse: only overrides are stored (0015). `jsonb_object_agg` over zero rows is
+ * NULL, not `{}` — COALESCE the way every other slice in this file already does
+ * for its empty-array case.
+ */
+const NOTIFICATION_PREFS_SQL = `
+  SELECT COALESCE(jsonb_object_agg(pref_id, enabled), '{}'::jsonb) AS prefs
+  FROM notification_preference WHERE user_id = $1`;
+
+export async function notificationPreferencesSlice(
+  userId: string,
+  x: Executor = getPool(),
+): Promise<NotificationPreferences> {
+  const { rows } = await x.query<{ prefs: NotificationPreferences }>(
+    NOTIFICATION_PREFS_SQL,
+    [userId],
+  );
+  return rows[0].prefs;
+}
+
+const UPSERT_NOTIFICATION_PREF_SQL = `
+  INSERT INTO notification_preference (user_id, pref_id, enabled) VALUES ($1, $2, $3)
+  ON CONFLICT (user_id, pref_id) DO UPDATE SET enabled = EXCLUDED.enabled`;
+
+/** Upserts one toggle for `userId`, then returns the caller's full preference map. */
+export async function setNotificationPreference(
+  userId: string,
+  prefId: string,
+  enabled: boolean,
+  x: Executor = getPool(),
+): Promise<NotificationPreferences> {
+  await x.query(UPSERT_NOTIFICATION_PREF_SQL, [userId, prefId, enabled]);
+  return notificationPreferencesSlice(userId, x);
 }

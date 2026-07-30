@@ -2788,6 +2788,13 @@
       <section class="screen" id="screen-settings">
 
         <!-- GENERAL -->
+        <!-- impl-sync 2026-07-31: SettingsGeneralTemplate.tsx (src/ui/templates/settings/) —
+             real now, GET/PATCH /api/v1/settings/workspace via the container in
+             src/app/(workspace)/settings/page.tsx. Owner-only edit (settings:manage);
+             other roles see the same fields with a stated reason, aria-disabled + a
+             PermissionNote, never plain `disabled` (fields stay in tab order). Backed by
+             Better Auth's organization row — name is a real column, description/region
+             live in its metadata TEXT column (no new migration). -->
         <div class="subscreen content-page active" id="sub-set-general">
           <div class="content-inner" style="max-width:640px;">
             <div class="page-eyebrow">Settings</div>
@@ -2851,6 +2858,14 @@
         </div>
 
         <!-- NOTIFICATIONS -->
+        <!-- impl-sync 2026-07-31: SettingsNotificationsTemplate.tsx (src/ui/templates/
+             settings/) — toggles persist now, GET/PATCH
+             /api/v1/settings/notification-preferences via the container in
+             src/app/(workspace)/settings/notifications/page.tsx. Self-service: every role
+             may set their own preferences (settings:read). migrations/0015 stores only the
+             OVERRIDES a member has flipped away from default — GROUPS' defaultOn stays UI
+             content, not duplicated in SQL. "Version published"'s optimistic-flip-then-
+             revert-with-error-toast stays a UI-only demo; it never calls the real PATCH. -->
         <div class="subscreen content-page" id="sub-set-notifications">
           <div class="content-inner" style="max-width:720px;">
             <div class="page-eyebrow">Settings</div>

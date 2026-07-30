@@ -188,6 +188,22 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/models-config\/key$/,
     permission: "settings:manage",
   },
+  // Workspace identity (name/description/region) — same Owner-only tier as model
+  // keys and integrations (.SPEC.md §2's "manage members and roles, model keys,
+  // integrations" row).
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/settings\/workspace$/,
+    permission: "settings:manage",
+  },
+  // Notification preferences are self-service (every member manages their OWN),
+  // so this costs the read-tier permission every role holds, not settings:manage
+  // — mirroring how POST/DELETE /api/v1/agent-tokens gate a member's own resource.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/settings\/notification-preferences$/,
+    permission: "settings:read",
+  },
   // The organization plugin's own `member:update`, deliberately — changing who someone
   // is in this workspace is the same act whether it arrives here or at
   // /api/auth/organization/update-member-role.
