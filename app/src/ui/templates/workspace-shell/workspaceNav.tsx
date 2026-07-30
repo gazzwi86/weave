@@ -4,7 +4,7 @@ import type { SidebarGroup } from "@ui/organisms/sidebar/Sidebar";
 
 /**
  * The mock's chrome structure: rail sections and the per-section sidebar
- * configs (`SIDEBARS` in refit-mock.html). Structure and icons are app chrome
+ * configs (`SIDEBARS` in prototype.html). Structure and icons are app chrome
  * — item ids match the mock's sub-screen ids so notification links
  * (`link.section` / `link.sub`) resolve against them.
  */

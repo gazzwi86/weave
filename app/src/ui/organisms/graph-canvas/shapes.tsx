@@ -3,7 +3,7 @@ import type { JSX } from "react";
 import type { ConnectorMeta } from "./model";
 
 /**
- * The legend's connector notation samples — ported 1:1 from refit-mock.html
+ * The legend's connector notation samples — ported 1:1 from prototype.html
  * (`connSampleSVG`). The per-kind node glyphs that used to live here went with
  * the 2D canvas; node shape is now the 3D solid vocabulary (solids3d.ts).
  */

@@ -1,6 +1,6 @@
 # Design tokens — mock → Tailwind v4 mapping
 
-Source of truth: the `<style>` `:root` blocks in `/refit-mock.html` (main block at
+Source of truth: the `<style>` `:root` blocks in `/prototype.html` (main block at
 the top of the file + the wave-2a strata block). Tokens live in `src/ui/tokens.css`
 inside `@theme`, so every token is also a Tailwind utility. Fonts are declared in
 `src/app/globals.css` with `@theme inline` because they reference `next/font`

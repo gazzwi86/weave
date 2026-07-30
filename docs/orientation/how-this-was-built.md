@@ -12,23 +12,20 @@ does, including a couple of decisions that will otherwise look like accidents.
 
 ## Two artifacts, and why they diverge
 
-There are two working artifacts in this repository, and they are not kept in
-lockstep on purpose. `refit-mock.html` is a single-file predecessor
-prototype — one HTML document with an embedded script block covering the full
-UI surface, built earlier in the project's life. `app/` is the current React
-and Next.js implementation, and it is now feature-ahead of the HTML mock in
-several concrete ways: a real CodeMirror 6 markdown editor for the wiki, custom
-properties on entities and types, a 3D WebGL explore mode, and edge
-`rationale` on relationships. None of these exist in the HTML mock.
+There are two working artifacts in this repository. `prototype.html` is a
+single-file HTML prototype — one document with an embedded script block
+covering the full UI surface. `app/` is the React and Next.js implementation
+and the artifact to build on.
 
-This is a deliberate scope decision, not neglect. Porting a CodeMirror editor, a new
-data model for custom properties, or a WebGL bundle into a single-file mock would each be
-a medium-or-larger rebuild for a prototype that isn't the canonical target. If
-you're reading `refit-mock.html` and wondering why the wiki editor there looks
-simpler than the one in `app/`, or why entities in `app/` have properties the
-HTML mock doesn't render — this is why. `app/` is the artifact to build on;
-`refit-mock.html` is a frozen reference point kept current enough not to be
-misleading, nothing more.
+The prototype is not frozen: it is the rapid-prototyping surface. UI ideas
+are mocked, tested and iterated there first, and what survives informs the
+`app/` build; conversely, features that land in `app/` are folded back into
+the prototype so future ideation starts from a current picture (its
+`<!-- impl-sync -->` / `<!-- mock-ahead -->` HTML comments mark which is
+which). It still simplifies on purpose where fidelity would mean a rebuild —
+the wiki editor is plainer than the CodeMirror 6 one in `app/`, custom
+properties and edge `rationale` aren't rendered — because the prototype
+mocks interaction and layout, not engine internals.
 
 ## Why CodeMirror 6 and not a WYSIWYG
 

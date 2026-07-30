@@ -1,6 +1,6 @@
 /**
  * Action icons for the mutation grammar (approve / edit / delete) — paths
- * verbatim from refit-mock.html's `#i-check` / `#i-pencil` / `#i-trash`
+ * verbatim from prototype.html's `#i-check` / `#i-pencil` / `#i-trash`
  * symbols. Not yet in the shared `Icon` atom set; local to molecules scope.
  * Decorative (`aria-hidden`) — the owning control carries the label.
  */

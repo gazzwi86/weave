@@ -2,7 +2,7 @@ import type { JSX } from "react";
 
 /**
  * Icon — the shared stroke-icon set, paths lifted verbatim from
- * refit-mock.html's SVG symbol sheet (`#i-*` defs). Decorative by default
+ * prototype.html's SVG symbol sheet (`#i-*` defs). Decorative by default
  * (`aria-hidden`); pair with visible text or an `aria-label` on the control.
  */
 export type IconName =

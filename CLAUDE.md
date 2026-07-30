@@ -9,3 +9,10 @@
 - Every agent report includes the gate output plus a stated diff of what changed.
 
 Area-specific rules live in `.claude/rules/` and load only when their paths are touched.
+
+## UI prototyping workflow (prototype.html)
+
+- `prototype.html` (repo root, single file) is the rapid UI-prototyping surface: mock, test and iterate UI there FIRST; what survives informs the `app/` implementation.
+- Keep it current: when UI lands in `app/` (screens, buttons, agents, copy, layout), fold it into the prototype in the same change or shortly after. Future experimentation and ideation must start from a prototype that matches the build.
+- Handover notes live as HTML comments in the prototype: `<!-- impl-sync YYYY-MM-DD: … -->` marks a surface mirrored from app code (name the component/file), `<!-- mock-ahead: … -->` marks ideas not yet built. Keep them accurate; they are the implementation notes.
+- One prototype only — no v2 forks. Evolve it in place (worktree if risky).
