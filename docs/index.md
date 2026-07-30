@@ -2,7 +2,7 @@
 okf_version: "0.1"
 type: Index
 title: Weave knowledge bundle
-description: Human-facing documentation for Weave — what it is, how it is built, and the standards it is built to.
+description: Human-facing documentation for Weave, what it is, how it is built, and the standards it is built to.
 tags: [index, orientation]
 ---
 
@@ -29,6 +29,17 @@ mapping: see [[knowledge-capture]].
 | [[how-this-was-built]]       | Why the codebase looks the way it does: the two artifacts, library choices, and conventions.           |
 | [[mcp]]                      | Using the MCP server: minting an agent token, the tool set, and why there is no merge tool.             |
 | [[risks]]                    | The strongest arguments against the product as designed, kept so they keep getting answered.            |
+
+## Contributing
+
+`contributing/` is the human-onboarding path, entered from the root
+[CONTRIBUTING.md](../CONTRIBUTING.md):
+
+| Page                          | What it covers                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------- |
+| [[setup]]                     | Clone to running app, the dev loop, and production configuration (env, model keys, tokens). |
+| [[workflow]]                  | Branch to merged PR: commits, the quality gate, tests by tier, reviewer expectations.       |
+| [[agent-harness]]             | How AI agents co-develop this repo, and which of their guardrails apply to humans too.      |
 
 `research/` holds forward-looking research notes: currently
 `research/elicitation-techniques.md`, the backlog of interview techniques beyond the
