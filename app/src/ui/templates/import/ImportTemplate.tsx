@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
@@ -11,10 +11,34 @@ import { MutationCard } from "@ui/molecules/mutation-card/MutationCard";
 import type { MutationDecision } from "@ui/molecules/mutation-card/MutationCard";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import type { ToastType } from "@ui/organisms/feedback/ToastProvider";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+
+import type { IngestStatus } from "@/lib/schemas/ingest";
 
 import { IMPORT_FILE, IMPORT_QUEUE, SCAN_SYSTEM, VANTA_SCAN } from "./importData";
 import type { StagedMutation } from "./importData";
+
+/**
+ * One real (non-demo) upload's progress, as tracked by the container via
+ * `POST /api/v1/ingest/documents` + the SSE progress endpoint. Distinct from the
+ * canned `StagedMutation` queue above — this is the actual md/txt extract path.
+ */
+export interface IngestUploadState {
+  id: string;
+  filename: string;
+  status: IngestStatus;
+  proposalId?: string;
+  error?: string;
+}
+
+const UPLOAD_STATUS_LABEL: Record<IngestStatus, string> = {
+  pending: "Queued…",
+  extracting: "Extracting…",
+  done: "Done",
+  failed: "Failed",
+  "unsupported-format-yet": "Not supported yet",
+};
 
 /* Re-exported so route containers can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
@@ -56,6 +80,12 @@ export interface ImportTemplateProps {
    */
   aiDisabled?: boolean;
   onConnectKey?: () => void;
+  /** Real md/txt uploads in flight or finished — the container owns the fetch + SSE. */
+  uploads?: readonly IngestUploadState[];
+  /** Container reads the file and posts it; the template only hands back the File. */
+  onUploadFile?: (file: File) => void;
+  /** Where an upload's finished proposal can be reviewed — usually "/versions". */
+  proposalHref?: (proposalId: string) => string;
 }
 
 interface QueueItem {
@@ -154,6 +184,100 @@ function FileRows({ onDismissed }: Readonly<{ onDismissed: () => void }>) {
   );
 }
 
+/** One upload's row: filename, live status, and a link once its proposal exists. */
+function UploadRow({
+  upload,
+  proposalHref,
+}: Readonly<{
+  upload: IngestUploadState;
+  proposalHref: (proposalId: string) => string;
+}>) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border-soft bg-surface px-3.5 py-2.5 text-md">
+      <b>{upload.filename}</b>
+      <span
+        className={cx(
+          "text-sm",
+          upload.status === "failed" && "text-danger",
+          upload.status === "done" && "text-success",
+          (upload.status === "pending" || upload.status === "extracting") &&
+            "text-text-subtle",
+        )}
+      >
+        {UPLOAD_STATUS_LABEL[upload.status]}
+        {upload.error !== undefined ? ` — ${upload.error}` : ""}
+      </span>
+      {upload.status === "done" && upload.proposalId !== undefined && (
+        <a
+          href={proposalHref(upload.proposalId)}
+          className="ml-auto text-sm text-accent underline-offset-2 hover:underline"
+        >
+          Review proposal
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** The real (non-demo) md/txt upload section — file picker + live per-upload status. */
+function UploadSection({
+  uploadInputId,
+  uploads,
+  onUploadFile,
+  proposalHref,
+  toast,
+}: Readonly<{
+  uploadInputId: string;
+  uploads: readonly IngestUploadState[];
+  onUploadFile?: (file: File) => void;
+  proposalHref: (proposalId: string) => string;
+  toast: (type: ToastType, message: string) => void;
+}>) {
+  return (
+    <>
+      <h2 className={SECTION_H}>Upload a document (.md, .txt)</h2>
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
+        <label
+          htmlFor={uploadInputId}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-raised px-3 py-1.5 text-sm font-medium text-text-muted hover:border-accent"
+        >
+          <Icon name="upload" size={13} />
+          Choose file…
+        </label>
+        <input
+          id={uploadInputId}
+          type="file"
+          accept=".md,.txt"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file === undefined) return;
+            if (onUploadFile === undefined) {
+              toast("info", `Demo — ${file.name} would upload and extract here.`);
+              return;
+            }
+            onUploadFile(file);
+          }}
+        />
+        {uploads.length === 0 && (
+          <span className="text-sm text-text-subtle">
+            Real extraction — every candidate becomes a reviewable proposal change, never
+            applied to the graph directly.
+          </span>
+        )}
+      </div>
+      {uploads.length > 0 && (
+        <div className="mb-5 flex flex-col gap-2">
+          {uploads.map((u) => (
+            <UploadRow key={u.id} upload={u} proposalHref={proposalHref} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function ImportTemplate({
   sources,
   proposals,
@@ -163,8 +287,12 @@ export function ImportTemplate({
   scanSystem = SCAN_SYSTEM,
   aiDisabled = false,
   onConnectKey,
+  uploads = [],
+  onUploadFile,
+  proposalHref = (proposalId) => `/versions?proposal=${proposalId}`,
 }: Readonly<ImportTemplateProps>) {
   const { toast } = useToast();
+  const uploadInputId = useId();
   const [items, setItems] = useState<readonly QueueItem[]>(() =>
     queue.map((mut) => ({ mut })),
   );
@@ -305,6 +433,13 @@ export function ImportTemplate({
           against the current model.
         </span>
       </button>
+      <UploadSection
+        uploadInputId={uploadInputId}
+        uploads={uploads}
+        onUploadFile={onUploadFile}
+        proposalHref={proposalHref}
+        toast={toast}
+      />
       <h2 className={SECTION_H}>In review</h2>
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-border-soft px-4 py-3">

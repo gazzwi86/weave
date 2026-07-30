@@ -48,6 +48,16 @@ export interface VersionsTemplateProps {
   /** POST the change to the proposal branch (real BFF mutation). */
   onStageChange: (proposalId: string, change: NewChange) => Promise<void>;
   /**
+   * Human review of one AI-derived change (P5 Ingest) — passed straight through to
+   * ProposalDetail; omitted when a caller has not wired review yet.
+   */
+  onReviewChange?: (
+    proposalId: string,
+    seq: number,
+    status: "accepted" | "rejected",
+    reviewNote?: string,
+  ) => void;
+  /**
    * Send the proposal owner a change-request note (optional — defaults to a
    * session toast the way the other demo flows fake persistence).
    */
@@ -182,6 +192,7 @@ export function VersionsTemplate({
   warningCount,
   entities,
   onStageChange,
+  onReviewChange,
   onRequestChanges,
   onViewOnCanvas,
   onViewRules,
@@ -324,6 +335,13 @@ export function VersionsTemplate({
                 onToggleReviewed={(entity, reviewed) => {
                   toggleReviewed(proposal, entity, reviewed);
                 }}
+                onReviewChange={
+                  onReviewChange === undefined
+                    ? undefined
+                    : (seq, status, reviewNote) => {
+                        onReviewChange(proposal.id, seq, status, reviewNote);
+                      }
+                }
                 onApprove={() => {
                   toast(
                     "success",

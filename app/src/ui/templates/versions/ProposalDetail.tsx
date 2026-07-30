@@ -24,6 +24,17 @@ export interface ProposalDetailProps {
   /** Merged this session — shows the soft-issue warning line. */
   softNote?: boolean;
   onToggleReviewed: (entity: string, reviewed: boolean) => void;
+  /**
+   * Human review of ONE AI-derived change (P5 Ingest) — `seq` is its index in
+   * `proposal.changes`, matching `PATCH /api/v1/proposals/{id}/changes/{seq}`.
+   * Omitted (undefined) when a caller has not wired review yet — ChangeRow simply
+   * renders no Accept/Reject buttons, same as before this prop existed.
+   */
+  onReviewChange?: (
+    seq: number,
+    status: "accepted" | "rejected",
+    reviewNote?: string,
+  ) => void;
   onApprove: () => void;
   onRequestChanges: () => void;
   onOpenDiff: () => void;
@@ -203,6 +214,7 @@ export function ProposalDetail({
   proposal,
   softNote = false,
   onToggleReviewed,
+  onReviewChange,
   onApprove,
   onRequestChanges,
   onOpenDiff,
@@ -219,6 +231,8 @@ export function ProposalDetail({
         {proposal.intent}{" "}
         <span className="font-mono text-2xs text-text-subtle">· prov:hadPlan</span>
       </p>
+      {/* ponytail: window.prompt collects the required reject reason — a proper inline
+          note field/drawer is the upgrade if this needs richer UX than one line. */}
       <div className="mb-3 overflow-hidden rounded-lg border border-border-soft">
         {proposal.changes.length === 0 ? (
           <div className="px-3.5 py-[22px] text-center text-sm text-text-subtle">
@@ -226,7 +240,7 @@ export function ProposalDetail({
             reviewable ADD / MOD / DEL / PAGE items.
           </div>
         ) : (
-          proposal.changes.map((change) => (
+          proposal.changes.map((change, seq) => (
             <ChangeRow
               key={`${change.entity}:${change.tag}`}
               entity={change.entity}
@@ -238,6 +252,28 @@ export function ProposalDetail({
               onReviewedChange={(next) => {
                 onToggleReviewed(change.entity, next);
               }}
+              quote={change.quote}
+              confidence={change.confidence}
+              status={change.status}
+              onAccept={
+                onReviewChange === undefined
+                  ? undefined
+                  : () => {
+                      onReviewChange(seq, "accepted");
+                    }
+              }
+              onReject={
+                onReviewChange === undefined
+                  ? undefined
+                  : () => {
+                      const reason = window.prompt(
+                        `Why is "${change.entity} — ${change.note}" rejected? (required)`,
+                      );
+                      if (reason !== null && reason.trim() !== "") {
+                        onReviewChange(seq, "rejected", reason.trim());
+                      }
+                    }
+              }
             />
           ))
         )}

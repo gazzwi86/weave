@@ -51,6 +51,24 @@ export default function VersionsPage() {
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
   });
+  const reviewChange = useMutation({
+    mutationFn: ({
+      id,
+      seq,
+      status,
+      reviewNote,
+    }: {
+      id: string;
+      seq: number;
+      status: "accepted" | "rejected";
+      reviewNote?: string;
+    }) =>
+      api(`/api/v1/proposals/${id}/changes/${String(seq)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reviewNote }),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
+  });
 
   if (proposalsQuery.isPending) return <LoadingPane label="Loading versions & changes" />;
   if (proposalsQuery.isError)
@@ -79,6 +97,9 @@ export default function VersionsPage() {
       }
       onStageChange={async (id, change) => {
         await stageChange.mutateAsync({ id, change });
+      }}
+      onReviewChange={(id, seq, status, reviewNote) => {
+        reviewChange.mutate({ id, seq, status, reviewNote });
       }}
       onViewOnCanvas={() => {
         router.push("/explore");

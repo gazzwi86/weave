@@ -85,6 +85,45 @@ export const ConnectorScan: Story = {
   },
 };
 
+/**
+ * Real (non-demo) md/txt uploads — every `IngestStatus` `UploadRow` branches on,
+ * plus the done+proposalId / done+no-proposalId / failed+error split.
+ */
+export const RealUploads: Story = {
+  args: {
+    uploads: [
+      { id: "u-1", filename: "roster.md", status: "pending" },
+      { id: "u-2", filename: "menu-notes.txt", status: "extracting" },
+      {
+        id: "u-3",
+        filename: "supplier-terms.md",
+        status: "done",
+        proposalId: "menu",
+      },
+      // done with no proposalId yet — the link is conditional on both.
+      { id: "u-4", filename: "empty-extract.txt", status: "done" },
+      {
+        id: "u-5",
+        filename: "scan.pdf",
+        status: "failed",
+        error: "unsupported encoding",
+      },
+      { id: "u-6", filename: "photo.png", status: "unsupported-format-yet" },
+    ],
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Queued…")).toBeInTheDocument();
+    await expect(canvas.getByText("Extracting…")).toBeInTheDocument();
+    await expect(canvas.getAllByText("Done")).toHaveLength(2);
+    await expect(canvas.getByText(/Failed.*unsupported encoding/)).toBeInTheDocument();
+    await expect(canvas.getByText("Not supported yet")).toBeInTheDocument();
+    // Only the done-with-proposalId row links out.
+    await expect(canvas.getAllByRole("link", { name: "Review proposal" })).toHaveLength(
+      1,
+    );
+  },
+};
+
 export const EmptyQueue: Story = {
   args: { queue: [] },
   play: async ({ canvas, userEvent }) => {

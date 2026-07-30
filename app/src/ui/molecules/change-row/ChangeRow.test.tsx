@@ -53,6 +53,40 @@ describe("ChangeRow", () => {
       "Wiki page edits ride the same proposal as model changes",
     );
   });
+
+  it("renders no Accept/Reject buttons when a pending change has neither callback", () => {
+    setup({ status: "pending" });
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("renders only Accept when a pending change has just onAccept", () => {
+    const onAccept = vi.fn();
+    setup({ status: "pending", onAccept });
+    fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(onAccept).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
+
+  it("renders only Reject when a pending change has just onReject", () => {
+    const onReject = vi.fn();
+    setup({ status: "pending", onReject });
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(onReject).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  });
+
+  it("renders both Accept and Reject when a pending change has both callbacks", () => {
+    setup({ status: "pending", onAccept: vi.fn(), onReject: vi.fn() });
+    expect(screen.getByRole("button", { name: "Accept" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Reject" })).not.toBeNull();
+  });
+
+  it("hides Accept/Reject once a change is no longer pending, even with callbacks", () => {
+    setup({ status: "accepted", onAccept: vi.fn(), onReject: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
+  });
 });
 
 describe("ReviewProgress", () => {

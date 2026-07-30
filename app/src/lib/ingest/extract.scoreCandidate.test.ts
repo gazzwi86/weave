@@ -1,0 +1,295 @@
+// @vitest-environment node
+/**
+ * `scoreCandidate` (CRAP 42.0, CC 6) and `runIngestExtraction` (CRAP 20.0) with a
+ * fake Executor: no DATABASE_URL, so these count in the no-DB quality gate the
+ * DB-gated scenarios in extract.test.ts cannot reach. Every store function is
+ * mocked (same pattern as src/lib/mcp/tools.test.ts); `withTransaction` is
+ * mocked to hand the fake Executor straight to the callback instead of opening
+ * a real pool connection.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Executor } from "@/lib/db/pool";
+
+const findIngestDocument = vi.hoisted(() => vi.fn());
+const openIngestProposal = vi.hoisted(() => vi.fn());
+const rejectedClaimsForDocument = vi.hoisted(() => vi.fn());
+const setIngestProposal = vi.hoisted(() => vi.fn());
+const setIngestStatus = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/store/ingest", () => ({
+  findIngestDocument,
+  openIngestProposal,
+  rejectedClaimsForDocument,
+  setIngestProposal,
+  setIngestStatus,
+}));
+
+const addProposalChange = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/store/proposals", () => ({ addProposalChange }));
+
+const renderClaimSentence = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/store/readability", () => ({ renderClaimSentence }));
+
+const ontologySummary = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/store/ontology", () => ({ ontologySummary }));
+
+const complete = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ai/anthropic", () => ({ complete }));
+
+const renderPrompt = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/prompts", () => ({ renderPrompt }));
+
+const projectWrite = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/sparql/sync", () => ({ projectWrite }));
+
+const withTransaction = vi.hoisted(() =>
+  vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
+);
+vi.mock("@/lib/db/pool", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/pool")>()),
+  withTransaction,
+}));
+
+const { runIngestExtraction } = await import("./extract");
+
+/** Fake Executor whose `query` returns each queued row set in call order. */
+function fakeExecutor(...rowSets: unknown[][]): Executor {
+  const query = vi.fn();
+  for (const rows of rowSets) {
+    query.mockResolvedValueOnce({ rows });
+  }
+  return { query };
+}
+
+const BASE_DOC = {
+  id: "d1",
+  filename: "notes.md",
+  format: "md",
+  status: "pending",
+  created_by: "Ilse Beek",
+};
+
+describe("runIngestExtraction", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("fails with no proposal when the document has no extractable text", async () => {
+    findIngestDocument.mockResolvedValueOnce({ ...BASE_DOC, doc_text: null });
+
+    await runIngestExtraction("d1");
+
+    expect(setIngestStatus).toHaveBeenCalledWith(
+      "d1",
+      "failed",
+      "No extractable text for this document.",
+    );
+    expect(complete).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the document has vanished", async () => {
+    findIngestDocument.mockResolvedValueOnce(null);
+
+    await runIngestExtraction("gone");
+
+    expect(setIngestStatus).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
+  });
+
+  it("fails cleanly when the model returns unparseable JSON", async () => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "Ana leads the morning shift.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    complete.mockResolvedValueOnce("not json at all");
+
+    await runIngestExtraction("d1");
+
+    expect(setIngestStatus).toHaveBeenCalledWith("d1", "failed", expect.any(String));
+    expect(withTransaction).not.toHaveBeenCalled();
+  });
+
+  it("auto-rejects a candidate naming a kind the ontology does not define, no quads written", async () => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "The Vantablack roaster runs nightly.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        candidates: [
+          {
+            subject: "Vantablack roaster",
+            predicate: "runs",
+            object: "nightly",
+            kind: "NoSuchKind",
+            quote: "The Vantablack roaster runs nightly.",
+            confidence: 0.7,
+            unknown_type: "NoSuchKind",
+          },
+        ],
+      }),
+    );
+    openIngestProposal.mockResolvedValueOnce("p1");
+    const tx = fakeExecutor();
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+
+    await runIngestExtraction("d1");
+
+    expect(addProposalChange).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({
+        status: "rejected",
+        reviewNote: expect.stringContaining("does not define") as unknown as string,
+      }),
+      tx,
+    );
+    expect(setIngestProposal).toHaveBeenCalledWith("d1", "p1", tx);
+    expect(setIngestStatus).toHaveBeenCalledWith("d1", "done", null);
+    expect(projectWrite).toHaveBeenCalled();
+  });
+
+  it("auto-rejects a candidate whose quote is not verbatim in the source text", async () => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "Ana leads the morning shift.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        candidates: [
+          {
+            subject: "Ana",
+            predicate: "leads",
+            object: "the evening shift",
+            kind: "Actor",
+            quote: "Ana leads the evening shift.", // not in the source
+            confidence: 0.6,
+          },
+        ],
+      }),
+    );
+    openIngestProposal.mockResolvedValueOnce("p2");
+    const tx = fakeExecutor();
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+
+    await runIngestExtraction("d1");
+
+    expect(addProposalChange).toHaveBeenCalledWith(
+      "p2",
+      expect.objectContaining({
+        status: "rejected",
+        reviewNote: expect.stringContaining("fabricated") as unknown as string,
+      }),
+      tx,
+    );
+  });
+
+  it("auto-rejects a candidate naming an undefined connector", async () => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "The kitchen owns recipes.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        candidates: [
+          {
+            subject: "Kitchen",
+            predicate: "owns",
+            object: "recipes",
+            kind: "Team",
+            quote: "The kitchen owns recipes.",
+            confidence: 0.8,
+          },
+        ],
+      }),
+    );
+    openIngestProposal.mockResolvedValueOnce("p3");
+    // scoreCandidate: lookupDefined(kind) found, lookupDefined(predicate) not found
+    const tx = fakeExecutor([{ iri: "b:kind/team" }], []);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+
+    await runIngestExtraction("d1");
+
+    expect(addProposalChange).toHaveBeenCalledWith(
+      "p3",
+      expect.objectContaining({
+        status: "rejected",
+        reviewNote: expect.stringContaining("owns") as unknown as string,
+      }),
+      tx,
+    );
+  });
+
+  it("stages a fully-resolved candidate as pending, minting a new subject and a literal object", async () => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "The kitchen owns recipes.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        candidates: [
+          {
+            subject: "Kitchen",
+            predicate: "owns",
+            object: "recipes",
+            kind: "Team",
+            quote: "The kitchen owns recipes.",
+            confidence: 0.8,
+          },
+        ],
+      }),
+    );
+    openIngestProposal.mockResolvedValueOnce("p4");
+    renderClaimSentence.mockResolvedValueOnce("The kitchen owns recipes.");
+    const tx = fakeExecutor(
+      [{ iri: "b:kind/team" }], // lookupDefined(kind)
+      [{ iri: "b:conn/owns" }], // lookupDefined(predicate)
+      [], // lookupByLabel(subject) -> not found, minted
+      [], // lookupByLabel(object) -> not found, literal
+    );
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+
+    await runIngestExtraction("d1");
+
+    expect(addProposalChange).toHaveBeenCalledWith(
+      "p4",
+      expect.objectContaining({
+        status: "pending",
+        note: "The kitchen owns recipes.",
+        triples: [
+          {
+            op: "add",
+            s: expect.stringContaining("kitchen") as unknown as string,
+            p: "b:conn/owns",
+            o: { type: "literal", value: "recipes" },
+          },
+        ],
+      }),
+      tx,
+    );
+    expect(setIngestStatus).toHaveBeenCalledWith("d1", "done", null);
+  });
+});

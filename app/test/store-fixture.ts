@@ -346,6 +346,26 @@ export function addProposalChange(
   return Promise.resolve(staged);
 }
 
+/**
+ * P5's per-change review, over the seed fixture: `seq` is the change's index in its
+ * proposal's array, matching the real store's `(proposal_id, seq)` — both are assigned
+ * in append order, 0-based, starting from `addProposalChange`'s push above. No
+ * `reviewNote` in the return value: the real `RETURNING` clause (store/proposals.ts)
+ * never selects `review_note` either — it is written, not echoed back.
+ */
+export function setChangeStatus(
+  id: string,
+  seq: number,
+  status: "accepted" | "rejected",
+): Promise<ProposalChange | null> {
+  const proposal = proposals.proposals.find((p) => p.id === id);
+  const change = proposal?.changes[seq];
+  if (!proposal || !change) return Promise.resolve(null);
+  const updated: ProposalChange = { ...change, status };
+  proposal.changes[seq] = updated;
+  return Promise.resolve(updated);
+}
+
 // ── settings ───────────────────────────────────────────────────────────────
 
 export const notificationsSlice = (): Promise<NotificationsResponse> =>
