@@ -23,3 +23,10 @@ export const NotificationsResponseSchema = z.object({
   unread: z.number().int().describe("Derived: count of items where read=false"),
 });
 export type NotificationsResponse = z.infer<typeof NotificationsResponseSchema>;
+
+/**
+ * PATCH /api/v1/notifications/\{id\} body — mark read only, never un-read: the
+ * page (NotificationsPage.tsx) never offers marking a notification unread again.
+ */
+export const MarkNotificationReadSchema = z.object({ read: z.literal(true) });
+export type MarkNotificationRead = z.infer<typeof MarkNotificationReadSchema>;

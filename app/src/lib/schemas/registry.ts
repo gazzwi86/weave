@@ -44,7 +44,11 @@ import {
   NotificationPreferencesSchema,
   PatchNotificationPreferenceSchema,
 } from "./notification-preferences.ts";
-import { NotificationsResponseSchema } from "./notifications.ts";
+import {
+  MarkNotificationReadSchema,
+  NotificationSchema,
+  NotificationsResponseSchema,
+} from "./notifications.ts";
 import { PatchWorkspaceSchema, WorkspaceSchema } from "./workspace.ts";
 import {
   ChangeReviewSchema,
@@ -412,6 +416,37 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "Notifications slice — items + derived unread count",
     responses: [
       { status: 200, description: "Notifications", schema: NotificationsResponseSchema },
+    ],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/notifications/{id}",
+    tag: "Notifications",
+    summary: "Mark one notification read",
+    description:
+      "Per-member: marks the notification read for the caller only, never for other members.",
+    params: [{ name: "id", description: "Notification id" }],
+    body: MarkNotificationReadSchema,
+    responses: [
+      { status: 200, description: "Updated notification", schema: NotificationSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/notifications/read-all",
+    tag: "Notifications",
+    summary: "Mark every notification read",
+    description: "Per-member: marks every notification read for the caller only.",
+    responses: [
+      {
+        status: 200,
+        description: "The resulting slice (unread: 0)",
+        schema: NotificationsResponseSchema,
+      },
+      PROBLEM_403,
     ],
   },
   {

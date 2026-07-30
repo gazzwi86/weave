@@ -368,7 +368,7 @@ curl -s -X POST http://localhost:3001/api/mcp \
 | 7   | Revoke the token (`DELETE /api/v1/agent-tokens/<id>`), call again                      | 204 on the revoke, then the same 401                                                                                                         |
 | 8   | Open `/activity/history`                                                               | Ledger rows for the MCP calls: agent typed `prov:SoftwareAgent · MCP`, `On behalf of` naming you. The swimlane view seats agents below humans |
 | 9   | Run `Check model health` on `/overview` again, now with a key                          | Status reaches `Checked`. Any findings render as cards with a quote and a `Dismiss` button (Steward-gated)                                   |
-| 10  | Open `/notifications`                                                                  | Rows navigate to their subjects. **GAP:** `Mark all read` is UI-local, a reload restores the unread state                                     |
+| 10  | Open `/notifications`, click `Mark all read`, then reload the page                     | Rows navigate to their subjects. The unread dot on the bell clears, and every row stays read after the reload: read-state persists per member, server-side |
 
 **Explore from here**
 
@@ -400,7 +400,6 @@ list, for orientation:
 | `/import`              | The `Review queue` section is a canned fixture, the upload path is real               |
 | `/governance`          | `Draft with AI` in the rule drawer is a canned heuristic                              |
 | `/explore` Ask panel   | The answer is canned                                                                  |
-| `/notifications`       | `Mark all read` and read-state are UI-local                                           |
 | MCP `search`           | Keyword-only over unpopulated chunks, returns no hits                                 |
 | Agent tokens           | No settings screen, minting is API-only                                               |
 

@@ -21,6 +21,15 @@ export const asRole = (role: string): { cookie: string } => ({
   cookie: `${SESSION_COOKIE}; weave-test-role=${role}`,
 });
 
+/**
+ * The cookie header for a caller whose `member.id` is `id` rather than the fixture's
+ * default ("gareth") — for tests that assert a per-member boundary, e.g. notification
+ * read-state (test/auth-fixture.ts sessionMemberId reads `weave-test-member`).
+ */
+export const asMember = (id: string): { cookie: string } => ({
+  cookie: `${SESSION_COOKIE}; weave-test-member=${id}`,
+});
+
 const authed = (init?: RequestInit): Headers => {
   const headers = new Headers(init?.headers);
   if (!headers.has("cookie")) headers.set("cookie", SESSION_COOKIE);

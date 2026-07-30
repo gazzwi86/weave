@@ -229,6 +229,18 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // Insights advises what to change next, so it costs what changing costs: whoever may
   // stage a proposal may ask for advice and promote a card into one.
   { method: "POST", path: /^\/api\/v1\/insights$/, permission: "graph:stage" },
+  // Marking a notification read is a member managing their OWN inbox state —
+  // same seat as minting an agent token, not an admin action.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/notifications\/[^/]+$/,
+    permission: "graph:read",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/notifications\/read-all$/,
+    permission: "graph:read",
+  },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
   {

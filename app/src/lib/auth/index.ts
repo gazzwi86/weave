@@ -173,3 +173,20 @@ export async function sessionRole(req: Request): Promise<string | null> {
   );
   return rows[0]?.role ?? null;
 }
+
+/**
+ * The caller's `member.id` — the ORGANIZATION MEMBERSHIP row, not `user.id` — for
+ * per-member state that must not leak across accounts (notification read-state:
+ * .TASKS.md "Demo-local UI: wire to the BFF"). Same one-organization-per-deployment
+ * shortcut as `sessionRole` above: no `activeOrganizationId` needed because there is
+ * only one membership to find.
+ */
+export async function sessionMemberId(req: Request): Promise<string | null> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  if (session === null) return null;
+  const { rows } = await getPool().query<{ id: string }>(
+    `SELECT id FROM member WHERE "userId" = $1 ORDER BY "createdAt", id LIMIT 1`,
+    [session.user.id],
+  );
+  return rows[0]?.id ?? null;
+}

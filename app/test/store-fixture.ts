@@ -38,7 +38,7 @@ import { IntegrationSchema } from "@/lib/schemas/integrations";
 import { InterviewsResponseSchema } from "@/lib/schemas/interviews";
 import { MemberSchema, type Member } from "@/lib/schemas/members";
 import { ModelsConfigSchema } from "@/lib/schemas/models";
-import { NotificationSchema } from "@/lib/schemas/notifications";
+import { NotificationSchema, type Notification } from "@/lib/schemas/notifications";
 import { ProposalSchema, TripleDiffSchema } from "@/lib/schemas/proposals";
 import type {
   Proposal,
@@ -373,11 +373,38 @@ export function setChangeStatus(
 
 // ── settings ───────────────────────────────────────────────────────────────
 
-export const notificationsSlice = (): Promise<NotificationsResponse> =>
-  Promise.resolve({
-    items: notifications,
-    unread: notifications.filter((n) => !n.read).length,
-  });
+/**
+ * Per-member read overrides — mirrors `notification_read` (migration 0015).
+ * Keyed `${memberId}:${notificationId}` so one member's mark-read can never leak
+ * into another's slice; `resetNotificationReads` is what a suite that marks
+ * things read must call to undo it (same shape as `resetMembers` above).
+ */
+const readByMember = new Set<string>();
+const readKey = (memberId: string, id: string) => `${memberId}:${id}`;
+const isReadFor = (memberId: string, n: Notification): boolean =>
+  n.read || readByMember.has(readKey(memberId, n.id));
+
+export function resetNotificationReads(): void {
+  readByMember.clear();
+}
+
+export const notificationsSlice = (memberId: string): Promise<NotificationsResponse> => {
+  const items = notifications.map((n) => ({ ...n, read: isReadFor(memberId, n) }));
+  return Promise.resolve({ items, unread: items.filter((n) => !n.read).length });
+};
+
+export function markNotificationRead(id: string, memberId: string): Promise<boolean> {
+  const found = notifications.some((n) => n.id === id);
+  if (found) readByMember.add(readKey(memberId, id));
+  return Promise.resolve(found);
+}
+
+export async function markAllNotificationsRead(
+  memberId: string,
+): Promise<NotificationsResponse> {
+  for (const n of notifications) readByMember.add(readKey(memberId, n.id));
+  return notificationsSlice(memberId);
+}
 
 export const integrationsSlice = (): Promise<IntegrationsResponse> =>
   Promise.resolve(integrations);
