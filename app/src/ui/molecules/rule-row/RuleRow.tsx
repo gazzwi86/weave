@@ -155,7 +155,9 @@ export function RuleRow({
           type="button"
           aria-expanded={expanded}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-none bg-transparent px-3 py-2.5 text-left text-md text-text"
+          // Same focus treatment as DataTable's clickable rows, for the same
+          // reason: this is now the row's real control, so it owes a visible ring.
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-none bg-transparent px-3 py-2.5 text-left text-md text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <span
             aria-hidden

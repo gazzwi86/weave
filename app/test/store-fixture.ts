@@ -217,6 +217,7 @@ export function activityPage(
 /** `setMemberRole` mutates in place, so a suite that changes roles must undo it. */
 export function resetMembers(): void {
   members = z.array(MemberSchema).parse(membersJson);
+  roleChangeLog = [];
 }
 
 export const listMembers = (): Promise<Member[]> => Promise.resolve(members);
@@ -240,9 +241,28 @@ const holdsOwner = (role: string): boolean =>
  * Keep the two rules in step, and change nothing here expecting the e2e test to notice.
  */
 // Extra args (the caller's email) are ignored — the fixture has no session.
+/*
+ * `actor` is recorded, not ignored. The real `setMemberRole` writes a provenance
+ * activity naming whoever pressed the button, and §4 makes that the point of the
+ * audit trail — so a fixture that dropped the argument left the only compliance-
+ * relevant part of a role change with no unit coverage at all. `roleChangeLog`
+ * below is what a test asserts against.
+ */
+export interface RoleChange {
+  actor: string;
+  id: string;
+  from: string;
+  to: string;
+}
+let roleChangeLog: RoleChange[] = [];
+
+/** The role changes recorded since the last reset, oldest first. */
+export const roleChanges = (): readonly RoleChange[] => roleChangeLog;
+
 export function setMemberRole(
   id: string,
   role: string,
+  actor: string,
 ): Promise<
   { ok: true; member: Member } | { ok: false; reason: "no-member" | "last-owner" }
 > {
@@ -255,6 +275,7 @@ export function setMemberRole(
   ) {
     return Promise.resolve({ ok: false, reason: "last-owner" } as const);
   }
+  roleChangeLog.push({ actor, id, from: member.role, to: role });
   member.role = role;
   return Promise.resolve({ ok: true, member } as const);
 }

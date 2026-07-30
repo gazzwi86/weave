@@ -10,6 +10,8 @@ import { firstChaosFault } from "@/lib/chaos/testing";
 import { resetMembers } from "../../../../../test/store-fixture";
 import type { Member } from "@/lib/schemas/members";
 
+import { roleChanges } from "@/../test/store-fixture";
+
 import { PATCH } from "./[id]/route";
 import { GET } from "./route";
 
@@ -67,6 +69,21 @@ describe("PATCH /api/v1/members/{id}", () => {
     );
     expect(res.status).toBe(200);
     expect((await jsonOf<Member>(res)).role).toBe("contributor");
+    // The audit record is the compliance-relevant half of a role change (§4), so it is
+    // asserted here rather than left to e2e: who changed it, and from what to what.
+    const [change] = roleChanges();
+    expect(change).toMatchObject({ id: "liam", from: "reader", to: "contributor" });
+    expect(change.actor).toBeTruthy();
+  });
+
+  it("records nothing when the change is refused", async () => {
+    const before = roleChanges().length;
+    const res = await PATCH(
+      jsonReq("/api/v1/members/nobody", "PATCH", { role: "reader" }, AS_OWNER),
+      ctx({ id: "nobody" }),
+    );
+    expect(res.status).toBe(404);
+    expect(roleChanges()).toHaveLength(before);
   });
 
   it("replays the stored response for a repeated Idempotency-Key", async () => {

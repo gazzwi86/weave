@@ -111,11 +111,14 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
 });
 
 /*
- * THE GATE ABOVE CANNOT SEE THE PERMISSION GATE. Every surface there is opened
- * as the architect — Owner AND Steward — so no control is disabled for them, and
- * the disabled states the 2026-07-29 RBAC decision introduced would go
- * unexamined. Everything below runs as a READER, the role for which every write
- * control on every surface is gated. The six tests above are untouched.
+ * THE GATE ABOVE CANNOT SEE THE PERMISSION GATE. Every surface there is opened as
+ * the architect, who is `owner` — the top of the rank, so no control is disabled
+ * for them, and the disabled states the 2026-07-29 RBAC decision introduced would
+ * go unexamined. (This said "Owner AND Steward" while `owner,steward` was the
+ * bootstrap grant; the rank collapse in 8cd2ce6 made that pair vestigial and the
+ * live member row reads `owner`.) Everything below runs as a READER, the role for
+ * which every write control on every surface is gated. The tests above are
+ * untouched.
  *
  * WHY THE READER AXE SWEEP COVERS TWO SURFACES AND THE CONTROL CHECK COVERS SIX.
  * /versions and /glossary are gated surfaces the Owner sweep already asserts at
@@ -137,12 +140,16 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
  *                      landmark-unique ×1, region ×2   (the template had no <main>)
  *   /settings/members  color-contrast ×5 (KChip `opacity-[.38]` at 1.81:1)
  *
- * TWO DELTAS AGAINST THE 2026-07-29 NUMBERS, stated rather than quietly absorbed:
- * the `color-contrast ×1` logged then for /wiki and for /interviews, and the 6th
- * /settings/members node ("text-subtle on --color-hover at 3.97"), were already
- * gone before this change began. Those were measured against a container ~18h
- * stale; the `--color-text-subtle` lift recorded in tokens.css had closed them in
- * source. Nothing here suppressed them — this gate's scope only grew.
+ * THREE NODES IN THE 2026-07-29 NUMBERS ARE NOT IN THE 2026-07-30 ONES, stated
+ * rather than quietly absorbed: the `color-contrast ×1` logged then for /wiki and
+ * for /interviews, and the 6th /settings/members node ("text-subtle on
+ * --color-hover at 3.97"). They were already gone when this change began. The
+ * 07-29 pass was taken against a container ~18h stale, so the honest statement is
+ * that they closed in a commit landed between the two measurements and THIS CHANGE
+ * DID NOT IDENTIFY WHICH. Not the `--color-text-subtle` lift, which is the obvious
+ * suspect and is ruled out: `git log -S"7a8598" -- src/ui/tokens.css` puts it in
+ * 7719bfb on 2026-07-26, three days before the numbers that still showed the
+ * nodes. Nothing here suppressed them — this gate's scope only ever grew.
  */
 const READER_AXE_SURFACES = ["/versions", "/glossary"] as const;
 
