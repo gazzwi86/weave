@@ -20,9 +20,9 @@ The CI workflow for a pnpm-managed Next.js App Router app (TypeScript strict,
 run the **same gates `.githooks/pre-push` runs locally** — CI cannot disagree
 with what a developer already verified on their machine:
 
-`pnpm lint` → `pnpm typecheck` → `pnpm format:check` → `pnpm test` (vitest,
-coverage) → `pnpm crap` (CRAP score, threshold never raised) →
-`pnpm openapi:check` (that's `pnpm quality`), then `pnpm semgrep`. None of these need cloud credentials — there is no deploy job
+`pnpm gate` (format check → typecheck → lint → sast → unit tests → OpenAPI
+freshness → audit), then `pnpm test` (vitest with coverage floors), `pnpm crap`
+(threshold never raised) and `pnpm semgrep`. None of these need cloud credentials — there is no deploy job
 in this workflow. When a second deploy target exists, it earns its own job
 with OIDC (`id-token: write`) and least-privilege scoping; until then adding
 one is speculative.
@@ -103,9 +103,9 @@ jobs:
         working-directory: app
         run: pnpm migrate
 
-      - name: Quality gate
+      - name: Gate
         working-directory: app
-        run: pnpm quality
+        run: pnpm gate
 
       - name: Install Semgrep
         run: pipx install semgrep

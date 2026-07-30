@@ -67,7 +67,7 @@ describe("ComponentOrFunction", () => {
 ## Coverage and the CRAP gate
 
 Coverage is not gated on its own. It is measured (v8, `pnpm test`) and then consumed by
-the **CRAP gate** — MACHINE-ENFORCED by `pnpm crap`, threshold 30, inside `pnpm quality`.
+the **CRAP gate** — MACHINE-ENFORCED by `pnpm crap`, threshold 30, run in CI after `pnpm gate`.
 CRAP is `CC² × (1 − coverage)³ + CC` per function, so an uncovered complex function fails
 the build while an uncovered trivial one does not. That is the intended shape: coverage
 matters where complexity is.

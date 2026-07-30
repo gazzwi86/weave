@@ -162,7 +162,7 @@ Plain shell scripts in `.githooks/`, wired once per clone with
 
 Pre-push is deliberately the **fast** subset. The Storybook browser project, the coverage
 run CRAP needs, OpenAPI freshness, Prettier, Semgrep, e2e and the visual suite all live in
-CI (`.github/workflows/ci.yml`), which runs the full `pnpm quality` plus Semgrep plus
+CI (`.github/workflows/ci.yml`), which runs the full `pnpm gate` plus coverage/CRAP, Semgrep plus
 `pnpm e2e` and `pnpm e2e:visual` on every push. A hook slow enough to annoy gets bypassed
 habitually, which is worse than a hook that checks less — **but that trade is only safe
 because CI runs the rest.** If the CI workflow is ever removed, put them back in the hook.

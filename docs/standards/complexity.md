@@ -19,7 +19,7 @@ the trend, and everything else here is advice.
 | ---------------------------------- | ----- | -------------------------------------------- |
 | Cyclomatic complexity per function | ≤ 15  | ESLint `complexity` — `pnpm lint`            |
 | Cognitive complexity per function  | ≤ 15  | `sonarjs/cognitive-complexity` — `pnpm lint` |
-| CRAP score per function            | ≤ 30  | `pnpm crap`, inside `pnpm quality`           |
+| CRAP score per function            | ≤ 30  | `pnpm crap`, run in CI           |
 
 Configuration is `app/eslint.config.mjs`. Both ESLint budgets are errors, not warnings,
 and `pnpm lint` is the first step of the gate.

@@ -14,7 +14,7 @@ const dirname =
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-// Unit tests run with NO database (`env -u DATABASE_URL pnpm quality`), so the two
+// Unit tests run with NO database (`env -u DATABASE_URL pnpm test`), so the two
 // modules that need one are swapped for the fixtures under test/. Exact-match
 // regexes: `@/lib/store/graph` and every other real module still resolves normally.
 // The SQL they stand in for is covered by `pnpm e2e` against the live stack.

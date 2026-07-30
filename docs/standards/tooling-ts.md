@@ -106,6 +106,6 @@ API has a TSDoc block AT ALL remains ADVISORY (no command enforces presence).
 (gitignored, never committed — regenerate rather than read stale output). It runs
 automatically after `pnpm install` (`postinstall`, `|| true` so a TypeDoc failure never
 breaks install) and again on any commit that stages `app/src/lib/**` (`.githooks/pre-commit`,
-also non-blocking). It is not part of `pnpm quality` or CI — a lookup tool, not a gate.
+also non-blocking). It is not part of `pnpm gate` or CI — a lookup tool, not a gate.
 Delete it by removing the `docs:api`/`postinstall` scripts, the pre-commit block, and
 `typedoc.json`.

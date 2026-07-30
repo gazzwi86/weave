@@ -90,10 +90,11 @@ sight:
 
 ## The quality gate
 
-`pnpm quality` is the single command that gates a change: lint, typecheck, format check,
-the Vitest suite, a CRAP (Change Risk Anti-Patterns) maintainability score, then an
-OpenAPI freshness check — cheapest first, so it fails fast. CI runs the same command and
-adds Semgrep, the E2E suite and the visual suite. The CRAP gate has a threshold of 30, and the rule around it
+`pnpm gate` is the single command that gates a change: format check, typecheck, lint,
+custom Semgrep rules, the unit suite, an OpenAPI freshness check, then a dependency
+audit — cheapest first, so it fails fast. CI runs the same command and adds coverage
+floors, a CRAP (Change Risk Anti-Patterns) maintainability score, community Semgrep, the
+E2E suite and the visual suite. The CRAP gate has a threshold of 30, and the rule around it
 is explicit and has held so far: the threshold is never raised to let a
 complex function through. If a change pushes a function's CRAP score toward
 the ceiling, the fix is to refactor the function or add test coverage that

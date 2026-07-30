@@ -3,7 +3,7 @@
  *
  * `vitest.config.ts` aliases `@/lib/store` to this file, so route tests exercise the
  * real handlers — validation, problem documents, pagination, idempotency — against
- * the same Bellbird fixtures the database is seeded from, and `pnpm quality` needs
+ * the same Bellbird fixtures the database is seeded from, and `pnpm gate` needs
  * no Postgres. The SQL those functions really run is covered by `pnpm e2e` against
  * the live stack; `e2e/api/contracts.spec.ts` says so in its header.
  *
