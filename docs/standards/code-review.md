@@ -7,6 +7,8 @@ tags: [standards, code-review, process]
 
 # Code Review Standard
 
+**ADVISORY** — whole document. Review is human judgement by definition. The CI review bot this document cites (`.github/workflows/claude-review.yml`) **does not exist in this repo**; the only workflow is `ci.yml`. Fixed from a machine-enforcement claim (spec F3).
+
 The single source of truth for how pull requests are reviewed — by humans and by
 the CI review bot alike. The bot (`.github/workflows/claude-review.yml`) reads this file at
 review time, so keep it current; when this document changes, review behaviour changes.

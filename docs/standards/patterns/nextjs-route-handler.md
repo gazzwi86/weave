@@ -11,6 +11,8 @@ stack: typescript
 
 # API — Next.js 15 App Router Route Handler (typescript)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Deployment model:** the Next.js app is the **single BFF** — App Router route handlers under
 `app/api/**/route.ts` are the application's primary API surface, running inside the same
 container as the UI (no separate backend service). Because a handler may read secrets it pins

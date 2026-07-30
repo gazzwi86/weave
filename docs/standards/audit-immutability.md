@@ -17,6 +17,8 @@ mutable audit table, or that lets an audit row be updated or deleted, is a defec
 
 ## Single table, PROV-O modelled
 
+**ADVISORY** — the one `provenance` table exists (migration 0003), but no command asserts that no feature grows a parallel audit store.
+
 - There is exactly one audit/provenance table. Do not create a per-feature audit table.
 - The app writes an entry for every **consequential event**: data
   writes, version publishes, RBAC denials (HTTP 403), connector failures, budget
@@ -29,6 +31,8 @@ mutable audit table, or that lets an audit row be updated or deleted, is a defec
   — it does not persist its own copy.
 
 ## Typed audit event shape
+
+**ADVISORY** — and stale: the implemented `provenance` table (migration 0003, `src/lib/store/provenance.ts`) has seq/prev_hash/hash/actor_id/activity/target/payload and **no signature column**. Downgraded from an implied gate because the shape below was never built as written.
 
 Every entry has this shape. Generated code populating an entry must supply all fields; the
 chain fields are set by the write path, not the caller.
@@ -57,6 +61,8 @@ interface AuditEntry {
 
 ## Append-only DB-constraint mechanism
 
+**MACHINE-ENFORCED** (`pnpm schema:test`) — asserts UPDATE and DELETE on `provenance` raise, against a live migrated database.
+
 Immutability is enforced at the **database-constraint level**, not by application
 convention.
 
@@ -80,6 +86,8 @@ CREATE RULE audit_no_delete AS ON DELETE TO audit_log DO INSTEAD NOTHING;
 ```
 
 ## Signature / hash-chain scheme
+
+**ADVISORY** — the hash chain is real and unit-tested (`canonical`/`chainHash` in `src/lib/store/provenance.ts`, covered by `pnpm test:unit`); the ed25519 signature described below is **not implemented** and was previously claimed as a gate (spec F3). Do not cite signing as a control until it exists.
 
 Tamper-evidence requires a **chain**, not merely a per-entry signature.
 
@@ -107,6 +115,8 @@ function seal(entry: AuditEntry, prevHash: string, signingKey: SigningKey): Audi
 - The genesis entry uses a fixed, documented `prevHash` sentinel (e.g. 64 zeros).
 
 ## Query and export-verification format
+
+**ADVISORY** — the "tamper test (mandatory release gate)" below does not exist as a command; only the UPDATE/DELETE rejection is machine-checked (`pnpm schema:test`).
 
 - Audit is **queryable** by date / actor / event-type / resource, **paginated**
   (default ≤ 500 rows/page, tunable).
@@ -139,6 +149,8 @@ function verifyChain(entries: AuditEntry[], publicKey: VerifyKey): void {
 ```
 
 ## Checklist (generated code must satisfy)
+
+**ADVISORY** — except the append-only items, which `pnpm schema:test` covers.
 
 - [ ] No feature has its own mutable audit table; all writes go to the one audit table.
 - [ ] Every consequential event (writes, 403s, publishes, connector/budget failures,

@@ -9,6 +9,8 @@ resource: docs/standards/code-style.md
 
 # Code Style Standards
 
+**ADVISORY** — whole document, except the sections labelled below. Formatting itself is **MACHINE-ENFORCED** (`pnpm format:check`) and much of the TypeScript hygiene (no `any`, const-correctness) is **MACHINE-ENFORCED** (`pnpm lint`) via typescript-eslint strict-type-checked.
+
 ## General Principles
 
 - Write code for humans first, machines second
@@ -31,6 +33,8 @@ resource: docs/standards/code-style.md
 | CSS classes | kebab-case | `entity-card` |
 
 ## TypeScript
+
+**MACHINE-ENFORCED** (`pnpm typecheck`) for strict mode; the `any` ban is **MACHINE-ENFORCED** (`pnpm lint`). The interface-vs-type and export conventions are **ADVISORY**.
 
 - Strict mode enabled (`"strict": true`)
 - Prefer `interface` over `type` for object shapes
@@ -106,6 +110,8 @@ These conventions gate every generated model.
   expression API (`security.md`: parameterised queries only).
 
 ## Migrations
+
+**ADVISORY** — and one claim below is fictional: CI applies migrations (`pnpm migrate`) but does **not** run a migrate-down cycle, and the repo's migration runner has no rollback mechanism. Downgraded from a claimed gate (spec F3).
 
 Every schema change ships as a migration. No schema drift; the database is whatever
 the migrations produce.

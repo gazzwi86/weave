@@ -48,7 +48,7 @@ export default defineConfig({
           name: "unit",
           globals: true,
           environment: "jsdom",
-          include: ["src/**/*.test.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.ts"],
         },
         resolve: { alias: aliases },
       },

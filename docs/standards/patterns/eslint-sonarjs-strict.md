@@ -11,6 +11,8 @@ stack: typescript
 
 # Linting — ESLint Flat Config with typescript-eslint + SonarJS (typescript)
 
+**ADVISORY** — reference pattern. The live config is `app/eslint.config.mjs` (run by `pnpm lint`), which pins only cyclomatic and cognitive complexity, both at 15 — not the six budgets shown here.
+
 ## Intent
 
 The flat config (`eslint.config.mjs`) is the single enforcement point for the

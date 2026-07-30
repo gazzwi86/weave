@@ -13,6 +13,8 @@ This project writes SME interview output, rule files, architecture shards, and c
 
 ## Gate
 
+**ADVISORY** — fictional as described: `scripts/scrub-intake.sh` does not exist and no `PreToolUse` hook is configured in `.claude/settings.json`. Downgraded from a claimed gate (spec F3). The secret scan that actually runs is the staged-diff scan in `.githooks/pre-commit` (see "Generated-code secret gate" below).
+
 Every `Write` / `Edit` / `MultiEdit` tool call into these paths is scanned:
 
 - `.claude/context/**`
@@ -27,9 +29,13 @@ On hit, the hook exits non-zero and the tool call is blocked with a stderr messa
 
 ## Staging for raw transcripts
 
+**ADVISORY**
+
 Raw SME transcripts live under `.claude/_intake/` — **gitignored**, scrubber skipped for this path. The `interview` skill writes here. Only the scrubbed synthesis is promoted into git-tracked paths.
 
 ## Overriding
+
+**ADVISORY** — the live escape hatch is `WEAVE_SKIP_SECRET_SCAN=1` on `.githooks/pre-commit`, not `WEAVE_SCRUB` (which governed the unbuilt intake scrubber).
 
 For local-only sessions (never for committed work) you can set:
 
@@ -41,9 +47,13 @@ This disables the scrubber for the current shell. Do not persist this in a shell
 
 ## Extending the pattern set
 
+**ADVISORY** — extend the pattern list in `.githooks/pre-commit`; `scripts/scrub-intake.sh` does not exist.
+
 The pack is intentionally conservative — it errs on the side of false positives because the blast radius of a leaked secret dwarfs the cost of rewriting a sentence. Add patterns to `scripts/scrub-intake.sh` (the `rules=(...)` array) when you observe a miss.
 
 ## Generated-code secret gate
+
+**MACHINE-ENFORCED** (`git commit`) — implemented as the staged-diff secret/PII scan in `.githooks/pre-commit` (requires `core.hooksPath .githooks`; escape hatch `WEAVE_SKIP_SECRET_SCAN=1`, deliberately separate from `WEAVE_SKIP_HOOKS`). It scans added lines and blocks unscannable staged binaries. It does not reuse a shared `scrub-intake.sh` pack — that file does not exist.
 
 Everything above describes the **intake scrubber** — a `PreToolUse` hook that *blocks a write
 to disk* before untrusted human input (transcripts, rule files, context notes) reaches a
@@ -96,6 +106,8 @@ the append-only provenance trail (see [`audit-immutability.md`](audit-immutabili
 like any other rejected write.
 
 ## Remediation
+
+**ADVISORY**
 
 When the hook blocks a write:
 

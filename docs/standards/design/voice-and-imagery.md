@@ -9,6 +9,8 @@ resource: docs/standards/design/voice-and-imagery.md
 
 # Voice & Imagery
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This file owns the **brand expression** layer of the Weave design system: how Weave *sounds*
 (its house voice), how the mark is used, and how imagery — the gradient, glow, illustration, and
 empty-states — carries the dark-first, graph-native identity. The *values* (gradient defs, glow

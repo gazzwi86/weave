@@ -19,6 +19,8 @@ parameters, long files. These gates keep the surface understandable.
 
 ## Thresholds
 
+**ADVISORY** — except cyclomatic and cognitive complexity, which are **MACHINE-ENFORCED** (`pnpm lint`) — both at **15** in `app/eslint.config.mjs`, not the 10 shown below. Function/file length, params and nesting have no configured rule.
+
 | Metric | Threshold | Rationale |
 |---|---|---|
 | Cyclomatic complexity per function | ≤ 10 | McCabe's classic boundary; above this, paths become unmanageable |
@@ -29,6 +31,8 @@ parameters, long files. These gates keep the surface understandable.
 | Max nesting depth | ≤ 4 | Deeper = extract a helper |
 
 ## Enforcement (TypeScript)
+
+**MACHINE-ENFORCED** (`pnpm lint`) for the first two rows only; the remaining four rules are not in `app/eslint.config.mjs` and are **ADVISORY**.
 
 | Metric | Tool / rule |
 |---|---|
@@ -41,6 +45,8 @@ parameters, long files. These gates keep the surface understandable.
 
 ## CI enforcement
 
+**ADVISORY** — the waiver-reason mechanic below is not machine-checked; a bare `eslint-disable` passes lint today. Downgraded from a claimed gate (spec F3).
+
 CI fails if any metric is exceeded without a waiver comment carrying a
 non-empty reason. Example waiver syntax:
 
@@ -50,6 +56,8 @@ function parseLegacyPayload(input: string) { ... }
 ```
 
 ## Waiver log
+
+**ADVISORY** — fictional as described: `.claude/state/complexity-waivers.md` does not exist and no CI step mirrors waivers. Downgraded from a claimed gate (spec F3).
 
 Every waiver is mirrored to `.claude/state/complexity-waivers.md` during CI:
 

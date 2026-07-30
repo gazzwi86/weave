@@ -12,6 +12,8 @@ verification: "rdflib Turtle parse OK (syntax + xsd:dateTime literals well-forme
 
 # Semantic Web — PROV-O Provenance (rdf)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 Every write to the graph produces a PROV-O record: a `prov:Activity` (the edit),
 `prov:wasAssociatedWith` the acting `prov:Agent`, `prov:used` on the inputs, and
 `prov:wasGeneratedBy` linking the resulting `prov:Entity` back to the activity. The ontology

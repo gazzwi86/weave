@@ -15,6 +15,8 @@ Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
 
 ## Commit format — Conventional Commits
 
+**MACHINE-ENFORCED** (`git commit`) — via `.githooks/commit-msg` (requires `git config core.hooksPath .githooks`, set once per clone). The subject-format rule is checked; body/LOC/commit-splitting rules below are **ADVISORY**.
+
 ```
 <type>(<scope>)?: <description>
 
@@ -50,6 +52,8 @@ Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
   (test-first TDD keeps this natural).
 
 ## Stacked PRs by construction
+
+**ADVISORY** — no command enforces stacking. Note: `.claude/scripts/restack.sh`, cited below, does not exist in this repo (spec F3); restack manually with `git rebase --onto`.
 
 Every run produces **stacked PRs** — multiple small commits inside
 each PR, and PR N+1 branches off PR N (not `main`). This gives reviewers a
@@ -102,6 +106,8 @@ main
 
 ## PR description template
 
+**ADVISORY**
+
 ```markdown
 ## Scope
 
@@ -137,6 +143,8 @@ main
 
 ## Code review
 
+**ADVISORY** — the CI review bot (`.github/workflows/claude-review.yml`) and the `claude-review` label flow do not exist in this repo; see the note atop `code-review.md` (spec F3).
+
 Reviews follow the single rubric in [`code-review.md`](code-review.md) — priority-ordered
 checklist, blocker/major/minor/nit severity, comment discipline, security checklist, and the
 new-user→feature flow check. The same rubric drives the `/qa` skill and the CI review bot
@@ -147,6 +155,8 @@ inline comments as resolvable threads; `main` requires all conversations resolve
 so the bot's findings are advisory in content but merge-gating in effect.
 
 ## Pre-commit / pre-push hooks
+
+**MACHINE-ENFORCED** (`git push`) — via `.githooks/` once `core.hooksPath` is set. Accuracy note: the actual `pre-push` runs `pnpm lint && pnpm typecheck && pnpm test:unit`, not the `pnpm quality && pnpm semgrep` described below — the slow suites moved to CI (see the hook's header).
 
 **Essential.** Installed via `.githooks/` (`git config core.hooksPath .githooks` — set once per
 clone; plain shell scripts, no husky). Language-specific configuration lives in the tooling
@@ -166,6 +176,8 @@ overlay ([`tooling-ts.md`](tooling-ts.md)).
   work that lands on `main`. CI runs the same gates regardless and is not skippable.
 
 ## Worktree isolation
+
+**ADVISORY**
 
 Each agent operates in its own git worktree (configured in the agent's
 frontmatter, `isolation: worktree`):

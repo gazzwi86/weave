@@ -12,6 +12,8 @@ verification: "rdflib Turtle parse OK (syntax only; OWL 2 DL profile is enforced
 
 # Semantic Web — OWL 2 DL Ontology (rdf)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 A minimal OWL 2 DL fragment in Turtle (the canonical serialisation): a class, an
 `rdfs:subClassOf`, an `owl:ObjectProperty` with `rdfs:domain`/`rdfs:range`, and an
 `owl:DatatypeProperty`. Classes are `weave:PascalCase`, properties `weave:camelCase`. This is

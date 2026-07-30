@@ -15,6 +15,8 @@ gate. A pull request that introduces an axe-core violation on a gated surface do
 
 ## Conformance target
 
+**ADVISORY** — the axe gate below machine-checks a subset (contrast, ARIA validity) on the ten gated surfaces; reflow, zoom, target size and legends are reviewer-checked.
+
 | Requirement | Rule |
 |---|---|
 | Standard | WCAG 2.1 Level AA on all production UI surfaces |
@@ -28,6 +30,8 @@ Colour is never the *only* carrier of meaning. The Graph Explorer node palette a
 status/state colours must each pair colour with a text label or shape in a visible **legend**.
 
 ## Keyboard navigation
+
+**ADVISORY** — partially exercised by the e2e specs (e.g. the governance row tab-through), but no command asserts every rule here.
 
 Every interactive element is reachable and operable by keyboard alone. No mouse-only paths.
 
@@ -64,6 +68,8 @@ pointer interaction**.
 
 ## ARIA conventions
 
+**ADVISORY** — axe catches invalid/missing ARIA on gated surfaces; the conventions themselves are reviewer-checked.
+
 - **Prefer native semantics.** Use `<button>`, `<a href>`, `<nav>`, `<table>`, `<dialog>`
   before reaching for ARIA. ARIA supplements native elements; it does not replace them.
 - **Landmarks.** One `<main>` per view; navigation in `<nav>`; use the `role="tablist"` /
@@ -82,6 +88,8 @@ pointer interaction**.
   visually-hidden label utility.
 
 ## CI gate — axe zero violations (policy)
+
+**MACHINE-ENFORCED** (`pnpm e2e`) — `e2e/specs/accessibility.spec.ts` runs in the `app` Playwright project against the real stack.
 
 **Zero axe-core violations on gated surfaces is a hard release gate.** This is policy, not a
 recommendation.
@@ -148,6 +156,8 @@ recommendation.
     check-email in one place.
 
 ## Definition of done (per UI surface)
+
+**ADVISORY** — except the final item, which is **MACHINE-ENFORCED** (`pnpm e2e`).
 
 - [ ] Reachable and operable by keyboard alone; visible focus on every control.
 - [ ] All interactive elements have accessible names; state reflected via ARIA.

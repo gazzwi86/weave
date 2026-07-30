@@ -9,6 +9,8 @@ resource: docs/standards/design/components.md
 
 # Components
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This file owns the **visual and interaction contract** for Weave's components: their states, sizes,
 elevation, and focus treatment. It is dark-first and graph-native — flat-fast surfaces as the base,
 glass and glow reserved for key surfaces (graph canvas, overlays, modals, the Cmd-K command palette)

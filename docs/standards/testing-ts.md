@@ -9,6 +9,8 @@ resource: docs/standards/testing-ts.md
 
 # Testing Standards — TypeScript
 
+**ADVISORY** — whole document, except the sections labelled below.
+
 ## Test-Driven Development (TDD)
 
 All implementation follows the TDD cycle:
@@ -63,6 +65,8 @@ describe('ComponentOrFunction', () => {
 
 ## Coverage Thresholds
 
+**ADVISORY** — the table below is fictional today: `pnpm test` measures coverage but `app/vitest.config.ts` configures **no thresholds**, so nothing blocks. The complexity-weighted gate that does block is CRAP (`pnpm crap`, in `pnpm quality`). Coverage floors are being frozen as part of the `pnpm gate` work; relabel when they exist. Downgraded from a claimed gate (spec F3).
+
 | Metric | Minimum | Enforcement |
 |--------|---------|-------------|
 | Line | 80% | CI blocks merge |
@@ -84,6 +88,8 @@ describe('ComponentOrFunction', () => {
 - State management internals
 
 ## E2E — the Playwright layer
+
+**MACHINE-ENFORCED** (`pnpm e2e`) — api + app projects against the real stack; visual via `pnpm e2e:visual`.
 
 Everything lives in `app/e2e/`, outside `src/`, so it never runs inside `pnpm test`
 (which runs in CI with no stack). Three projects, one config
@@ -143,10 +149,12 @@ fix the markup, don't add a test hook.
 
 ### Accessibility
 
-Not yet wired (`.TASKS.md` §7). When it lands it belongs in this layer as its own
-project, asserting zero axe violations per surface.
+**MACHINE-ENFORCED** (`pnpm e2e`) — wired since 2026-07: `e2e/specs/accessibility.spec.ts`
+asserts zero axe violations on ten surfaces. See `accessibility.md` for the gate policy.
 
 ## Mutation Testing
+
+**ADVISORY** — fictional today: Stryker is not installed and no `stryker.config.mjs` exists. Downgraded from a claimed gate (spec F3).
 
 Mutation testing verifies test quality, not just coverage. Mandate ≥ 60% mutation score.
 
@@ -170,6 +178,8 @@ export default {
 **Principle:** A mutation that survives (is not killed by any test) reveals a test gap — either a missing assertion or a missing scenario. When Stryker surfaces a surviving mutant, add a test that catches it rather than raising the threshold.
 
 ## Visual Regression
+
+**MACHINE-ENFORCED** (`pnpm e2e:visual`) — zero-pixel-tolerance baselines inside the pinned Linux container; re-baseline with `pnpm e2e:update`.
 
 Visual regression is the **design-token conformance** check: a drifted screenshot signals that
 a component's rendered colour / type / spacing / motion no longer matches the design system in
@@ -227,6 +237,8 @@ compose network so the app is reachable at `http://app:3000`.
   any other code change. A drifted baseline is never auto-accepted in CI.
 
 ## Performance / Load Testing
+
+**ADVISORY** — fictional today: no k6 scripts, no Lighthouse CI, no `lighthouserc.json`, and no perf assertions exist in the e2e suite. "A budget that is not enforced is a wish" — these are currently wishes. Downgraded from claimed gates (spec F3).
 
 Performance budgets (p95 latency, fps, node count) are **asserted in CI**, not just
 documented. A budget that is not enforced is a wish. Each budget maps to a measurement tool and

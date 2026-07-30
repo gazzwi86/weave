@@ -11,6 +11,8 @@ stack: github-actions
 
 # CI — TypeScript / Next.js (github-actions)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 ## Intent
 
 The CI workflow for a pnpm-managed Next.js App Router app (TypeScript strict,

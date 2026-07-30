@@ -9,6 +9,8 @@ resource: docs/standards/semantic-web.md
 
 # Semantic Web Standards
 
+**ADVISORY** — whole document, except the sections labelled below. Several graph-IRI patterns here (`weave:graph/draft`, `weave:graph/<semver>`) predate the implemented store, which uses `urn:weave:graph:main` plus per-proposal branch graphs (`src/lib/store/triples.ts`).
+
 The ontology layer is built on the full W3C semantic web stack: RDF/OWL 2 DL,
 SHACL, SPARQL 1.1, SKOS, and PROV-O, held as quads in Postgres and queried through the
 in-process `oxigraph` library. These conventions ensure the graph stays
@@ -88,6 +90,8 @@ referenced more than once. Use blank nodes only for structurally anonymous
 shapes (e.g. SHACL constraints that are never reused).
 
 ## OWL 2 DL
+
+**ADVISORY** — no reasoner runs in CI; the `owl-api-tools`/`HermiT` step below does not exist (spec F3).
 
 The ontology targets **OWL 2 DL** — the profile that supports complete reasoning with
 guaranteed decidability. Avoid constructs that tip into OWL Full:
@@ -189,6 +193,8 @@ the URIs is not a stricter reading of the standard, it is an unsatisfiable one.
 
 ## SHACL shapes
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) for the zero-occurrence-path and empty-graph principles (`src/lib/shacl/validate.test.ts`, `assertPathOccurs`/`assertPopulated`); the shape-authoring conventions are **ADVISORY**.
+
 SHACL is the primary mechanism for:
 - Validating user-provided graph edits
 - Driving the UI form structure (shape-to-form generation)
@@ -240,6 +246,8 @@ weave:BusinessActorShape
 - Keep OWL axioms (subclassing, domain/range) in the ontology; keep cardinalities and data constraints in SHACL. Do not duplicate in both.
 
 ## SPARQL
+
+**ADVISORY** — except no-interpolation, which is **MACHINE-ENFORCED** (`semgrep`) via `.semgrep/weave.yml` rule `no-sparql-interpolation`, and the read-only query path, unit-tested in `src/lib/sparql/store.test.ts`. There is no `queries/*.sparql` directory in the app today.
 
 **Named query files.** Complex queries live in `queries/*.sparql` — not as inline string
 literals. Load them at startup:
@@ -302,6 +310,8 @@ weave:BillingProcess
 
 ## PROV-O (provenance)
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) in part — `src/lib/store/provenance.test.ts` pins the PROV triple shapes; "no direct writes outside the store module" is caught by `semgrep` rule `no-write-to-main-graph`.
+
 Every write to the graph must produce a provenance record. This is enforced by
 the ontology store module — do not write triples directly outside of it.
 
@@ -323,6 +333,8 @@ mixed into the primary data graph. See [`audit-immutability.md`](audit-immutabil
 how this feeds the append-only provenance table.
 
 ## Versioned named graphs
+
+**ADVISORY** — and stale: the implemented model is `urn:weave:graph:main` + per-proposal branch graphs merged through `src/lib/store/merge.ts`, not the draft/semver graphs described here. No command enforces this section (spec F3 — the "testable" claims below have no tests).
 
 The graph is partitioned into named graphs by lifecycle state. Editing happens in a draft;
 publishing snapshots the draft into an immutable, version-named graph.
@@ -370,6 +382,8 @@ publishing snapshots the draft into an immutable, version-named graph.
 
 ## Data classification & sensitive-data handling
 
+**ADVISORY**
+
 ODRL policy enforcement is **not** in scope. Instead, PII and sensitive-data handling is
 expressed with **SHACL constraints plus data-classification properties** on data assets.
 
@@ -382,6 +396,8 @@ expressed with **SHACL constraints plus data-classification properties** on data
   on ODRL policy evaluation violates this standard.
 
 ## ArchiMate alignment
+
+**ADVISORY**
 
 The upper-ontology framework (see the intro) is grounded in ArchiMate 3. This is a layer
 mapping — orthogonal to the ~13 structural kinds, which classify *what* an entity is; the
