@@ -7,6 +7,8 @@ import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 
 import { playwright } from "@vitest/browser-playwright";
 
+import gateThresholds from "./gate-thresholds.json";
+
 const dirname =
   typeof __dirname !== "undefined"
     ? __dirname
@@ -40,6 +42,9 @@ export default defineConfig({
       exclude: ["src/ui/**/*.stories.tsx"],
       reporter: ["text", "json"],
       reportsDirectory: "coverage",
+      // Floors frozen in gate-thresholds.json (F6) — set just under measured
+      // coverage so they enforce a ratchet without failing today's build.
+      thresholds: gateThresholds.coverage,
     },
     projects: [
       // Unit tests: jsdom + Testing Library, co-located *.test.tsx.
@@ -48,7 +53,7 @@ export default defineConfig({
           name: "unit",
           globals: true,
           environment: "jsdom",
-          include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.ts"],
+          include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
         },
         resolve: { alias: aliases },
       },
