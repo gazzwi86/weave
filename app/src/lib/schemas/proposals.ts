@@ -83,11 +83,35 @@ export const MergeResponseSchema = z.object({
 });
 export type MergeResponse = z.infer<typeof MergeResponseSchema>;
 
-/** POST /proposals/{id}/changes body. */
+/** An object term as a caller states it — the dictionary's own three literal facets. */
+export const StagedTermSchema = z.object({
+  type: z.enum(["iri", "literal"]),
+  value: z.string().min(1),
+  datatype: z.string().optional().describe("Literal datatype IRI"),
+  lang: z.string().optional().describe("Literal language tag"),
+});
+export type StagedTerm = z.infer<typeof StagedTermSchema>;
+
+/** One explicit quad delta. `del` stages a retraction of exactly this triple. */
+export const StagedTripleSchema = z.object({
+  op: z.enum(["add", "del"]),
+  s: z.string().min(1).describe("Subject IRI"),
+  p: z.string().min(1).describe("Predicate IRI"),
+  o: StagedTermSchema,
+});
+export type StagedTriple = z.infer<typeof StagedTripleSchema>;
+
+/**
+ * POST /proposals/{id}/changes body. `triples`, when present, states the exact delta
+ * to stage (the P5 grammar: any fact, not just label/type/comment) and the display
+ * strings become the reviewable description; absent, the delta is derived from them
+ * (the original form grammar — see store/proposals.ts).
+ */
 export const NewChangeSchema = z.object({
   entity: z.string().min(1),
   kind: z.string().min(1),
   tag: ChangeTagSchema,
   note: z.string().min(1),
+  triples: z.array(StagedTripleSchema).min(1).max(200).optional(),
 });
 export type NewChange = z.infer<typeof NewChangeSchema>;

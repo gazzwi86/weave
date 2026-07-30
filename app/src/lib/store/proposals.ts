@@ -37,6 +37,7 @@ import type {
   Proposal,
   ProposalChange,
   ProposalsResponse,
+  StagedTerm,
 } from "../schemas/proposals";
 import { delGraph } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
@@ -128,7 +129,9 @@ const ADD_CHANGE_SQL = `
          COALESCE((SELECT max(c.seq) + 1 FROM proposal_change c WHERE c.proposal_id = p.id), 0),
          p.author_id,
          CASE $2::text WHEN 'DEL' THEN 'QUAD_DEL' WHEN 'PAGE' THEN 'PAGE_UPSERT' ELSE 'QUAD_ADD' END,
-         jsonb_build_object('entity', $3::text, 'kind', $4::text, 'tag', $2::text, 'note', $5::text),
+         jsonb_build_object('entity', $3::text, 'kind', $4::text, 'tag', $2::text, 'note', $5::text)
+           || CASE WHEN $6::jsonb IS NULL THEN '{}'::jsonb
+                   ELSE jsonb_build_object('triples', $6::jsonb) END,
          false
   FROM proposal p WHERE p.id = $1
   RETURNING jsonb_build_object(
@@ -187,11 +190,36 @@ async function resolveSubject(x: Executor, change: NewChange): Promise<Term> {
   return iri(found ?? `${B}${slug(change.kind)}/${slug(change.entity)}`);
 }
 
+const asTerm = (o: StagedTerm): Term =>
+  o.type === "iri"
+    ? iri(o.value)
+    : { kind: "literal", value: o.value, datatype: o.datatype, lang: o.lang };
+
+/**
+ * The P5 grammar: the caller stated the exact delta, so it is written verbatim —
+ * adds into the branch, dels into its tombstone graph — with no derivation. The
+ * subject returned (for prov:used) is the first triple's, which per-source batching
+ * makes the claim's own subject in practice.
+ */
+async function stageExplicit(
+  x: Executor,
+  branch: string,
+  triples: NonNullable<NewChange["triples"]>,
+): Promise<Term> {
+  const delta = triples.map((t) => ({ op: t.op, s: iri(t.s), p: iri(t.p), o: asTerm(t.o) }));
+  const adds = delta.filter((t) => t.op === "add");
+  const dels = delta.filter((t) => t.op === "del");
+  if (adds.length > 0) await addQuads(x, branch, adds);
+  if (dels.length > 0) await addQuads(x, delGraph(branch), dels);
+  return delta[0].s;
+}
+
 /**
  * Writes the change's quads into the branch (or its tombstone graph) and returns the
  * subject they are about — which is the activity's `prov:used` target.
  */
 async function stageQuads(x: Executor, branch: string, change: NewChange): Promise<Term> {
+  if (change.triples !== undefined) return stageExplicit(x, branch, change.triples);
   const subject = await resolveSubject(x, change);
   if (change.tag === "DEL") {
     const main = await matchQuads(
@@ -222,6 +250,7 @@ async function stage(
     change.entity,
     change.kind,
     change.note,
+    change.triples === undefined ? null : JSON.stringify(change.triples),
   ]);
   const staged = rows.at(0)?.change;
   if (staged === undefined) return null;
@@ -257,7 +286,7 @@ async function stage(
  */
 export async function addProposalChange(
   id: string,
-  change: Omit<ProposalChange, "reviewed">,
+  change: NewChange,
   x?: Executor,
 ): Promise<ProposalChange | null> {
   if (x !== undefined) return stage(x, id, change);
