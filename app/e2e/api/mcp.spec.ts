@@ -1,5 +1,3 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "@playwright/test";
 
 import { ACCOUNTS, sessionCookies } from "../personas";
@@ -18,7 +16,12 @@ test.use({
   storageState: { cookies: [...sessionCookies(ACCOUNTS.architect.email)], origins: [] },
 });
 
+// Dynamic imports: the MCP SDK is ESM-only and Playwright loads spec files over
+// CJS require, so a top-level import fails before any test runs.
 const mcpClient = async (token: string) => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StreamableHTTPClientTransport } =
+    await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
   const client = new Client({ name: "e2e-smoke", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${BASE_URL}/api/mcp`), {
