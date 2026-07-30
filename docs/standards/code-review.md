@@ -1,20 +1,17 @@
 ---
 type: Standard
 title: Code Review Standard
-description: "The single rubric for how pull requests are reviewed, by humans and by the CI review bot alike."
+description: "The single rubric for how changes are reviewed."
 tags: [standards, code-review, process]
 ---
 
 # Code Review Standard
 
-The single source of truth for how pull requests are reviewed — by humans and by
-the CI review bot alike. The bot (`.github/workflows/claude-review.yml`) reads this file at
-review time, so keep it current; when this document changes, review behaviour changes.
+The single source of truth for how a change is reviewed, whether the reviewer is a person
+or an agent. No review bot is configured; this rubric is what a reviewer is held to.
 
-Synthesised from Google's Engineering Practices, Conventional Comments, the OWASP code-review
-guidance, and Anthropic's Claude code-review tooling, then grounded in this repo's Definition
-of Done (`.claude/skills/arch-quality`), the QA categories (`.claude/agents/quality-assurance.md`),
-and the standards in this directory.
+Synthesised from Google's Engineering Practices, Conventional Comments and the OWASP
+code-review guidance, then grounded in the standards in this directory.
 
 ## The standard
 
@@ -32,19 +29,23 @@ Design and correctness first; style last. The linter and CI own style — review
    existing API contracts, citing routes/schemas, never inventing endpoints?
 2. **Correctness** — Logic errors, unhandled edge cases, off-by-one, null/undefined, race
    conditions, wrong error handling, and subtle regressions to existing behaviour.
-3. **Security** — See the checklist below and `.claude/rules/security.md`.
-4. **Spec & Definition of Done alignment** — Does the change satisfy its task brief's
-   acceptance criteria (EARS) and the DoD (sections A–E in `.claude/skills/arch-quality`)? Flag
-   any `Must` requirement that the diff claims to deliver but does not.
+3. **Security** — See the checklist below.
+4. **Spec alignment** — Does the change satisfy what was asked, and does it hold to
+   `.SPEC.md`? Flag any requirement the diff claims to deliver but does not — including a
+   gate or control the change describes and did not build.
 5. **API contracts & data model** — Do the API routes, Zod/TypeScript schemas, and Postgres
    tables (including RDF/SHACL shapes for graph data) referenced by the change actually exist
    and match one another? Flag breaking changes to signatures, schemas, or response shapes.
 6. **Tests** — New logic has meaningful tests (not just coverage theatre); critical paths and
    edge cases are exercised; deterministic checks (build, typecheck, lint, unit/integration)
-   are green. TDD-first, coverage ≥ 80% line, mutation ≥ 60% for changed modules.
-7. **Complexity, naming, comments, docs** — Within the budgets in `complexity.md` (cyclomatic
-   ≤ 10, cognitive ≤ 15, function ≤ 50 lines, file ≤ 300, params ≤ 5, nesting ≤ 4). Names
-   convey intent; comments explain *why*, not *what*; public APIs documented.
+   are green. Test-first, and **the author has shown the test failing** before it passed —
+   see [`testing-ts.md`](testing-ts.md). Coverage is judged through the CRAP gate, not as a
+   percentage floor.
+7. **Complexity, naming, comments, docs** — Within the budgets in
+   [`complexity.md`](complexity.md) (cyclomatic ≤ 15, cognitive ≤ 15 enforced; length,
+   params and nesting advisory). Names convey intent; comments explain _why_ — the ceiling,
+   the trap, the rejected alternative — never _what_. Superseded content is deleted in the
+   same change, not annotated.
 8. **Style / consistency** — Only what the toolchain does not already enforce. Nit-level.
 
 ## Project-level judgement (the highest-value part)
@@ -58,26 +59,25 @@ Beyond line-by-line review, assess the change against the product goal:
   - the UI states exist and wire together (routing, empty/loading/error states, forms);
   - the API routes those screens call actually exist and return the shapes the UI expects;
   - the data model (Postgres tables / RDF+SHACL) supports the flow.
-  Call out any broken or missing link with `file:line` evidence. Ground this in the code, the
-  deterministic results in `.ci-review/checks.md`, any E2E/Playwright specs, and explicit
-  logical inference — and state plainly what you could and could not verify.
+    Call out any broken or missing link with `file:line` evidence. Ground this in the code, the
+    gate output, and the E2E specs — and state plainly what you could and could not verify.
 
 ## Severity taxonomy
 
 Tag every finding. Labels follow Conventional Comments; the tier drives the merge gate.
 
-| Tier | Meaning | Conventional Comment form | Merge gate |
-|---|---|---|---|
-| **blocker** | Correctness / security / data-loss; makes code health worse | `issue (blocking):` | Must be resolved before merge |
-| **major** | Real problem, not catastrophic; design or test gap | `suggestion (blocking):` / `issue (non-blocking):` | Should fix; author may justify |
-| **minor** | Small improvement, author's discretion | `suggestion:` / `todo:` | Optional |
-| **nit** | Pure preference / polish | `nitpick:` | Never blocks |
+| Tier        | Meaning                                                     | Conventional Comment form                          | Merge gate                     |
+| ----------- | ----------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
+| **blocker** | Correctness / security / data-loss; makes code health worse | `issue (blocking):`                                | Must be resolved before merge  |
+| **major**   | Real problem, not catastrophic; design or test gap          | `suggestion (blocking):` / `issue (non-blocking):` | Should fix; author may justify |
+| **minor**   | Small improvement, author's discretion                      | `suggestion:` / `todo:`                            | Optional                       |
+| **nit**     | Pure preference / polish                                    | `nitpick:`                                         | Never blocks                   |
 
 Non-gating labels are encouraged where they fit: `question:` (genuine uncertainty),
 `thought:` (an idea, non-blocking), and `praise:` (reinforce genuinely good work).
 
-On this repo, unresolved review threads block merge (branch protection requires conversation
-resolution on `main`), so anchor real findings as inline review comments — not just prose.
+Anchor real findings to a `file:line`, not to prose in a summary — a finding a reader cannot
+locate does not get fixed.
 
 ## Comment discipline
 
@@ -88,7 +88,7 @@ resolution on `main`), so anchor real findings as inline review comments — not
 - **Don't duplicate the toolchain.** Never report what CI, the linter, the formatter, or the
   type-checker already catches (lint, formatting, type errors, import order, style).
 - **One finding per comment**, anchored to the exact line, with a concrete suggested fix where
-  it helps. Give guidance and the *why*; it is the author's job to fix, not the reviewer's.
+  it helps. Give guidance and the _why_; it is the author's job to fix, not the reviewer's.
 - **Cap the noise.** At most **5 nits** per review; if there are more, say "plus N similar" in
   the summary rather than posting them inline. On re-review, suppress new nits and post
   blockers/majors only.
@@ -101,7 +101,8 @@ resolution on `main`), so anchor real findings as inline review comments — not
 ## Security checklist (diff-reviewable)
 
 Trace user-controlled input through the diff — received → validated → transformed → passed on.
-Grounded in `.claude/rules/security.md` and OWASP Top 10:
+Grounded in the OWASP Top 10. `pnpm semgrep` runs in CI and catches some of this; the rest is
+the reviewer's:
 
 - **Injection (A03)** — no query/command built by string concatenation with input; parameterised
   queries only; no shell exec or unsafe file paths from input; context-aware output encoding
@@ -119,19 +120,13 @@ Grounded in `.claude/rules/security.md` and OWASP Top 10:
 - **Logging (A09)** — security events logged; secrets and PII never logged.
 - **No dynamic execution** — no `eval()` or `Function()` in frontend/backend TypeScript.
 
-## Output format (CI bot)
+## Output format
 
-- Post **inline PR review comments** on the exact lines for specific findings (these become the
-  resolvable threads the merge gate requires). Use a **top-level summary** for the project-level
-  judgement and general notes.
-- Lead the summary with a one-line tally — e.g. `2 blockers, 1 major, 4 nits` — or
-  `No blocking issues.` — then the new-user-flow verdict (`yes` / `partial` / `no`, with what was
-  verified).
-- End with a machine-readable footer so CI can parse the verdict later:
-
-```html
-<!-- weave-review: {"blocker":N,"major":N,"minor":N,"nit":N,"mvp_aligned":true,"flow_verified":"yes"} -->
-```
+- Anchor specific findings to `file:line`. Use a summary for the project-level judgement.
+- Lead the summary with a one-line tally — `2 blockers, 1 major, 4 nits`, or
+  `No blocking issues.` — then the new-user-flow verdict (`yes` / `partial` / `no`) with what
+  was actually verified.
+- Paste the gate output. A review that asserts green without it is not evidence.
 
 ## Anti-patterns (do not)
 

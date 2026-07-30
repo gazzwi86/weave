@@ -71,17 +71,17 @@ weave:BusinessActor
 
 ## IRI naming
 
-| Kind | Pattern | Example |
-|------|---------|---------|
-| Ontology class | `weave:PascalCase` | `weave:BusinessActor` |
-| Object property | `weave:camelCase` | `weave:assignedTo` |
-| Datatype property | `weave:camelCase` | `weave:label` |
-| Named graph (draft) | `weave:graph/draft` | `weave:graph/draft` |
-| Named graph (published version) | `weave:graph/<semver>` | `weave:graph/v1.2.0` |
+| Kind                                | Pattern                         | Example                       |
+| ----------------------------------- | ------------------------------- | ----------------------------- |
+| Ontology class                      | `weave:PascalCase`              | `weave:BusinessActor`         |
+| Object property                     | `weave:camelCase`               | `weave:assignedTo`            |
+| Datatype property                   | `weave:camelCase`               | `weave:label`                 |
+| Named graph (draft)                 | `weave:graph/draft`             | `weave:graph/draft`           |
+| Named graph (published version)     | `weave:graph/<semver>`          | `weave:graph/v1.2.0`          |
 | Named graph (inferred, per version) | `weave:graph/<semver>/inferred` | `weave:graph/v1.2.0/inferred` |
-| Named graph (provenance) | `weave:graph/prov` | `weave:graph/prov` |
-| Curated vocabulary term | `weave:vocab/slug` | `weave:vocab/billing-process` |
-| Runtime instance | UUID IRI | `ex:e4b1a2f0-...` |
+| Named graph (provenance)            | `weave:graph/prov`              | `weave:graph/prov`            |
+| Curated vocabulary term             | `weave:vocab/slug`              | `weave:vocab/billing-process` |
+| Runtime instance                    | UUID IRI                        | `ex:e4b1a2f0-...`             |
 
 Never abbreviate IRIs with `[]` blank nodes for entities that need to be
 referenced more than once. Use blank nodes only for structurally anonymous
@@ -104,12 +104,12 @@ weave:assignedTo
 
 **Avoid:**
 
-| Pattern | Why |
-|---------|-----|
-| Using `rdfs:Class` and `owl:Class` interchangeably | Mixing metaclasses tips to OWL Full |
-| `owl:Thing` / `owl:Nothing` as domain/range | Weakens reasoning; be specific |
+| Pattern                                                                          | Why                                                                   |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Using `rdfs:Class` and `owl:Class` interchangeably                               | Mixing metaclasses tips to OWL Full                                   |
+| `owl:Thing` / `owl:Nothing` as domain/range                                      | Weakens reasoning; be specific                                        |
 | Class/individual punning (one IRI as both `owl:Class` and `owl:NamedIndividual`) | Not used here; distinct from the blessed class/concept identity below |
-| Role-chain axioms combined with universal restrictions on the same property | Can breach DL decidability |
+| Role-chain axioms combined with universal restrictions on the same property      | Can breach DL decidability                                            |
 
 Run `owl-api-tools` or `HermiT` reasoning in CI to verify the ontology stays within DL.
 
@@ -134,15 +134,15 @@ weave:ContractualObligation
 
 - Do **not** introduce a separate linking property (no `weave:denotes`, no `owl:equivalentClass`
   between two URIs). The two types live on one subject.
-- **Scope: structural classes only.** This rule governs the identity of a *class* and the
+- **Scope: structural classes only.** This rule governs the identity of a _class_ and the
   glossary term that names that class. It does **not** govern the relationship between a
-  glossary concept and an *individual*, which is a different relation with a different
+  glossary concept and an _individual_, which is a different relation with a different
   cardinality and is covered below.
 - Because the same URI carries both `owl:Class` semantics and `skos:Concept` annotations,
   DL-completeness is **not** load-bearing here. **SHACL validation runs with `inference='none'`**
   so the class/concept punning never forces the reasoner into OWL Full during
   validation. Reasoning (consistency, inference materialisation) is a separate publish-time step
-  (see *Versioned named graphs*), not part of the SHACL gate.
+  (see _Versioned named graphs_), not part of the SHACL gate.
 - Testable: a reconciliation query for a term (e.g. "show everything about `ContractualObligation`")
   must return both its OWL axioms and its SKOS annotations from the one URI; a query that assumes
   two distinct URIs must return empty.
@@ -152,7 +152,7 @@ weave:ContractualObligation
 
 ### Concept → individual is a link, not identity (`weave:describes`)
 
-A business-glossary concept that describes *instances* is annotated onto them with
+A business-glossary concept that describes _instances_ is annotated onto them with
 `weave:describes`. It is a property between two URIs, and that is correct rather than a
 lapse from the punning pattern above.
 
@@ -166,7 +166,7 @@ bellbird:term/cash-up
                     bellbird:component/square-pos .
 ```
 
-**Why this is not a violation of the punning rule.** Punning asserts *identity*: one
+**Why this is not a violation of the punning rule.** Punning asserts _identity_: one
 resource, two types. Identity is one-to-one and total. The concept→individual relation is
 neither. In the shipped Bellbird dataset "Cash-up" describes **two** entities and "Crema"
 describes **none** — a term and an entity cannot be the same resource when one term covers
@@ -190,6 +190,7 @@ the URIs is not a stricter reading of the standard, it is an unsatisfiable one.
 ## SHACL shapes
 
 SHACL is the primary mechanism for:
+
 - Validating user-provided graph edits
 - Driving the UI form structure (shape-to-form generation)
 - Gating what is "complete" enough to build downstream artefacts from
@@ -219,11 +220,11 @@ weave:BusinessActorShape
 
 **Severity levels:**
 
-| Level | When to use |
-|-------|------------|
-| `sh:Violation` | Hard constraint — the entity is invalid without it. Blocks save. |
-| `sh:Warning` | Best practice — the entity is incomplete but saveable. Surfaced in UI. |
-| `sh:Info` | Hint / suggestion — surfaced as a nudge, never blocks. |
+| Level          | When to use                                                            |
+| -------------- | ---------------------------------------------------------------------- |
+| `sh:Violation` | Hard constraint — the entity is invalid without it. Blocks save.       |
+| `sh:Warning`   | Best practice — the entity is incomplete but saveable. Surfaced in UI. |
+| `sh:Info`      | Hint / suggestion — surfaced as a nudge, never blocks.                 |
 
 **Principles:**
 
@@ -302,8 +303,9 @@ weave:BillingProcess
 
 ## PROV-O (provenance)
 
-Every write to the graph must produce a provenance record. This is enforced by
-the ontology store module — do not write triples directly outside of it.
+Every write to the graph must produce a provenance record. The mechanism is the proposal
+grammar: nothing writes to the published graph outside the merge path, and a merge appends
+its activity in the same transaction as the quads. Do not write triples anywhere else.
 
 ```turtle
 ex:activity/a1b2c3
@@ -329,12 +331,12 @@ publishing snapshots the draft into an immutable, version-named graph.
 
 **Graph naming:**
 
-| Graph | IRI pattern | Mutable? | Holds |
-|-------|-------------|----------|-------|
-| Draft | `weave:graph/draft` | Yes | The single working graph; all edits land here first |
-| Published version | `weave:graph/<semver>` | **No** | A point-in-time snapshot, e.g. `weave:graph/v1.2.0` |
-| Inferred (per version) | `weave:graph/<semver>/inferred` | **No** | Materialised inferences for that one version |
-| Provenance | `weave:graph/prov` | Append-only | PROV-O activity/entity records |
+| Graph                  | IRI pattern                     | Mutable?    | Holds                                               |
+| ---------------------- | ------------------------------- | ----------- | --------------------------------------------------- |
+| Draft                  | `weave:graph/draft`             | Yes         | The single working graph; all edits land here first |
+| Published version      | `weave:graph/<semver>`          | **No**      | A point-in-time snapshot, e.g. `weave:graph/v1.2.0` |
+| Inferred (per version) | `weave:graph/<semver>/inferred` | **No**      | Materialised inferences for that one version        |
+| Provenance             | `weave:graph/prov`              | Append-only | PROV-O activity/entity records                      |
 
 **Rules — each is testable and gates generated code:**
 
@@ -384,17 +386,17 @@ expressed with **SHACL constraints plus data-classification properties** on data
 ## ArchiMate alignment
 
 The upper-ontology framework (see the intro) is grounded in ArchiMate 3. This is a layer
-mapping — orthogonal to the ~13 structural kinds, which classify *what* an entity is; the
-ArchiMate layer classifies *which architectural plane* it sits on. The mapping is:
+mapping — orthogonal to the ~13 structural kinds, which classify _what_ an entity is; the
+ArchiMate layer classifies _which architectural plane_ it sits on. The mapping is:
 
-| ArchiMate Layer | Weave OWL namespace |
-|-----------------|---------------------|
-| Strategy | `weave:StrategyElement` |
-| Business | `weave:BusinessElement` |
-| Application | `weave:ApplicationElement` |
-| Technology | `weave:TechnologyElement` |
-| Physical | `weave:PhysicalElement` |
-| Motivation | `weave:MotivationElement` |
+| ArchiMate Layer | Weave OWL namespace        |
+| --------------- | -------------------------- |
+| Strategy        | `weave:StrategyElement`    |
+| Business        | `weave:BusinessElement`    |
+| Application     | `weave:ApplicationElement` |
+| Technology      | `weave:TechnologyElement`  |
+| Physical        | `weave:PhysicalElement`    |
+| Motivation      | `weave:MotivationElement`  |
 
 Cross-notation alignment uses `skos:exactMatch` (confirmed equivalent) or
 `skos:closeMatch` (approximate). Do not add `owl:equivalentClass` across

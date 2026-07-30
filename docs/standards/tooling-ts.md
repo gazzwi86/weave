@@ -48,17 +48,20 @@ npm i -D husky lint-staged tsc-files
 ```
 
 `.husky/pre-commit`:
+
 ```bash
 npx lint-staged
 ```
 
 `.husky/pre-push`:
+
 ```bash
 npm test
 npm audit --audit-level=high
 ```
 
 `package.json`:
+
 ```json
 {
   "lint-staged": {
@@ -77,7 +80,9 @@ npm audit --audit-level=high
  * @param locale   BCP-47 language tag to prefer (e.g. "en").
  * @returns        The preferred label string, never empty.
  */
-export function resolveLabel(entity: EntityNode, locale: string): string { /* ... */ }
+export function resolveLabel(entity: EntityNode, locale: string): string {
+  /* ... */
+}
 ```
 
 **MACHINE-ENFORCED:** `pnpm lint` runs `eslint-plugin-tsdoc`'s `tsdoc/syntax` rule over

@@ -52,8 +52,8 @@ ex:process-invoicing-rev-2
 
 **Why.** The three PROV-O core classes — Entity, Activity, Agent — plus the relations
 `wasGeneratedBy` (entity ← activity), `wasAssociatedWith` (activity → agent), `used` (activity →
-input entity), `wasAttributedTo` and `wasDerivedFrom` capture *who* changed *what*, *when*, and
-*from which prior state*. Modelling each edit as an activity that generates a new entity revision
+input entity), `wasAttributedTo` and `wasDerivedFrom` capture _who_ changed _what_, _when_, and
+_from which prior state_. Modelling each edit as an activity that generates a new entity revision
 gives an immutable lineage: the graph's history is reconstructible by walking `wasDerivedFrom`.
 The canonical acting `principalIri` on the agent is the same identity recorded in every row of
 the single Postgres audit table (`audit-immutability.md`), so the RDF provenance and the

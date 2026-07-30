@@ -26,8 +26,14 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
   "rules": {
     "complexity": ["error", 10],
     "sonarjs/cognitive-complexity": ["error", 15],
-    "max-lines-per-function": ["warn", { "max": 50, "skipBlankLines": true, "skipComments": true }],
-    "max-lines": ["warn", { "max": 300, "skipBlankLines": true, "skipComments": true }],
+    "max-lines-per-function": [
+      "warn",
+      { "max": 50, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-lines": [
+      "warn",
+      { "max": 300, "skipBlankLines": true, "skipComments": true }
+    ],
     "sonarjs/no-duplicate-string": ["warn", { "threshold": 3 }],
     "sonarjs/no-identical-functions": "error",
     "no-console": ["warn", { "allow": ["warn", "error"] }]
@@ -37,13 +43,13 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
 
 ## Complexity Thresholds
 
-| Metric | Threshold | What It Measures | Action on Violation |
-|--------|-----------|-----------------|-------------------|
-| Cyclomatic complexity | <= 10 | Number of linearly independent paths | Error: refactor into smaller functions |
-| Cognitive complexity | <= 15 | How hard code is to understand | Error: simplify control flow |
-| Function length | <= 50 lines | Size of individual functions | Warning: consider decomposition |
-| File length | <= 300 lines | Size of individual files | Warning: consider splitting |
-| Duplicate strings | <= 3 occurrences | Repeated magic strings | Warning: extract to constant |
+| Metric                | Threshold        | What It Measures                     | Action on Violation                    |
+| --------------------- | ---------------- | ------------------------------------ | -------------------------------------- |
+| Cyclomatic complexity | <= 10            | Number of linearly independent paths | Error: refactor into smaller functions |
+| Cognitive complexity  | <= 15            | How hard code is to understand       | Error: simplify control flow           |
+| Function length       | <= 50 lines      | Size of individual functions         | Warning: consider decomposition        |
+| File length           | <= 300 lines     | Size of individual files             | Warning: consider splitting            |
+| Duplicate strings     | <= 3 occurrences | Repeated magic strings               | Warning: extract to constant           |
 
 ## What These Thresholds Prevent
 
@@ -69,6 +75,7 @@ Code quality is enforced through ESLint with the SonarJS plugin for complexity a
 ## Pre-commit Checks
 
 The Engineer agent runs these before every commit:
+
 1. `eslint --fix` (auto-fix what's possible)
 2. `tsc --noEmit` (type check)
 3. `vitest run --changed` (run affected tests)

@@ -1,7 +1,7 @@
 ---
 type: Standard
 title: TypeScript Testing Standards
-description: "Vitest, Testing Library, and Playwright testing standards: TDD, coverage, mutation testing, visual regression, and performance budgets."
+description: "Vitest, Testing Library and Playwright standards: TDD, the CRAP gate, the E2E layer, and visual regression."
 tags: [standards, testing, typescript]
 timestamp: 2026-06-30T00:00:00Z
 resource: docs/standards/testing-ts.md
@@ -21,27 +21,30 @@ All implementation follows the TDD cycle:
 
 ## Frameworks
 
-| Type | Framework | When to Use |
-|------|-----------|-------------|
-| Unit | Vitest | Business logic, utilities, pure functions |
-| Component | Testing Library + Vitest | React components, user interactions |
-| Integration | Vitest | API routes, data flows, multi-module |
-| E2E | Playwright | Full user flows, browser interactions |
+| Type        | Framework                | When to Use                               |
+| ----------- | ------------------------ | ----------------------------------------- |
+| Unit        | Vitest                   | Business logic, utilities, pure functions |
+| Component   | Testing Library + Vitest | React components, user interactions       |
+| Integration | Vitest                   | API routes, data flows, multi-module      |
+| E2E         | Playwright               | Full user flows, browser interactions     |
 
 ## Test Quality Rules
 
 ### Every task MUST have:
+
 - Explicit test scenarios (named, with expected behavior)
 - Minimum test type counts (defined in task brief)
 - AC-to-test mapping (every acceptance criterion has a test)
 
 ### Tests MUST be:
+
 - **Deterministic** -- same input, same result, every time
 - **Independent** -- no test depends on another test's state
 - **Fast** -- unit tests < 100ms each
 - **Readable** -- test name describes the scenario completely
 
 ### Tests MUST NOT:
+
 - Mock business logic (only mock at system boundaries)
 - Use `any` type assertions
 - Have conditional logic (if/else in tests)
@@ -50,9 +53,9 @@ All implementation follows the TDD cycle:
 ## Naming Convention
 
 ```typescript
-describe('ComponentOrFunction', () => {
-  describe('methodOrBehavior', () => {
-    it('should [expected behavior] when [condition]', () => {
+describe("ComponentOrFunction", () => {
+  describe("methodOrBehavior", () => {
+    it("should [expected behavior] when [condition]", () => {
       // Arrange: set up test data
       // Act: perform the action
       // Assert: verify the result
@@ -61,23 +64,33 @@ describe('ComponentOrFunction', () => {
 });
 ```
 
-## Coverage Thresholds
+## Coverage and the CRAP gate
 
-| Metric | Minimum | Enforcement |
-|--------|---------|-------------|
-| Line | 80% | CI blocks merge |
-| Branch | 75% | CI warns |
-| Function | 80% | CI blocks merge |
+Coverage is not gated on its own. It is measured (v8, `pnpm test`) and then consumed by
+the **CRAP gate** — MACHINE-ENFORCED by `pnpm crap`, threshold 30, inside `pnpm quality`.
+CRAP is `CC² × (1 − coverage)³ + CC` per function, so an uncovered complex function fails
+the build while an uncovered trivial one does not. That is the intended shape: coverage
+matters where complexity is.
+
+Scope is `src/ui` + `src/lib` + `src/app` (`app/vitest.config.ts`), so route handlers and
+store logic count toward the headline number, not only components.
+
+**The threshold is never raised.** Over the line means refactor or add tests.
+
+A coverage floor is a decided control that is **not built** — see `.SPEC.md` §11. Do not
+describe one as if it gates anything.
 
 ## Mocking Strategy
 
 ### Always Mock:
-- External HTTP APIs (use MSW)
-- Time-dependent functions (use `vi.useFakeTimers()`)
+
+- External HTTP APIs — no mocking library is installed; stub the module boundary
+- Time-dependent functions (`vi.useFakeTimers()`)
 - Random number generation (use seeded generators)
 - File system operations
 
 ### Never Mock:
+
 - Business logic functions
 - Utility/helper functions
 - React component rendering
@@ -89,11 +102,11 @@ Everything lives in `app/e2e/`, outside `src/`, so it never runs inside `pnpm te
 (which runs in CI with no stack). Three projects, one config
 (`app/e2e/playwright.config.ts`):
 
-| Project | Runs | What it defends |
-|---------|------|-----------------|
-| `api` | `pnpm e2e` | `.SPEC.md` §8 contracts that `openapi.json` cannot express |
-| `app` | `pnpm e2e` | persona scenarios in Chromium against the running stack |
-| `visual` | `pnpm e2e:visual` (Docker only) | screenshot regression |
+| Project  | Runs                            | What it defends                                            |
+| -------- | ------------------------------- | ---------------------------------------------------------- |
+| `api`    | `pnpm e2e`                      | `.SPEC.md` §8 contracts that `openapi.json` cannot express |
+| `app`    | `pnpm e2e`                      | persona scenarios in Chromium against the running stack    |
+| `visual` | `pnpm e2e:visual` (Docker only) | screenshot regression                                      |
 
 ```bash
 docker compose up -d      # the suite drives the REAL stack, never a mock
@@ -143,31 +156,19 @@ fix the markup, don't add a test hook.
 
 ### Accessibility
 
-Not yet wired (`.TASKS.md` §7). When it lands it belongs in this layer as its own
-project, asserting zero axe violations per surface.
+Wired, and part of `pnpm e2e` (`app/e2e/specs/accessibility.spec.ts`): axe against every
+covered surface, zero violations. Surfaces, exclusions and the rules that hold are in
+[`accessibility.md`](accessibility.md) — that document owns the record.
 
-## Mutation Testing
+## Proving a test can fail
 
-Mutation testing verifies test quality, not just coverage. Mandate ≥ 60% mutation score.
+There is no mutation-testing tool here, so the discipline replaces it: **show the test red
+before you make it green.** For a fix, that means reproducing the bug in a test first. For
+a guard, delete the guard and watch the test catch it.
 
-**Tool:** [Stryker](https://stryker-mutator.io/) with `@stryker-mutator/vitest-runner`.
-
-```bash
-npx stryker run
-```
-
-**`stryker.config.mjs`:**
-
-```js
-export default {
-  testRunner: 'vitest',
-  coverageAnalysis: 'perTest',
-  mutate: ['src/**/*.ts', '!src/**/*.test.ts', '!src/**/*.d.ts'],
-  thresholds: { high: 80, low: 70, break: 65 },
-};
-```
-
-**Principle:** A mutation that survives (is not killed by any test) reveals a test gap — either a missing assertion or a missing scenario. When Stryker surfaces a surviving mutant, add a test that catches it rather than raising the threshold.
+A test nobody has seen fail is not evidence. Three tests that could not fail shipped in
+one week of this build — a tautology, a probe with reversed arguments, and a guard asserted
+against its own re-implementation. Cheap mutation by hand catches exactly those.
 
 ## Visual Regression
 
@@ -226,110 +227,10 @@ compose network so the app is reachable at `http://app:3000`.
 - Baselines change only through an intentional `pnpm e2e:update` commit, reviewed like
   any other code change. A drifted baseline is never auto-accepted in CI.
 
-## Performance / Load Testing
+## Performance
 
-Performance budgets (p95 latency, fps, node count) are **asserted in CI**, not just
-documented. A budget that is not enforced is a wish. Each budget maps to a measurement tool and
-a hard threshold that blocks merge when breached.
+No performance gate exists. API benchmarks are inside the MVP arc (`.SPEC.md` §10) and
+nothing measures latency, frame rate or Lighthouse scores today.
 
-### Budgets and their assertion mechanism
-
-| Budget | Default target | Asserted by |
-|-----------------|----------------|-------------|
-| Graph canvas load @ 1k / 10k nodes | ≤ 3 s / ≤ 8 s p95 | Playwright trace |
-| Node-drag frame budget | ≤ 16 ms (60 fps) @ 1k nodes | Playwright trace + `requestAnimationFrame` sampling |
-| SPARQL SELECT p95 | < 500 ms | k6 threshold |
-| Dashboard initial load | ≤ 2 s p95 | Lighthouse + Playwright trace |
-| Lighthouse performance score | ≥ 0.8 | Lighthouse CI |
-
-Targets are tagged *default / tunable*; the standard is: the CI threshold reads the
-*current agreed* number from a single config; when a target is re-derived, the config changes
-in one place and CI follows.
-
-### Front-end interaction budgets — Playwright traces
-
-Capture a trace, then assert on measured durations. Do not eyeball; assert numerically.
-
-```typescript
-import { expect, test } from '@playwright/test';
-
-test('canvas loads 1k nodes within p95 budget', async ({ page }) => {
-  await page.goto('/graph?fixture=1k');
-  const loadMs = await page.evaluate(() => {
-    const [nav] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-    return performance.now() - nav.startTime;
-  });
-  expect(loadMs).toBeLessThanOrEqual(3000);
-});
-
-test('node drag holds 60 fps (16ms frame budget)', async ({ page }) => {
-  await page.goto('/graph?fixture=1k');
-  const longFrames = await page.evaluate(() => {
-    return new Promise<number>((resolve) => {
-      let last = performance.now();
-      let over = 0;
-      let n = 0;
-      const tick = () => {
-        const now = performance.now();
-        if (now - last > 16.7) over += 1;
-        last = now;
-        if (++n < 120) requestAnimationFrame(tick);
-        else resolve(over);
-      };
-      requestAnimationFrame(tick);
-    });
-  });
-  expect(longFrames).toBeLessThanOrEqual(6); // ≤5% of 120 frames may overrun
-});
-```
-
-- fps sampling method, hardware, and node/edge counts follow the agreed benchmark
-  definition — a perf test must declare which tier it asserts.
-
-### Lighthouse — page-level budgets
-
-Performance and best-practices score as `warn`; **accessibility ≥ 0.9 is an
-`error`** and blocks merge. Promote the performance budget to `error` for any page with an
-agreed p95 commitment rather than leaving it advisory.
-
-**Bar for the built app — Lighthouse 100 across all four categories.** For the production app UI
-(dashboard, Graph Explorer, settings, and any generated UI), the design-system QA gate is **a
-Lighthouse score of 100 on every category — performance, accessibility, best-practices, AND
-SEO** — not ≥ 0.9. This derives from the design system ([`design/design.md`](design/design.md)):
-the rich-but-disciplined motion model (GPU-only transform/opacity, glass/glow reserved to key
-surfaces, flat/fast base) exists precisely so Lighthouse-100 and WCAG-AA hold simultaneously.
-Set these four as `error` assertions (`minScore: 1.0`) in the app's `lighthouserc.json`; any
-category below 100 blocks merge.
-
-### k6 — backend latency / load budgets
-
-API and SPARQL p95 budgets are asserted with [k6](https://k6.io/) `thresholds`. A breached
-threshold exits non-zero and fails the CI job.
-
-```javascript
-import http from 'k6/http';
-import { check } from 'k6';
-
-export const options = {
-  vus: 20,
-  duration: '1m',
-  thresholds: {
-    // SPARQL SELECT p95 < 500ms
-    'http_req_duration{endpoint:sparql}': ['p(95)<500'],
-  },
-};
-
-export default function () {
-  const res = http.post(
-    `${__ENV.BASE_URL}/sparql`,
-    'SELECT ?s WHERE { ?s a ?t } LIMIT 10',
-    { headers: { 'Content-Type': 'application/sparql-query' }, tags: { endpoint: 'sparql' } },
-  );
-  check(res, { 'status 200': (r) => r.status === 200 });
-}
-```
-
-- Thresholds are p95, never average. A test that asserts the mean
-  hides tail latency and does not satisfy the budget.
-- Load-test node counts and concurrency match the agreed conditions (e.g. 5 concurrent
-  users for collaborative cursor sync).
+When one lands: assert a number, do not eyeball a trace, and put the threshold in a
+tracked file rather than an environment variable. Until then this section makes no claim.

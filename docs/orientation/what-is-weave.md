@@ -46,7 +46,7 @@ Four personas, each with a distinct reason to be in the tool:
 - **Engineering** uses the graph and ontology to check application specs
   against the model, validate implementations, and shape test surfaces.
 
-Every persona above is a *modelling* persona. Weave deliberately has no
+Every persona above is a _modelling_ persona. Weave deliberately has no
 platform-operator personas — no workspace admin provisioning tenants, no
 tenant billing owner. See "Scope discipline" below for why.
 

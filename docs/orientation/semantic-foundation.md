@@ -8,7 +8,7 @@ tags: [orientation, semantic-web, rdf, shacl, sparql]
 ## The core insight
 
 The W3C semantic-web stack is not decoration on top of a bespoke data model —
-it *is* the data model. Where most applications invent their own internal
+it _is_ the data model. Where most applications invent their own internal
 representation for validation errors, glossaries, query results, or audit
 trails and then bolt a UI on top, Weave's UI is built 1:1 on the standards'
 own data shapes. A violations dashboard isn't an app-specific "issues" table;
@@ -23,7 +23,7 @@ buying a specific, named capability, not by being expected practice.
 
 RDF is the graph itself: everything in Constitution, Explore, and Query is a
 set of triples. RDFS/OWL 2 add reasoning on top of that graph — consistency
-checking, detection of unsatisfiable classes, and *justifications* (the
+checking, detection of unsatisfiable classes, and _justifications_ (the
 minimal set of axioms that entail a fact). The justification is what powers
 the "Why?" panel: click an inferred fact and see exactly which asserted
 triples and rules produced it. This same asserted/inferred distinction is
@@ -59,7 +59,7 @@ of one.
 
 SPARQL runs via an in-process `oxigraph` store loaded from Postgres at boot,
 so queries execute without a network hop to an external triple store. The
-Query surface's defining trick is *result-shape-aware rendering*: SPARQL's
+Query surface's defining trick is _result-shape-aware rendering_: SPARQL's
 own query forms tell the UI how to render the answer, so a `SELECT` renders
 as a table, an `ASK` renders as a boolean card, and `CONSTRUCT`/`DESCRIBE`
 render as a graph — one query language, four query forms, and the render
@@ -87,7 +87,7 @@ RDF has no W3C branching standard, but it doesn't need one: a graph is a set
 of triples, so a diff between two branches is exactly `{added, removed}`
 triples. There is no textual conflict marker to resolve, because there is no
 text — only membership. This has a direct consequence for the merge UI:
-conflicts can only arise from *constraint* violations after the union of two
+conflicts can only arise from _constraint_ violations after the union of two
 branches (a cardinality clash, a functional-property clash, a SHACL
 violation, a reasoner-detected inconsistency) rather than from overlapping
 line edits. So the merge UI is auto-union of the two triple sets, followed by

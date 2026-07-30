@@ -119,21 +119,22 @@ volumes:
 ```
 
 **Why.**
+
 - **One store, one substitute.** Quads, `pgvector` embeddings, full-text search, and `pg-boss`
   job-queue tables all live in the same Postgres instance in production (Aurora Serverless v2)
   and locally (`pgvector/pgvector:pg17`, which ships the `pgvector` extension pre-built). There
   is nothing to keep in parity separately — one image, one healthcheck, one volume.
 - **No standalone Oxigraph container.** SPARQL 1.1 support is the in-process `oxigraph` npm
   package running inside the `app` container, hydrated from Postgres via the watermarked
-  `change_log` projection (`app/migrations/0001_init.sql`) — not a separate
-  service to stand up, healthcheck, or keep in version-lockstep.
+  projection — not a separate service to stand up, healthcheck, or keep in
+  version-lockstep.
 - **`migrate` as a one-shot, not app-startup logic.** Building it from the Dockerfile's
   `migrator` stage (rather than running migrations inline in `app`) keeps `pg` out of the Next
   standalone runtime's traced dependency set until app code actually imports it, and makes
   "did migrations apply" a separate, observable, retryable step gated by
   `service_completed_successfully` before `app` starts.
 - **`minio-init` as a one-shot.** MinIO doesn't provision buckets on boot; a tiny `mc mb
-  --ignore-existing` one-shot against the healthy MinIO service is simpler than baking bucket
+--ignore-existing` one-shot against the healthy MinIO service is simpler than baking bucket
   creation into app startup, and it's the same one-shot-plus-`service_completed_successfully`
   pattern as `migrate`.
 - **MinIO for S3 parity**, **Mailpit for SMTP capture** — both are drop-in local substitutes for
@@ -144,6 +145,7 @@ volumes:
   without a rebuild.
 
 **Security.**
+
 - **No real secrets in the file.** The only credentials are the Postgres and MinIO local-dev
   passwords (`weave`/`weave`, `weave`/`weavesecret`), clearly inner-loop-only; production
   credentials live in a managed secret store exclusively and are never committed here or in a
@@ -155,6 +157,7 @@ volumes:
   service, a search service) is out of scope by design.
 
 **Anti-patterns.**
+
 - Adding a standalone Oxigraph (or any separate RDF-store) container — SPARQL is in-process in
   the app; a second store would drift from the Postgres-resident quads and the watermarked
   projection.

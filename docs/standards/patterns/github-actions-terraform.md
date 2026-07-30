@@ -62,26 +62,26 @@ jobs:
     if: >-
       github.event_name == 'push' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    environment: dev            # plan role scoped to dev; protection rules apply
+    environment: dev # plan role scoped to dev; protection rules apply
     permissions:
-      id-token: write           # REQUIRED for OIDC assume-role
+      id-token: write # REQUIRED for OIDC assume-role
       contents: read
-      pull-requests: write      # to post the plan summary comment
+      pull-requests: write # to post the plan summary comment
     defaults:
       run:
         working-directory: ${{ env.TF_WORKING_DIR }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - uses: opentofu/setup-opentofu@592200bd4b9bbf4772ace78f0b3bee5f21e685f3  # v1.0.5
+      - uses: opentofu/setup-opentofu@592200bd4b9bbf4772ace78f0b3bee5f21e685f3 # v1.0.5
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
 
       # OIDC: short-lived creds for a PLAN-scoped (read-only) role. No secrets.
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          role-to-assume: ${{ vars.AWS_TOFU_PLAN_ROLE_ARN }}   # arn:aws:iam::<acct>:role/app-tofu-plan
+          role-to-assume: ${{ vars.AWS_TOFU_PLAN_ROLE_ARN }} # arn:aws:iam::<acct>:role/app-tofu-plan
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: gha-tofu-plan-${{ github.run_id }}
 
@@ -89,7 +89,7 @@ jobs:
         run: tofu fmt -check -recursive
 
       - name: OpenTofu init
-        run: tofu init -input=false   # backend config via -backend-config or env
+        run: tofu init -input=false # backend config via -backend-config or env
 
       - name: OpenTofu validate
         run: tofu validate -no-color
@@ -103,7 +103,7 @@ jobs:
 
       - name: Post plan summary to PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b  # v7.1.0
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const fs = require('fs');
@@ -126,7 +126,7 @@ jobs:
     needs: plan
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    environment: production     # protection rules (required reviewers) gate apply
+    environment: production # protection rules (required reviewers) gate apply
     permissions:
       id-token: write
       contents: read
@@ -134,17 +134,17 @@ jobs:
       run:
         working-directory: ${{ env.TF_WORKING_DIR }}
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - uses: opentofu/setup-opentofu@592200bd4b9bbf4772ace78f0b3bee5f21e685f3  # v1.0.5
+      - uses: opentofu/setup-opentofu@592200bd4b9bbf4772ace78f0b3bee5f21e685f3 # v1.0.5
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
 
       # Narrower APPLY-scoped role — distinct from the plan role.
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a  # v4.3.1
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
-          role-to-assume: ${{ vars.AWS_TOFU_APPLY_ROLE_ARN }}   # arn:aws:iam::<acct>:role/app-tofu-apply
+          role-to-assume: ${{ vars.AWS_TOFU_APPLY_ROLE_ARN }} # arn:aws:iam::<acct>:role/app-tofu-apply
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: gha-tofu-apply-${{ github.run_id }}
 
@@ -168,14 +168,15 @@ push to `main` and only after the `production` environment's protection rules pa
 intentionally re-plans against current `main` (`init` + `apply`) rather than
 consuming the PR's binary `tfplan` — the human approval gate on the `production`
 environment (required reviewers), not a saved artifact, is the safety control.
-The reviewer approves the *change*; `apply` then re-derives it on the merged tree,
+The reviewer approves the _change_; `apply` then re-derives it on the merged tree,
 which also catches drift merged in between. Note `-out=tfplan` writes a binary plan
 that nothing here consumes — the PR comment is built from `plan.txt` (the `tee`
-capture) and apply re-plans — so if you require the *exact* reviewed plan to be the
+capture) and apply re-plans — so if you require the _exact_ reviewed plan to be the
 one applied, upload `tfplan` as an artifact and `tofu apply tfplan` in a
 same-run gated job instead.
 
 **Security:**
+
 - **OIDC, not static keys.** Both jobs use `configure-aws-credentials@v4` to
   exchange the OIDC token for a short-lived STS session — no
   `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` secret exists. Machine auth is always an
@@ -206,6 +207,7 @@ same-run gated job instead.
   `latest`.
 
 **Anti-patterns:**
+
 - `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` as secrets, or committed
   `*.tfvars` with credentials — forbidden; use OIDC + a managed secret store.
 - Running `apply` on pull_request, or without an `environment:` gate — removes the

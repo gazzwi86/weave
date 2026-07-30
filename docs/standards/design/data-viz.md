@@ -88,14 +88,14 @@ The heatmap recolours Capability nodes by a chosen dimension (maturity / investm
 lifecycle). The prototype inlines raw hexes; this system defines a **named sequential ramp**, distinct
 from both the categorical kind palette and the brand gradient, flagged for `tokens.json`:
 
-| Token | Role | Light-end → dark-end intent |
-|---|---|---|
-| `--color-heat-1` | lowest / weakest (maturity 1, "None", "End of Life") | hottest red, `--color-danger` family |
-| `--color-heat-2` | low | orange |
-| `--color-heat-3` | mid | amber, `--color-warn` family |
-| `--color-heat-4` | high | lime/green-ward |
-| `--color-heat-5` | highest / strongest (maturity 5, "Active") | `--color-success` family |
-| `--color-heat-none` | unmatched / free-text outside vocabulary | neutral grey (`--color-kind-fallback` family) |
+| Token               | Role                                                 | Light-end → dark-end intent                   |
+| ------------------- | ---------------------------------------------------- | --------------------------------------------- |
+| `--color-heat-1`    | lowest / weakest (maturity 1, "None", "End of Life") | hottest red, `--color-danger` family          |
+| `--color-heat-2`    | low                                                  | orange                                        |
+| `--color-heat-3`    | mid                                                  | amber, `--color-warn` family                  |
+| `--color-heat-4`    | high                                                 | lime/green-ward                               |
+| `--color-heat-5`    | highest / strongest (maturity 5, "Active")           | `--color-success` family                      |
+| `--color-heat-none` | unmatched / free-text outside vocabulary             | neutral grey (`--color-kind-fallback` family) |
 
 Rules: the ramp is **ordered** (it encodes magnitude, so it is intentionally a sequential gradient,
 unlike the categorical kinds). Unmatched free-text values map to `--color-heat-none` and are **counted
@@ -109,11 +109,11 @@ and computed contrast are specified alongside the other colour tokens when promo
 The diff overlay borders elements by change type. Border colour alone fails SC 1.4.1, so **each change
 type pairs a border colour with a glyph badge**:
 
-| Change | Border colour | Required glyph | Notes |
-|---|---|---|---|
-| added | `--color-success` | `+` | green border |
-| removed | `--color-danger` at default `0.35` opacity | `−` | dimmed, still legible |
-| modified | `--color-warn` | `~` | amber; nodes **and** edges (edge mods in scope, D3) |
+| Change   | Border colour                              | Required glyph | Notes                                               |
+| -------- | ------------------------------------------ | -------------- | --------------------------------------------------- |
+| added    | `--color-success`                          | `+`            | green border                                        |
+| removed  | `--color-danger` at default `0.35` opacity | `−`            | dimmed, still legible                               |
+| modified | `--color-warn`                             | `~`            | amber; nodes **and** edges (edge mods in scope, D3) |
 
 Clicking a modified element opens a before/after property diff (side panel; `CE-DIFF-1`
 `modified[].before/after`); a summary panel lists added/removed/modified counts. Identical versions →
@@ -125,11 +125,11 @@ carriers.
 The graph canvas supports two layout modes:
 
 - **`force`** — organic fcose layout (PRD params: `nodeSeparation:90, idealEdgeLength:110,
-  nodeRepulsion:6500, randomize:true`), the whole-company "alive" view. Clusters emerge; this is the
+nodeRepulsion:6500, randomize:true`), the whole-company "alive" view. Clusters emerge; this is the
   default and the signature aesthetic.
 - **`c4`** — structured/hierarchical layout for architecture views (the Explorer absorbs the
   prototype's second C4/"Model" canvas). Layered, deliberate, less organic; same kind colours + shapes
-  + glyphs so a node reads identically across modes, but positioned by structure not physics.
+  - glyphs so a node reads identically across modes, but positioned by structure not physics.
 
 A **mini-map** (fixed bottom-right, `--z-canvas-overlay`) shows viewport position; the **legend**
 (also a canvas overlay) maps shape + glyph + colour → kind name and is the persistent non-colour
@@ -147,8 +147,8 @@ Charts are the data-display widgets `LineChart`/`AreaChart`, `BarChart`, `PieCha
 palette." But a bar/line chart plotting **non-kind** categories (e.g. monthly counts, arbitrary
 groups) has no defined colours. Resolution, consistent with `color.md`:
 
-- **Kind-valued series** (a series whose categories *are* BPMO kinds) use the `--color-kind-*` tokens
-  + the kind glyph in the legend. No new colours.
+- **Kind-valued series** (a series whose categories _are_ BPMO kinds) use the `--color-kind-*` tokens
+  - the kind glyph in the legend. No new colours.
 - **Generic categorical series** use a small, ordered, **discrete** series palette —
   `--color-series-1 … --color-series-6` — drawn from the brand family but **enumerated as fixed
   swatches, explicitly not the continuous brand gradient** (the gradient stays a brand moment). Six
@@ -157,19 +157,19 @@ groups) has no defined colours. Resolution, consistent with `color.md`:
 
 ### Per-chart treatment
 
-| Widget | Treatment |
-|---|---|
-| `KpiCard` | value in `--font-mono` `--text-h2`, tabular figures; delta in `--color-success`/`--color-danger` **with ▲/▼ glyph** (not colour-alone); sparkline uses one `--color-series-1` |
+| Widget                    | Treatment                                                                                                                                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KpiCard`                 | value in `--font-mono` `--text-h2`, tabular figures; delta in `--color-success`/`--color-danger` **with ▲/▼ glyph** (not colour-alone); sparkline uses one `--color-series-1`                                              |
 | `LineChart` / `AreaChart` | line `--color-series-*`; area fill at low alpha of the same; gridlines `--color-border-soft`; **multi-series gets distinct dash patterns** (solid/dashed/dotted) so lines differ without colour; axes `--color-text-muted` |
-| `BarChart` | bars `--color-series-*` (or `--color-kind-*` if kind-valued); `--radius-sm` bar corners; direct value labels where space allows |
-| `PieChart` / `DonutChart` | slices `--color-series-*`; **direct labels / leader lines**, not a colour-only legend; donut centre may hold a `--font-mono` total |
-| `Heatmap` (chart) | the sequential `--color-heat-*` ramp; cell values shown on hover/focus; a colour-scale legend |
-| chart text | titles `--text-h4`, axis/labels `--text-body-sm`/`--text-label`, numbers `--font-mono` tabular |
+| `BarChart`                | bars `--color-series-*` (or `--color-kind-*` if kind-valued); `--radius-sm` bar corners; direct value labels where space allows                                                                                            |
+| `PieChart` / `DonutChart` | slices `--color-series-*`; **direct labels / leader lines**, not a colour-only legend; donut centre may hold a `--font-mono` total                                                                                         |
+| `Heatmap` (chart)         | the sequential `--color-heat-*` ramp; cell values shown on hover/focus; a colour-scale legend                                                                                                                              |
+| chart text                | titles `--text-h4`, axis/labels `--text-body-sm`/`--text-label`, numbers `--font-mono` tabular                                                                                                                             |
 
 ## Accessible data-viz rules
 
 The colour-blind-safe, screen-reader-aware contract for every surface above. WCAG thresholds and the
-axe gate live in [`accessibility.md`](../accessibility.md); this file states the *visual* obligations.
+axe gate live in [`accessibility.md`](../accessibility.md); this file states the _visual_ obligations.
 
 - **Never colour-alone (SC 1.4.1) anywhere:** graph nodes = shape + glyph + label (`color.md`); diff =
   colour + `+`/`−`/`~` glyph; KPI delta = colour + ▲/▼; multi-line series = colour + dash pattern; pie =

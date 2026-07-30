@@ -31,7 +31,7 @@ Our mapping from wiki page to graph is deliberately narrow:
 - Typed frontmatter lists (for example a `serves:` list of page links)
   compile to typed predicates, because frontmatter is structured data and a
   NodeShape can validate it.
-- Wikilinks in the page *body* stay untyped references (`dcterms:references`
+- Wikilinks in the page _body_ stay untyped references (`dcterms:references`
   or similar) — prose is not asked to carry semantic weight — unless an AI
   proposes a typed upgrade of a specific link via a staged mutation that a
   human then reviews.
@@ -48,7 +48,7 @@ edited as a properties form in the UI (not as raw text), which is what keeps
 SHACL able to validate it on save — a NodeShape per page `type`, checked
 through the same pipeline as the rest of the ontology.
 
-`index.md` and `log.md` should be *generated* from the PROV-O trail rather
+`index.md` and `log.md` should be _generated_ from the PROV-O trail rather
 than hand-maintained, for the same reason the rest of provenance lives in
 the graph: a hand-written changelog drifts from what actually happened, a
 generated one can't.

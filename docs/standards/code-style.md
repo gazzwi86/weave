@@ -13,22 +13,23 @@ resource: docs/standards/code-style.md
 
 - Write code for humans first, machines second
 - Prefer explicit over implicit
-- Keep functions small and focused (max 50 lines)
-- Keep files focused (max 300 lines)
+- Keep functions small and focused (50 lines is the advisory line —
+  [`complexity.md`](complexity.md))
+- Keep files focused (300 lines, same status)
 - Use descriptive names -- code should read like prose
 
 ## Naming Conventions
 
-| Element | Convention | Example |
-|---------|-----------|---------|
-| Files (components) | PascalCase | `EntityCard.tsx` |
-| Files (utilities) | camelCase | `graphUtils.ts` |
-| Files (tests) | Match source + `.test` | `EntityCard.test.tsx` |
-| Components | PascalCase | `EntityCard` |
-| Functions | camelCase | `resolveLabel` |
-| Constants | UPPER_SNAKE_CASE | `DEFAULT_GRAPH_URI` |
-| Types/Interfaces | PascalCase | `EntityNode` |
-| CSS classes | kebab-case | `entity-card` |
+| Element            | Convention             | Example               |
+| ------------------ | ---------------------- | --------------------- |
+| Files (components) | PascalCase             | `EntityCard.tsx`      |
+| Files (utilities)  | camelCase              | `graphUtils.ts`       |
+| Files (tests)      | Match source + `.test` | `EntityCard.test.tsx` |
+| Components         | PascalCase             | `EntityCard`          |
+| Functions          | camelCase              | `resolveLabel`        |
+| Constants          | UPPER_SNAKE_CASE       | `DEFAULT_GRAPH_URI`   |
+| Types/Interfaces   | PascalCase             | `EntityNode`          |
+| CSS classes        | kebab-case             | `entity-card`         |
 
 ## TypeScript
 
@@ -44,7 +45,7 @@ resource: docs/standards/code-style.md
 - Props interface defined above component
 - Destructure props in function signature
 - Custom hooks for shared logic (`use` prefix)
-- Collocate tests with source files in `__tests__/`
+- Co-locate tests and stories beside the source: `Foo.tsx`, `Foo.test.tsx`, `Foo.stories.tsx`
 
 ## TSDoc
 
@@ -68,30 +69,23 @@ export function resolveLabel(entity: EntityNode, locale: string): string {
 
 ```
 src/
-├── app/                    # Next.js App Router pages
-├── components/             # Shared UI components
-│   ├── ui/                # Base UI primitives
-│   └── features/          # Feature-specific components
-├── hooks/                  # Custom React hooks
-├── lib/                    # Utilities, helpers, services
-├── types/                  # Shared TypeScript types
-└── styles/                 # Global styles
+├── app/                    # Next.js App Router — thin containers and route handlers
+├── lib/                    # store queries, auth, sparql, schemas, export, chaos
+└── ui/                     # atoms → molecules → organisms → templates → pages
 ```
+
+Two rules here have lint teeth: routes may not import below `templates`, and `src` may
+not import the seed JSON. See [`linting.md`](linting.md).
 
 ## Imports
 
-Order (enforced by ESLint):
-
-1. React/Next.js
-2. External packages
-3. Internal modules (`@/`)
-4. Relative imports
-5. Type imports
+Grouped React/Next, external, `@/`-internal, relative, then types. Convention — no rule
+orders imports, so a reviewer may ask and the linter will not.
 
 ## Database models
 
-Relational and quad state live in Postgres, accessed through the ORM's typed query builder.
-These conventions gate every generated model.
+Relational and quad state live in Postgres, reached through `pg` with parameterised SQL.
+There is no ORM, deliberately: the store is per-slice queries, one per page need.
 
 - Tables are `snake_case` plural (`audit_events`, `decision_log_entries`). Columns are
   `snake_case`. Primary keys are `id` unless a domain key is mandated.
@@ -102,18 +96,19 @@ These conventions gate every generated model.
 - Timestamps are stored `timestamptz` and always UTC. Never store naive datetimes.
 - Foreign keys are explicit, named, and indexed; declare `onDelete` intent. Do not rely on
   ORM-side cascade for audit/decision-log references — those rows must survive their parents.
-- Never build SQL by string concatenation; use bound parameters or the query builder's
-  expression API (`security.md`: parameterised queries only).
+- Never build SQL by string concatenation. Bound parameters only — and the same rule
+  holds for SPARQL, where a query built from request text is the injection surface.
 
 ## Migrations
 
-Every schema change ships as a migration. No schema drift; the database is whatever
-the migrations produce.
+Every schema change ships as a migration. No schema drift; the database is whatever the
+migrations produce, and `pnpm migrate` applies files in name order.
 
-- One migration per logical change.
-- Migration messages are conventional-commit style (`add audit_events table`).
-- Every migration has a working rollback. If a change is genuinely irreversible (e.g.
-  installing an append-only trigger that data now depends on), the rollback step must throw
-  with a one-line reason — never leave it as a silent no-op.
-- Migrations are tested: CI runs the full migrate-up then migrate-down cycle on a
-  throwaway database to prove both directions apply cleanly.
+- **Applied migrations are immutable.** Roll forward with a new numbered file. Editing an
+  applied file is caught: `_migration` stores a sha256 of each file and warns when one no
+  longer matches what was applied.
+- One migration per logical change; the filename says what it does.
+- **Forward-only.** There are no down migrations. Local dev has `pnpm migrate --reset`
+  (which refuses to run in production) and that is the whole recovery story.
+- `pnpm schema:test` checks the resulting schema against what the app expects. It needs a
+  live migrated database, so nothing runs it automatically.

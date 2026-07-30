@@ -9,6 +9,27 @@ tags: [log]
 
 Newest first, ISO-dated. An OKF-reserved file.
 
+## 2026-07-30 — one job per document, and every claim named a command
+
+The bundle had drifted from the code across the 2026-07-25→30 build, and several standards
+described controls that did not exist. Four homes now, each with one job: `CLAUDE.md` (repo
+root) holds the rules an agent follows, `app/README.md` is how a human runs the app, this
+bundle is context and rationale, and `.SPEC.md` is the binding record.
+
+What happened:
+
+- Deleted the controls that were never built rather than softening them: the intake
+  scrubber and its `scripts/scrub-intake.sh`, the CI review bot, the waiver log, the
+  mutation-testing and Lighthouse and k6 gates, the coverage floors, and the husky
+  pre-commit setup. Each was replaced by what the repo actually runs, or by a stated gap.
+- Every rule now says whether it is **MACHINE-ENFORCED** — naming the command — or
+  **ADVISORY**. Where a decision is real but unbuilt, it says NOT BUILT.
+- Corrected the enforced thresholds, the hook and CI split, the migration story
+  (forward-only, checksummed, immutable), the bootstrap role (Owner alone), and the closure
+  of the council findings that have since been fixed.
+- Removed implementation detail from this bundle. It lives in comments beside the code; a
+  doc that restates it is either wrong or duplicated.
+
 ## 2026-07-25 — bundle created
 
 Replaced the previous `docs/` corpus, which documented a superseded, far broader

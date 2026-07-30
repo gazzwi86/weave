@@ -15,16 +15,16 @@ gate. A pull request that introduces an axe-core violation on a gated surface do
 
 ## Conformance target
 
-| Requirement | Rule |
-|---|---|
-| Standard | WCAG 2.1 Level AA on all production UI surfaces |
-| Contrast | Text and meaningful UI ≥ 4.5:1 (≥ 3:1 for large text ≥ 24px / 18.66px bold) |
-| Reflow | Usable at 320 CSS px wide without horizontal scroll (WCAG 1.4.10) |
-| Zoom | No loss of content/function at 200% browser zoom (WCAG 1.4.4) |
-| Motion | Honour `prefers-reduced-motion`; force-layout animation and widget streaming transitions must respect it |
-| Target size | Interactive targets ≥ 24×24 CSS px (WCAG 2.5.8) |
+| Requirement | Rule                                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| Standard    | WCAG 2.1 Level AA on all production UI surfaces                                                          |
+| Contrast    | Text and meaningful UI ≥ 4.5:1 (≥ 3:1 for large text ≥ 24px / 18.66px bold)                              |
+| Reflow      | Usable at 320 CSS px wide without horizontal scroll (WCAG 1.4.10)                                        |
+| Zoom        | No loss of content/function at 200% browser zoom (WCAG 1.4.4)                                            |
+| Motion      | Honour `prefers-reduced-motion`; force-layout animation and widget streaming transitions must respect it |
+| Target size | Interactive targets ≥ 24×24 CSS px (WCAG 2.5.8)                                                          |
 
-Colour is never the *only* carrier of meaning. The Graph Explorer node palette and any
+Colour is never the _only_ carrier of meaning. The Graph Explorer node palette and any
 status/state colours must each pair colour with a text label or shape in a visible **legend**.
 
 ## Keyboard navigation
@@ -37,7 +37,7 @@ Every interactive element is reachable and operable by keyboard alone. No mouse-
   make a non-native control focusable and `-1` only for programmatic focus targets.
 - Visible focus indicator on every focusable element (WCAG 2.4.7) — never `outline: none`
   without a replacement focus ring meeting 3:1 contrast.
-- Modals/overlays trap focus *while open* (focus moves in on open, returns to the trigger on
+- Modals/overlays trap focus _while open_ (focus moves in on open, returns to the trigger on
   close) and close on `Escape`.
 - App shortcuts (Cmd+K prompt bar, Cmd/Ctrl+0 fit-to-screen) must `preventDefault` **only when
   their surface owns focus** — never silently swallow a browser shortcut globally.
@@ -48,16 +48,16 @@ The force-directed canvas is the one surface that need not be fully screen-reade
 v1, but it **must not trap keyboard focus** and **must provide keyboard equivalents for every
 pointer interaction**.
 
-| Pointer interaction | Required keyboard equivalent |
-|---|---|
-| Scroll / pinch zoom | `+` / `-` zoom in/out while canvas focused; `Cmd/Ctrl+0` fit-to-screen |
-| Drag pan | Arrow keys pan the viewport while canvas focused |
+| Pointer interaction                 | Required keyboard equivalent                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| Scroll / pinch zoom                 | `+` / `-` zoom in/out while canvas focused; `Cmd/Ctrl+0` fit-to-screen                |
+| Drag pan                            | Arrow keys pan the viewport while canvas focused                                      |
 | Click node (spotlight + side panel) | Tab into a node list / focus a node then `Enter` to spotlight and open the side panel |
-| Mouse hover label reveal | Focus reveals the same label that hover reveals |
+| Mouse hover label reveal            | Focus reveals the same label that hover reveals                                       |
 
 - The canvas container is a focusable region (`tabIndex={0}`) with a `role` and an
   `aria-label` describing the graph and its node/edge count.
-- Tab must be able to *leave* the canvas (focus moves to the next surface element); the canvas
+- Tab must be able to _leave_ the canvas (focus moves to the next surface element); the canvas
   may not capture Tab.
 - The side panel, search overlay, and filter sidebar are fully keyboard-navigable and
   ARIA-labelled (not subject to the canvas v1 exemption).
@@ -105,7 +105,7 @@ recommendation.
   does. axe samples computed style once; the auth shell's nested entrance animations (`fade-in` on
   the backdrop × `pop-in` on the card) multiply to ~0.55 effective opacity while they run, which
   reported 7 `color-contrast` nodes on `/sign-in` that do not exist a moment later. Both animations
-  declare `motion-reduce:animate-none`, so this pins the *resting* state — which is what 1.4.3 is
+  declare `motion-reduce:animate-none`, so this pins the _resting_ state — which is what 1.4.3 is
   about. It suppresses no real finding: the reduced-motion and default runs returned identical
   violation IDs and node counts on all five workspace surfaces.
 - **Current status: GREEN** as of 2026-07-30 — all **ten** surfaces at zero, measured against a

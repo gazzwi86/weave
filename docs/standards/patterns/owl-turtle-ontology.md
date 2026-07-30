@@ -97,7 +97,7 @@ rule.
 - Mixing `rdfs:Class` and `owl:Class` for the same resource, or using `owl:Thing`/`owl:Nothing`
   as domain/range — tips the ontology into OWL Full and weakens reasoning.
 - Class/individual punning (one IRI as both `owl:Class` and `owl:NamedIndividual`) — OWL 2 DL
-  *permits* this (it does not tip to OWL Full), but as a house convention we don't use
+  _permits_ this (it does not tip to OWL Full), but as a house convention we don't use
   it: it blurs whether an IRI denotes a type or a thing. This is a house rule, not a W3C
   constraint, and is distinct from the blessed class/concept identity above.
 - Checking in N-Triples or RDF/XML as the primary source — Turtle is canonical.

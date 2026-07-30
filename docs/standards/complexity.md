@@ -1,77 +1,53 @@
 ---
 type: Standard
 title: Complexity Gates
-description: "Cyclomatic and cognitive complexity budgets enforced across the codebase."
+description: "The complexity budgets that are enforced, what they are for, and what is only advice."
 tags: [standards, complexity]
-timestamp: 2026-06-29T00:00:00Z
+timestamp: 2026-07-30T00:00:00Z
 resource: docs/standards/complexity.md
 ---
 
 # Complexity gates
 
-**Complexity as a budget.** Every project in this codebase enforces the gates below.
-Waivers are permitted only with a non-empty reason string logged to
-`.claude/state/complexity-waivers.md` for human audit.
+**Complexity as a budget.** The point is human comprehension debt: code a machine can
+parse but a person cannot is a failure mode. Two budgets are enforced, one score tracks
+the trend, and everything else here is advice.
 
-The goal is **human comprehension debt management.** Code a machine can parse
-but a human cannot is a failure mode — large functions, deep nesting, many
-parameters, long files. These gates keep the surface understandable.
+## MACHINE-ENFORCED
 
-## Thresholds
+| Budget                             | Limit | Enforced by                                  |
+| ---------------------------------- | ----- | -------------------------------------------- |
+| Cyclomatic complexity per function | ≤ 15  | ESLint `complexity` — `pnpm lint`            |
+| Cognitive complexity per function  | ≤ 15  | `sonarjs/cognitive-complexity` — `pnpm lint` |
+| CRAP score per function            | ≤ 30  | `pnpm crap`, inside `pnpm quality`           |
 
-| Metric | Threshold | Rationale |
-|---|---|---|
-| Cyclomatic complexity per function | ≤ 10 | McCabe's classic boundary; above this, paths become unmanageable |
-| Cognitive complexity per function | ≤ 15 | Sonar's scale; tracks *felt* difficulty, not just branches |
-| Function length | ≤ 50 lines | Forces single-responsibility |
-| File length | ≤ 300 lines | Forces module decomposition |
-| Max function parameters | ≤ 5 | Above this, use an object / struct / record arg |
-| Max nesting depth | ≤ 4 | Deeper = extract a helper |
+Configuration is `app/eslint.config.mjs`. Both ESLint budgets are errors, not warnings,
+and `pnpm lint` is the first step of the gate.
 
-## Enforcement (TypeScript)
+CRAP is the one that tracks the trend: `CC² × (1 − coverage)³ + CC`, so complexity is only
+tolerated where tests cover it. **A rising CRAP score is a complexity smell.** Refactor or
+add tests. Never raise the threshold, and never set `CRAP_MAX` to get a pass.
 
-| Metric | Tool / rule |
-|---|---|
-| Cyclomatic | `eslint-plugin-sonarjs` `cyclomatic-complexity` |
-| Cognitive | `eslint-plugin-sonarjs` `cognitive-complexity` |
-| Fn length | `max-lines-per-function` |
-| File length | `max-lines` |
-| Params | `max-params` |
-| Nesting | `max-depth` |
+## ADVISORY
 
-## CI enforcement
+No rule enforces these. They are review guidance, and a reviewer may cite them:
 
-CI fails if any metric is exceeded without a waiver comment carrying a
-non-empty reason. Example waiver syntax:
+- Function length ≤ 50 lines — a longer one is usually doing two things.
+- File length ≤ 300 lines — a longer one is usually two modules.
+- Parameters ≤ 5 — past that, pass an object.
+- Nesting depth ≤ 4 — deeper wants a helper.
 
-```ts
-// eslint-disable-next-line sonarjs/cognitive-complexity -- allow-complex reason="parser table for legacy format, unrolling hurts readability"
-function parseLegacyPayload(input: string) { ... }
-```
+## Waivers
 
-## Waiver log
+An `eslint-disable` comment must carry a reason on the same line. There is no waiver log
+and no CI mirror of waivers; the diff is the record, which is why the reason has to be in
+it. A disable with no reason is a review blocker.
 
-Every waiver is mirrored to `.claude/state/complexity-waivers.md` during CI:
+## Why the numbers are soft
 
-```markdown
-## {{YYYY-MM-DD}} — {{commit sha}}
-
-- `src/parser.ts:42` cognitive-complexity
-  - Reason: "parser table for legacy format, unrolling hurts readability"
-  - Author: {{git committer}}
-```
-
-QA reviews this log as part of Category 11 (Complexity). Patterns repeated
-across multiple files are flagged for refactor in the QA report.
-
-## Why ranges, not precise values
-
-These are **soft floors** for human comprehension, not objective truth. A
-function at cyclomatic 9 is not universally "easier" than one at 11. Use the
-gates to catch 30+ cyclomatic gremlins, not to moralise about 10 vs 11. The
-waiver mechanism exists precisely so honest edge cases get through with a
-written justification instead of via disabled rules scattered across the repo.
+A function at 14 is not universally easier than one at 16. The budgets exist to catch the
+30-plus gremlins, not to moralise about a point either side of the line.
 
 ---
 
-*Tool configuration: [`tooling-ts.md`](tooling-ts.md).*
+_Tool configuration: [`linting.md`](linting.md), [`tooling-ts.md`](tooling-ts.md)._

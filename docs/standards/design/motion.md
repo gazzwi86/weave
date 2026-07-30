@@ -12,13 +12,13 @@ resource: docs/standards/design/motion.md
 Weave's motion is **rich but disciplined**. The product is alive — nodes settle, panels glide,
 the graph breathes — but every animation is GPU-cheap, durations are drawn from a tiny fixed
 scale, and the whole system collapses to a calm, instant baseline the moment a user asks for
-less motion. Motion is a brand signal *and* a Lighthouse-100 / WCAG-AA constraint at the same
+less motion. Motion is a brand signal _and_ a Lighthouse-100 / WCAG-AA constraint at the same
 time; this file holds both in tension on purpose.
 
 This file owns **application, not values**. The duration scale, the easing curves, the named
-keyframe *contract*, and the focus ring all live in [`tokens.md`](tokens.md) (§motion, §shadow)
+keyframe _contract_, and the focus ring all live in [`tokens.md`](tokens.md) (§motion, §shadow)
 — that is the single source of truth and the scalars are not restated here. This file says
-*which* token applies to *which* interaction, gives the **keyframe bodies**, the page/route and
+_which_ token applies to _which_ interaction, gives the **keyframe bodies**, the page/route and
 micro-interaction patterns, the living-graph contract, the Framer Motion mapping, and the
 **per-animation `prefers-reduced-motion` fallback**. WCAG numbers are not restated — they live in
 [`accessibility.md`](../accessibility.md) (Motion row).
@@ -29,13 +29,13 @@ micro-interaction patterns, the living-graph contract, the Framer Motion mapping
    `top`/`left`, `box-shadow`, `background-position`, `filter`, or layout-triggering properties
    in a running animation — they force paint/layout on every frame and silently tank the
    Lighthouse performance score. Glow and gradient effects are achieved by transforming/fading a
-   *pseudo-element or overlay*, never by animating the shadow or background itself (see
+   _pseudo-element or overlay_, never by animating the shadow or background itself (see
    "Keyframes" below — the Blushift `pulseGlow`/`shimmer` originals are re-specified to obey this).
 2. **One small scale.** Every duration is `--duration-instant | -fast | -base | -slow`; every
    curve is one of the four `--ease-*` tokens. No ad-hoc `300ms ease`. If an interaction seems to
    need a value off the scale, it is the wrong scale choice, not a missing token.
-3. **Purposeful, not decorative.** Motion shows causality (this opened *from* that), spatial
-   continuity (the panel came *from* the right), or state change (this is now active). Motion
+3. **Purposeful, not decorative.** Motion shows causality (this opened _from_ that), spatial
+   continuity (the panel came _from_ the right), or state change (this is now active). Motion
    that carries no meaning is removed.
 4. **Flat-fast base, glow/glass reserved.** Most surfaces animate flat and fast (`--duration-fast`,
    opacity/transform). The expensive treatments — glow halos, glass blur, the living graph — are
@@ -55,15 +55,15 @@ The scalar values are canonical in [`tokens.md`](tokens.md) §motion. This is th
 mapping (which token, which interaction, which curve) — do not re-table the millisecond values
 elsewhere.
 
-| Token (see tokens.md) | Paired easing | Applies to |
-|---|---|---|
-| `--duration-instant` | `--ease-standard` | active/pressed state echo, chip toggle confirm, focus-ring snap |
-| `--duration-fast` | `--ease-standard` | hover, focus, button/badge state, tooltip, sub-nav tab switch |
-| `--duration-base` | `--ease-out` (enter) / `--ease-in` (exit) | element enter/exit, side-panel slide, route transition, dropdown |
-| `--duration-slow` | `--ease-out` | modal + command-palette reveal, hero/brand moment, first graph paint |
+| Token (see tokens.md) | Paired easing                             | Applies to                                                           |
+| --------------------- | ----------------------------------------- | -------------------------------------------------------------------- |
+| `--duration-instant`  | `--ease-standard`                         | active/pressed state echo, chip toggle confirm, focus-ring snap      |
+| `--duration-fast`     | `--ease-standard`                         | hover, focus, button/badge state, tooltip, sub-nav tab switch        |
+| `--duration-base`     | `--ease-out` (enter) / `--ease-in` (exit) | element enter/exit, side-panel slide, route transition, dropdown     |
+| `--duration-slow`     | `--ease-out`                              | modal + command-palette reveal, hero/brand moment, first graph paint |
 
-Direction rule for enter/exit: **`--ease-out` decelerates *into* rest** (entrances, reveals);
-**`--ease-in` accelerates *out of* rest** (dismissals, exits); **`--ease-standard`** is the
+Direction rule for enter/exit: **`--ease-out` decelerates _into_ rest** (entrances, reveals);
+**`--ease-in` accelerates _out of_ rest** (dismissals, exits); **`--ease-standard`** is the
 symmetric in/out for reversible state (hover, the panel glide); **`--ease-linear`** is for
 continuous/off-screen motion only (shimmer sweep, gradient drift) — never for a UI element a user
 is watching arrive.
@@ -77,22 +77,39 @@ section). These live in `app.css` (emitted alongside the token custom properties
 ```css
 /* 1. fadeIn — generic element/page reveal */
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* 2. slideInPanel — side panel / inspector entering from the right edge */
 @keyframes slideInPanel {
-  from { opacity: 0; transform: translateX(100%); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /* 3. pulseGlow — "running"/active emphasis.
    Re-specified vs the Blushift box-shadow original to stay GPU-only:
    the glow is a ::after halo pseudo-element that scales + fades, not an animated shadow. */
 @keyframes pulseGlow {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50%      { opacity: 0;    transform: scale(1.6); }
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
 }
 /* the halo element carries the static colour via --glow-brand; only opacity/scale animate */
 
@@ -100,26 +117,39 @@ section). These live in `app.css` (emitted alongside the token custom properties
    Re-specified vs the Blushift background-position original: an oversized gradient overlay
    is translated across the skeleton, so only transform animates (no background-position). */
 @keyframes shimmer {
-  from { transform: translateX(-66%); }
-  to   { transform: translateX(166%); }
+  from {
+    transform: translateX(-66%);
+  }
+  to {
+    transform: translateX(166%);
+  }
 }
 
 /* 5. livingGraph — the signature breathing of the idle graph canvas (see below) */
 @keyframes livingGraph {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50%      { transform: translate3d(0, -2px, 0); }
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2px, 0);
+  }
 }
 
 /* 6. gradientDrift — slow brand-gradient motion on key surfaces.
    The gradient lives on an oversized pseudo-element that is translated, never re-positioned. */
 @keyframes gradientDrift {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-25%, 0, 0); }
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-25%, 0, 0);
+  }
 }
 ```
 
 Pairings: `fadeIn`/`slideInPanel` use `--duration-base` `--ease-out`. The four continuous loops
-sit *outside* the interactive four-step scale because they are ambient, not interactive — each has
+sit _outside_ the interactive four-step scale because they are ambient, not interactive — each has
 its own named duration token in [`tokens.md`](tokens.md) §motion: `pulseGlow` runs
 `--duration-pulse` `--ease-standard` infinite; `shimmer` runs `--duration-shimmer` `--ease-linear`
 infinite; `livingGraph` runs `--duration-breathe` `--ease-standard` infinite (slow, subliminal);
@@ -129,17 +159,17 @@ infinite; `livingGraph` runs `--duration-breathe` `--ease-standard` infinite (sl
 
 Small, fast, flat — the texture of a product that feels quick (the Linear/Vercel reference).
 
-| Interaction | Animation | Token |
-|---|---|---|
-| Button / badge hover | background + border crossfade | `--duration-fast` `--ease-standard` |
-| Button press | `transform: scale(0.98)` echo, release back | `--duration-instant` `--ease-standard` |
-| Focus ring appear | `--ring-focus` opacity in (the ring itself is always-on; only its reveal animates) | `--duration-instant` |
-| Chip / toggle on | colour + `transform: scale(1)` from `0.94` | `--duration-fast` `--ease-out` |
-| Tooltip / popover | `fadeIn` + 2px `translateY` rise | `--duration-fast` `--ease-out` |
-| Dropdown / select menu | `fadeIn` + 4px `translateY`, origin top | `--duration-base` `--ease-out` |
-| Tab (sub-nav) switch | active-indicator slides under the new tab (`transform: translateX`) | `--duration-fast` `--ease-standard` |
-| Toast enter / exit | enter `translateY` up + fade (`--ease-out`); exit fade + down (`--ease-in`) | `--duration-base` |
-| Skeleton loading | `shimmer` overlay | `--duration-shimmer` `--ease-linear` loop |
+| Interaction            | Animation                                                                          | Token                                     |
+| ---------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- |
+| Button / badge hover   | background + border crossfade                                                      | `--duration-fast` `--ease-standard`       |
+| Button press           | `transform: scale(0.98)` echo, release back                                        | `--duration-instant` `--ease-standard`    |
+| Focus ring appear      | `--ring-focus` opacity in (the ring itself is always-on; only its reveal animates) | `--duration-instant`                      |
+| Chip / toggle on       | colour + `transform: scale(1)` from `0.94`                                         | `--duration-fast` `--ease-out`            |
+| Tooltip / popover      | `fadeIn` + 2px `translateY` rise                                                   | `--duration-fast` `--ease-out`            |
+| Dropdown / select menu | `fadeIn` + 4px `translateY`, origin top                                            | `--duration-base` `--ease-out`            |
+| Tab (sub-nav) switch   | active-indicator slides under the new tab (`transform: translateX`)                | `--duration-fast` `--ease-standard`       |
+| Toast enter / exit     | enter `translateY` up + fade (`--ease-out`); exit fade + down (`--ease-in`)        | `--duration-base`                         |
+| Skeleton loading       | `shimmer` overlay                                                                  | `--duration-shimmer` `--ease-linear` loop |
 
 Hard rules: button targets never shift layout on hover (scale/opacity only); never animate a
 spinner with a layout-affecting property; a hover effect must complete within `--duration-fast`
@@ -171,18 +201,18 @@ routed content, so an interrupted navigation reverses cleanly rather than stacki
 
 ## The animated living graph — signature moment
 
-The graph canvas is *the* brand surface (the Weave mark is a node-graph). It renders on
+The graph canvas is _the_ brand surface (the Weave mark is a node-graph). It renders on
 **Cytoscape.js** (the real render tech; the static aesthetic — node glow, edge contrast, selected
 spectrum halo — is owned by [`data-viz.md`](data-viz.md), not forked here). This file owns only
 the **temporal contract**: how things move in time.
 
-| Moment | Motion contract |
-|---|---|
-| **First paint / layout settle** | Nodes do not pop into place. The force layout (`cose`/`fcose`) runs a brief settle — nodes ease from a seeded position to their resting layout in the `--duration-slow` band (a few hundred ms), edges `fadeIn` once endpoints settle. One settle, then quiescent — never a perpetually-jittering simulation. |
-| **Node / edge enter** (graph grows) | New node `fadeIn` + `transform: scale(0.6 → 1)` `--ease-out`; its edges draw in after it lands. New elements nudge neighbours via a short re-settle, not a full re-layout. |
-| **Spotlight (node selected)** | Selected node lifts (`pulseGlow` halo on once + steady `--glow-brand`), 1-hop neighbourhood stays full-opacity, the rest of the graph fades to a dim tier (opacity only) over `--duration-base`. Side panel enters in parallel (`slideInPanel`). De-select reverses. |
-| **Trace / impact highlight** | Edges on the traced path brighten (opacity step) and the path animates a directional flow (a translated dash overlay — `transform` only). Non-path elements dim. |
-| **Idle "breathing"** | When the canvas is focused but idle, the whole graph runs `livingGraph` (a ~2px `translate3d` drift at `--duration-breathe`) — subliminal life, GPU-cheap, no layout. This is the "alive" brand signature; it is **off** under reduced motion. |
+| Moment                              | Motion contract                                                                                                                                                                                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **First paint / layout settle**     | Nodes do not pop into place. The force layout (`cose`/`fcose`) runs a brief settle — nodes ease from a seeded position to their resting layout in the `--duration-slow` band (a few hundred ms), edges `fadeIn` once endpoints settle. One settle, then quiescent — never a perpetually-jittering simulation. |
+| **Node / edge enter** (graph grows) | New node `fadeIn` + `transform: scale(0.6 → 1)` `--ease-out`; its edges draw in after it lands. New elements nudge neighbours via a short re-settle, not a full re-layout.                                                                                                                                    |
+| **Spotlight (node selected)**       | Selected node lifts (`pulseGlow` halo on once + steady `--glow-brand`), 1-hop neighbourhood stays full-opacity, the rest of the graph fades to a dim tier (opacity only) over `--duration-base`. Side panel enters in parallel (`slideInPanel`). De-select reverses.                                          |
+| **Trace / impact highlight**        | Edges on the traced path brighten (opacity step) and the path animates a directional flow (a translated dash overlay — `transform` only). Non-path elements dim.                                                                                                                                              |
+| **Idle "breathing"**                | When the canvas is focused but idle, the whole graph runs `livingGraph` (a ~2px `translate3d` drift at `--duration-breathe`) — subliminal life, GPU-cheap, no layout. This is the "alive" brand signature; it is **off** under reduced motion.                                                                |
 
 Performance guard: the living-graph drift and any continuous canvas motion must keep the canvas
 on the compositor (transform-only). Cytoscape node positions are not recomputed per frame for the
@@ -202,22 +232,30 @@ const css = (v: string) =>
 
 export const duration = {
   instant: parseFloat(css("--duration-instant")) / 1000, // Framer wants seconds
-  fast:    parseFloat(css("--duration-fast")) / 1000,
-  base:    parseFloat(css("--duration-base")) / 1000,
-  slow:    parseFloat(css("--duration-slow")) / 1000,
+  fast: parseFloat(css("--duration-fast")) / 1000,
+  base: parseFloat(css("--duration-base")) / 1000,
+  slow: parseFloat(css("--duration-slow")) / 1000,
 };
 
 // --ease-out cubic-bezier(0.16, 1, 0.3, 1) mirrored as a Framer array
 export const ease = {
   standard: [0.2, 0.8, 0.2, 1],
-  out:      [0.16, 1, 0.3, 1],
-  in:       [0.4, 0, 1, 1],
+  out: [0.16, 1, 0.3, 1],
+  in: [0.4, 0, 1, 1],
 } as const;
 
 export const fadeRise = {
   initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0, transition: { duration: duration.base, ease: ease.out } },
-  exit:    { opacity: 0, y: 4, transition: { duration: duration.base, ease: ease.in } },
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: duration.base, ease: ease.out },
+  },
+  exit: {
+    opacity: 0,
+    y: 4,
+    transition: { duration: duration.base, ease: ease.in },
+  },
 };
 ```
 
@@ -236,19 +274,19 @@ file owns the WCAG requirement; this file owns the concrete fallback for each pa
 every transition either becomes an instant state change or a sub-`--duration-fast` opacity
 crossfade. State is always reachable without motion.
 
-| Animation | Reduced-motion fallback |
-|---|---|
-| `fadeIn` / page & route transition | instant, or ≤`--duration-fast` opacity crossfade — no `translateY` |
-| `slideInPanel` (panel/inspector) | panel appears in place (opacity only), no slide |
-| Modal / command-palette reveal | opacity only, no scale/translate |
-| `pulseGlow` (running/active) | static `--glow-brand` (or a static "active" badge) — no pulse |
-| `shimmer` (skeleton) | static skeleton block, no sweep |
-| Button press / chip / tab indicator | instant state change, no scale/slide |
-| Toast enter/exit | opacity only |
-| **Living graph idle drift** | **off** — graph holds still |
-| **Graph layout settle** | **settle instantly to the final layout** — no animated force simulation (accessibility.md calls out force-layout animation explicitly) |
-| Node/edge enter, spotlight dim, trace flow | state applies instantly (final opacity tiers, final highlight); **no** directional flow animation, **no** scale-in |
-| Widget streaming transitions | content appears without motion; `aria-live` still announces (accessibility.md calls out streaming transitions explicitly) |
+| Animation                                  | Reduced-motion fallback                                                                                                                |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `fadeIn` / page & route transition         | instant, or ≤`--duration-fast` opacity crossfade — no `translateY`                                                                     |
+| `slideInPanel` (panel/inspector)           | panel appears in place (opacity only), no slide                                                                                        |
+| Modal / command-palette reveal             | opacity only, no scale/translate                                                                                                       |
+| `pulseGlow` (running/active)               | static `--glow-brand` (or a static "active" badge) — no pulse                                                                          |
+| `shimmer` (skeleton)                       | static skeleton block, no sweep                                                                                                        |
+| Button press / chip / tab indicator        | instant state change, no scale/slide                                                                                                   |
+| Toast enter/exit                           | opacity only                                                                                                                           |
+| **Living graph idle drift**                | **off** — graph holds still                                                                                                            |
+| **Graph layout settle**                    | **settle instantly to the final layout** — no animated force simulation (accessibility.md calls out force-layout animation explicitly) |
+| Node/edge enter, spotlight dim, trace flow | state applies instantly (final opacity tiers, final highlight); **no** directional flow animation, **no** scale-in                     |
+| Widget streaming transitions               | content appears without motion; `aria-live` still announces (accessibility.md calls out streaming transitions explicitly)              |
 
 The single exception to "motion off" is `--ring-focus`: the focus ring is an accessibility
 primitive and is always rendered (cross-ref `tokens.md` §shadow). Its reveal is instant under
@@ -256,7 +294,9 @@ reduced motion.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

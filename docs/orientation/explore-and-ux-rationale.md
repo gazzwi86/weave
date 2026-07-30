@@ -21,7 +21,7 @@ rather than shadows, a command palette. That restraint is deliberate, borrowed
 from Linear and Supabase, and it exists so that when you land on Explore the
 contrast is obvious: the graph is the one place that gets glass, motion, and
 floating overlays (legend-as-filter, the KPI strip, the node inspector) sitting
-*on* the canvas. If every surface got the same treatment, none of them would
+_on_ the canvas. If every surface got the same treatment, none of them would
 read as special. Canvas treatment is Explore's signature, not a house style
 applied everywhere.
 

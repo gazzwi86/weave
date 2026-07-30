@@ -20,8 +20,8 @@
 # push" also turned off secret detection for the same commit. Skipping a slow gate
 # is a routine judgement call; skipping the scanner that stops a real credential
 # reaching git history should take a second, deliberate, differently-named act.
-# Never persist either in a shell rc file. (Matches the WEAVE_SCRUB=off convention
-# in docs/standards/secrets-scanning.md.)
+# Never persist either in a shell rc file. (Both are documented in
+# docs/standards/secrets-scanning.md.)
 
 set -euo pipefail
 
@@ -32,10 +32,11 @@ repo_root="$(git rev-parse --show-toplevel)"
 if [ "${WEAVE_SKIP_SECRET_SCAN:-}" = "1" ]; then
   echo "pre-commit: secret scan skipped (WEAVE_SKIP_SECRET_SCAN=1)"
 else
-# Reuses the pattern classes from docs/standards/secrets-scanning.md's
-# "generated-code secret gate" (AWS keys, provider API keys, DB DSNs) plus
-# the PII shapes the intake scrubber covers (emails, phone numbers). Scans
-# the staged diff (added lines only), not the whole working tree.
+# Credential shapes only (AWS keys, provider API keys, tokens, private keys, DB
+# DSNs) — see docs/standards/secrets-scanning.md. No email/phone/PII patterns:
+# they false-positive on this repo's own seed data and demo accounts, so PII in
+# interview content is a review responsibility, not this hook's. Scans the staged
+# diff (added lines only), not the whole working tree.
 # A staged binary file produces no +lines at all, so the scan below reads nothing
 # and waves it through — an AKIA key inside a .bin committed clean. Same hole for any
 # path marked -diff in .gitattributes. --numstat reports "-\t-\t<path>" for exactly
@@ -119,16 +120,6 @@ if [ "${#staged_ts[@]}" -gt 0 ]; then
     echo "pre-commit: ESLint failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git commit ... to bypass." >&2
     exit 1
   }
-fi
-
-# ── 3. TypeDoc refresh (app/src/lib only) ───────────────────────────────────
-# ~2.3s cold (measured), so it runs on every commit that touches src/lib rather
-# than being conditional on anything finer — CRAP/coverage-class costs this is
-# not. It is a LOOKUP TOOL, not a gate: output is gitignored (docs-api/) and a
-# failure here must never block a commit, hence `|| true` with no exit check.
-src_lib_staged="$(git diff --cached --name-only --diff-filter=ACM -- 'app/src/lib/**' || true)"
-if [ -n "$src_lib_staged" ]; then
-  ( cd "$repo_root/app" && pnpm docs:api >/dev/null 2>&1 ) || echo "pre-commit: TypeDoc refresh failed (non-blocking, output may be stale)" >&2
 fi
 
 echo "pre-commit: ok"

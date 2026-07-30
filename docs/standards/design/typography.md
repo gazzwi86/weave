@@ -19,10 +19,10 @@ consumed as a single token/class — not assembled ad hoc. This file owns the ty
 Two variable families, one file each. Variable fonts cover the whole weight range in a single
 request — fewer network requests is a direct Lighthouse-100 lever (Performance + Best-Practices).
 
-| Token | Stack | Use |
-|---|---|---|
+| Token         | Stack                                                            | Use                                                |
+| ------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
 | `--font-sans` | `'Geist Sans', system-ui, -apple-system, 'Segoe UI', sans-serif` | All UI text — headings, body, labels, buttons, nav |
-| `--font-mono` | `'Geist Mono', 'SF Mono', Menlo, Consolas, monospace` | Code, IRIs/IDs, metrics, numbers, SPARQL, kbd |
+| `--font-mono` | `'Geist Mono', 'SF Mono', Menlo, Consolas, monospace`            | Code, IRIs/IDs, metrics, numbers, SPARQL, kbd      |
 
 - **Geist Sans** (Vercel) is the distinctive Swiss-minimal variable sans; **Geist Mono** is its
   monospace counterpart. Both are variable across Thin (100) → Black (900).
@@ -38,13 +38,13 @@ request — fewer network requests is a direct Lighthouse-100 lever (Performance
 
 Variable axis, but the system uses a fixed, named subset — never arbitrary weights.
 
-| Token | Weight | Use |
-|---|---|---|
-| `--font-weight-regular` | `400` | Body, default |
-| `--font-weight-medium` | `500` | Labels, chips, emphasised body, nav |
-| `--font-weight-semibold` | `600` | Buttons, table headers, card titles, subheads |
-| `--font-weight-bold` | `700` | Section headings (h2/h3) |
-| `--font-weight-display` | `300` | Oversized display only (light weight at large size reads premium, the x.ai display move) |
+| Token                    | Weight | Use                                                                                      |
+| ------------------------ | ------ | ---------------------------------------------------------------------------------------- |
+| `--font-weight-regular`  | `400`  | Body, default                                                                            |
+| `--font-weight-medium`   | `500`  | Labels, chips, emphasised body, nav                                                      |
+| `--font-weight-semibold` | `600`  | Buttons, table headers, card titles, subheads                                            |
+| `--font-weight-bold`     | `700`  | Section headings (h2/h3)                                                                 |
+| `--font-weight-display`  | `300`  | Oversized display only (light weight at large size reads premium, the x.ai display move) |
 
 ## Type scale
 
@@ -54,21 +54,21 @@ the dark canvas. Sizes step on a ~1.2 (minor-third) ratio. Line-height tightens 
 tracking goes slightly negative on large sizes (premium) and slightly positive on the smallest /
 all-caps labels (legibility).
 
-| Token | Size / line-height | Weight | Tracking | Use |
-|---|---|---|---|---|
-| `--text-display` | `56px / 1.05` | `300` (display) | `-0.02em` | Hero / brand-moment headline (often gradient-clipped, see `color.md`) |
-| `--text-h1` | `36px / 1.1` | `700` | `-0.02em` | Page title |
-| `--text-h2` | `28px / 1.2` | `700` | `-0.01em` | Major section |
-| `--text-h3` | `22px / 1.3` | `600` | `-0.01em` | Subsection, card group title |
-| `--text-h4` | `18px / 1.35` | `600` | `0` | Card title, panel header |
-| `--text-body-lg` | `17px / 1.55` | `400` | `0` | Lead paragraph |
-| `--text-body` | `15px / 1.5` | `400` | `0` | **Default body** |
-| `--text-body-sm` | `13px / 1.5` | `400` | `0` | Secondary text, captions, dense tables |
-| `--text-label` | `12px / 1.4` | `500` | `0.01em` | Form labels, metadata |
-| `--text-caption` | `11px / 1.4` | `500` | `0.02em` | Chips, badges, footnotes |
-| `--text-overline` | `11px / 1.3` | `600` (uppercase) | `0.08em` | All-caps section eyebrows / kbd hints |
-| `--text-mono` | `13px / 1.5` | `400` | `0` | Inline code, IDs, metrics (Geist Mono) |
-| `--text-mono-sm` | `12px / 1.5` | `400` | `0` | Dense mono — table cells of IDs, SPARQL |
+| Token             | Size / line-height | Weight            | Tracking  | Use                                                                   |
+| ----------------- | ------------------ | ----------------- | --------- | --------------------------------------------------------------------- |
+| `--text-display`  | `56px / 1.05`      | `300` (display)   | `-0.02em` | Hero / brand-moment headline (often gradient-clipped, see `color.md`) |
+| `--text-h1`       | `36px / 1.1`       | `700`             | `-0.02em` | Page title                                                            |
+| `--text-h2`       | `28px / 1.2`       | `700`             | `-0.01em` | Major section                                                         |
+| `--text-h3`       | `22px / 1.3`       | `600`             | `-0.01em` | Subsection, card group title                                          |
+| `--text-h4`       | `18px / 1.35`      | `600`             | `0`       | Card title, panel header                                              |
+| `--text-body-lg`  | `17px / 1.55`      | `400`             | `0`       | Lead paragraph                                                        |
+| `--text-body`     | `15px / 1.5`       | `400`             | `0`       | **Default body**                                                      |
+| `--text-body-sm`  | `13px / 1.5`       | `400`             | `0`       | Secondary text, captions, dense tables                                |
+| `--text-label`    | `12px / 1.4`       | `500`             | `0.01em`  | Form labels, metadata                                                 |
+| `--text-caption`  | `11px / 1.4`       | `500`             | `0.02em`  | Chips, badges, footnotes                                              |
+| `--text-overline` | `11px / 1.3`       | `600` (uppercase) | `0.08em`  | All-caps section eyebrows / kbd hints                                 |
+| `--text-mono`     | `13px / 1.5`       | `400`             | `0`       | Inline code, IDs, metrics (Geist Mono)                                |
+| `--text-mono-sm`  | `12px / 1.5`       | `400`             | `0`       | Dense mono — table cells of IDs, SPARQL                               |
 
 Token shape in `tokens.json` is a DTCG `typography` composite per row (fontFamily + fontWeight +
 fontSize + lineHeight + letterSpacing), so one alias carries the whole bundle into both CSS and
@@ -80,11 +80,11 @@ Headings scale fluidly between breakpoints with `clamp()` so they stay assertive
 overflowing at 320px (WCAG 1.4.10 reflow — see `accessibility.md`). Body sizes are **fixed** (never
 fluid) so reading measure stays stable; only display/h1/h2 are fluid.
 
-| Token | `clamp(min, fluid, max)` |
-|---|---|
+| Token            | `clamp(min, fluid, max)` |
+| ---------------- | ------------------------ |
 | `--text-display` | `clamp(34px, 6vw, 56px)` |
-| `--text-h1` | `clamp(26px, 4vw, 36px)` |
-| `--text-h2` | `clamp(22px, 3vw, 28px)` |
+| `--text-h1`      | `clamp(26px, 4vw, 36px)` |
+| `--text-h2`      | `clamp(22px, 3vw, 28px)` |
 
 At the `--bp-md` breakpoint and below, the page shell drops to a single column and `--text-body`
 stays `15px` (never below the 16px-equivalent comfort floor for sustained reading on the lead
