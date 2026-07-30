@@ -1,3 +1,4 @@
+import { NoModelKeyError } from "@/lib/ai/anthropic";
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { getPool } from "@/lib/db/pool";
@@ -14,7 +15,19 @@ type Ctx = { params: Promise<{ id: string }> };
  */
 export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { id } = await ctx.params;
-  const draft = await finishSession(getPool(), id);
+  let draft;
+  try {
+    draft = await finishSession(getPool(), id);
+  } catch (e) {
+    // Same §7 degraded state as session creation: no key → 400, never a 500.
+    if (e instanceof NoModelKeyError) {
+      return problem("validationFailed", {
+        detail: e.message,
+        instance: new URL(req.url).pathname,
+      });
+    }
+    throw e;
+  }
   if (draft === null) {
     return problem("notFound", {
       detail: `No interview session with id '${id}'.`,

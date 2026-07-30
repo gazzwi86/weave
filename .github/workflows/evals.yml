@@ -1,0 +1,44 @@
+# Prompt evals — NEVER part of CI's push/nightly gates, by decision (.SPEC.md §10:
+# non-deterministic checks don't gate commits, and every case costs real model
+# tokens). A human starts a run; the `evals` environment can additionally require
+# a named reviewer's approval before the job gets the key (configure that under
+# Settings → Environments → evals → required reviewers).
+#
+# Today `prompts/evals/cases/` is empty and the harness reports exactly that and
+# exits 0 — so this workflow is boilerplate that proves the wiring, waiting for
+# the first commissioned case. The key it needs is the `ANTHROPIC_API_KEY` secret
+# on the `evals` environment; no other workflow references any model key.
+name: Prompt evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "One suite (e.g. nl2sparql.generate) — empty runs them all"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    name: Run prompt evals (costs model tokens)
+    runs-on: ubuntu-latest
+    environment: evals
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Evals
+        run: pnpm evals ${{ inputs.suite }}

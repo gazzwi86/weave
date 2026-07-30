@@ -1,3 +1,4 @@
+import { NoModelKeyError } from "@/lib/ai/anthropic";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { sessionActor } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";
@@ -27,7 +28,17 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   const pool = getPool();
   const actor = await sessionActor(req);
   const session = await createSession(pool, { ...parsed.data, createdBy: actor });
-  const opening = await openingTurn(pool, session.id);
+  let opening;
+  try {
+    opening = await openingTurn(pool, session.id);
+  } catch (e) {
+    // The §7 degraded state, same shape as /ask: no key is a 400 the UI can
+    // render as ConnectKeyNotice, never a 500.
+    if (e instanceof NoModelKeyError) {
+      return problem("validationFailed", { detail: e.message, instance });
+    }
+    throw e;
+  }
 
   return Response.json(
     {

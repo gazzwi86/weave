@@ -38,8 +38,13 @@ referenced with `"@file": "menu.md"` in place of a string.
   `ANTHROPIC_API_KEY`), applies the checks, reports pass/fail per case and a
   summary. Exit code is non-zero on any failure.
 - With zero cases it reports exactly that and exits 0 — a green empty run is
-  honest; it is deliberately NOT part of `pnpm quality` (a gate with no cases is
+  honest; it is deliberately NOT part of `pnpm gate` (a gate with no cases is
   decoration).
+- **In CI: human-triggered only.** `.github/workflows/evals.yml` runs on
+  `workflow_dispatch` behind the `evals` environment (add a required reviewer
+  there for a second approval), because every case costs real model tokens.
+  `ANTHROPIC_API_KEY` lives as a secret on that environment and is referenced by
+  no other workflow — push/nightly CI never touches a model.
 
 ## Scoring
 

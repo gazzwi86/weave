@@ -13,6 +13,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+import { NoModelKeyError } from "@/lib/ai/anthropic";
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { SessionCreated } from "@/lib/schemas/interviews";
 
@@ -134,5 +135,24 @@ describe("POST /api/v1/interviews/sessions", () => {
       "https://weave.dev/problems/forbidden",
     );
     expect(body.detail).toContain("interview:run");
+  });
+
+  it("no model key → 400 connect-key problem, not a 500 (§7 degraded state)", async () => {
+    createSession.mockResolvedValueOnce({
+      id: "s2",
+      topic: "T",
+      technique: "laddering",
+      subject: "S",
+      createdBy: "C",
+      status: "in_progress",
+      proposalId: null,
+    });
+    openingTurn.mockRejectedValueOnce(new NoModelKeyError());
+    const body = await expectProblem(
+      await post({ topic: "T", technique: "laddering", subject: "S" }),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("connect a key");
   });
 });

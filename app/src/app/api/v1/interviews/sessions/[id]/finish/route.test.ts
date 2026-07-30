@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
+import { NoModelKeyError } from "@/lib/ai/anthropic";
 import { asRole, ctx, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 
 vi.mock("@/lib/auth/access", async (importOriginal) => {
@@ -59,5 +60,15 @@ describe("POST /api/v1/interviews/sessions/{id}/finish", () => {
       "https://weave.dev/problems/forbidden",
     );
     expect(body.detail).toContain("interview:run");
+  });
+
+  it("no model key → 400 connect-key problem, not a 500 (§7 degraded state)", async () => {
+    finishSession.mockRejectedValueOnce(new NoModelKeyError());
+    const body = await expectProblem(
+      await post(),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("connect a key");
   });
 });
