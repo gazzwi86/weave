@@ -166,6 +166,14 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // A SPARQL query is a POST because it carries a body, not because it writes: the route
   // rejects every update form before the store sees it (§7 read-only SPARQL path).
   { method: "POST", path: /^\/api\/v1\/query$/, permission: "graph:read" },
+  // Ask generates a query and runs it on the same read-only path — a read with a body.
+  { method: "POST", path: /^\/api\/v1\/ask$/, permission: "graph:read" },
+  // Model keys are workspace administration — the Owner row of the matrix.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/models-config\/key$/,
+    permission: "settings:manage",
+  },
   // The organization plugin's own `member:update`, deliberately — changing who someone
   // is in this workspace is the same act whether it arrives here or at
   // /api/auth/organization/update-member-role.

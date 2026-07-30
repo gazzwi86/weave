@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     "/**": [
       "./node_modules/.pnpm/oxigraph@*/node_modules/oxigraph/*",
       "./prompts/**/*",
+      // The killable SPARQL executor is forked at runtime, never imported.
+      "./workers/**/*",
     ],
   },
 };

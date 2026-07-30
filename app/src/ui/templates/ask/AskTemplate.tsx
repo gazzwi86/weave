@@ -23,24 +23,22 @@ import { IRI_PREFIXES, MAIN_GRAPH, type AskExample } from "./askExamples";
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
- * AskTemplate — the Query surface. The SPARQL pane is REAL: `onRun` executes the
- * editor's text against the store via POST /api/v1/query and the result pane
- * renders whatever shape comes back (SELECT → table, ASK → boolean, CONSTRUCT /
- * DESCRIBE → triples).
- *
- * The plain-language box is deliberately NOT wired to that. NL→SPARQL translation
- * is a later surface, and the honest failure is to say so where the person typed —
- * the previous version accepted a question, fired nothing and left the last
- * example's answer on screen, which reads as an answer to the question just asked.
+ * AskTemplate — the Query surface. Both panes are REAL: `onRun` executes the
+ * editor's text via POST /api/v1/query, and `onAskQuestion` translates the
+ * plain-language box via POST /api/v1/ask (NL→SPARQL, P5) — the generated query
+ * lands in the editor, inspectable, and the result pane renders whatever shape
+ * came back (SELECT → table, ASK → boolean, CONSTRUCT / DESCRIBE → triples).
+ * `askNote` carries the honest-empty or could-not-run explanation beside it.
  */
 export interface AskTemplateProps {
   question: string;
   onQuestionChange: (value: string) => void;
-  /** NL submit. There is no translator yet, so this only raises `nlNotice`. */
+  /** NL submit — generates SPARQL, runs it, and fills the editor with the query. */
   onAskQuestion: () => void;
-  /** True once a plain-language question has been submitted this session. */
-  nlNotice: boolean;
-  onDismissNlNotice: () => void;
+  /** True while the question is being translated and run. */
+  asking: boolean;
+  /** Honest-empty ("no data on X") or could-not-run explanation from /ask. */
+  askNote?: string;
   /**
    * True when no model key is connected. SPARQL still runs — .SPEC.md §7 keeps
    * read/explore/query working without a key — so only the plain-language half
@@ -268,8 +266,8 @@ function resultMeta(result: QueryResponse | undefined): string {
   return `${result.form} · ${String(size)}${more} · ${String(result.tookMs)} ms`;
 }
 
-/** The plain-language box's honest state — shown where the question was typed. */
-function NlNotice({ onDismiss }: Readonly<{ onDismiss: () => void }>) {
+/** The translator's own words about the answer — shown where the question was typed. */
+function AskNote({ note }: Readonly<{ note: string }>) {
   return (
     <div
       role="status"
@@ -278,17 +276,7 @@ function NlNotice({ onDismiss }: Readonly<{ onDismiss: () => void }>) {
       <span className="mt-0.5 text-warn" aria-hidden>
         <Icon name="zap" size={14} />
       </span>
-      <div className="flex-1">
-        <b className="block text-text">
-          Plain-language questions aren&rsquo;t translated yet
-        </b>
-        Weave can&rsquo;t turn that sentence into SPARQL on this build — nothing was
-        run, and the result below is unchanged. Pick an example to load a working
-        query, or write SPARQL in the editor and press Run.
-      </div>
-      <Button variant="ghost" size="sm" onClick={onDismiss}>
-        Dismiss
-      </Button>
+      <div className="flex-1">{note}</div>
     </div>
   );
 }
@@ -297,7 +285,10 @@ function QuestionBar({
   question,
   onQuestionChange,
   onAskQuestion,
-}: Readonly<Pick<AskTemplateProps, "question" | "onQuestionChange" | "onAskQuestion">>) {
+  asking,
+}: Readonly<
+  Pick<AskTemplateProps, "question" | "onQuestionChange" | "onAskQuestion" | "asking">
+>) {
   return (
     <div className="flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2">
       <span className="text-accent" aria-hidden>
@@ -315,8 +306,8 @@ function QuestionBar({
         placeholder="Ask in plain language…"
         className="flex-1 border-0 bg-transparent text-md text-text outline-none placeholder:text-text-subtle"
       />
-      <Button variant="gradient" size="sm" onClick={onAskQuestion}>
-        Ask
+      <Button variant="gradient" size="sm" onClick={onAskQuestion} disabled={asking}>
+        {asking ? "Asking…" : "Ask"}
       </Button>
     </div>
   );
@@ -326,8 +317,8 @@ export function AskTemplate({
   question,
   onQuestionChange,
   onAskQuestion,
-  nlNotice,
-  onDismissNlNotice,
+  asking,
+  askNote,
   aiDisabled = false,
   onConnectKey,
   sparql,
@@ -361,6 +352,7 @@ export function AskTemplate({
           question={question}
           onQuestionChange={onQuestionChange}
           onAskQuestion={onAskQuestion}
+          asking={asking}
         />
         {aiDisabled && (
           <ConnectKeyNotice
@@ -369,7 +361,7 @@ export function AskTemplate({
             onConnectKey={onConnectKey}
           />
         )}
-        {!aiDisabled && nlNotice && <NlNotice onDismiss={onDismissNlNotice} />}
+        {!aiDisabled && askNote !== undefined && <AskNote note={askNote} />}
         <div className="mt-2.5 mb-4 flex flex-wrap items-center gap-1.5">
           <span className="text-sm text-text-subtle">Examples:</span>
           {examples.map((example) => (

@@ -5,9 +5,7 @@ import {
   QueryRequestSchema,
   type QueryForm,
 } from "@/lib/schemas/query";
-import { isReadOnlyQuery, query, queryForm } from "@/lib/sparql/store";
-
-import { serializeResult } from "./serialize";
+import { checkQuery, guardedQuery, QueryTimeoutError } from "@/lib/sparql/guarded";
 
 /**
  * POST /api/v1/query — run a read-only SPARQL query against the projected store.
@@ -40,20 +38,21 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   }
 
   const { sparql } = parsed.data;
-  if (!isReadOnlyQuery(sparql)) {
-    const form = queryForm(sparql);
-    return problem("validationFailed", {
-      detail: `This endpoint runs SELECT, ASK, CONSTRUCT and DESCRIBE only — got '${form === "" ? "nothing" : form}'. Writes go through the proposal grammar.`,
-      instance,
-    });
+  const checked = checkQuery(sparql);
+  if (!checked.ok) {
+    return problem("validationFailed", { detail: checked.detail, instance });
   }
 
-  const form: QueryForm = QueryFormSchema.parse(queryForm(sparql));
-  const started = Date.now();
+  const form: QueryForm = QueryFormSchema.parse(checked.form);
   try {
-    const result = query(sparql);
-    return Response.json(serializeResult(form, result, Date.now() - started));
+    // Killable executor (P5 decisions): oxigraph cannot be interrupted in-process,
+    // so the query runs in a forked child that is SIGKILLed past its time budget.
+    const response = await guardedQuery(sparql, form);
+    return Response.json(response);
   } catch (e) {
+    if (e instanceof QueryTimeoutError) {
+      return problem("validationFailed", { detail: e.message, instance });
+    }
     /*
      * The parser's message IS the useful answer here ("error at 2:30: expected …"),
      * and it describes the caller's own input, not the server's internals — so unlike

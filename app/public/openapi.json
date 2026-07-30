@@ -29,6 +29,9 @@
       "name": "Query"
     },
     {
+      "name": "Models & AI"
+    },
+    {
       "name": "Proposals"
     },
     {
@@ -1562,6 +1565,296 @@
                 },
                 "required": [
                   "sparql"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ask": {
+      "post": {
+        "tags": [
+          "Query"
+        ],
+        "summary": "Ask in plain language (NL→SPARQL)",
+        "operationId": "post-ask",
+        "responses": {
+          "200": {
+            "description": "Generated query and result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sparql": {
+                      "type": "string",
+                      "description": "The generated query — always shown, always inspectable"
+                    },
+                    "repaired": {
+                      "type": "boolean",
+                      "description": "True when the first query failed and the one repair attempt ran"
+                    },
+                    "result": {
+                      "description": "Absent when generation failed",
+                      "type": "object",
+                      "properties": {
+                        "form": {
+                          "type": "string",
+                          "enum": [
+                            "SELECT",
+                            "ASK",
+                            "CONSTRUCT",
+                            "DESCRIBE"
+                          ]
+                        },
+                        "tookMs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "vars": {
+                          "description": "SELECT: bound variable names",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "rows": {
+                          "description": "SELECT: variable → lexical value; an unbound variable is absent",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "boolean": {
+                          "description": "ASK: the answer",
+                          "type": "boolean"
+                        },
+                        "triples": {
+                          "description": "CONSTRUCT/DESCRIBE: the graph",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "s": {
+                                "type": "string"
+                              },
+                              "p": {
+                                "type": "string"
+                              },
+                              "o": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "s",
+                              "p",
+                              "o"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "truncated": {
+                          "type": "boolean",
+                          "description": "true when the result was cut at the row cap"
+                        }
+                      },
+                      "required": [
+                        "form",
+                        "tookMs",
+                        "truncated"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "note": {
+                      "description": "Honest-empty explanation ('the model has no data on X') or the engine error when the query could not run",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "sparql",
+                    "repaired"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad question, no model key connected, or the generated query could not be checked (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Generates a SPARQL query from a plain-language question, runs it on the same guarded read-only path as POST /query (one automatic repair on an engine error), and returns the query inspectably beside the result. An empty result carries a `note` naming it a data-coverage gap. Requires a connected model key — without one this responds 400 with the connect-a-key detail (§7 degraded state).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "question"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models-config/key": {
+      "post": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Connect or disconnect a provider's BYO model key",
+        "operationId": "post-models-config-key",
+        "responses": {
+          "200": {
+            "description": "New provider status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "connected",
+                        "available"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown provider (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Owner-only (settings:manage). The key is encrypted at rest with a key derived from BETTER_AUTH_SECRET and is never returned by any endpoint; apiKey: null disconnects the provider.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "apiKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 8
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "null disconnects the provider"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "apiKey"
                 ]
               }
             }

@@ -7,10 +7,10 @@
  * and answers with a shape-tagged result. Nothing on this screen is canned —
  * the examples are starting points that the store actually runs.
  *
- * The plain-language box is NOT wired to it: NL→SPARQL translation is a later
- * surface, so submitting a question raises an honest notice instead of quietly
- * doing nothing. The explore-graph slice is fetched only to turn IRIs in a
- * result back into canvas entities, so a cell can pivot into Explore.
+ * The plain-language box POSTs to /api/v1/ask (NL→SPARQL, P5): the generated
+ * query lands in the editor — inspectable, re-runnable — and the result renders
+ * through the same pane. The explore-graph slice is fetched only to turn IRIs in
+ * a result back into canvas entities, so a cell can pivot into Explore.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -21,6 +21,7 @@ import { ASK_EXAMPLES, type AskExampleId } from "@ui/templates/ask/askExamples";
 import { aiConfigured, AskTemplate } from "@ui/templates/ask/AskTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { AskResponse } from "@/lib/schemas/ask";
 import type { ModelsConfig } from "@/lib/schemas/models";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { QueryResponse } from "@/lib/schemas/query";
@@ -47,7 +48,7 @@ export default function AskPage() {
   const [exampleId, setExampleId] = useState<AskExampleId>(FIRST_EXAMPLE.id);
   const [question, setQuestion] = useState("");
   const [sparql, setSparql] = useState(FIRST_EXAMPLE.sparql);
-  const [nlNotice, setNlNotice] = useState(false);
+  const [askNote, setAskNote] = useState<string | undefined>(undefined);
 
   // Secondary: the page works without it, cells just render raw IRIs.
   const graphQuery = useQuery({
@@ -69,6 +70,23 @@ export default function AskPage() {
         method: "POST",
         body: JSON.stringify({ sparql: query }),
       }),
+    onSuccess: () => {
+      setAskNote(undefined);
+    },
+  });
+
+  // NL→SPARQL: the generated query replaces the editor's text, so what the
+  // result answers is always visible and re-runnable (§5 "inspectable").
+  const ask = useMutation({
+    mutationFn: (q: string) =>
+      api<AskResponse>("/api/v1/ask", {
+        method: "POST",
+        body: JSON.stringify({ question: q }),
+      }),
+    onSuccess: ({ data }) => {
+      setSparql(data.sparql);
+      setAskNote(data.note);
+    },
   });
 
   // The first example runs on arrival, so the surface opens on a real answer
@@ -88,21 +106,26 @@ export default function AskPage() {
     setExampleId(example.id);
     setQuestion(example.question);
     setSparql(example.sparql);
-    setNlNotice(false);
+    setAskNote(undefined);
     run.mutate(example.sparql);
   };
+
+  // The freshest of the two mutations owns the result pane.
+  const askIsLatest =
+    ask.data !== undefined && (run.submittedAt === 0 || ask.submittedAt > run.submittedAt);
+  const result = askIsLatest ? ask.data.data.result : run.data?.data;
+  const runProblem = run.isError ? toProblem(run.error) : undefined;
+  const problem = ask.isError ? toProblem(ask.error) : runProblem;
 
   return (
     <AskTemplate
       question={question}
       onQuestionChange={setQuestion}
       onAskQuestion={() => {
-        setNlNotice(true);
+        if (question.trim() !== "" && !ask.isPending) ask.mutate(question);
       }}
-      nlNotice={nlNotice}
-      onDismissNlNotice={() => {
-        setNlNotice(false);
-      }}
+      asking={ask.isPending}
+      askNote={askNote}
       aiDisabled={aiDisabled}
       onConnectKey={() => {
         router.push("/settings/models");
@@ -112,9 +135,9 @@ export default function AskPage() {
       onRun={() => {
         run.mutate(sparql);
       }}
-      running={run.isPending}
-      result={run.data?.data}
-      error={run.isError ? toProblem(run.error) : undefined}
+      running={run.isPending || ask.isPending}
+      result={result}
+      error={problem}
       examples={ASK_EXAMPLES}
       activeExampleId={exampleId}
       onPickExample={pickExample}

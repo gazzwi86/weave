@@ -25,6 +25,12 @@ import {
   ProposalSchema,
   ProposalsResponseSchema,
 } from "./proposals.ts";
+import {
+  AskRequestSchema,
+  AskResponseSchema,
+  SetKeyRequestSchema,
+  SetKeyResponseSchema,
+} from "./ask.ts";
 import { QueryRequestSchema, QueryResponseSchema } from "./query.ts";
 import { GlossaryResponseSchema, NewTermSchema, TermSchema } from "./terms.ts";
 import { WikiListResponseSchema, WikiPageSchema } from "./wiki.ts";
@@ -207,6 +213,46 @@ const ROUTES_RAW: RouteDef[] = [
           "Not a read-only query form, or the store could not parse it (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/ask",
+    tag: "Query",
+    summary: "Ask in plain language (NL→SPARQL)",
+    description:
+      "Generates a SPARQL query from a plain-language question, runs it on the same " +
+      "guarded read-only path as POST /query (one automatic repair on an engine " +
+      "error), and returns the query inspectably beside the result. An empty result " +
+      "carries a `note` naming it a data-coverage gap. Requires a connected model " +
+      "key — without one this responds 400 with the connect-a-key detail (§7 " +
+      "degraded state).",
+    body: AskRequestSchema,
+    responses: [
+      { status: 200, description: "Generated query and result", schema: AskResponseSchema },
+      {
+        status: 400,
+        description:
+          "Bad question, no model key connected, or the generated query could not be checked (application/problem+json)",
+        problem: true,
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/models-config/key",
+    tag: "Models & AI",
+    summary: "Connect or disconnect a provider's BYO model key",
+    description:
+      "Owner-only (settings:manage). The key is encrypted at rest with a key derived " +
+      "from BETTER_AUTH_SECRET and is never returned by any endpoint; apiKey: null " +
+      "disconnects the provider.",
+    body: SetKeyRequestSchema,
+    responses: [
+      { status: 200, description: "New provider status", schema: SetKeyResponseSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      { status: 404, description: "Unknown provider (application/problem+json)", problem: true },
     ],
   },
   {

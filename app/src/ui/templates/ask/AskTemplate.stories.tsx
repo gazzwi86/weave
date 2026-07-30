@@ -50,7 +50,7 @@ const meta = {
     question: "",
     onQuestionChange: fn(),
     onAskQuestion: fn(),
-    nlNotice: false,
+    asking: false,
     onDismissNlNotice: fn(),
     sparql: SELECT_EXAMPLE.sparql,
     onSparqlChange: fn(),
@@ -125,15 +125,23 @@ export const DescribeGraph: Story = {
   },
 };
 
-/** The dead end this surface used to have: a question that fires nothing. */
-export const PlainLanguageNotWired: Story = {
-  args: { question: "which components have no owner?", nlNotice: true },
-  play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByText(/Plain-language questions aren’t translated yet/),
-    ).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
-    await expect(args.onDismissNlNotice).toHaveBeenCalled();
+/** The honest empty: the query ran, the graph just holds nothing that matches. */
+export const HonestEmptyAnswer: Story = {
+  args: {
+    question: "which components have no owner?",
+    askNote:
+      "The query ran but the model holds no data matching it — likely a coverage gap in the graph rather than a wrong question.",
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/coverage gap in the graph/)).toBeInTheDocument();
+  },
+};
+
+/** Translation in flight: the Ask button reports it and refuses double-fires. */
+export const Asking: Story = {
+  args: { question: "which components have no owner?", asking: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "Asking…" })).toBeDisabled();
   },
 };
 
