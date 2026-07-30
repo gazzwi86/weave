@@ -40,11 +40,15 @@ referenced with `"@file": "menu.md"` in place of a string.
 - With zero cases it reports exactly that and exits 0. A green empty run is
   honest. It is deliberately NOT part of `pnpm gate` (a gate with no cases is
   decoration).
-- **In CI: human-triggered only.** `.github/workflows/evals.yml` runs on
-  `workflow_dispatch` behind the `evals` environment (add a required reviewer
-  there for a second approval), because every case costs real model tokens.
-  `ANTHROPIC_API_KEY` lives as a secret on that environment. No other workflow
-  references it. Push and nightly CI never touch a model.
+- **In CI: a skippable, human-approved stage.** `.github/workflows/evals.yml`
+  runs on every PR (the small `smoke` suite: a curated set under `cases/smoke/`)
+  and on pushes to main (every suite), plus `workflow_dispatch` for ad-hoc runs.
+  The job targets the `evals` environment: configure a required reviewer there
+  and every run waits for a human before it gets the `ANTHROPIC_API_KEY` secret,
+  because every case costs real model tokens. An unapproved or rejected run
+  never blocks a PR or main: the job is not a required status check and
+  `continue-on-error` keeps the workflow green. No other workflow references a
+  model key.
 
 ## Scoring
 

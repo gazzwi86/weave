@@ -1,16 +1,21 @@
-# Prompt evals — NEVER part of CI's push/nightly gates, by decision (.SPEC.md §10:
-# non-deterministic checks don't gate commits, and every case costs real model
-# tokens). A human starts a run; the `evals` environment can additionally require
-# a named reviewer's approval before the job gets the key (configure that under
-# Settings → Environments → evals → required reviewers).
+# Prompt evals — a SKIPPABLE, human-approved stage in the PR and main flows
+# (decided 2026-07-30). The job targets the `evals` environment: give that
+# environment a required reviewer (Settings → Environments → evals) and every
+# run waits for a human before it gets the ANTHROPIC_API_KEY secret. Approve →
+# it runs. Ignore or reject → it never blocks: the job is not a required status
+# check and `continue-on-error` keeps the workflow run green. WITHOUT a required
+# reviewer configured the job runs unattended on every PR — configure one before
+# commissioning paid cases.
 #
-# Today `prompts/evals/cases/` is empty and the harness reports exactly that and
-# exits 0 — so this workflow is boilerplate that proves the wiring, waiting for
-# the first commissioned case. The key it needs is the `ANTHROPIC_API_KEY` secret
-# on the `evals` environment; no other workflow references any model key.
+# Sizing: PRs run the small `smoke` suite (a curated set under
+# prompts/evals/cases/smoke/); pushes to main run every suite; manual dispatch
+# can name one. Today cases/ is empty and the harness reports that and exits 0.
 name: Prompt evals
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       suite:
@@ -23,11 +28,14 @@ permissions:
 
 jobs:
   evals:
-    name: Run prompt evals (costs model tokens)
+    name: Prompt evals (human-approved; costs model tokens)
     runs-on: ubuntu-latest
     environment: evals
+    continue-on-error: true
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # PR = smoke tier; push to main = everything; dispatch = the named suite.
+      SUITE: ${{ github.event_name == 'pull_request' && 'smoke' || inputs.suite }}
     defaults:
       run:
         working-directory: app
@@ -41,4 +49,4 @@ jobs:
           cache-dependency-path: app/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - name: Evals
-        run: pnpm evals ${{ inputs.suite }}
+        run: pnpm evals ${{ env.SUITE }}
