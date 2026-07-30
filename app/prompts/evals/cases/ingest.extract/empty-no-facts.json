@@ -6,7 +6,10 @@
   },
   "checks": {
     "json_valid": true,
+    "json_kinds_valid": true,
     "json_path_equals": { "candidates": [] },
-    "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }]
+    "json_strings_in": [
+      { "path": "candidates.*.quote", "within_var": "document_text", "allow_empty": true }
+    ]
   }
 }

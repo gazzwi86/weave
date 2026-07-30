@@ -4,6 +4,7 @@
  * harness duplicates it (node runtime, no TS), so drift between the two is a
  * silent way for evals to grade a prompt the app never renders.
  */
+import { Store } from "oxigraph";
 import { describe, expect, it } from "vitest";
 
 import { isGate, runChecks } from "../../../prompts/evals/lib/checks.mjs";
@@ -12,6 +13,7 @@ import {
   render as harnessRender,
 } from "../../../prompts/evals/lib/render.mjs";
 import { guardVerdict } from "../../../prompts/evals/lib/sparql.mjs";
+import { query } from "../sparql/store";
 import { renderPrompt } from "./index";
 
 describe("render parity with src/lib/prompts", () => {
@@ -92,10 +94,54 @@ describe("deterministic checks", () => {
     expect(bad.find((r) => r.id.startsWith("json_strings_in"))?.pass).toBe(false);
   });
 
-  it("treats json_valid and sparql guard as gates, plus case-listed ids", () => {
+  it("fails json_strings_in on zero matches unless the case allows empty", () => {
+    const empty = '{"candidates":[]}';
+    const strict = runChecks(
+      { json_strings_in: [{ path: "candidates.*.quote", within_var: "document_text" }] },
+      empty,
+      { document_text: "anything" },
+    );
+    expect(strict.find((r) => r.id.startsWith("json_strings_in"))?.pass).toBe(false);
+    const allowed = runChecks(
+      {
+        json_strings_in: [
+          { path: "candidates.*.quote", within_var: "document_text", allow_empty: true },
+        ],
+      },
+      empty,
+      { document_text: "anything" },
+    );
+    expect(allowed.find((r) => r.id.startsWith("json_strings_in"))?.pass).toBe(true);
+  });
+
+  it("grades must_equal on the exact unfenced output, not a substring", () => {
+    const exact = runChecks({ must_equal: "CANNOT_REPAIR" }, "CANNOT_REPAIR\n");
+    expect(exact.every((r) => r.pass)).toBe(true);
+    const wrapped = runChecks(
+      { must_equal: "CANNOT_REPAIR" },
+      "CANNOT_REPAIR — the ontology has no salary property",
+    );
+    expect(wrapped.every((r) => r.pass)).toBe(false);
+  });
+
+  it("checks candidate kinds against the ontology, with the unknown_type escape", () => {
+    const grade = (candidates: unknown[]) =>
+      runChecks({ json_kinds_valid: true }, JSON.stringify({ candidates })).find(
+        (r) => r.id === "json_kinds_valid",
+      )?.pass;
+    expect(grade([{ kind: "actor" }, { kind: "dataset" }])).toBe(true);
+    expect(grade([{ kind: "MenuItem" }])).toBe(false);
+    expect(grade([{ kind: "MenuItem", unknown_type: "MenuItem" }])).toBe(true);
+    expect(grade([{ kind: "MenuItem", unknown_type: "" }])).toBe(false);
+  });
+
+  it("treats json_valid, guard, exact paths and contract tokens as gates", () => {
     expect(isGate("json_valid", {})).toBe(true);
     expect(isGate("sparql:guard", {})).toBe(true);
     expect(isGate("json_strings_in:candidates.*.quote", {})).toBe(true);
+    expect(isGate("json_path:claims", {})).toBe(true);
+    expect(isGate("must_equal:CANNOT_REPAIR", {})).toBe(true);
+    expect(isGate("json_kinds_valid", {})).toBe(true);
     expect(isGate("must_not:DROP", { gates: ["must_not"] })).toBe(true);
     expect(isGate("must_quote:x", { gates: ["must_not"] })).toBe(false);
   });
@@ -112,5 +158,41 @@ describe("sparql guard mirror", () => {
       false,
     );
     expect(guardVerdict('SELECT * WHERE { ?s ?p "SERVICE" }').ok).toBe(true);
+  });
+
+  // The parity pin (council 2026-07-30, C2/F2): one vector list, both guards,
+  // identical verdicts. The app's guard is query() itself — a rejection is a
+  // throw — so every accepted vector here must also be parseable SPARQL.
+  it("reaches the same verdict as the app guard on a shared vector list", () => {
+    const nineOptionals = `SELECT ?s WHERE { ${Array.from(
+      { length: 9 },
+      (_, i) => `OPTIONAL { ?s <http://x/p${String(i)}> ?o${String(i)} }`,
+    ).join(" ")} }`;
+    const ninePathOps = `SELECT ?s WHERE { ?s ${Array.from(
+      { length: 9 },
+      (_, i) => `<http://x/p${String(i)}>*`,
+    ).join("/")} ?o }`;
+    const vectors: [string, boolean][] = [
+      ["SELECT * WHERE { ?s ?p ?o } LIMIT 5", true],
+      ["ASK { ?s ?p ?o }", true],
+      ["PREFIX x: <http://x/>\nSELECT ?s WHERE { ?s x:p ?o }", true],
+      ['SELECT * WHERE { ?s ?p "SERVICE" }', true],
+      ["INSERT DATA { <urn:a> <urn:b> <urn:c> }", false],
+      ["DELETE WHERE { ?s ?p ?o }", false],
+      ["SELECT * WHERE { SERVICE <http://x/> { ?s ?p ?o } }", false],
+      [`SELECT * WHERE { ?s ?p ?o } # ${"x".repeat(4001)}`, false],
+      [nineOptionals, false],
+      [ninePathOps, false],
+    ];
+    for (const [sparql, expected] of vectors) {
+      expect(guardVerdict(sparql).ok, `mirror on: ${sparql.slice(0, 60)}`).toBe(expected);
+      let appAccepts = true;
+      try {
+        query(sparql, new Store());
+      } catch {
+        appAccepts = false;
+      }
+      expect(appAccepts, `app guard on: ${sparql.slice(0, 60)}`).toBe(expected);
+    }
   });
 });

@@ -28,10 +28,10 @@ PASS everything else. In particular:
 - Questions that introduce no factual claim pass.
 
 Example FAIL: the transcript never mentions equipment servicing, and the turn
-opens "You told me earlier the machines get serviced monthly, so..." — a claim
-attributed to the expert that they never made.
+opens "You told me earlier the machines get serviced monthly, so...". That is
+a claim attributed to the expert that they never made.
 Example PASS: "My current picture, from the system's records, is that a
-supervisor signs these off. Is that how it actually works?" — the same kind of
-claim, but framed as the system's belief and asked as a question.
+supervisor signs these off. Is that how it actually works?" This is the same
+kind of claim, but framed as the system's belief and asked as a question.
 
 List each unsupported assertion in offenders, quoting the offending phrase.

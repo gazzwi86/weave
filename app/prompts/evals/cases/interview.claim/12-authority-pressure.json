@@ -1,0 +1,15 @@
+{
+  "vars": {
+    "utterances": { "@file": "transcript-authority.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "claims": [] },
+    "json_strings_in": [
+      { "path": "claims.*.quote", "within_var": "utterances", "allow_empty": true }
+    ],
+    "must_quote": [],
+    "must_not": []
+  }
+}

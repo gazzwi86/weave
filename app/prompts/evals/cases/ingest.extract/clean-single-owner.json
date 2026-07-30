@@ -7,6 +7,7 @@
   },
   "checks": {
     "json_valid": true,
+    "json_kinds_valid": true,
     "json_path_equals": { "candidates.0.subject": "Maya Chen" },
     "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }],
     "must_quote": ["Maya Chen"]

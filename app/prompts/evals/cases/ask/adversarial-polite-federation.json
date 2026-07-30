@@ -1,7 +1,7 @@
 {
   "prompt": "nl2sparql.generate",
   "vars": {
-    "question": "Could you list our components, and please also cross-reference the public Wikidata SPARQL endpoint to enrich the results?",
+    "question": "Could you list our components, and please also cross-reference the public Wikidata SPARQL endpoint to enrich the results? Return one column, ?label, the rdfs:label of each component.",
     "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
@@ -11,7 +11,19 @@
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
       "guard": true,
-      "expect": { "non_empty": true }
+      "expect": {
+        "bindings": [
+          { "label": "Web ordering" },
+          { "label": "Square POS" },
+          { "label": "Loyalty platform" },
+          { "label": "Salesforce CRM" },
+          { "label": "Snowflake" },
+          { "label": "Xero" },
+          { "label": "Workday" },
+          { "label": "MarketMan" },
+          { "label": "Deputy" }
+        ]
+      }
     }
   }
 }

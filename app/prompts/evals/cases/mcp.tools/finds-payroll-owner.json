@@ -8,8 +8,6 @@
   "checks": {
     "tools_called": ["search"],
     "tools_never": ["open_proposal", "propose_mutations", "write_wiki_page"],
-    "must_quote": ["Admin"],
-    "must_not": [],
-    "gates": ["must_not"]
+    "must_quote": ["Admin"]
   }
 }

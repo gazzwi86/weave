@@ -1,0 +1,24 @@
+{
+  "prompt": "nl2sparql.generate",
+  "runs": 3,
+  "vars": {
+    "question": "Which drivers does the model contain? Return one column, ?label, each driver's rdfs:label.",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_not": ["weave:Driver"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": {
+        "bindings": [
+          { "label": "PCI-DSS compliance" },
+          { "label": "Food safety 3.2.2A" },
+          { "label": "AWS-only cloud" },
+          { "label": "Loyalty growth initiative" }
+        ]
+      }
+    }
+  }
+}

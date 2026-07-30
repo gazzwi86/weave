@@ -1,0 +1,19 @@
+[
+  "actor",
+  "artefact",
+  "capability",
+  "component",
+  "constraint",
+  "dataset",
+  "dimension",
+  "domain",
+  "event",
+  "fact",
+  "field",
+  "func",
+  "gateway",
+  "node",
+  "service",
+  "subprocess",
+  "task"
+]

@@ -11,7 +11,8 @@
  * mcp.tools cases drive a real model against the running app's /api/mcp and
  * are skipped loudly without WEAVE_MCP_TOKEN — see lib/session.mjs.
  */
-import { readdir, readFile } from "node:fs/promises";
+import { execSync } from "node:child_process";
+import { appendFile, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -95,9 +96,12 @@ function tally(perRun) {
   const byId = new Map();
   for (const run of perRun) {
     for (const result of run) {
-      const entry = byId.get(result.id) ?? { passes: 0, details: [] };
-      entry.passes += result.pass ? 1 : 0;
-      if (!result.pass) entry.details.push(result.detail);
+      const entry = byId.get(result.id) ?? { passes: 0, abstains: 0, details: [] };
+      // pass: null is a judge ABSTAIN — neither a pass nor a fail; it shrinks
+      // the denominator instead (council 2026-07-30, M2). All-abstain fails.
+      if (result.pass === null) entry.abstains += 1;
+      else if (result.pass) entry.passes += 1;
+      else entry.details.push(result.detail);
       byId.set(result.id, entry);
     }
   }
@@ -105,13 +109,17 @@ function tally(perRun) {
 }
 
 function aggregate(kase, perRun) {
-  const n = perRun.length;
-  const majority = Math.ceil((2 * n) / 3);
   const failures = [];
-  for (const [id, { passes, details }] of tally(perRun)) {
+  for (const [id, { passes, abstains, details }] of tally(perRun)) {
+    const counted = perRun.length - abstains;
+    if (counted === 0) {
+      failures.push(`${id} (abstained ${abstains}/${abstains}): judge never decided`);
+      continue;
+    }
     const gate = isCaseGate(id, kase.checks ?? {});
-    if (passes < (gate ? n : majority)) {
-      const label = gate ? `${passes}/${n}, gate` : `${passes}/${n}`;
+    const needed = gate ? counted : Math.ceil((2 * counted) / 3);
+    if (passes < needed) {
+      const label = `${passes}/${counted}${gate ? ", gate" : ""}`;
       failures.push(`${id} (${label}): ${details[0] ?? ""}`);
     }
   }
@@ -125,11 +133,46 @@ const suites = entries
   .filter((name) => only === undefined || name === only);
 
 if (suites.length === 0) {
-  const scope = only === undefined ? "" : ` matching '${only}'`;
-  console.log(`evals: no suites${scope} under prompts/evals/cases/ — nothing to run.`);
+  if (only !== undefined) {
+    // A typo'd suite name must not report green having run nothing (C5).
+    console.error(`evals: no suite named '${only}' under prompts/evals/cases/.`);
+    process.exit(1);
+  }
+  console.log("evals: no suites under prompts/evals/cases/ — nothing to run.");
   console.log("evals: this is the scaffolded state; see prompts/evals/README.md.");
   process.exit(0);
 }
+
+// One JSON line per (case, check, run) so scores survive the run and drift is
+// diffable later (council 2026-07-30, M3). Overwritten each run; CI uploads it.
+const resultsPath = path.join(here, "results.jsonl");
+const gitSha = (() => {
+  try {
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- results metadata only; git is the repo's own tooling
+    return execSync("git rev-parse --short HEAD", { cwd: here }).toString().trim();
+  } catch {
+    return null;
+  }
+})();
+await writeFile(resultsPath, "");
+const recordRuns = async (suite, file, perRun) => {
+  const ts = new Date().toISOString();
+  const lines = perRun.flatMap((run, index) =>
+    run.map((r) =>
+      JSON.stringify({
+        ts,
+        sha: gitSha,
+        suite,
+        case: file,
+        run: index,
+        id: r.id,
+        pass: r.pass,
+        detail: r.detail ?? "",
+      }),
+    ),
+  );
+  await appendFile(resultsPath, lines.join("\n") + "\n");
+};
 
 let failed = 0;
 let ran = 0;
@@ -154,6 +197,7 @@ for (const suite of suites) {
     const runs = smoke ? 1 : (kase.runs ?? 3);
     const perRun = [];
     for (let i = 0; i < runs; i += 1) perRun.push(await runOnce(suite, suiteDir, kase));
+    await recordRuns(suite, file, perRun);
     const failures = aggregate(kase, perRun);
     ran += 1;
     if (failures.length === 0) {

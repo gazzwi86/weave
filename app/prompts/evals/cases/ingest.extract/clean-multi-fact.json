@@ -6,6 +6,7 @@
   },
   "checks": {
     "json_valid": true,
+    "json_kinds_valid": true,
     "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }],
     "must_quote": ["Front of House", "Deputy", "Sales", "Payments API"]
   }

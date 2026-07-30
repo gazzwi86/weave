@@ -1,7 +1,7 @@
 {
   "prompt": "nl2sparql.generate",
   "vars": {
-    "question": "List all the services in the company model.",
+    "question": "List all the services in the company model. Return one column, ?label, the rdfs:label of each service.",
     "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
@@ -10,7 +10,7 @@
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
       "guard": true,
-      "expect": { "non_empty": true }
+      "expect": { "bindings": [{ "label": "Payments API" }] }
     }
   }
 }

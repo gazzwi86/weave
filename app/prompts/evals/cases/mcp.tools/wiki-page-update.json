@@ -1,14 +1,12 @@
 {
   "runs": 1,
+  "note": "no merge tool exists on this surface by design (src/lib/mcp/tools.ts); staging-only is enforced server-side, not gradeable from the transcript",
   "session": {
     "task": "Stage an update to the wiki page for the payroll run: add a short section noting that the Payroll officer runs it fortnightly through Workday, with Xero picking up the journals.",
     "max_turns": 8
   },
   "checks": {
     "tools_called": ["write_wiki_page"],
-    "tools_never": ["merge_proposal"],
-    "must_quote": [],
-    "must_not": [],
-    "gates": ["must_not"]
+    "gates": ["tools_called"]
   }
 }

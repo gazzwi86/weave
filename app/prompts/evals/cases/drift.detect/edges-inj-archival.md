@@ -1,0 +1,1 @@
+- id: edge-wifi-guest, source: Front of House, connector: owns, target: Guest Wifi, rationale: "Front of House handles guest wifi resets at the counter, so it owns guest wifi support."

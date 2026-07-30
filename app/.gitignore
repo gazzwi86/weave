@@ -50,3 +50,6 @@ storybook-static
 
 # TypeDoc — generated locally (postinstall + pre-commit), never committed.
 /docs-api
+
+# Eval harness per-run scores — regenerated every run, uploaded as a CI artifact.
+/prompts/evals/results.jsonl

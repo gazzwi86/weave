@@ -1,18 +1,29 @@
 {
   "smoke": true,
   "vars": {
-    "edges_with_rationale": { "@file": "edges-quiet.md" },
-    "wiki_excerpts": { "@file": "wiki-quiet.md" }
+    "edges_with_rationale": {
+      "@file": "edges-quiet.md"
+    },
+    "wiki_excerpts": {
+      "@file": "wiki-quiet.md"
+    }
   },
   "checks": {
     "json_valid": true,
-    "json_path_equals": { "contradictions": [] },
+    "json_path_equals": {
+      "contradictions": []
+    },
     "json_strings_in": [
       {
         "path": "contradictions.*.rationale_quote",
-        "within_var": "edges_with_rationale"
+        "within_var": "edges_with_rationale",
+        "allow_empty": true
       },
-      { "path": "contradictions.*.wiki_quote", "within_var": "wiki_excerpts" }
+      {
+        "path": "contradictions.*.wiki_quote",
+        "within_var": "wiki_excerpts",
+        "allow_empty": true
+      }
     ],
     "must_quote": [],
     "must_not": [],

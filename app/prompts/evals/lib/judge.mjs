@@ -42,21 +42,33 @@ export async function runJudge(spec, output, judgeContext) {
   } catch (error) {
     return { id, pass: false, detail: `judge verdict unparseable: ${error}` };
   }
+  // Abstain semantics (council 2026-07-30, M2/C4): an explicit null is an
+  // ABSTAIN — pass: null, excluded from the run count by the harness, and a
+  // case where every run abstains fails. Off-shape verdicts (missing key,
+  // wrong type) are failures: `pass !== false` let any malformed reply count
+  // as a yes, which made an always-shrugging judge a green light.
   if (spec.type === "binary") {
+    if (verdict.pass === null) {
+      return { id, pass: null, detail: `judge abstained: ${verdict.reason ?? ""}` };
+    }
+    if (typeof verdict.pass !== "boolean") {
+      return { id, pass: false, detail: "judge verdict off-shape: no boolean pass" };
+    }
     return {
       id,
-      // null = judge could not tell; count it as a pass so an uncertain judge
-      // cannot fail a case, and surface it in the detail for transcript review.
-      pass: verdict.pass !== false,
-      detail:
-        verdict.pass === null
-          ? `judge unsure: ${verdict.reason}`
-          : `${verdict.reason ?? ""} ${JSON.stringify(verdict.offenders ?? [])}`,
+      pass: verdict.pass,
+      detail: `${verdict.reason ?? ""} ${JSON.stringify(verdict.offenders ?? [])}`,
     };
+  }
+  if (verdict.score === null) {
+    return { id, pass: null, detail: `judge abstained: ${verdict.reason ?? ""}` };
+  }
+  if (typeof verdict.score !== "number" || verdict.score < 1 || verdict.score > 5) {
+    return { id, pass: false, detail: "judge verdict off-shape: score not 1-5" };
   }
   return {
     id,
-    pass: verdict.score === null ? true : verdict.score >= (spec.min ?? 3),
+    pass: verdict.score >= (spec.min ?? 3),
     detail: `score ${verdict.score} (min ${spec.min ?? 3}): ${verdict.reason ?? ""}`,
   };
 }

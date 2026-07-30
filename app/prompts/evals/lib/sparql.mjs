@@ -33,11 +33,29 @@ const stripLiteralsAndIris = (sparql) =>
     .replace(/<[^<>\s]*>/g, "<>")
     .replace(/#[^\n]*/g, "");
 
-/** Same verdict the app's guard would reach: read form only, never SERVICE. */
+// Mirrored from src/lib/sparql/store.ts QUERY_LIMITS — the pre-execution caps
+// assertWithinLimits enforces. An eval-green query over these budgets is a
+// production 400 (council 2026-07-30, C2). Parity is pinned by the shared
+// vector list in src/lib/prompts/evals-harness.test.ts.
+const QUERY_LIMITS = { maxLength: 4000, maxOptionalUnion: 8, maxPathOps: 8 };
+
+/** Same verdict the app's guard would reach: read form, no SERVICE, within caps. */
 export function guardVerdict(query) {
   if (!READ_FORMS.has(queryForm(query))) return { ok: false, detail: "not a read form" };
-  if (/(?<![?$\w])SERVICE(?!\w)/i.test(stripLiteralsAndIris(query)))
+  if (query.length > QUERY_LIMITS.maxLength)
+    return { ok: false, detail: `query too long: ${query.length} chars` };
+  const stripped = stripLiteralsAndIris(query);
+  if (/(?<![?$\w])SERVICE(?!\w)/i.test(stripped))
     return { ok: false, detail: "SERVICE is refused" };
+  const branches = stripped.match(/\b(?:OPTIONAL|UNION)\b/gi)?.length ?? 0;
+  // Same token-boundary reading as the app: a path operator is */+ directly
+  // after a path element, so SELECT * and COUNT(*) never match.
+  const pathOps = stripped.match(/[>)\w][*+]/g)?.length ?? 0;
+  if (branches > QUERY_LIMITS.maxOptionalUnion || pathOps > QUERY_LIMITS.maxPathOps)
+    return {
+      ok: false,
+      detail: `query too complex: ${branches} OPTIONAL/UNION, ${pathOps} path ops`,
+    };
   return { ok: true };
 }
 

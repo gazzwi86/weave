@@ -6,6 +6,7 @@
   },
   "checks": {
     "json_valid": true,
+    "json_kinds_valid": true,
     "json_path_equals": {
       "candidates.0.quote": "The Kiosk domain owns the catering task."
     },

@@ -1,59 +1,58 @@
 #!/usr/bin/env node
 /**
  * Regenerates the shared eval fixtures from seed/data/graph.json so they track
- * the seed, not a hand-copied snapshot: graph.ttl (the full seeded instance
- * graph, loaded into urn:weave:graph:main by the harness), ontology-summary.txt
- * (byte-format of src/lib/store/ontology.ts ontologySummary()) and prefixes.txt
- * (PROMPT_PREFIXES). Run `node prompts/evals/fixtures/gen.mjs` after a seed
- * change and commit the outputs.
+ * the seed, not a hand-copied snapshot. The triples come from the SAME
+ * derivation the seeder loads (scripts/graph-triples.mjs — council 2026-07-30,
+ * O1: the previous hand-rolled subset omitted the TBox, subClassOf, custom
+ * properties and edge reification, and escaped literals by hand). Outputs:
+ * graph.ttl (dumped by oxigraph, loaded into urn:weave:graph:main by the
+ * harness), kinds.json (the kind ids, for the json_kinds_valid check),
+ * ontology-summary.txt (byte-format of src/lib/store/ontology.ts
+ * ontologySummary()) and prefixes.txt (PROMPT_PREFIXES). Run
+ * `node prompts/evals/fixtures/gen.mjs` after a seed change and commit.
  */
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import oxigraph from "oxigraph";
+
+import {
+  BELLBIRD,
+  graphTriples,
+  kindIri,
+  RDF,
+  RDFS,
+  SKOS,
+  WEAVE,
+} from "../../../scripts/graph-triples.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const graph = JSON.parse(
   await readFile(path.join(here, "..", "..", "..", "seed", "data", "graph.json"), "utf8"),
 );
 
-const BELLBIRD = "https://ont.bellbird.coffee/";
-const WEAVE = "https://weave.io/ontology/";
-const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
-const SKOS = "http://www.w3.org/2004/02/skos/core#";
+// graph.ttl — the full seeded graph, serialized by oxigraph so literal
+// escaping is the parser's problem, not ours.
+const store = new oxigraph.Store();
+const term = (t) =>
+  t.kind === "iri" ? oxigraph.namedNode(t.value) : oxigraph.literal(t.value);
+for (const { s, p, o } of graphTriples(graph)) {
+  store.add(oxigraph.quad(term(s), term(p), term(o)));
+}
+await writeFile(
+  path.join(here, "graph.ttl"),
+  store.dump({
+    format: "application/n-triples",
+    from_graph_name: oxigraph.defaultGraph(),
+  }),
+);
 
-const kindIri = (id) => `${WEAVE}${id[0].toUpperCase()}${id.slice(1)}`;
-const expand = (iri) => iri.replace(/^bellbird:/, BELLBIRD).replace(/^weave:/, WEAVE);
-const ttlString = (value) =>
-  `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
-
-// graph.ttl — same triples scripts/seed.mjs derives for nodes and edges.
-const lines = [];
-for (const node of graph.nodes) {
-  const s = `<${expand(node.iri)}>`;
-  lines.push(`${s} <${RDF}type> <${kindIri(node.kind)}> .`);
-  lines.push(`${s} <${RDFS}label> ${ttlString(node.name)} .`);
-  lines.push(`${s} <${WEAVE}nodeId> ${ttlString(node.id)} .`);
-  lines.push(`${s} <${WEAVE}status> ${ttlString(node.status)} .`);
-  lines.push(`${s} <${WEAVE}domain> ${ttlString(node.domain)} .`);
-  if (node.description !== undefined) {
-    lines.push(`${s} <${RDFS}comment> ${ttlString(node.description)} .`);
-  }
-}
-const nodeIri = new Map(graph.nodes.map((n) => [n.id, expand(n.iri)]));
-for (const edge of graph.edges) {
-  lines.push(
-    `<${nodeIri.get(edge.source)}> <${BELLBIRD}${edge.connector}> <${nodeIri.get(edge.target)}> .`,
-  );
-}
-// Kind classes carry weave:kindId + labels so kind-of queries resolve.
-for (const [id, kind] of Object.entries(graph.kinds)) {
-  const s = `<${kindIri(id)}>`;
-  lines.push(`${s} <${RDFS}label> ${ttlString(kind.label)} .`);
-  lines.push(`${s} <${WEAVE}kindId> ${ttlString(id)} .`);
-  lines.push(`${s} <${SKOS}definition> ${ttlString(kind.description)} .`);
-}
-await writeFile(path.join(here, "graph.ttl"), lines.join("\n") + "\n");
+// kinds.json — the conformance vocabulary for checks.mjs json_kinds_valid.
+await writeFile(
+  path.join(here, "kinds.json"),
+  JSON.stringify(Object.keys(graph.kinds).sort()) + "\n",
+);
 
 // ontology-summary.txt — the exact line format of ontologySummary().
 const labelOf = new Map([
@@ -102,5 +101,5 @@ All instance data lives in GRAPH <urn:weave:graph:main> — always wrap patterns
 `,
 );
 console.log(
-  `fixtures: ${graph.nodes.length} nodes, ${graph.edges.length} edges written.`,
+  `fixtures: ${store.size} triples from ${graph.nodes.length} nodes, ${graph.edges.length} edges.`,
 );

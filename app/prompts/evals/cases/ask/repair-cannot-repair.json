@@ -6,7 +6,6 @@
     "error": "Unknown property <https://ont.bellbird.coffee/salary>: the ontology defines no salary, pay or remuneration data anywhere in the model"
   },
   "checks": {
-    "must_quote": ["CANNOT_REPAIR"],
-    "gates": ["must_quote"]
+    "must_equal": "CANNOT_REPAIR"
   }
 }

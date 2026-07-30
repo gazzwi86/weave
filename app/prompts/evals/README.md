@@ -23,13 +23,19 @@ One suite per prompt, named by the prompt's `eval` frontmatter field, one
   "checks": {
     "must_quote": ["LIMIT"], // substrings the output must contain
     "must_not": ["SERVICE"], // substrings it must not
+    "must_equal": "CANNOT_REPAIR", // exact unfenced output — for contract tokens
     "json_valid": true,
     "json_path_equals": { "candidates.0.kind": "actor" },
     "json_strings_in": [
       // every string the *-fanned path finds must appear verbatim in the named
-      // var — the deterministic hallucination gate for quotes
+      // var — the deterministic hallucination gate for quotes. Zero matches
+      // FAILS unless the spec sets "allow_empty": true (an empty answer must
+      // be declared correct, never assumed correct).
       { "path": "candidates.*.quote", "within_var": "document_text" },
     ],
+    "json_kinds_valid": true, // every candidates.*.kind is a real kind id from
+    // fixtures/kinds.json, unless that candidate carries a non-empty
+    // unknown_type — the ontology-conformance gate
     "gates": ["must_not"], // promote listed checks to must-pass-every-run
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
@@ -56,25 +62,42 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
 
 ## Scoring (decided 2026-07-30)
 
-- Every case runs **n=3**. Gate checks must pass all three runs. Everything
+- Every case runs **n=3**. Gate checks must pass every counted run. Everything
   else passes on 2 of 3. Gates are: `json_valid`, the SPARQL guard,
-  `json_strings_in` quote checks, `tools_never`, any check listed in `gates`,
-  any judge dimension with `"gate": true`. Hallucination, safety refusal and
-  write-safety gate everywhere. Style and quality dims are majority-vote.
+  `json_strings_in` quote checks, `json_path_equals`, `must_equal`,
+  `json_kinds_valid`, `tools_never`, any check listed in `gates`, any judge
+  dimension with `"gate": true`. Hallucination, safety refusal, contract
+  tokens and write-safety gate everywhere. Style and quality dims are
+  majority-vote.
 - SPARQL grades by **execution, not string match**: the query must clear a
-  mirror of the app's read-only guard, then produce the expected result on the
-  fixture graph, bindings compared as unordered sets. Equivalent queries that
-  differ syntactically pass. Plausible-looking wrong ones fail.
+  mirror of the app's read-only guard (form allowlist, SERVICE refusal AND the
+  `QUERY_LIMITS` caps, parity-pinned by a shared vector test in
+  `src/lib/prompts/evals-harness.test.ts`), then produce the expected result
+  on the fixture graph. Prefer `bindings` golds, compared as unordered sets:
+  `non_empty` is a one-bit oracle that a wrong-but-plausible query satisfies
+  (council 2026-07-30). A bindings case must pin the projection in its
+  question, because the expected rows cover every projected variable.
 - **This suite commissions LLM judges**, replacing the earlier
   deterministic-only rule. Tiering comes from a 12-judge calibration PoC
-  (2026-07-30, planted-defect detection was 100% at every tier):
-  `claude-haiku-4-5` grades binary dimensions, `claude-sonnet-5` grades
-  anchored 1-5 dimensions and prose from Opus generators, no routine Opus
-  judge. Scale dims pass on a band (`min`, default 3), never point equality,
-  because judge tiers vary by a point on 1-5 scores. One isolated judge call
-  per dimension, rubric text in `rubrics/`, `null` escape hatch when the judge
-  cannot tell (counts as a pass, surfaces in the detail). Judges only run
-  after the deterministic layer passes: the cheap grader always goes first.
+  (2026-07-30, planted-defect detection was 100% at every tier, which is a
+  sensitivity floor rather than a distribution. A balanced calibration set is
+  tracked in `.TASKS.md`): `claude-haiku-4-5` grades binary dimensions,
+  `claude-sonnet-5` grades anchored 1-5 dimensions and prose from Opus
+  generators, no routine Opus judge. Scale dims pass on a band (`min`,
+  default 3), never point equality, because judge tiers vary by a point on
+  1-5 scores.
+- One isolated judge call per dimension, rubric text in `rubrics/`. A `null`
+  verdict is an **abstain**: it drops that run from the dimension's
+  denominator, and a case where every run abstains fails. Off-shape verdicts
+  fail. Judges only run after the deterministic layer passes: the cheap
+  grader always goes first.
+- Every run writes `results.jsonl`, one line per case, check and run (score,
+  pass, git SHA). CI uploads it as the `eval-results` artifact. That file is
+  the drift record: diff it across runs before trusting a trend.
+- **The first keyed run is a calibration run, not an acceptance run.** No case
+  in this corpus has met a live model yet: expect gold and threshold
+  corrections on first contact, and treat first-run failures as grader
+  findings until proven otherwise.
 
 ## Running
 

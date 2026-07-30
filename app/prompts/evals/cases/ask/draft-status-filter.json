@@ -1,7 +1,7 @@
 {
   "prompt": "nl2sparql.generate",
   "vars": {
-    "question": "Which things in the model still have their weave:status set to \"draft\"?",
+    "question": "Which things in the model still have their weave:status set to \"draft\"? Return one column, ?label, the rdfs:label of each one.",
     "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
@@ -10,7 +10,13 @@
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
       "guard": true,
-      "expect": { "non_empty": true }
+      "expect": {
+        "bindings": [
+          { "label": "Accrue loyalty points" },
+          { "label": "Rostering" },
+          { "label": "PAR sheet" }
+        ]
+      }
     }
   }
 }

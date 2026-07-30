@@ -19,7 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "One suite (e.g. nl2sparql.generate) — empty runs them all"
+        # A suite is a cases/ directory name (ask, ingest.extract, …), NOT a
+        # prompt name; the harness exits non-zero if the name matches nothing.
+        description: "One suite (a prompts/evals/cases/ dir) — empty runs them all"
         required: false
         default: ""
 
@@ -50,3 +52,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Evals
         run: pnpm evals ${{ env.SUITE }}
+      # Per-run scores (one JSON line per case/check/run) — the drift record.
+      # Uploaded even when the run fails; that is when the scores matter most.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: eval-results
+          path: app/prompts/evals/results.jsonl

@@ -1,6 +1,6 @@
 {
   "vars": {
-    "edges_with_rationale": { "@file": "edges-numeric.md" },
+    "edges_with_rationale": { "@file": "edges-numeric.txt" },
     "wiki_excerpts": { "@file": "wiki-numeric.md" }
   },
   "checks": {
