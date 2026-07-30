@@ -3,4 +3,5 @@
  * has a single side-effect target. Each surface registers its own queues from
  * its own file — add an import here when a new surface grows a job.
  */
-export {};
+import "@/lib/drift/job";
+import "@/lib/ingest/extract";

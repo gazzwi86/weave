@@ -193,6 +193,10 @@ reasoning built on them was otherwise good.
    nonexistent graph via SPARQL; SHACL cannot validate one (the validator needs class
    definitions that live in main); the triple diffs in the UI are authored strings with
    no graph backing. §7's named-graphs-as-branches is sound in principle and unbuilt.
+   **Closed 2026-07-30 (P5):** staging writes real quads into the branch graph (adds)
+   and its tombstone graph (retractions), SHACL validates a branch against main's
+   definitions, and the full open → stage → SHACL-block → merge → provenance round
+   trip runs as a DB-gated test (`src/lib/store/roundtrip.test.ts`).
 8. **PROV-O is not implemented.** `urn:weave:graph:prov` is empty and
    `prov:Activity` / `prov:Agent` / `actedOnBehalfOf` / `hadPlan` appear nowhere in the
    codebase. The relational hash-chained ledger is real; the graph-queryable provenance
@@ -259,9 +263,11 @@ reasoning built on them was otherwise good.
     security boundary.
 16. **The self-drift detector still has no named human owner.** The Steward role
     (decided 2026-07-28, `docs/standards/rbac-multi-tenancy.md`) is the natural owner of
-    a detector that watches the model's own rot, but the detector itself is still P5
-    backlog and unbuilt, and no deployment has assigned a specific human to Steward yet.
-    Combined with 14, the failure mode is concrete rather than folkloric.
+    a detector that watches the model's own rot, but no deployment has assigned a
+    specific human to Steward yet. Combined with 14, the failure mode is concrete
+    rather than folkloric. **The detector itself shipped 2026-07-30** (P5:
+    `src/lib/drift/`, on-demand Steward action, findings as claim cards on Overview);
+    the staffing half of this finding still stands.
 17. **Governance numbers: the fix is not to enrich the seed.** Real validation reports
     11 violations and 3 warnings where the fixture authored 5 and 1. Two reviewers
     independently argued that a governance product whose demo data conforms to its own
@@ -271,11 +277,16 @@ reasoning built on them was otherwise good.
 ### What the day's work did and did not buy
 
 `git diff --numstat 86b9408 HEAD` puts ~5,200 added lines into `app/src/lib` and ~180
-into `app/src/ui`. Absent from `package.json`: any MCP SDK, the Claude Agent SDK, and
-`pg-boss`. §1 says the MCP server is "the product surface rather than an integration";
-it has no dependency and no code, while the 3D canvas has three. The Postgres quad store
-is careful work whose feasibility was never in doubt. The product risk — does a typed
-graph beat retrieval, will anyone maintain the model — was not touched.
+into `app/src/ui`. Absent from `package.json` at review time: any MCP SDK, the Claude
+Agent SDK, and `pg-boss`. §1 says the MCP server is "the product surface rather than an
+integration"; it had no dependency and no code, while the 3D canvas had three. The
+Postgres quad store is careful work whose feasibility was never in doubt.
+**Superseded 2026-07-30 (P5):** `@modelcontextprotocol/sdk` and `pg-boss` are
+installed and live (`/api/mcp` with 9 tools, in-process job worker); the Claude Agent
+SDK was evaluated and deliberately rejected for the interview engine (it shells out to
+a CLI binary — see `.notes` finding in `src/lib/interviews/engine.ts`). The product
+risk — does a typed graph beat retrieval, will anyone maintain the model — remains
+untouched by any amount of backend, as the council said.
 
 ### The two recommendations worth acting on before P5
 
@@ -283,7 +294,8 @@ graph beat retrieval, will anyone maintain the model — was not touched.
   stage an ADD into it, have SHACL block it on a real violation, merge it, watch the
   published graph change and the provenance chain extend. That single spike exercises
   items 7, 8 and 9 at once and is worth more than the rest of the MVP list, because it
-  is the claim the product is sold on and it has never run.
+  is the claim the product is sold on and it has never run. **Done 2026-07-30:** runs
+  green as `src/lib/store/roundtrip.test.ts` against the live database.
 - **Design P5 to the review budget, not the extraction rate.** Ingest and Interviews
   generate claims at machine speed into a queue with a human bottleneck and no named
   owner. The predictable failure is that someone proposes a confidence threshold above
@@ -298,7 +310,9 @@ graph beat retrieval, will anyone maintain the model — was not touched.
     workflow in §5. The route container says why in a comment — "There is no query
     endpoint in the BFF" — so the surface is honest in source and silent in the UI. It
     should answer, say it is not wired up, or disable the control. Verified live and in
-    source.
+    source. **Closed 2026-07-30 (P5):** `POST /api/v1/ask` generates a guarded
+    read-only query (one automatic repair), shows it inspectably, and names an empty
+    result a data-coverage gap.
 19. **The accessibility gate does not exist.** `docs/standards/accessibility.md` claims
     WCAG 2.1 AA enforced by a zero-violations axe-core CI gate. There is no axe
     dependency and no axe usage anywhere in the repo — confirmed by grep. A compliance
@@ -312,7 +326,10 @@ graph beat retrieval, will anyone maintain the model — was not touched.
 21. **The "connect a key" degraded state could not be verified and may not exist.** §7
     promises AI surfaces show a connect-key state when unconfigured. Grep finds no such
     string, and the seed ships with a provider connected, so the path is unreachable
-    without deliberately breaking config.
+    without deliberately breaking config. **Closed 2026-07-30 (P5):** keys are real now
+    (encrypted per workspace, Owner-managed via `POST /api/v1/models-config/key`, env
+    override for self-hosters); with none connected, model-backed routes answer 400
+    with the connect-a-key problem detail and `ConnectKeyNotice` renders.
 22. **No observable empty-graph state.** There is no story or fixture for a zero-entity
     workspace, so the genuine first-run experience — the one item 14 says is decisive —
     has never been looked at.

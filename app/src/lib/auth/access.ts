@@ -192,6 +192,51 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // is in this workspace is the same act whether it arrives here or at
   // /api/auth/organization/update-member-role.
   { method: "PATCH", path: /^\/api\/v1\/members\/[^/]+$/, permission: "member:update" },
+  // Uploading a document only ever produces a *staged* proposal — same cost as
+  // POST .../changes.
+  { method: "POST", path: /^\/api\/v1\/ingest\/documents$/, permission: "graph:stage" },
+  // Accepting/rejecting one AI-derived change is the human gate in front of merge, so
+  // it costs what merging costs.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/proposals\/[^/]+\/changes\/[^/]+$/,
+    permission: "graph:merge",
+  },
+  // Minting/revoking an agent token is each member managing their OWN tokens (the
+  // token mirrors *their* role, §2) — not an admin action.
+  { method: "POST", path: /^\/api\/v1\/agent-tokens$/, permission: "graph:read" },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/agent-tokens\/[^/]+$/,
+    permission: "graph:read",
+  },
+  // Drift is the Steward watching the model's own rot — same seat as shape edits.
+  { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/drift\/findings\/[^/]+$/,
+    permission: "governance:shape",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/interviews\/sessions$/,
+    permission: "interview:run",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/interviews\/sessions\/[^/]+\/utterances$/,
+    permission: "interview:run",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/interviews\/sessions\/[^/]+\/claims\/[^/]+$/,
+    permission: "interview:run",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/interviews\/sessions\/[^/]+\/finish$/,
+    permission: "interview:run",
+  },
 ];
 
 /**

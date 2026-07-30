@@ -6,19 +6,41 @@
 import type { z } from "zod";
 
 import { ActivityResponseSchema } from "./activity.ts";
+import {
+  AgentTokensResponseSchema,
+  MintedAgentTokenSchema,
+  NewAgentTokenSchema,
+} from "./agent-tokens.ts";
+import {
+  DriftFindingSchema,
+  DriftRunEnqueuedSchema,
+  DriftRunsResponseSchema,
+  PatchDriftFindingSchema,
+} from "./drift.ts";
 import { DriversResponseSchema } from "./drivers.ts";
 import { GovernanceResponseSchema } from "./governance.ts";
+import { IngestDocumentsResponseSchema, UploadDocumentSchema } from "./ingest.ts";
 import {
   EntityDetailSchema,
   EntityListSchema,
   ExploreGraphResponseSchema,
 } from "./graph.ts";
 import { IntegrationsResponseSchema } from "./integrations.ts";
-import { InterviewsResponseSchema } from "./interviews.ts";
+import {
+  ClaimActionSchema,
+  FinishedSessionSchema,
+  InterviewClaimSchema,
+  InterviewsResponseSchema,
+  NewSessionSchema,
+  NewUtteranceSchema,
+  SessionCreatedSchema,
+  SessionDetailSchema,
+} from "./interviews.ts";
 import { MemberSchema, MembersResponseSchema, PatchMemberSchema } from "./members.ts";
 import { ModelsConfigSchema } from "./models.ts";
 import { NotificationsResponseSchema } from "./notifications.ts";
 import {
+  ChangeReviewSchema,
   MergeResponseSchema,
   NewChangeSchema,
   ProposalChangeSchema,
@@ -46,7 +68,7 @@ export interface RouteResponse {
 }
 
 export interface RouteDef {
-  method: "get" | "post" | "patch";
+  method: "get" | "post" | "patch" | "delete";
   path: string;
   tag: string;
   summary: string;
@@ -457,6 +479,206 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "Wiki nav slice — sections + page metadata",
     responses: [
       { status: 200, description: "Wiki index", schema: WikiListResponseSchema },
+    ],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/proposals/{id}/changes/{seq}",
+    tag: "Proposals",
+    summary: "Accept or reject one AI-derived change on a proposal",
+    description:
+      "The human review gate in front of merge (§4: nothing AI-derived lands without " +
+      "one). Rejection requires a short reason, which is stored on the change and fed " +
+      "into any re-extraction of the same source as a do-not-re-propose instruction.",
+    params: [
+      { name: "id", description: "Proposal id" },
+      { name: "seq", description: "Change sequence number within the proposal" },
+    ],
+    body: ChangeReviewSchema,
+    responses: [
+      { status: 200, description: "Reviewed change", schema: ProposalChangeSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/ingest/documents",
+    tag: "Ingest",
+    summary: "List uploaded documents and their extraction status",
+    responses: [
+      { status: 200, description: "Documents", schema: IngestDocumentsResponseSchema },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/ingest/documents",
+    tag: "Ingest",
+    summary: "Upload a document and enqueue extraction",
+    description:
+      "md/txt extract today; pdf/docx are accepted but marked unsupported-format-yet " +
+      "(.SPEC.md §10). Extraction stages every candidate fact onto ONE proposal per " +
+      "document — nothing lands on the graph without human review.",
+    body: UploadDocumentSchema,
+    responses: [
+      {
+        status: 201,
+        description: "Accepted for extraction; Location names the document",
+        headers: [{ name: "Location", description: "URL of the created document" }],
+      },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/ingest/documents/{id}/events",
+    tag: "Ingest",
+    summary: "Stream extraction progress (Server-Sent Events)",
+    description:
+      "`text/event-stream`, not JSON: `status` events carry the document row " +
+      "(IngestDocument shape) until a terminal status, with keep-alive pings.",
+    params: [{ name: "id", description: "Document id" }],
+    responses: [{ status: 200, description: "SSE stream of status events" }],
+  },
+  {
+    method: "post",
+    path: "/api/v1/agent-tokens",
+    tag: "Agent tokens",
+    summary: "Mint an agent-scoped bearer token for /api/mcp",
+    description:
+      "Mints a token for the CALLING member, snapshotting their current role (§2: an " +
+      "agent fully mirrors the minting human; provenance marks it as a " +
+      "prov:SoftwareAgent acting on their behalf). The plaintext is returned exactly " +
+      "once, in this response, and never again.",
+    body: NewAgentTokenSchema,
+    responses: [
+      { status: 201, description: "Minted token", schema: MintedAgentTokenSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/agent-tokens",
+    tag: "Agent tokens",
+    summary: "List the caller's own agent tokens",
+    responses: [
+      { status: 200, description: "Tokens", schema: AgentTokensResponseSchema },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/v1/agent-tokens/{id}",
+    tag: "Agent tokens",
+    summary: "Revoke one of the caller's own agent tokens",
+    params: [{ name: "id", description: "Token id" }],
+    responses: [{ status: 204, description: "Revoked" }, PROBLEM_403, PROBLEM_404],
+  },
+  {
+    method: "post",
+    path: "/api/v1/drift/runs",
+    tag: "Drift",
+    summary: "Enqueue an on-demand drift detection run",
+    description:
+      "Steward action (§10): scans for stale entities, orphaned glossary terms and " +
+      "contradicted rationale via a pg-boss job; findings render on Constitution → " +
+      "Overview as claim cards.",
+    responses: [
+      { status: 202, description: "Run enqueued", schema: DriftRunEnqueuedSchema },
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/drift/runs",
+    tag: "Drift",
+    summary: "List drift runs with their findings",
+    responses: [{ status: 200, description: "Runs", schema: DriftRunsResponseSchema }],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/drift/findings/{id}",
+    tag: "Drift",
+    summary: "Dismiss or reopen a drift finding",
+    params: [{ name: "id", description: "Finding id" }],
+    body: PatchDriftFindingSchema,
+    responses: [
+      { status: 200, description: "Updated finding", schema: DriftFindingSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/interviews/sessions",
+    tag: "Interviews",
+    summary: "Start an AI interview session",
+    body: NewSessionSchema,
+    responses: [
+      { status: 201, description: "Session opened", schema: SessionCreatedSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/interviews/sessions/{id}",
+    tag: "Interviews",
+    summary: "One session — transcript, claims, status",
+    params: [{ name: "id", description: "Session id" }],
+    responses: [
+      { status: 200, description: "Session detail", schema: SessionDetailSchema },
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/interviews/sessions/{id}/utterances",
+    tag: "Interviews",
+    summary: "Send an utterance; the reply streams back (Server-Sent Events)",
+    description:
+      "`text/event-stream`, not JSON: the assistant's turn streams as it is " +
+      "generated, with keep-alive pings; claim cards appear at technique-defined " +
+      "checkpoints.",
+    params: [{ name: "id", description: "Session id" }],
+    body: NewUtteranceSchema,
+    responses: [
+      { status: 200, description: "SSE stream of the assistant's turn" },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/interviews/sessions/{id}/claims/{claimId}",
+    tag: "Interviews",
+    summary: "Confirm or reject a claim card in-session",
+    params: [
+      { name: "id", description: "Session id" },
+      { name: "claimId", description: "Claim id" },
+    ],
+    body: ClaimActionSchema,
+    responses: [
+      { status: 200, description: "Updated claim", schema: InterviewClaimSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/interviews/sessions/{id}/finish",
+    tag: "Interviews",
+    summary: "Finish a session — confirmed claims + narrative land on one proposal",
+    params: [{ name: "id", description: "Session id" }],
+    responses: [
+      { status: 200, description: "Finished session", schema: FinishedSessionSchema },
+      PROBLEM_403,
+      PROBLEM_404,
     ],
   },
   {

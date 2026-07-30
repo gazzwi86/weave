@@ -5,12 +5,23 @@ import { ModelVersionSchema } from "./graph.ts";
 export const ChangeTagSchema = z.enum(["ADD", "MOD", "DEL", "PAGE"]);
 export const ProposalStatusSchema = z.enum(["draft", "open", "merged"]);
 
+/** Tri-state review outcome (P5) — see migrations/0011_ingest.sql. */
+export const ChangeStatusSchema = z.enum(["pending", "accepted", "rejected"]);
+
+/**
+ * `quote`/`confidence`/`status` are ADDITIVE (P5): the frozen fields above stay
+ * exactly what they were, so an existing caller sees the same object it always did.
+ * Manual changes simply never carry the three new members.
+ */
 export const ProposalChangeSchema = z.object({
   entity: z.string(),
   kind: z.string().describe("Kind label (or 'Wiki page' for PAGE changes)"),
   tag: ChangeTagSchema,
   note: z.string(),
   reviewed: z.boolean(),
+  quote: z.string().optional().describe("Verbatim source passage (AI-derived changes)"),
+  confidence: z.number().min(0).max(1).optional(),
+  status: ChangeStatusSchema.optional(),
 });
 export type ProposalChange = z.infer<typeof ProposalChangeSchema>;
 
@@ -113,5 +124,27 @@ export const NewChangeSchema = z.object({
   tag: ChangeTagSchema,
   note: z.string().min(1),
   triples: z.array(StagedTripleSchema).min(1).max(200).optional(),
+  // Ingest-only, additive: a candidate's source quote and confidence, and a
+  // pre-scored outcome. `status: "rejected"` (only a staging caller sets this — an
+  // undefined kind/connector, .P5-HANDOFF.md's review budget) stages the row WITHOUT
+  // writing branch quads (src/lib/store/proposals.ts `stage`), because nothing an AI
+  // extracts is ever applied to the graph — a rejected claim is not even staged as a
+  // fact, only recorded as a reviewable "no".
+  quote: z.string().optional(),
+  confidence: z.number().min(0).max(1).optional(),
+  status: ChangeStatusSchema.optional(),
+  reviewNote: z.string().optional(),
 });
 export type NewChange = z.infer<typeof NewChangeSchema>;
+
+/** PATCH /api/v1/proposals/{id}/changes/{seq} body — the human review action. */
+export const ChangeReviewSchema = z
+  .object({
+    status: z.enum(["accepted", "rejected"]),
+    reviewNote: z.string().min(1).optional(),
+  })
+  .refine((v) => v.status !== "rejected" || v.reviewNote !== undefined, {
+    message: "Rejecting an AI-derived change requires a reviewNote.",
+    path: ["reviewNote"],
+  });
+export type ChangeReview = z.infer<typeof ChangeReviewSchema>;

@@ -27,7 +27,12 @@ mapping — see [[knowledge-capture]].
 | [[knowledge-capture]] | How prose becomes triples: the OKF wiki bridge, document ingest, and AI-led SME interviews. |
 | [[explore-and-ux-rationale]] | Why the canvas is the hero, and which proven patterns were deliberately copied. |
 | [[how-this-was-built]] | Why the codebase looks the way it does — the two artifacts, library choices, and conventions. |
+| [[mcp]] | Using the MCP server: minting an agent token, the tool set, and why there is no merge tool. |
 | [[risks]] | The strongest arguments against the product as designed, kept so they keep getting answered. |
+
+`research/` holds forward-looking research notes — currently
+`research/elicitation-techniques.md`, the backlog of interview techniques beyond the
+five shipped Skills.
 
 ## Standards
 

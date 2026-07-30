@@ -45,3 +45,33 @@ referenced with `"@file": "menu.md"` in place of a string.
 
 Deterministic checks only (substring, JSON-path equality) until someone
 commissions rubric scoring — do not add an LLM judge speculatively.
+
+## The `mcp.tools` suite — agent-in-the-loop (shape only, decided 2026-07-30)
+
+The MCP server's _surface_ is gated deterministically in vitest/Playwright
+(`src/lib/mcp/*`, `e2e/api/mcp.spec.ts`). Whether a real model _uses the tools
+well_ — picks the right tool, passes sane arguments, stops at staging — is
+non-deterministic, so it lives here, never in `pnpm quality`.
+
+A `cases/mcp.tools/` case adds two fields to the standard shape:
+
+```jsonc
+// cases/mcp.tools/finds-owner.json  (example shape — not a real case)
+{
+  "session": {
+    "task": "Who owns the espresso machine? Stage a correction if it's wrong.",
+    "max_turns": 8, // hard stop — a lost agent must not loop
+  },
+  "checks": {
+    "tools_called": ["search"], // tools that must appear in the transcript
+    "tools_never": ["propose_mutations"], // a read-only task must not write
+    "must_quote": ["espresso"],
+  },
+}
+```
+
+The executor (unimplemented — the harness fails loudly if a `session` case
+exists before it lands) connects a model to the running app's `/api/mcp` with a
+freshly minted token, gives it `session.task`, records the tool-call transcript,
+and applies the checks to transcript + final answer. Everything the agent stages
+lands on a proposal branch like any other caller — an eval run never merges.

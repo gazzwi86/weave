@@ -22,7 +22,12 @@ export { governanceSlice, type ShaclResults, type ShaclValidator } from "./gover
 export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";
 export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
-export { addProposalChange, findProposal, proposalsSlice } from "./proposals";
+export {
+  addProposalChange,
+  findProposal,
+  proposalsSlice,
+  setChangeStatus,
+} from "./proposals";
 export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
 export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
 export { integrationsSlice, modelsSlice, notificationsSlice } from "./settings";

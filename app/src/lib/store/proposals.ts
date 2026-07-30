@@ -45,11 +45,17 @@ import { projectWrite } from "../sparql/sync";
 import { recordActivity } from "./provenance";
 import { iri, lit, slug, B, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
 
+// quote/confidence/status are P5-additive: jsonb_strip_nulls drops them when a
+// manual change never set them, so ProposalChangeSchema's frozen fields are the
+// whole object for every change that predates Ingest.
 const CHANGES = `(
-  SELECT jsonb_agg(jsonb_build_object(
+  SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
            'entity', c.payload->>'entity', 'kind', c.payload->>'kind',
-           'tag', c.payload->>'tag', 'note', c.payload->>'note', 'reviewed', c.reviewed
-         ) ORDER BY c.seq)
+           'tag', c.payload->>'tag', 'note', c.payload->>'note', 'reviewed', c.reviewed,
+           'quote', c.payload->>'quote',
+           'confidence', (c.payload->>'confidence')::float8,
+           'status', c.status
+         )) ORDER BY c.seq)
   FROM proposal_change c WHERE c.proposal_id = p.id)`;
 
 const CONFLICTS = `(
@@ -123,20 +129,32 @@ export async function findProposal(
 
 // seq is (proposal_id, seq) UNIQUE, so the next one comes off the rows themselves —
 // a stored counter would be a second source of truth for "how many changes" (§4).
+//
+// $7 status / $8 reviewNote / $9 quote / $10 confidence are P5-additive: every
+// existing caller passes them as null, COALESCE(status, 'pending') matches the
+// column default, and the extra payload members are omitted (not merged as JSON
+// null) so a manual change's payload is byte-identical to before.
 const ADD_CHANGE_SQL = `
-  INSERT INTO proposal_change (proposal_id, seq, actor_id, kind, payload, reviewed)
+  INSERT INTO proposal_change (proposal_id, seq, actor_id, kind, payload, reviewed, status, review_note)
   SELECT p.id,
          COALESCE((SELECT max(c.seq) + 1 FROM proposal_change c WHERE c.proposal_id = p.id), 0),
          p.author_id,
          CASE $2::text WHEN 'DEL' THEN 'QUAD_DEL' WHEN 'PAGE' THEN 'PAGE_UPSERT' ELSE 'QUAD_ADD' END,
          jsonb_build_object('entity', $3::text, 'kind', $4::text, 'tag', $2::text, 'note', $5::text)
            || CASE WHEN $6::jsonb IS NULL THEN '{}'::jsonb
-                   ELSE jsonb_build_object('triples', $6::jsonb) END,
-         false
+                   ELSE jsonb_build_object('triples', $6::jsonb) END
+           || CASE WHEN $9::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('quote', $9::text) END
+           || CASE WHEN $10::float8 IS NULL THEN '{}'::jsonb
+                   ELSE jsonb_build_object('confidence', $10::float8) END,
+         false,
+         COALESCE($7::text, 'pending'),
+         $8::text
   FROM proposal p WHERE p.id = $1
-  RETURNING jsonb_build_object(
+  RETURNING jsonb_strip_nulls(jsonb_build_object(
     'entity', payload->>'entity', 'kind', payload->>'kind',
-    'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed) AS change`;
+    'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
+    'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
+    'status', status)) AS change`;
 
 /** The software agent staging on a person's behalf — `prov:actedOnBehalfOf`. */
 const STAGING_AGENT = "Weave agent";
@@ -256,9 +274,18 @@ async function stage(
     change.kind,
     change.note,
     change.triples === undefined ? null : JSON.stringify(change.triples),
+    change.status ?? null,
+    change.reviewNote ?? null,
+    change.quote ?? null,
+    change.confidence ?? null,
   ]);
   const staged = rows.at(0)?.change;
   if (staged === undefined) return null;
+  // A candidate pre-scored 'rejected' at staging time (references a kind/connector
+  // the ontology does not define) is recorded as a reviewable "no" — ABSOLUTE RULE:
+  // nothing an AI extracts is ever applied to the graph, so a rejected claim writes
+  // no branch quads and no PROV-O activity (there is no fact to attribute).
+  if (change.status === "rejected") return staged;
   // Not optional: ADD_CHANGE_SQL selected FROM proposal, so a returned change row is
   // proof the proposal exists in this transaction.
   const meta = await x.query<BranchRow>(BRANCH_SQL, [id]);
@@ -278,6 +305,33 @@ async function stage(
     plan: intent,
   });
   return staged;
+}
+
+/**
+ * Human review of ONE staged change (P5): accept or reject, with a note. Rejecting
+ * an already-accepted or already-staged (pending) change does not retract its quads
+ * — those were written when it was staged, and un-staging is `POST .../merge`'s
+ * SHACL gate refusing the whole proposal or a future DEL, not this endpoint's job.
+ * `null` when there is no such (proposal, seq) pair.
+ */
+export async function setChangeStatus(
+  proposalId: string,
+  seq: number,
+  status: "accepted" | "rejected",
+  reviewNote: string | undefined,
+  x: Executor = getPool(),
+): Promise<ProposalChange | null> {
+  const { rows } = await x.query<{ change: ProposalChange }>(
+    `UPDATE proposal_change SET status = $3, review_note = COALESCE($4, review_note)
+     WHERE proposal_id = $1 AND seq = $2
+     RETURNING jsonb_strip_nulls(jsonb_build_object(
+       'entity', payload->>'entity', 'kind', payload->>'kind',
+       'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
+       'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
+       'status', status)) AS change`,
+    [proposalId, seq, status, reviewNote ?? null],
+  );
+  return rows.at(0)?.change ?? null;
 }
 
 /**
