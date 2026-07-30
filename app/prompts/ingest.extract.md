@@ -1,6 +1,6 @@
 ---
 name: ingest.extract
-version: 1
+version: 2
 model: claude-sonnet-5
 inputs: [document_text, ontology_summary, rejected_claims]
 outputs: candidate_facts
@@ -35,3 +35,15 @@ Return JSON: `{"candidates": [{"subject", "predicate", "object", "kind",
 Document:
 
 {{document_text}}
+
+## Prose style
+
+Any prose you write inside output fields follows the house style. Quoted source
+text stays verbatim, always.
+
+- Short sentences, one idea each. Active voice. Plain words: `use` not `utilize`,
+  `before` not `prior to`.
+- Never use the em dash or the en dash: use a colon, a comma or a new sentence.
+- No marketing adjectives (`seamless`, `robust`), no hedges (`it is worth noting`),
+  no LLM filler (`delve`, `tapestry`, `pivotal`, `foster`, `showcase`).
+- One name per thing: reuse the glossary term, never a synonym.

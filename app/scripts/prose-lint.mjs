@@ -20,6 +20,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const APP = path.resolve(import.meta.dirname, "..");
 const ROOT = path.resolve(APP, "..");
@@ -432,37 +433,52 @@ function corpus() {
   return r.stdout.split("\n").filter(Boolean);
 }
 
-const args = process.argv.slice(2);
-const summary = args.includes("--summary");
-const fileArgs = args.filter((a) => a !== "--summary");
-const isSeed = (f) => /app\/seed\/data\/(terms|wiki)\.json$/.test(f);
-
-const rels = fileArgs.map((f) => path.relative(ROOT, path.resolve(f)));
-const files = fileArgs.length ? rels.filter((f) => !isSeed(f)) : corpus();
-const wantSeed = fileArgs.length ? rels.some(isSeed) : true;
-
-let all = [];
-for (const rel of files) {
-  if (!rel.endsWith(".md")) continue;
-  const tier = classify(rel);
-  if (tier === "exempt") continue;
-  const abs = path.join(ROOT, rel);
-  if (!existsSync(abs)) continue;
-  all = all.concat(lintText(readFileSync(abs, "utf8"), tier, rel));
+function collectViolations(files, wantSeed) {
+  let all = [];
+  for (const rel of files) {
+    if (!rel.endsWith(".md")) continue;
+    const tier = classify(rel);
+    if (tier === "exempt") continue;
+    const abs = path.join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+    all = all.concat(lintText(readFileSync(abs, "utf8"), tier, rel));
+  }
+  return wantSeed ? all.concat(lintSeedJson()) : all;
 }
-if (wantSeed) all = all.concat(lintSeedJson());
 
-if (summary) {
-  const byFile = new Map();
-  for (const x of all) byFile.set(x.file, (byFile.get(x.file) ?? 0) + 1);
-  for (const [f, n] of [...byFile.entries()].sort((a, b) => b[1] - a[1]))
-    console.log(`${String(n).padStart(5)}  ${f}`);
-  console.log(`total: ${all.length}`);
-} else {
+function report(all, summary) {
+  if (summary) {
+    const byFile = new Map();
+    for (const x of all) byFile.set(x.file, (byFile.get(x.file) ?? 0) + 1);
+    for (const [f, n] of [...byFile.entries()].sort((a, b) => b[1] - a[1]))
+      console.log(`${String(n).padStart(5)}  ${f}`);
+    console.log(`total: ${all.length}`);
+    return;
+  }
   for (const x of all) console.log(`${x.file}:${x.line}: ${x.rule}: ${x.excerpt}`);
   if (all.length)
     console.error(
       `\nprose-lint: ${all.length} violation(s). Rules: docs/standards/prose-style.md`,
     );
 }
-process.exit(all.length ? 1 : 0);
+
+function main() {
+  const args = process.argv.slice(2);
+  const summary = args.includes("--summary");
+  const fileArgs = args.filter((a) => a !== "--summary");
+  const isSeed = (f) => /app\/seed\/data\/(terms|wiki)\.json$/.test(f);
+
+  const rels = fileArgs.map((f) => path.relative(ROOT, path.resolve(f)));
+  const files = fileArgs.length ? rels.filter((f) => !isSeed(f)) : corpus();
+  const wantSeed = fileArgs.length ? rels.some(isSeed) : true;
+
+  const all = collectViolations(files, wantSeed);
+  report(all, summary);
+  process.exit(all.length ? 1 : 0);
+}
+
+// Run the CLI only when invoked directly — the agent-output validator
+// (src/lib/prose/validate.ts) imports lintText from this file.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
