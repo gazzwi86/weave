@@ -10,8 +10,13 @@ const nextConfig: NextConfig = {
   // runtime and resolves its own directory; `outputFileTracingIncludes` is what puts
   // the .wasm there, because tracing follows JS imports and never sees it.
   serverExternalPackages: ["oxigraph"],
+  // prompts/** is read off disk at runtime (src/lib/prompts) — same class of bug
+  // as the .wasm above: tracing follows JS imports and never sees markdown.
   outputFileTracingIncludes: {
-    "/**": ["./node_modules/.pnpm/oxigraph@*/node_modules/oxigraph/*"],
+    "/**": [
+      "./node_modules/.pnpm/oxigraph@*/node_modules/oxigraph/*",
+      "./prompts/**/*",
+    ],
   },
 };
 

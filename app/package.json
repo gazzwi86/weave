@@ -23,7 +23,8 @@
     "semgrep": "semgrep --config auto ..",
     "quality:full": "pnpm quality && pnpm semgrep",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "evals": "node prompts/evals/harness.mjs"
   },
   "dependencies": {
     "3d-force-graph": "^1.80.0",
