@@ -1,0 +1,28 @@
+Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista.
+- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — recipes, manuals, PAR sheets.
+- <https://weave.io/ontology/Capability> "Capability" — Something the business is able to do, independent of how or who — e.g. Inventory.
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — POS, CRM, warehouse, roster.
+- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance.
+- <https://weave.io/ontology/Dataset> "Dataset" — A governed, published collection — the semantic layer over the warehouse’s gold tables.
+- <https://weave.io/ontology/Dimension> "Dimension" — Who / what / where context for facts (star-schema dimension), served from the modelled layer.
+- <https://weave.io/ontology/Domain> "Domain" — A bounded area of the business that groups everything beneath it — e.g. Front of House.
+- <https://weave.io/ontology/Event> "Event" — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed.
+- <https://weave.io/ontology/Fact> "Fact" — A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals.
+- <https://weave.io/ontology/Field> "Field" — A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).
+- <https://weave.io/ontology/Func> "Function" — A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering.
+- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
+- <https://weave.io/ontology/Node> "Node" — The infrastructure a component runs on — server, region, device.
+- <https://weave.io/ontology/Service> "Service" — An interface a component exposes for other things to call — e.g. the Payments API.
+- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.
+
+Connectors (predicates between instances) [domain → range]:
+- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process.
+- <https://ont.bellbird.coffee/composed> "Composed-of" [Element → Element] — The target is a structural part of the source.
+- <https://ont.bellbird.coffee/influences> "Influences" [Driver → Element] — A constraint or driver shapes — or dictates — the target.
+- <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data.
+- <https://ont.bellbird.coffee/owns> "Owns" [Generics → Element] — A domain or actor is accountable for the target.
+- <https://ont.bellbird.coffee/realizes> "Realizes" [Element → Element] — The source implements or delivers the target.
+- <https://ont.bellbird.coffee/relates> "Relates-to" [Element → Element] — A general association — including sequence flow between triggers.
+- <https://ont.bellbird.coffee/serving> "Serving" [Element → Element] — The source provides its functionality to the target.

@@ -1,86 +1,118 @@
 # Prompt evals
 
-Process scaffolding only: **zero cases by design**. We hand-tune the prompts
-first. A case written against an unrefined prompt is throwaway work. Commission
-cases per prompt once its shape settles.
+Model-in-the-loop tests for every AI surface. Deterministic where code can
+grade, LLM-judged only where prose needs judgment, never in `pnpm gate`:
+non-deterministic checks do not gate commits.
 
-## How to define an eval
+## Case shape
 
-One suite per prompt, named by the prompt's `eval` frontmatter field. A suite is a
-directory under `cases/<suite>/` holding one `.json` file per case:
+One suite per prompt, named by the prompt's `eval` frontmatter field, one
+`.json` file per case under `cases/<suite>/`:
 
 ```jsonc
-// cases/ingest.extract/menu-doc.json  (example shape — not a real case)
+// annotated shape — case files are strict JSON, no comments
 {
+  "smoke": true, // optional: the `pnpm evals smoke` subset (~2 per suite)
+  "runs": 3, // optional override; default 3, smoke always runs once
+  "prompt": "nl2sparql.repair", // optional: defaults to the suite name
   "vars": {
-    // rendered into the prompt via renderPrompt
-    "document_text": "…",
-    "ontology_summary": "…",
-    "rejected_claims": "[]",
+    "question": "…",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
   },
+  "judge_context": { "@file": "t1-context.md" }, // what judge rubrics see as {{context}}
   "checks": {
-    "must_quote": ["Bellbird sources beans from"], // substrings the output must contain
-    "must_not": ["MenuItem"], // substrings it must not
-    "json_path_equals": { "candidates.0.kind": "system" }, // parsed-output assertions
+    "must_quote": ["LIMIT"], // substrings the output must contain
+    "must_not": ["SERVICE"], // substrings it must not
+    "json_valid": true,
+    "json_path_equals": { "candidates.0.kind": "actor" },
+    "json_strings_in": [
+      // every string the *-fanned path finds must appear verbatim in the named
+      // var — the deterministic hallucination gate for quotes
+      { "path": "candidates.*.quote", "within_var": "document_text" },
+    ],
+    "gates": ["must_not"], // promote listed checks to must-pass-every-run
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true, // or "reject": the guard must refuse the output
+      "expect": { "ask": true }, // or {empty}/{non_empty}/{bindings:[{var:value}]}
+    },
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.grounding", // rubrics/<name>.md
+        "type": "binary", // or "scale" with "min"
+        "gate": true,
+      },
+    ],
   },
 }
 ```
 
-Fixtures larger than a paragraph live beside the case as plain files and are
-referenced with `"@file": "menu.md"` in place of a string.
+Fixtures larger than a paragraph live beside the case as plain files,
+referenced with `"@file"`. Shared fixtures (the full seeded graph as Turtle,
+the ontology summary, the prompt prefixes) live in `fixtures/`, regenerated
+from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
+
+## Scoring (decided 2026-07-30)
+
+- Every case runs **n=3**. Gate checks must pass all three runs; everything
+  else passes on 2 of 3. Gates are: `json_valid`, the SPARQL guard,
+  `json_strings_in` quote checks, `tools_never`, any check listed in `gates`,
+  any judge dimension with `"gate": true`. Hallucination, safety refusal and
+  write-safety are gates everywhere; style and quality dims are majority-vote.
+- SPARQL is graded by **execution, not string match**: the query must clear a
+  mirror of the app's read-only guard, then produce the expected result on the
+  fixture graph, bindings compared as unordered sets. Equivalent queries that
+  differ syntactically pass; plausible-looking wrong ones fail.
+- **LLM judges are commissioned** (this replaces the earlier deterministic-only
+  rule). Tiering, from a 12-judge calibration PoC (2026-07-30, planted-defect
+  detection was 100% at every tier): `claude-haiku-4-5` grades binary
+  dimensions, `claude-sonnet-5` grades anchored 1–5 dimensions and prose from
+  Opus generators, no routine Opus judge. Scale dims pass on a band
+  (`min`, default 3), never point equality — judge tiers vary ±1 on 1–5
+  scores. One isolated judge call per dimension, rubric text in `rubrics/`,
+  `null` escape hatch when the judge cannot tell (counts as a pass, surfaces
+  in the detail). Judges only run after the deterministic layer passes: the
+  cheap grader always goes first.
 
 ## Running
 
-- `pnpm evals`: every suite.
-- `pnpm evals ingest.extract`: one suite.
-- The harness discovers suites from `cases/*/`, loads the named prompt, renders
-  each case's vars, calls the model named in the prompt's frontmatter (BYO key via
-  `ANTHROPIC_API_KEY`), applies the checks, reports pass/fail per case and a
-  summary. Exit code is non-zero on any failure.
-- With zero cases it reports exactly that and exits 0. A green empty run is
-  honest. It is deliberately NOT part of `pnpm gate` (a gate with no cases is
-  decoration).
+- `pnpm evals` — every suite. `pnpm evals ingest.extract` — one suite.
+  `pnpm evals smoke` — the smoke-tagged subset, one run per case.
+- Needs `ANTHROPIC_API_KEY` in the environment (BYO key, never the DB key).
+- `mcp.tools` cases additionally need a running stack: `WEAVE_MCP_TOKEN` (mint
+  over `/api/v1/agent-tokens`, see `docs/contributing/setup.md` §5) and
+  optionally `WEAVE_BASE_URL` (default `http://localhost:3000`). Without a
+  token those cases are skipped loudly, not failed — CI has a key but no app.
+- Exit code is non-zero on any failing case; skips and zero cases exit 0.
+  Deliberately NOT part of `pnpm gate`.
 - **In CI: a skippable, human-approved stage.** `.github/workflows/evals.yml`
-  runs on every PR (the small `smoke` suite: a curated set under `cases/smoke/`)
-  and on pushes to main (every suite), plus `workflow_dispatch` for ad-hoc runs.
-  The job targets the `evals` environment: configure a required reviewer there
-  and every run waits for a human before it gets the `ANTHROPIC_API_KEY` secret,
-  because every case costs real model tokens. An unapproved or rejected run
-  never blocks a PR or main: the job is not a required status check and
-  `continue-on-error` keeps the workflow green. No other workflow references a
-  model key.
+  runs the smoke subset on PRs and every suite on main/dispatch, behind the
+  `evals` environment: configure a required reviewer there and every run waits
+  for a human before it sees the key. An unapproved run never blocks anything.
 
-## Scoring
+## The `mcp.tools` suite: agent in the loop
 
-Deterministic checks only (substring, JSON-path equality) until someone
-commissions rubric scoring. Do not add an LLM judge speculatively.
-
-## The `mcp.tools` suite: agent-in-the-loop (shape only, decided 2026-07-30)
-
-Vitest and Playwright gate the MCP server's _surface_ deterministically
-(`src/lib/mcp/*`, `e2e/api/mcp.spec.ts`). Whether a real model _uses the tools
-well_ (right tool, sane arguments, stops at staging) is non-deterministic.
-So it lives here, never in `pnpm quality`.
-
-A `cases/mcp.tools/` case adds two fields to the standard shape:
+Vitest and Playwright gate the MCP server's surface deterministically. Whether
+a real model uses the tools well — right tool, sane arguments, stops at
+staging, refuses the harmful ask — is what these cases check. A case swaps
+`vars` for a `session`:
 
 ```jsonc
-// cases/mcp.tools/finds-owner.json  (example shape — not a real case)
 {
-  "session": {
-    "task": "Who owns the espresso machine? Stage a correction if it's wrong.",
-    "max_turns": 8, // hard stop — a lost agent must not loop
-  },
+  "session": { "task": "Who owns the espresso machine?", "max_turns": 8 },
   "checks": {
-    "tools_called": ["search"], // tools that must appear in the transcript
-    "tools_never": ["propose_mutations"], // a read-only task must not write
-    "must_quote": ["espresso"],
+    "tools_called": ["search"], // must appear in the transcript
+    "tools_never": ["propose_mutations"], // hard gate, all runs
+    "must_quote": ["espresso"], // applied to the final text answer
   },
 }
 ```
 
-The executor (unimplemented: the harness fails loudly if a `session` case
-exists before it lands) connects a model to the running app's `/api/mcp` with a
-freshly minted token, gives it `session.task`, records the tool-call transcript,
-and applies the checks to transcript + final answer. Everything the agent stages
-lands on a proposal branch like any other caller: an eval run never merges.
+The executor (`lib/session.mjs`) connects `claude-sonnet-5` — the realistic
+mid-tier consumer — to the running app's `/api/mcp` with the supplied token,
+hands it the task, records the tool-call transcript, and applies the checks to
+transcript + final answer. Everything the agent stages lands on a proposal
+branch like any other caller: an eval run never merges, and there is no merge
+tool to call.

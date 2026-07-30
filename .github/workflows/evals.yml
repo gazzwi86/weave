@@ -7,9 +7,9 @@
 # reviewer configured the job runs unattended on every PR — configure one before
 # commissioning paid cases.
 #
-# Sizing: PRs run the small `smoke` suite (a curated set under
-# prompts/evals/cases/smoke/); pushes to main run every suite; manual dispatch
-# can name one. Today cases/ is empty and the harness reports that and exits 0.
+# Sizing: PRs run the smoke tier (cases tagged "smoke": true, once per case);
+# pushes to main run every suite at n=3; manual dispatch can name one suite.
+# mcp.tools session cases skip in CI (they need a running app + WEAVE_MCP_TOKEN).
 name: Prompt evals
 
 on:

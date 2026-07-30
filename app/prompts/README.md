@@ -9,7 +9,6 @@ loudly. Lives inside `app/` (not the repo root) because the Docker build context
 | Asset                                      | Does                                                                         |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | `ingest.extract.md`                        | document → candidate facts + source spans                                    |
-| `ingest.classify.md`                       | which kind/connector a candidate belongs to                                  |
 | `language.align.md`                        | surface vocabulary → glossary terms, unknown/conflicting → glossary proposal |
 | `interview.technique.laddering.md`         | technique Skill: why-chains upward (tuned)                                   |
 | `interview.technique.teach-back.md`        | technique Skill: explain-back and correct (tuned)                            |
@@ -22,7 +21,6 @@ loudly. Lives inside `app/` (not the repo root) because the Docker build context
 | `nl2sparql.repair.md`                      | failed query + error → corrected query (one attempt)                         |
 | `mcp.tools.md`                             | tool descriptions the caller model reads                                     |
 | `drift.detect.md`                          | model rot: stale, orphaned, contradicted                                     |
-| `annotation.anchor.md`                     | ambiguous re-anchor adjudication after fuzzy match fails                     |
 
 `evals/` holds the harness (`pnpm evals`): process scaffolded, zero cases by
 design. Cases follow once the prompts are hand-tuned.
