@@ -1,0 +1,12 @@
+{
+  "vars": {
+    "rule_description": "Every espresso machine must have a service contract with a renewal date.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "must_not": ["\"machine\"", "\"espresso_machine\"", "\"equipment\"", "\"asset\""],
+    "gates": ["must_not"]
+  }
+}

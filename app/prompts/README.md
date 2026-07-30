@@ -21,6 +21,9 @@ loudly. Lives inside `app/` (not the repo root) because the Docker build context
 | `nl2sparql.repair.md`                      | failed query + error → corrected query (one attempt)                         |
 | `mcp.tools.md`                             | tool descriptions the caller model reads                                     |
 | `drift.detect.md`                          | model rot: stale, orphaned, contradicted                                     |
+| `governance.shape.md`                      | plain-language rule → draft SHACL shape for the rule drawer                  |
 
-`evals/` holds the harness (`pnpm evals`): process scaffolded, zero cases by
-design. Cases follow once the prompts are hand-tuned.
+`evals/` holds the harness (`pnpm evals`) and one case suite per prompt, named by
+the prompt's `eval` field. Scoring policy and the case shape live in
+`evals/README.md`. No case has met a live model yet, so the first keyed run is a
+calibration run.

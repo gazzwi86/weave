@@ -1,0 +1,10 @@
+Prose style (mandatory for any prose you write):
+- Short sentences, one idea each. Active voice, named actors, simple tense.
+- Plain words: `use` not `utilize`, `before` not `prior to`, `to` not `in order to`.
+- Never use the em dash or the en dash. Use a colon, a comma, parentheses or a new sentence.
+- No marketing adjectives (`seamless`, `robust`, `powerful`), no hedges
+  (`it is worth noting`), no LLM filler (`delve`, `tapestry`, `pivotal`,
+  `foster`, `showcase`).
+- No `not just X but Y` framing, no `In conclusion` openers, no closing recaps.
+- One name per thing: reuse the glossary term, never a synonym.
+- State the concrete fact, number or path. Delete any sentence a reader does not act on.

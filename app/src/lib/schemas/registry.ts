@@ -18,7 +18,11 @@ import {
   PatchDriftFindingSchema,
 } from "./drift.ts";
 import { DriversResponseSchema } from "./drivers.ts";
-import { GovernanceResponseSchema } from "./governance.ts";
+import {
+  GovernanceResponseSchema,
+  RuleDraftRequestSchema,
+  RuleDraftResponseSchema,
+} from "./governance.ts";
 import { IngestDocumentsResponseSchema, UploadDocumentSchema } from "./ingest.ts";
 import {
   EntityDetailSchema,
@@ -262,6 +266,31 @@ const ROUTES_RAW: RouteDef[] = [
           "Bad question, no model key connected, or the generated query could not be checked (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/governance/rule-draft",
+    tag: "Governance",
+    summary: "Draft a SHACL shape from a plain-language rule",
+    description:
+      "Turns a steward's description into a draft shape for the rule drawer " +
+      "(prompts/governance.shape.md). The answer is parsed by the SHACL compiler " +
+      "that would execute it, so a shape the engine cannot read is refused here " +
+      "rather than shown. The draft only fills a form: the steward commits the " +
+      "rule, and the response names the prov:SoftwareAgent that wrote the draft. " +
+      "Requires a connected model key — without one this responds 400 with the " +
+      "connect-a-key detail (§7 degraded state).",
+    body: RuleDraftRequestSchema,
+    responses: [
+      { status: 200, description: "Drafted shape", schema: RuleDraftResponseSchema },
+      {
+        status: 400,
+        description:
+          "Bad description, no model key connected, or a drafted shape SHACL refused (application/problem+json)",
+        problem: true,
+      },
+      PROBLEM_403,
     ],
   },
   {

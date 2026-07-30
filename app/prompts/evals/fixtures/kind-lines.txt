@@ -1,0 +1,17 @@
+- domain: Domain — A bounded area of the business that groups everything beneath it — e.g. Front of House.
+- capability: Capability — Something the business is able to do, independent of how or who — e.g. Inventory.
+- actor: Actor — A person, team or role that owns, performs or approves work — e.g. Barista.
+- constraint: Driver — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance.
+- event: Event — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed.
+- task: Task — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.
+- subprocess: Sub-process — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.
+- gateway: Gateway — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
+- component: Component — A deployed piece of software — POS, CRM, warehouse, roster.
+- func: Function — A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering.
+- service: Service — An interface a component exposes for other things to call — e.g. the Payments API.
+- node: Node — The infrastructure a component runs on — server, region, device.
+- artefact: Artefact — A document or file the business produces and keeps — recipes, manuals, PAR sheets.
+- dataset: Dataset — A governed, published collection — the semantic layer over the warehouse’s gold tables.
+- dimension: Dimension — Who / what / where context for facts (star-schema dimension), served from the modelled layer.
+- fact: Fact — A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals.
+- field: Field — A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).

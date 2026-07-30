@@ -90,6 +90,29 @@ const summary = [
 ].join("\n");
 await writeFile(path.join(here, "ontology-summary.txt"), summary + "\n");
 
+// kind-lines.txt — the kind list the rule-draft route renders into
+// governance.shape (src/app/api/v1/governance/rule-draft/route.ts kindLines).
+await writeFile(
+  path.join(here, "kind-lines.txt"),
+  Object.entries(graph.kinds)
+    .map(([id, kind]) => `- ${id}: ${kind.label} — ${kind.description}`)
+    .join("\n") + "\n",
+);
+
+// style-block.txt — the house prose block, lifted from its ONE source
+// (src/lib/prose/validate.ts STYLE_BLOCK) rather than copied. A parity case in
+// src/lib/prompts/evals-harness.test.ts fails if the two drift.
+const validateSrc = await readFile(
+  path.join(here, "..", "..", "..", "src", "lib", "prose", "validate.ts"),
+  "utf8",
+);
+const block = /export const STYLE_BLOCK = `([\s\S]*?)`\.trim\(\)/.exec(validateSrc);
+if (block === null) throw new Error("STYLE_BLOCK not found in src/lib/prose/validate.ts");
+await writeFile(
+  path.join(here, "style-block.txt"),
+  block[1].replaceAll("\\`", "`").trim() + "\n",
+);
+
 await writeFile(
   path.join(here, "prefixes.txt"),
   `PREFIX rdf: <${RDF}>

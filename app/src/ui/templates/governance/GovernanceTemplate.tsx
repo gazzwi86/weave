@@ -12,7 +12,12 @@ import { Tabs } from "@ui/molecules/tabs/Tabs";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
-import type { GovernanceResponse, Rule, Statement } from "@/lib/schemas/governance";
+import type {
+  GovernanceResponse,
+  Rule,
+  RuleDraftResponse,
+  Statement,
+} from "@/lib/schemas/governance";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { AddDocumentDrawer } from "./AddDocumentDrawer";
@@ -22,6 +27,10 @@ import { RuleDrawer } from "./RuleDrawer";
 import type { StatusFilter } from "./StatementsPanel";
 import { useGovernanceDrawers } from "./useGovernanceDrawers";
 import type { EntityRef, KindOptionGroup } from "./governanceDerive";
+
+/* Re-exported so the route container can read the connect-key state without
+ * importing a molecule directly (app routes may only reach for templates). */
+export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
  * GovernanceTemplate — the Governance section (round-2 decision A): ONE page,
@@ -62,6 +71,11 @@ export interface GovernanceTemplateProps {
   onEditDocument?: (docName: string) => void;
   /** Reasons the signed-in role may not edit shapes; `{}` = it may. */
   gates?: Gates;
+  /** Plain-language rule → drafted shape (POST /api/v1/governance/rule-draft). */
+  onDraftRule: (description: string) => Promise<RuleDraftResponse>;
+  /** True when no model key is connected — drafting pauses, hand authoring does not. */
+  aiDisabled?: boolean;
+  onConnectKey?: () => void;
 }
 
 const TABS = [
@@ -113,6 +127,9 @@ export function GovernanceTemplate({
   onOpenWikilink,
   onEditDocument,
   gates = {},
+  onDraftRule,
+  aiDisabled,
+  onConnectKey,
 }: Readonly<GovernanceTemplateProps>) {
   const { toast } = useToast();
   const openEntity =
@@ -309,6 +326,9 @@ export function GovernanceTemplate({
         open={drawers.ruleDrawer.open}
         seed={drawers.ruleDrawer.seed}
         kindGroups={kindGroups}
+        onDraft={onDraftRule}
+        aiDisabled={aiDisabled}
+        onConnectKey={onConnectKey}
         onClose={drawers.closeRuleDrawer}
         onCommit={(form) => {
           drawers.closeRuleDrawer();

@@ -51,6 +51,50 @@ export const RuleSchema = z.object({
 });
 export type Rule = z.infer<typeof RuleSchema>;
 
+/** The constraint components the rule drawer can express, in its own order. */
+export const ConstraintTypeSchema = z.enum([
+  "required",
+  "minmax",
+  "datatype",
+  "pattern",
+  "enum",
+  "range",
+  "sparql",
+]);
+export type ConstraintType = z.infer<typeof ConstraintTypeSchema>;
+
+/** POST /api/v1/governance/rule-draft — the plain-language rule a steward typed. */
+export const RuleDraftRequestSchema = z.object({
+  description: z.string().min(1).max(2000),
+});
+export type RuleDraftRequest = z.infer<typeof RuleDraftRequestSchema>;
+
+/** One drafted shape, in the rule drawer's own field shape. */
+export const RuleDraftSchema = z.object({
+  name: z.string().describe("Shape name, written as bellbird:<name>"),
+  targetKindId: KindIdSchema,
+  path: z.string().describe("sh:path as a CURIE, e.g. bellbird:classification"),
+  constraintType: ConstraintTypeSchema,
+  severity: z.enum(["Violation", "Warning", "Info"]),
+  message: z.string().describe("sh:message, shown verbatim on every result"),
+});
+export type RuleDraft = z.infer<typeof RuleDraftSchema>;
+
+export const RuleDraftResponseSchema = z.object({
+  draft: RuleDraftSchema,
+  agent: z
+    .object({
+      name: z.string(),
+      type: z.literal("SoftwareAgent"),
+      model: z.string(),
+      prompt: z.string().describe("Prompt asset and version the draft followed"),
+    })
+    .describe(
+      "prov:SoftwareAgent attribution for the draft. The steward commits the rule, so the agent is never the one that writes it",
+    ),
+});
+export type RuleDraftResponse = z.infer<typeof RuleDraftResponseSchema>;
+
 /** Governance page slice (Documents / Statements / Rules tabs). */
 export const GovernanceResponseSchema = z.object({
   documents: z.array(GovDocumentSchema),
