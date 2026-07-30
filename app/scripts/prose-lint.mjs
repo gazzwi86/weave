@@ -22,7 +22,12 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const APP = path.resolve(import.meta.dirname, "..");
+// `import.meta.dirname` is undefined once this file is bundled (src/lib/prose
+// imports `lintText`, and Turbopack's import.meta shim carries only `url`);
+// path.resolve(undefined) then throws AT MODULE LOAD and takes the production
+// build down with it. Bundled code runs from the app root, so cwd is the same
+// answer there; the precise form still serves the CLI.
+const APP = import.meta.dirname ? path.resolve(import.meta.dirname, "..") : process.cwd();
 const ROOT = path.resolve(APP, "..");
 
 // ── Rule tables ─────────────────────────────────────────────────────────────
