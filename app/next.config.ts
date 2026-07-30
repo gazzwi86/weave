@@ -20,6 +20,14 @@ const nextConfig: NextConfig = {
       "./workers/**/*",
     ],
   },
+  turbopack: {
+    // fork()'s path argument is not an import, but Turbopack still tries to
+    // resolve it as one ("./ROOT/workers/…") and fails the production build —
+    // and fork() takes none of the magic comments that would tell it not to
+    // (docs/…/08-turbopack.md lists import/require/new Worker only). The
+    // expression is untouched at runtime; the child is traced in above.
+    ignoreIssue: [{ path: /src\/lib\/sparql/, title: /ROOT\/workers/ }],
+  },
 };
 
 export default nextConfig;
