@@ -1,7 +1,7 @@
 # Standards
 
 Every rule or section in `docs/standards/**` carries one of two labels
-(.AGENT_HARDENING_SPEC.md §4, "a claim without a gate is a bug"):
+(.SPEC.md §11, "a claim without a gate is a bug"):
 
 - MACHINE-ENFORCED, written bold with the command in parens: `(pnpm gate)` with the
   command backtick-quoted — a command that actually exists enforces

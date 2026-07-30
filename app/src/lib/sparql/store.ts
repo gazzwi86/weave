@@ -63,7 +63,7 @@ export function isReadOnlyQuery(sparql: string): boolean {
 }
 
 /**
- * Pre-execution caps (.AGENT_HARDENING_SPEC.md §8.2). oxigraph runs synchronously
+ * Pre-execution caps (.SPEC.md §11). oxigraph runs synchronously
  * in WASM and cannot be interrupted, so one expensive query is a same-process
  * denial of service — the only place to stop it is before `Store.query`.
  *

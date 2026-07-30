@@ -1,4 +1,4 @@
-# Custom SAST rules generated from .SPEC.md invariants (.AGENT_HARDENING_SPEC.md §6).
+# Custom SAST rules generated from .SPEC.md invariants (.SPEC.md §11).
 # Each rule names the binding rule it enforces. Run: semgrep --config .semgrep .
 rules:
   - id: no-write-to-main-graph
@@ -94,7 +94,7 @@ rules:
 
   - id: no-threshold-from-env
     message: >-
-      .AGENT_HARDENING_SPEC.md §4 (thresholds are frozen in code, F6): quality
+      .SPEC.md §11 (thresholds are frozen in code, F6): quality
       thresholds like CRAP_MAX live in a tracked file, never in an environment
       variable an agent can quietly relax.
     severity: ERROR

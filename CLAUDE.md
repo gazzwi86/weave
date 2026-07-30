@@ -1,4 +1,4 @@
-# Repo-wide agent rules (spec: .AGENT_HARDENING_SPEC.md §9.2)
+# Repo-wide agent rules (spec: .SPEC.md §11)
 
 - Run `pnpm gate` (in `app/`) and paste its output **verbatim** before claiming done. No output, no acceptance.
 - Never raise a threshold. Thresholds live in `app/gate-thresholds.json`; changing one requires editing the tripwire test in the same diff.

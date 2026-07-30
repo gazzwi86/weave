@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse hook: block known gate bypasses (.AGENT_HARDENING_SPEC.md §9.3).
+# PreToolUse hook: block known gate bypasses (.SPEC.md §11).
 # Exit 2 blocks the tool call; anything on stderr is shown to the agent.
 
 input=$(cat)

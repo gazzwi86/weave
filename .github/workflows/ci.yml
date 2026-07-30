@@ -1,6 +1,6 @@
 # CI — the whole gate. `.githooks/pre-push` is now only lint + typecheck + unit
 # tests, so everything slower than that lives here and nowhere else: the full
-# `pnpm quality` chain, Semgrep, the container build, the E2E suite and the
+# `pnpm gate` chain plus coverage/CRAP, Semgrep, the container build, the E2E suite and the
 # visual suite. Removing or disabling the `e2e` job below means pre-push
 # is the only gate left and it does not run any of this — put them back in the hook
 # if that ever happens.
@@ -16,6 +16,11 @@ name: CI
 on:
   push:
   pull_request:
+  # Rot accumulates between sessions — the nightly run re-verifies the slow suites
+  # and every gate command the standards docs name (the standards-manifest test runs
+  # inside `pnpm gate`) even when nobody is pushing. .SPEC.md §11.
+  schedule:
+    - cron: "23 16 * * *" # 02:23 AEST nightly
 
 permissions:
   contents: read
@@ -104,18 +109,34 @@ jobs:
         working-directory: app
         run: pnpm migrate
 
-      # lint -> test (vitest, coverage) -> CRAP (threshold 30, never raised —
-      # .SPEC.md §8) -> OpenAPI freshness. Same command pre-push runs locally.
-      - name: Quality gate
-        working-directory: app
-        run: pnpm quality
-
+      # `pnpm gate` needs semgrep for the custom-rules sast step, so the install
+      # comes first. The gate is the SAME command a developer runs locally — CI is
+      # the authority, and a local pass CI contradicts is a caught lie (.SPEC.md §11).
       - name: Install Semgrep
         run: pipx install semgrep
 
-      # The script runs from app/ but scans the repo root (`semgrep --config auto ..`)
-      # so route handlers, migrations and .githooks are all covered.
-      - name: Semgrep
+      # format:check -> typecheck -> lint -> sast (.semgrep/weave.yml) -> unit
+      # (incl. tripwire + standards-manifest tests) -> contract (OpenAPI freshness)
+      # -> audit (pnpm audit --prod, expiry-dated allowlist).
+      - name: Gate (identical to local `pnpm gate`)
+        working-directory: app
+        run: pnpm gate
+
+      # The slow suites the local gate deliberately omits: full vitest run with
+      # coverage floors (gate-thresholds.json via vitest.config.ts) and the
+      # Storybook browser project, then CRAP (threshold 30, never raised).
+      - name: Coverage floors + Storybook browser tests
+        working-directory: app
+        run: pnpm test
+
+      - name: CRAP
+        working-directory: app
+        run: pnpm crap
+
+      # Community rules over the whole repo (`semgrep --config auto ..`) so route
+      # handlers, migrations and .githooks are all covered; the gate's sast step
+      # covers the product's own invariants.
+      - name: Semgrep (community rules)
         working-directory: app
         run: pnpm semgrep
 

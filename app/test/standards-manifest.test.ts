@@ -1,5 +1,5 @@
 /**
- * A claim without a gate is a bug (.AGENT_HARDENING_SPEC.md §4, spec F3).
+ * A claim without a gate is a bug (.SPEC.md §11, spec F3).
  *
  * Walks docs/standards/**\/*.md, extracts every command named by a
  * `**MACHINE-ENFORCED** (`command`)` label (syntax defined in
@@ -17,11 +17,6 @@ const standardsDir = join(appDir, "..", "docs", "standards");
 
 /** Commands that are OS binaries, not pnpm scripts. */
 const KNOWN_BINARIES = new Set(["git", "semgrep", "docker"]);
-
-// ponytail: scripts a parallel agent is adding to package.json in the same
-// window as this test — remove this list once that branch is merged, so the
-// union collapses back to package.json alone.
-const PENDING_SCRIPTS = new Set(["gate", "sast", "contract", "audit"]);
 
 interface Claim {
   file: string;
@@ -68,8 +63,8 @@ describe("standards manifest", () => {
     if (head === "pnpm") {
       expect(second, `'${command}': pnpm label without a script name`).toBeDefined();
       expect(
-        scripts.has(second) || PENDING_SCRIPTS.has(second),
-        `'${command}' names no script in app/package.json (nor a known pending one) — ` +
+        scripts.has(second),
+        `'${command}' names no script in app/package.json — ` +
           `the claimed gate is fictional; relabel the doc ADVISORY or add the script`,
       ).toBe(true);
     } else {
