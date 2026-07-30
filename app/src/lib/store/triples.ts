@@ -1,7 +1,7 @@
 /**
  * The shared vocabulary and the SQL pivot every graph-backed slice reads through.
  *
- * `scripts/seed.mjs` is the forward map (entity -> triples); this is the inverse it
+ * `scripts/seed.mjs` is the forward map (entity → triples); this is the inverse it
  * has to agree with, so the prefixes live here once rather than in each slice. The
  * pivot is done in SQL — one `jsonb_object_agg` per subject — rather than in
  * TypeScript, because the alternative is a loop per predicate per response shape and
@@ -32,7 +32,7 @@ export const lit = (value: string): Extract<Term, { kind: "literal" }> => ({
   value,
 });
 
-/** Lowercase, punctuation-free, stable: "86'd" -> "86-d". Mirrors seed.mjs. */
+/** Lowercase, punctuation-free, stable: "86'd" → "86-d". Mirrors seed.mjs. */
 export function slug(text: string): string {
   return text
     .toLowerCase()
@@ -46,7 +46,7 @@ const after = (prefix: string): string => String(prefix.length + 1);
 /**
  * Subject-wise pivot of one named graph.
  *
- * `v` is predicate -> first object, `vs` is predicate -> all objects as an array;
+ * `v` is predicate → first object, `vs` is predicate → all objects as an array;
  * multi-valued predicates (skos:altLabel, weave:option) need the second, and
  * `jsonb_object_agg` would raise on the duplicate key without the GROUP BY.
  */
@@ -128,6 +128,7 @@ const KINDS = `
              'stratum', st.id,
              'color', pr.pv->>'color',
              'shape', pr.pv->>'shape',
+             'solid', pr.pv->>'solid',
              'description', sj.v->>'${RDFS}comment',
              'properties', kp.props
            )) AS kind

@@ -9,6 +9,8 @@ resource: docs/standards/design/components.md
 
 # Components
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This file owns the **visual and interaction contract** for Weave's components: their states, sizes,
 elevation, and focus treatment. It is dark-first and graph-native — flat-fast surfaces as the base,
 glass and glow reserved for key surfaces (graph canvas, overlays, modals, the Cmd-K command palette)
@@ -25,7 +27,7 @@ Weave has two distinct component vocabularies. Keeping them separate is the whol
 
 1. **Data-display widgets**: `KpiCard`, `LineChart` / `AreaChart`, `BarChart`, `RankedList`,
    `DataTable`, `ActivityFeed`, `PieChart` / `DonutChart`, `Heatmap`, `AlertBanner`. This file owns
-   their *visual treatment* — elevation and the visual tokens for each state (see
+   their _visual treatment_ — elevation and the visual tokens for each state (see
    [Data-widget states](#data-widget-states-visual-layer-for-data-display-widgets) below). Chart
    styling and the graph itself live in [`data-viz.md`](data-viz.md).
 2. **Shell & interaction primitives** — button, input/select, card, badge/chip, nav/tabs,
@@ -45,7 +47,7 @@ These hold for every interactive primitive below; the per-component tables note 
   comfortable hit area uses `--space-*` padding even when the visual glyph is smaller.
 - **Motion** uses `--duration-fast` + `--ease-standard` for hover/press echoes, `--duration-base` for
   enter/exit; only `transform`/`opacity` animate. Every transition has a `prefers-reduced-motion:
-  reduce` no-op (cross-ref [`accessibility.md`](../accessibility.md) Motion row).
+reduce` no-op (cross-ref [`accessibility.md`](../accessibility.md) Motion row).
 - **Glass vs flat:** the base is **flat** (`--color-surface` family, no blur). Glass — a translucent
   fill + `backdrop-filter` blur + `--shadow-overlay` — is permitted **only** on modal/dialog,
   popover, the command palette, and graph-canvas overlays. Cards, buttons, inputs, nav, badges, and
@@ -57,17 +59,17 @@ These hold for every interactive primitive below; the per-component tables note 
 
 Variants: `primary`, `secondary`, `ghost`, `danger`. Flat in all states (no glass).
 
-| State | Surface / fill | Text | Border | Notes |
-|---|---|---|---|---|
-| default (primary) | `--color-accent-soft` fill, `--color-accent-primary` edge | `--color-text-default` | `--color-accent-primary` | `--radius-base`, `--text-body` weight `--font-weight-semibold` |
-| hover (primary) | `--color-accent-soft` → raise via `--color-accent-hover` edge | `--color-text-default` | `--color-accent-hover` | `--duration-fast` |
-| active/pressed | scale `0.98` (transform) | — | — | `--duration-instant` |
-| focus-visible | unchanged fill | — | — | `--ring-focus` |
-| disabled | `--color-surface` | `--color-text-subtle` | `--color-border` | `aria-disabled`, no pointer |
-| loading | fill held | spinner + label | — | `aria-busy`, label stays for layout stability |
-| secondary | `--color-surface` | `--color-text-default` | `--color-border-strong` | — |
-| ghost | transparent → `--color-hover` on hover | `--color-text-muted` → `--color-text-default` | none | — |
-| danger | `--color-danger` soft bg | `--color-danger` | `--color-danger` | confirm-destructive only |
+| State             | Surface / fill                                                | Text                                          | Border                   | Notes                                                          |
+| ----------------- | ------------------------------------------------------------- | --------------------------------------------- | ------------------------ | -------------------------------------------------------------- |
+| default (primary) | `--color-accent-soft` fill, `--color-accent-primary` edge     | `--color-text-default`                        | `--color-accent-primary` | `--radius-base`, `--text-body` weight `--font-weight-semibold` |
+| hover (primary)   | `--color-accent-soft` → raise via `--color-accent-hover` edge | `--color-text-default`                        | `--color-accent-hover`   | `--duration-fast`                                              |
+| active/pressed    | scale `0.98` (transform)                                      | —                                             | —                        | `--duration-instant`                                           |
+| focus-visible     | unchanged fill                                                | —                                             | —                        | `--ring-focus`                                                 |
+| disabled          | `--color-surface`                                             | `--color-text-subtle`                         | `--color-border`         | `aria-disabled`, no pointer                                    |
+| loading           | fill held                                                     | spinner + label                               | —                        | `aria-busy`, label stays for layout stability                  |
+| secondary         | `--color-surface`                                             | `--color-text-default`                        | `--color-border-strong`  | —                                                              |
+| ghost             | transparent → `--color-hover` on hover                        | `--color-text-muted` → `--color-text-default` | none                     | —                                                              |
+| danger            | `--color-danger` soft bg                                      | `--color-danger`                              | `--color-danger`         | confirm-destructive only                                       |
 
 Sizes: `sm` (`--space-2` y / `--space-3` x, `--text-body-sm`), `md` (`--space-3` / `--space-4`,
 `--text-body`, default), `lg` (`--space-4` / `--space-5`, `--text-body-lg`). Icon-only buttons carry
@@ -78,13 +80,13 @@ as a brand moment — reserved, not the default button.
 
 Flat. `--radius-sm`, `--color-surface` fill, `--text-body`.
 
-| State | Border | Fill | Text | Notes |
-|---|---|---|---|---|
-| default | `--color-border` | `--color-surface` | `--color-text-default` | placeholder `--color-text-subtle` |
-| hover | `--color-border-strong` | — | — | — |
-| focus-visible | `--color-border-strong` | — | — | `--ring-focus`; label stays visible |
-| disabled | `--color-border-soft` | `--color-bg` | `--color-text-subtle` | `aria-disabled` |
-| error/invalid | `--color-danger` | — | — | `aria-invalid` + `aria-describedby` → message in `--color-danger` |
+| State         | Border                  | Fill              | Text                   | Notes                                                             |
+| ------------- | ----------------------- | ----------------- | ---------------------- | ----------------------------------------------------------------- |
+| default       | `--color-border`        | `--color-surface` | `--color-text-default` | placeholder `--color-text-subtle`                                 |
+| hover         | `--color-border-strong` | —                 | —                      | —                                                                 |
+| focus-visible | `--color-border-strong` | —                 | —                      | `--ring-focus`; label stays visible                               |
+| disabled      | `--color-border-soft`   | `--color-bg`      | `--color-text-subtle`  | `aria-disabled`                                                   |
+| error/invalid | `--color-danger`        | —                 | —                      | `aria-invalid` + `aria-describedby` → message in `--color-danger` |
 
 Every field has an associated visible `<label>` (cross-ref `accessibility.md`). Mono fields (IRIs,
 IDs, SPARQL) use `--font-mono` per [`typography.md`](typography.md).
@@ -110,12 +112,12 @@ Removable chips carry a labelled close button (`aria-label`).
 Topnav (`--z-sticky`, `--color-raised`, `--shadow-1` on scroll) and subnav. Tabs use the prototype's
 `role="tablist"`/`role="tab"`/`aria-selected` pattern (`accessibility.md`).
 
-| State | Indicator | Text | Notes |
-|---|---|---|---|
-| default tab | none | `--color-text-muted` | — |
-| hover | underline `--color-border-strong` | `--color-text-default` | `--duration-fast` |
-| selected | underline `--color-accent-primary` | `--color-text-default` | `aria-selected`, `aria-current` |
-| focus-visible | — | — | `--ring-focus` |
+| State         | Indicator                          | Text                   | Notes                           |
+| ------------- | ---------------------------------- | ---------------------- | ------------------------------- |
+| default tab   | none                               | `--color-text-muted`   | —                               |
+| hover         | underline `--color-border-strong`  | `--color-text-default` | `--duration-fast`               |
+| selected      | underline `--color-accent-primary` | `--color-text-default` | `aria-selected`, `aria-current` |
+| focus-visible | —                                  | —                      | `--ring-focus`                  |
 
 The active indicator slides with `transform` (`--duration-base`, `--ease-standard`); reduced-motion
 snaps it.
@@ -178,14 +180,14 @@ entry point to every action and to canvas search (Explorer E1-S4).
 
 **Anatomy**
 
-| Part | Treatment |
-|---|---|
-| input row | `--font-sans` `--text-body-lg`, no border (the palette edge is the frame), placeholder `--color-text-subtle` |
-| result list | rows at `--text-body`; active row `--color-hover` fill + `--color-accent-primary` leading edge |
-| group headers | `--text-overline` (all-caps eyebrow), `--color-text-muted` |
-| kbd hints | `--font-mono` `--text-caption` chips (`Cmd+K`, `↵`, `Esc`) — mono per `typography.md` |
-| icons | kind glyphs use `--shape-kind-*` (search results that are graph nodes), tinted `--color-kind-*` |
-| empty / no-match | defined empty-state row, never blank |
+| Part             | Treatment                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| input row        | `--font-sans` `--text-body-lg`, no border (the palette edge is the frame), placeholder `--color-text-subtle` |
+| result list      | rows at `--text-body`; active row `--color-hover` fill + `--color-accent-primary` leading edge               |
+| group headers    | `--text-overline` (all-caps eyebrow), `--color-text-muted`                                                   |
+| kbd hints        | `--font-mono` `--text-caption` chips (`Cmd+K`, `↵`, `Esc`) — mono per `typography.md`                        |
+| icons            | kind glyphs use `--shape-kind-*` (search results that are graph nodes), tinted `--color-kind-*`              |
+| empty / no-match | defined empty-state row, never blank                                                                         |
 
 **Behaviour & a11y**
 
@@ -204,14 +206,14 @@ entry point to every action and to canvas search (Explorer E1-S4).
 A visual token for each behavioural state a data-display widget can be in. Chart interiors are
 styled in [`data-viz.md`](data-viz.md).
 
-| Behavioural state | Visual treatment (owned here) |
-|---|---|
+| Behavioural state                           | Visual treatment (owned here)                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | streaming header + skeleton (≤ default 1 s) | `shimmer` skeleton over `--color-raised`; header row `--text-overline` + `aria-busy`; reduced-motion → static `--color-raised` block (no shimmer) |
-| offline (LLM 503) | inline `AlertBanner`-style row, `--color-danger` soft bg + icon + retry; prompt stays retryable; `role="alert"` |
-| data source unavailable | `--color-warn` soft-bg tile + named reason + retry; never blank |
-| stale data | `--color-text-muted` "stale" badge + timestamp (`--font-mono`); content dimmed to convey staleness, not hidden |
-| budget-capped | partial widget rolled back; cap message in `--color-warn`; no partial render persists |
-| footer data-source label | `--text-caption` `--color-text-muted`, mono contract id |
+| offline (LLM 503)                           | inline `AlertBanner`-style row, `--color-danger` soft bg + icon + retry; prompt stays retryable; `role="alert"`                                   |
+| data source unavailable                     | `--color-warn` soft-bg tile + named reason + retry; never blank                                                                                   |
+| stale data                                  | `--color-text-muted` "stale" badge + timestamp (`--font-mono`); content dimmed to convey staleness, not hidden                                    |
+| budget-capped                               | partial widget rolled back; cap message in `--color-warn`; no partial render persists                                                             |
+| footer data-source label                    | `--text-caption` `--color-text-muted`, mono contract id                                                                                           |
 
 Each widget tile is a flat **card** (above): `--color-surface`, `--color-border`, `--radius-base`,
 `--space-5`. Bento-grid placement and column span are layout concerns (sibling `layout-grid.md`).

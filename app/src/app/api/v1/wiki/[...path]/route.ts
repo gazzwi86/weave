@@ -4,7 +4,7 @@ import { wikiPage } from "@/lib/store";
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
-/** GET /api/v1/wiki/{...path} — one wiki page, body + revisions included. */
+/** GET /api/v1/wiki/\{...path\} — one wiki page, body + revisions included. */
 export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { path } = await ctx.params;
   const id = path.join("/");

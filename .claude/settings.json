@@ -13,7 +13,10 @@
       "_AskUserQuestion",
       "_CronCreate",
       "_CronDelete",
-      "_CronList"
+      "_CronList",
+      "Bash(git commit:*--no-verify*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(CRAP_MAX=*)"
     ]
   },
   "disableBundledSkills": true,
@@ -26,6 +29,27 @@
   },
   "advisorModel": "fable",
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/block-bypass.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/require-gate.sh"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",

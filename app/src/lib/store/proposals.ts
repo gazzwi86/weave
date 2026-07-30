@@ -17,14 +17,14 @@
  * which is a contract and is not being changed here. So the triples are DERIVED:
  *   * subject — the entity whose `rdfs:label` matches, else a minted
  *     `bellbird:{kind}/{entity}` IRI, so an ADD of something new gets a stable IRI;
- *   * ADD  -> `rdf:type` (the class main defines for that kind), `rdfs:label`, and the
+ *   * ADD  → `rdf:type` (the class main defines for that kind), `rdfs:label`, and the
  *     note as `rdfs:comment`;
- *   * MOD  -> the note as `rdfs:comment` on the resolved subject;
- *   * DEL  -> every main quad about the subject, copied into the branch's TOMBSTONE
+ *   * MOD  → the note as `rdfs:comment` on the resolved subject;
+ *   * DEL  → every main quad about the subject, copied into the branch's TOMBSTONE
  *     graph (`sparql/branch.ts`), because a retraction is not expressible as a quad —
  *     and a label matching nothing in main mints an IRI that owns no quads, so the
  *     retraction stages nothing rather than inventing something to retract;
- *   * PAGE -> no quads at all; a wiki edit is not a triple.
+ *   * PAGE → no quads at all; a wiki edit is not a triple.
  * ponytail: an unknown kind stages label + comment without an `rdf:type` rather than
  * failing the request, because rejecting it would be a new 4xx the frozen contract does
  * not document. Upgrade path when the body can carry real terms: take s/p/o directly.

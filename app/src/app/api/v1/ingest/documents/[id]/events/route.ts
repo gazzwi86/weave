@@ -9,7 +9,7 @@ const TERMINAL = new Set(["done", "failed", "unsupported-format-yet"]);
 const POLL_MS = 1000;
 
 /**
- * GET /api/v1/ingest/documents/{id}/events — extraction progress over SSE
+ * GET /api/v1/ingest/documents/\{id\}/events — extraction progress over SSE
  * (.SPEC.md P5 decisions: "Progress via SSE … for both ingest and interview jobs").
  *
  * Polls the source's own status row (§7: Postgres is the state) every ~1s until it

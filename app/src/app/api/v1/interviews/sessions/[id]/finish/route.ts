@@ -6,9 +6,9 @@ import { finishSession } from "@/lib/interviews/engine";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/interviews/sessions/{id}/finish — one narrative pass over the whole
+ * POST /api/v1/interviews/sessions/\{id\}/finish — one narrative pass over the whole
  * transcript, staged as a PAGE change on the session's proposal alongside any
- * confirmed claims (.P5-HANDOFF.md: one mixed changeset, binding decision). A
+ * confirmed claims (.SPEC.md §10: one mixed changeset, binding decision). A
  * session with nothing confirmed still gets a narrative draft back in the response,
  * it just has nowhere to stage — see engine.ts's `finishSession`.
  */

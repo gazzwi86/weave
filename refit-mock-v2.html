@@ -733,13 +733,13 @@
   .lg-sec .n{color:var(--text-subtle); font-weight:500;}
   .lg-row{display:flex; align-items:center; gap:7px; width:100%; padding:3px 6px; border-radius:6px; background:none; border:none; color:var(--text-muted); font-size:12.5px; font-family:inherit; cursor:pointer; text-align:left; transition:background .12s, opacity .15s;}
   .lg-row:hover{background:var(--hover); color:var(--text);}
-  .lg-row .sw{width:9px; height:9px; flex:none;}
+  .lg-row .sw{width:13px; height:13px; flex:none;}
   .lg-row .nm{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .lg-row .ct{font-family:var(--font-mono); font-size:11px; color:var(--text-subtle);}
   .lg-row .only{font-size:10.5px; color:var(--accent); opacity:0; transition:opacity .12s; flex:none;}
   .lg-row:hover .only{opacity:1;}
   .lg-row.off{opacity:.35;}
-  .lg-row.off .sw{background:var(--text-subtle) !important;}
+  .lg-row.off .sw{background:var(--text-subtle) !important; color:var(--text-subtle) !important;}
   .lg-row svg.conn-sample{flex:none;}
   .legend .lg-foot{border-top:1px solid var(--border-soft); padding:8px 14px 10px; flex:none;}
   .legend .lg-foot .tools{border-top:none; padding-top:0;}
@@ -2367,6 +2367,9 @@
                 <span class="kind-swatch" style="background:var(--s-data);"></span>
                 <span class="kind-swatch" style="background:var(--accent);"></span>
               </div></div>
+            <div class="field"><label>3D shape</label>
+              <div style="display:flex; gap:6px;" id="drawer-solid-row"></div>
+              <span class="hint" id="drawer-solid-hint">The shape every entity of this type wears on the canvas — it signs the type&rsquo;s role, the colour names the type.</span></div>
             <div class="field"><label>Validation rules</label>
               <div style="font-size:13px; color:var(--text-muted); line-height:1.55;">Every entity of this type is checked on save — author the checks in plain English on Governance → Rules.</div>
               <span class="hint">Stored as <span class="mono" id="drawer-shape-iri" style="font-size:11.5px; color:#9fd8e8;">bellbird:NewShape</span> (the technical rule-set id — created for you).</span></div>
@@ -3402,27 +3405,43 @@
     data:      { label:'Data',       color:'var(--s-data)',       desc:'What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse.' },
   };
   const KINDS = {
-    /* Generics — ArchiMate flavour */
-    domain:     { label:'Domain',              stratum:'generics',   color:'#9054FF', shape:'hexagon' },
-    capability: { label:'Capability',          stratum:'generics',   color:'#A78BFA', shape:'roundsquare' },
-    actor:      { label:'Actor',  stratum:'generics',   color:'#C084FC', shape:'circle' },
-    constraint: { label:'Driver', stratum:'generics',   color:'#E879F9', shape:'shield' },  /* label renamed; id + IRIs stay `constraint` */
+    /* Generics — ArchiMate flavour. `solid` = the 3D semiotic shape (per-type identity, unique within a stratum). */
+    domain:     { label:'Domain',              stratum:'generics',   color:'#9054FF', shape:'hexagon',     solid:'icosa' },
+    capability: { label:'Capability',          stratum:'generics',   color:'#A78BFA', shape:'roundsquare', solid:'cube' },
+    actor:      { label:'Actor',  stratum:'generics',   color:'#C084FC', shape:'circle', solid:'sphere' },
+    constraint: { label:'Driver', stratum:'generics',   color:'#E879F9', shape:'shield', solid:'tetra' },  /* label renamed; id + IRIs stay `constraint` */
     /* Triggers — BPMN flavour */
-    event:      { label:'Event',       stratum:'triggers', color:'#FBBF24', shape:'ring' },
-    task:       { label:'Task',        stratum:'triggers', color:'#F59E0B', shape:'roundrect' },
-    subprocess: { label:'Sub-process', stratum:'triggers', color:'#FB923C', shape:'subproc' },
-    gateway:    { label:'Gateway',     stratum:'triggers', color:'#F97316', shape:'diamond' },
+    event:      { label:'Event',       stratum:'triggers', color:'#FBBF24', shape:'ring',      solid:'sphere' },
+    task:       { label:'Task',        stratum:'triggers', color:'#F59E0B', shape:'roundrect', solid:'cube' },
+    subprocess: { label:'Sub-process', stratum:'triggers', color:'#FB923C', shape:'subproc',   solid:'icosa' },
+    gateway:    { label:'Gateway',     stratum:'triggers', color:'#F97316', shape:'diamond',   solid:'octa' },
     /* Technology — ArchiMate flavour */
-    component:  { label:'Component', stratum:'technology', color:'#3272FB', shape:'component' },
-    func:       { label:'Function',  stratum:'technology', color:'#22D3EE', shape:'chevron' },
-    service:    { label:'Service',   stratum:'technology', color:'#0EA5E9', shape:'pill' },
-    node:       { label:'Node',      stratum:'technology', color:'#6366F1', shape:'box3d' },
+    component:  { label:'Component', stratum:'technology', color:'#3272FB', shape:'component', solid:'cube' },
+    func:       { label:'Function',  stratum:'technology', color:'#22D3EE', shape:'chevron',   solid:'tetra' },
+    service:    { label:'Service',   stratum:'technology', color:'#0EA5E9', shape:'pill',      solid:'cylinder' },
+    node:       { label:'Node',      stratum:'technology', color:'#6366F1', shape:'box3d',     solid:'icosa' },
     /* Data */
-    artefact:   { label:'Artefact',  stratum:'data', color:'#34D399', shape:'doc' },
-    dataset:    { label:'Dataset',   stratum:'data', color:'#10B981', shape:'cylinder' },
-    dimension:  { label:'Dimension', stratum:'data', color:'#A3E635', shape:'parallelogram' },
-    fact:       { label:'Fact',      stratum:'data', color:'#16A34A', shape:'cube' },
-    field:      { label:'Field',     stratum:'data', color:'#84CC16', shape:'tag' },
+    artefact:   { label:'Artefact',  stratum:'data', color:'#34D399', shape:'doc',           solid:'icosa' },
+    dataset:    { label:'Dataset',   stratum:'data', color:'#10B981', shape:'cylinder',      solid:'cylinder' },
+    dimension:  { label:'Dimension', stratum:'data', color:'#A3E635', shape:'parallelogram', solid:'octa' },
+    fact:       { label:'Fact',      stratum:'data', color:'#16A34A', shape:'cube',          solid:'cube' },
+    field:      { label:'Field',     stratum:'data', color:'#84CC16', shape:'tag',           solid:'tetra' },
+  };
+  /* Six-solid semiotic vocabulary (approved 2026-07-29) — colour + shelf carry kind identity;
+     the solid signs a coarser role. Picked once per type in the type drawer. */
+  const SOLIDS = {
+    sphere:   { label:'Sphere',      hint:'Agents and moments — it faces every way at once.',
+                glyph:'<circle r="8" fill="currentColor"/>' },
+    cube:     { label:'Cube',        hint:'Work, facts, machines — the load-bearing block.',
+                glyph:'<path d="M-8 -4 0 -9 8 -4v8L0 9 -8 4Z" fill="currentColor"/><path d="M-8 -4 0 1l8 -5M0 1v8" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/>' },
+    cylinder: { label:'Cylinder',    hint:'Stores and conduits — capacity holding flow.',
+                glyph:'<path d="M-7 -5v10c0 2.2 3.1 3.6 7 3.6s7-1.4 7-3.6V-5" fill="currentColor"/><ellipse cy="-5" rx="7" ry="3" fill="currentColor" stroke="rgba(0,0,0,.35)"/>' },
+    octa:     { label:'Octahedron',  hint:'Decisions and facets — where paths or views diverge.',
+                glyph:'<path d="M0 -9 8 0 0 9 -8 0Z" fill="currentColor"/><path d="M0 -9v18M-8 0h16" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>' },
+    icosa:    { label:'Icosahedron', hint:'A many-faceted whole — composed of parts.',
+                glyph:'<path d="M-4.5 -8h9l4.5 8-4.5 8h-9L-9 0Z" fill="currentColor"/><path d="M-4.5 -8 0 0l4.5 -8M0 0l-4.5 8M0 0l4.5 8M-9 0h18" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>' },
+    tetra:    { label:'Tetrahedron', hint:'Points of pressure, atoms of data.',
+                glyph:'<path d="M0 -9 8 7h-16Z" fill="currentColor"/><path d="M0 -9v16M0 7l-8 0M0 7l8 0" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>' },
   };
   const CONNECTORS = {
     owns:      { label:'Owns',        dash:'',    ms:'',        me:'arrow',  cls:'w2', hint:'A domain or actor is accountable for the target.' },
@@ -3766,7 +3785,6 @@
     document.getElementById('graph').classList.toggle('labels-off', !showEdgeLabels);
     buildLegend();
   }
-  const swStyle = k => (k.shape==='circle'||k.shape==='ring') ? 'border-radius:50%;' : k.shape==='diamond' ? 'border-radius:2px; transform:rotate(45deg);' : 'border-radius:3px;';
   function connSampleSVG(C, w){
     w = w || 26; const y = 4, x2 = w - (C.me ? 8 : 2);
     let s = `<svg class="conn-sample" width="${w}" height="9" viewBox="0 0 ${w} 9">`;
@@ -3784,7 +3802,7 @@
       html += `<div class="lg-sec" style="color:${s.color};" title="${s.desc}">${s.label}<span class="n">${stratumCount(sid)}</span></div>`;
       Object.entries(KINDS).filter(([,k]) => k.stratum===sid).forEach(([id,k]) => {
         html += `<button class="lg-row${kindFilter.has(id) ? ' off' : ''}" onclick="toggleKind('${id}')" title="Toggle — matching nodes grey out">`
-          + `<span class="sw" style="background:${k.color}; ${swStyle(k)}"></span><span class="nm">${k.label}</span>`
+          + `<svg class="sw" viewBox="-12 -12 24 24" style="color:${k.color};" title="${SOLIDS[k.solid].label}">${SOLIDS[k.solid].glyph}</svg><span class="nm">${k.label}</span>`
           + `<span class="only" onclick="event.stopPropagation();isolateKind('${id}')">only</span><span class="ct">${KIND_COUNTS[id]}</span></button>`;
       });
     });
@@ -4046,10 +4064,26 @@
     const el = document.getElementById('drawer-shape-iri');
     if (el) el.textContent = `bellbird:${(label || '').replace(/[^A-Za-z]/g, '') || 'New'}Shape`;
   }
+  /* Per-type 3D shape picker — the six-solid semiotic palette. Built-ins are read-only. */
+  function buildSolidRow(selected, readonly){
+    const row = document.getElementById('drawer-solid-row');
+    row.innerHTML = Object.entries(SOLIDS).map(([id, s]) =>
+      `<button type="button" title="${s.label} — ${s.hint}" onclick="${readonly ? '' : `pickSolid('${id}')`}"
+        style="flex:1; display:flex; align-items:center; justify-content:center; height:38px; background:${id===selected ? 'var(--accent-soft)' : 'var(--raised)'};
+        border:1px solid ${id===selected ? 'var(--accent)' : 'var(--border-strong)'}; border-radius:8px;
+        color:${id===selected ? 'var(--accent)' : 'var(--text-muted)'}; cursor:${readonly ? 'default' : 'pointer'}; opacity:${readonly && id!==selected ? .35 : 1};">
+        <svg width="20" height="20" viewBox="-12 -12 24 24">${s.glyph}</svg></button>`).join('');
+    const sel = SOLIDS[selected];
+    document.getElementById('drawer-solid-hint').innerHTML = readonly
+      ? `<b style="color:var(--text);">${sel.label}</b> — ${sel.hint} Built-in types keep their shape.`
+      : `<b style="color:var(--text);">${sel.label}</b> — ${sel.hint}`;
+  }
+  function pickSolid(id){ buildSolidRow(id, false); }
   function openDrawer(kindId){
-    if (kindId === 'new') return openEdit('New custom type', '', '', 'var(--accent)');
+    if (kindId === 'new'){ openEdit('New custom type', '', '', 'var(--accent)'); return buildSolidRow('cube', false); }
     const k = KINDS[kindId];
     openEdit(`Edit type — ${k.label}`, k.label, TYPE_DESCS[kindId], k.color);
+    buildSolidRow(k.solid, true);
   }
   function closeDrawer(){
     document.getElementById('drawer-backdrop').classList.remove('show');
@@ -6591,10 +6625,18 @@
     'https://unpkg.com/three@0.146/build/three.min.js',
     'https://unpkg.com/3d-force-graph@1.70/dist/3d-force-graph.min.js',
   ];
-  const W4C_Y = { generics:210, triggers:70, technology:-70, data:-210 }; /* Generics on top, Data at the base */
+  /* Kind shelves (approved 2026-07-29): each type gets its own shelf, grouped inside its
+     stratum band — Generics on top, Data at the base. Rails treatment: outline per shelf, no fills. */
+  const W4C_BAND = { generics:255, triggers:85, technology:-85, data:-255 }; /* stratum band centres */
+  const W4C_GAP = 26;     /* shelf spacing within a band */
   const W4C_S = 0.5;      /* 2D px → 3D units */
-  const W4C_ZS = 1.6;     /* stretch within-stratum rows so they read as depth */
-  let w4cPlanes = null;
+  const W4C_ZS = 0.8;     /* within-shelf depth from the 2D y spread */
+  const w4cKindsIn = sid => Object.keys(KINDS).filter(k => KINDS[k].stratum === sid);
+  function w4cShelfY(kind){
+    const sid = KINDS[kind].stratum, ks = w4cKindsIn(sid), i = ks.indexOf(kind);
+    return W4C_BAND[sid] - (i - (ks.length - 1)/2) * W4C_GAP;
+  }
+  let w4cRails = null;
 
   function w4cCssVar(v){ return getComputedStyle(document.documentElement).getPropertyValue(v.replace(/^var\(|\)$/g,'')).trim(); }
   function w4cFallbackToast(){
@@ -6634,7 +6676,7 @@
     });
     const nodes = NODES.map(n => {
       const st = KINDS[n.kind].stratum;
-      const x = (n.x - 620)*W4C_S, y = W4C_Y[st], z = (n.y - zc[st])*W4C_S*W4C_ZS;
+      const x = (n.x - 620)*W4C_S, y = w4cShelfY(n.kind), z = (n.y - zc[st])*W4C_S*W4C_ZS;
       return { id:n.id, kind:n.kind, stratum:st, x, y, z, fx:x, fy:y, fz:z };
     });
     const links = EDGES.map(([a,b,conn]) => ({ source:a, target:b, conn, inf:false }));
@@ -6647,17 +6689,35 @@
   const w4cFocusDim = id => !!window.focusSet && !window.focusSet.includes(id);
   const w4cNodeDim = n => w4cFocusDim(n.id) || kindFilter.has(n.kind) || (strataSel !== 'all' && n.stratum !== strataSel);
   const w4cEndDim = o => { const id = o.id || o, n = nmap[id]; return w4cFocusDim(id) || kindFilter.has(n.kind) || (strataSel !== 'all' && KINDS[n.kind].stratum !== strataSel); };
-  const w4cNodeColor = n => w4cNodeDim(n) ? 'rgba(110,120,145,0.12)' : KINDS[n.kind].color;
   /* wave6c: the selected node reads as selected in 3D too — bigger, always-labelled */
   const w4cSelId = () => (typeof selectedNodeId !== 'undefined' && selectedNodeId
     && document.getElementById('exp-inspector').classList.contains('show')) ? selectedNodeId : null;
-  const w4cNodeVal = n => n.id === w4cSelId() ? 13 : (n.kind === 'domain' ? 9 : 3.5);
-  const w4cNodeObj = n => {   /* always-on labels for Domains + the current selection; everything else on hover */
-    const sel = n.id === w4cSelId();
-    if (n.kind !== 'domain' && !sel) return undefined;
-    const spr = w4cTextSprite(nmap[n.id].name, sel ? '#7DE9FC' : '#EDE9FE', 7);
-    spr.position.y = sel ? 12 : 9;
-    return spr;
+  /* Six-solid semiotic vocabulary — every node is a Mesh in its type's solid; dimming is
+     baked into material opacity because custom objects ignore the nodeColor accessor. */
+  function w4cSolidGeo(id){
+    switch (id){
+      case 'sphere':   return new THREE.SphereGeometry(6, 24, 16);
+      case 'cylinder': return new THREE.CylinderGeometry(5.5, 5.5, 8, 22);
+      case 'octa':     return new THREE.OctahedronGeometry(7);
+      case 'icosa':    return new THREE.IcosahedronGeometry(7);
+      case 'tetra':    return new THREE.TetrahedronGeometry(7);
+      default:         return new THREE.BoxGeometry(7.5, 7.5, 7.5);
+    }
+  }
+  const w4cNodeObj = n => {
+    const sel = n.id === w4cSelId(), dim = w4cNodeDim(n);
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(w4cSolidGeo(KINDS[n.kind].solid),
+      new THREE.MeshLambertMaterial({ color:KINDS[n.kind].color, transparent:true, opacity:dim ? .12 : .95 }));
+    const s = (n.kind === 'domain' ? 1.45 : 1) * (sel ? 1.8 : 1);
+    mesh.scale.set(s, s, s);
+    g.add(mesh);
+    if (n.kind === 'domain' || sel){   /* always-on labels for Domains + the current selection; everything else on hover */
+      const spr = w4cTextSprite(nmap[n.id].name, sel ? '#7DE9FC' : '#EDE9FE', 7);
+      spr.position.y = sel ? 16 : 12;
+      if (!dim) g.add(spr);
+    }
+    return g;
   };
   function w4cLinkColor(l){
     if (w4cEndDim(l.source) || w4cEndDim(l.target) || (!l.inf && connFilter.has(l.conn))) return 'rgba(110,120,145,0.05)';
@@ -6675,34 +6735,42 @@
     spr.scale.set(h*c.width/c.height, h, 1);
     return spr;
   }
-  function w4cAddPlanes(){
-    /* faint translucent plane + grid per stratum, name floating at its edge — makes "strata" legible */
-    w4cPlanes = {};
+  function w4cRailRect(w, d, color, opacity){
+    const pts = [[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,0,d/2],[-w/2,0,d/2],[-w/2,0,-d/2]].map(p => new THREE.Vector3(...p));
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color, transparent:true, opacity, depthWrite:false }));
+  }
+  function w4cAddRails(){
+    /* rails treatment: one outline rail + right-edge label per kind shelf, stratum name at each
+       band's upper-left — no fills, no grids. Kept per-kind so filters can dim individual rails. */
+    w4cRails = {};
     Object.entries(STRATA).forEach(([sid, s]) => {
-      const col = new THREE.Color(w4cCssVar(s.color));
-      const g = new THREE.Group();
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(660, 220),
-        new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.05, side:THREE.DoubleSide, depthWrite:false }));
-      plane.rotation.x = -Math.PI/2;
-      const grid = new THREE.GridHelper(660, 12, col, col);
-      grid.material.transparent = true; grid.material.opacity = .08; grid.material.depthWrite = false;
-      grid.scale.z = 220/660;
-      const label = w4cTextSprite(s.label, '#'+col.getHexString(), 15);
-      label.material.opacity = .55;
-      label.position.set(-330 - label.scale.x/2 - 8, 4, 0);
-      g.add(plane, grid, label);
-      g.position.y = W4C_Y[sid];
-      graph3d.scene().add(g);
-      w4cPlanes[sid] = { plane, grid };
+      const ks = w4cKindsIn(sid), span = (ks.length - 1) * W4C_GAP;
+      const sl = w4cTextSprite(s.label.toUpperCase(), w4cCssVar(s.color), 12);
+      sl.material.opacity = .6;
+      sl.position.set(-350 - sl.scale.x/2 - 6, W4C_BAND[sid] + span/2 + 18, 0);
+      graph3d.scene().add(sl);
+      ks.forEach(kid => {
+        const k = KINDS[kid];
+        const g = new THREE.Group();
+        const rail = w4cRailRect(640, 250, new THREE.Color(k.color), .3);
+        const lbl = w4cTextSprite(k.label, k.color, 8);
+        lbl.material.opacity = .8;
+        lbl.position.set(330 + lbl.scale.x/2 + 6, 2, 0);
+        g.add(rail, lbl);
+        g.position.y = w4cShelfY(kid);
+        graph3d.scene().add(g);
+        w4cRails[kid] = { rail, lbl };
+      });
     });
   }
   function w4cRefresh3DStyles(){
     if (!graph3d) return;
-    graph3d.nodeColor(w4cNodeColor).linkColor(w4cLinkColor).nodeVal(w4cNodeVal).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
-    if (w4cPlanes) Object.entries(w4cPlanes).forEach(([sid, p]) => {
-      const sel = strataSel === 'all' || strataSel === sid;
-      p.plane.material.opacity = sel ? .05 : .015;
-      p.grid.material.opacity = sel ? .08 : .025;
+    graph3d.linkColor(w4cLinkColor).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
+    if (w4cRails) Object.entries(w4cRails).forEach(([kid, r]) => {
+      const sel = (strataSel === 'all' || strataSel === KINDS[kid].stratum) && !kindFilter.has(kid);
+      r.rail.material.opacity = sel ? .3 : .06;
+      r.lbl.material.opacity = sel ? .8 : .15;
     });
   }
   function w4cInit3D(el){
@@ -6712,12 +6780,8 @@
       .showNavInfo(false)
       .warmupTicks(0).cooldownTicks(0)           /* positions are fixed — no simulation needed for 43 nodes */
       .enableNodeDrag(false)
-      .nodeRelSize(3)
-      .nodeVal(w4cNodeVal)
-      .nodeOpacity(.92)
-      .nodeColor(w4cNodeColor)
       .nodeLabel(n => `${nmap[n.id].name} — ${KINDS[n.kind].label} · ${STRATA[n.stratum].label}`)
-      .nodeThreeObjectExtend(true)
+      .nodeThreeObjectExtend(false)  /* solids replace the default sphere entirely */
       .nodeThreeObject(w4cNodeObj)
       .linkColor(w4cLinkColor)
       .linkOpacity(.55)
@@ -6731,8 +6795,8 @@
     el.addEventListener('pointerdown', e => { w4cDownAt = [e.clientX, e.clientY]; });
     if (graph3d.linkLineDash)                    /* typed dash where the lib supports it */
       graph3d.linkLineDash(l => l.inf ? [2, 1.5] : (CONNECTORS[l.conn] && CONNECTORS[l.conn].dash ? [2, 1] : null));
-    w4cAddPlanes();
-    graph3d.cameraPosition({ x:120, y:320, z:560 });
+    w4cAddRails();
+    graph3d.cameraPosition({ x:120, y:360, z:700 }); /* pulled back — shelf bands span higher than the old 4 planes */
   }
   function enter3D(){
     mode3d = true;

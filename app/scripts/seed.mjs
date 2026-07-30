@@ -78,7 +78,7 @@ const kindIri = (id) => `${WEAVE}${id[0].toUpperCase()}${id.slice(1)}`;
 
 /**
  * "Jul 18" -> 2026-07-18T00:00:00Z. Used only where a table demands a real
- * TIMESTAMPTZ (`proposal.merged_at`, guarded by 0001's proposal_merged_at check)
+ * TIMESTAMPTZ (`proposal.merged_at`, guarded by the baseline's proposal_merged_at check)
  * while the API renders the authored label beside it. Deterministic on purpose: a
  * clock reading here would make the second seed run differ from the first.
  */
@@ -291,7 +291,7 @@ function presentationRows(graph) {
   };
   for (const node of graph.nodes) put(expand(node.iri), { x: node.x, y: node.y });
   for (const [id, kind] of Object.entries(graph.kinds)) {
-    put(kindIri(id), { color: kind.color, shape: kind.shape });
+    put(kindIri(id), { color: kind.color, shape: kind.shape, solid: kind.solid });
   }
   for (const [id, connector] of Object.entries(graph.connectors)) {
     put(BELLBIRD + id, {
@@ -387,7 +387,7 @@ function termTriples(terms, nodeIriById) {
 }
 
 // ---------------------------------------------------------------------------
-// Provenance — append-only, hash-chained (0001)
+// Provenance — append-only, hash-chained (the baseline)
 // ---------------------------------------------------------------------------
 
 /** Ascending string compare, 0 when equal — so ties fall through to the next key. */
@@ -407,7 +407,7 @@ function canonical(value) {
 }
 
 /**
- * 0001 fixes what the chain covers — (seq, prev_hash, actor_id, activity, target,
+ * the baseline fixes what the chain covers — (seq, prev_hash, actor_id, activity, target,
  * payload, created_at) — but not the bytes. Defined here, once: sha256 over the
  * canonical JSON of those seven in that order, prev_hash as lowercase hex (null for
  * genesis), created_at as its ISO-8601 string. A verifier must reproduce exactly this.
@@ -514,7 +514,7 @@ async function seedMembers(x, members, agents) {
     // fallback for an unauthenticated read), and members.json's `you: true` is the one
     // place the fixture states that.
     //
-    // NO `role` — 0009 dropped the column. members.json's `role` is the PERMISSION,
+    // NO `role` — the baseline never had the column. members.json's `role` is the PERMISSION,
     // and it lands in Better Auth's `member` table via seedAccounts below.
     members.map((m) => ({
       is_persona: m.you === true,
@@ -834,7 +834,7 @@ async function seedInterviews(x, data) {
       seq,
       utterance_id: idByRef.get(c.utterance),
       text: c.text,
-      // The API talks in whole percent (0-100); 0001 stores the 0-1 fraction a
+      // The API talks in whole percent (0-100); the baseline stores the 0-1 fraction a
       // confidence actually is. One multiplication at each edge, no lost precision.
       confidence: c.confidence / 100,
       technique: c.technique,

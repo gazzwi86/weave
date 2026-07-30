@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * POST /api/v1/interviews/sessions/{id}/utterances — SSE. Not run through
+ * POST /api/v1/interviews/sessions/\{id\}/utterances — SSE. Not run through
  * `withChaos` (see route.ts's own doc), so the session/permission checks run
  * explicitly and are asserted directly rather than via a `routePermission` mock.
  */

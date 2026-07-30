@@ -6,7 +6,7 @@ import { useModalDialog } from "./useModalDialog";
 import "./motion.css";
 
 /**
- * ConfirmModal — the mock's shared `#confirm-modal` (`.modal-wrap` > `.modal.glass`).
+ * ConfirmModal — the mock's shared `#confirm-modal` (`.modal-wrap > .modal.glass`).
  * Every destructive action routes here: title with a danger swatch, consequence
  * body, Cancel + a verb button (`.btn-danger`). Native <dialog> supplies the
  * focus trap, Esc handling and focus return.

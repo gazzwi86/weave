@@ -1,0 +1,10 @@
+# Isolated e2e stack override — run beside the shared `weave` project without
+# touching its DB/volumes/ports. App publishes on APP_PORT (use 3101).
+#   docker compose -p weave-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+services:
+  db:
+    ports: !override []
+  minio:
+    ports: !override []
+  mailpit:
+    ports: !override []

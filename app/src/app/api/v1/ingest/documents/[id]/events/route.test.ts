@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * GET /api/v1/ingest/documents/{id}/events — the store mocked (see the sibling
+ * GET /api/v1/ingest/documents/\{id\}/events — the store mocked (see the sibling
  * route.test.ts header for why), and `setTimeout` faked so the 1s poll loop runs
  * instantly instead of making the suite slow.
  */

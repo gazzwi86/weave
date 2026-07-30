@@ -11,6 +11,8 @@ stack: typescript
 
 # API — Next.js 15 App Router Route Handler (typescript)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Deployment model:** the Next.js app is the **single BFF** — App Router route handlers under
 `app/api/**/route.ts` are the application's primary API surface, running inside the same
 container as the UI (no separate backend service). Because a handler may read secrets it pins
@@ -28,11 +30,11 @@ handler — the handler stays under the 50-line budget and under cyclomatic 10.
 
 ```ts
 // app/api/v1/projects/[projectId]/nodes/route.ts
-import { type NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
+import { type NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
-export const runtime = 'nodejs';
+export const runtime = "nodejs";
 
 // -- error envelope ------------------------------------------------------------
 interface ErrorEnvelope {
@@ -56,11 +58,24 @@ class ServiceError extends Error {
   }
 }
 
-function envelope(err: ServiceError, requestId: string): NextResponse<ErrorEnvelope> {
+function envelope(
+  err: ServiceError,
+  requestId: string,
+): NextResponse<ErrorEnvelope> {
   const headers =
-    err.status === 429 ? { 'Retry-After': '30', 'X-Request-Id': requestId } : { 'X-Request-Id': requestId };
+    err.status === 429
+      ? { "Retry-After": "30", "X-Request-Id": requestId }
+      : { "X-Request-Id": requestId };
   return NextResponse.json(
-    { error: { code: err.code, message: err.message, status: err.status, details: err.details, request_id: requestId } },
+    {
+      error: {
+        code: err.code,
+        message: err.message,
+        status: err.status,
+        details: err.details,
+        request_id: requestId,
+      },
+    },
     { status: err.status, headers },
   );
 }
@@ -86,22 +101,41 @@ export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ projectId: string }> }, // Next.js 15: params is async
 ): Promise<NextResponse<NodeResponse | ErrorEnvelope>> {
-  const requestId = req.headers.get('x-request-id') ?? randomUUID();
+  const requestId = req.headers.get("x-request-id") ?? randomUUID();
 
   const params = ParamsSchema.safeParse(await ctx.params);
   if (!params.success) {
-    return envelope(new ServiceError('invalid_path', 'projectId must be a UUID', 400, params.error.flatten()), requestId);
+    return envelope(
+      new ServiceError(
+        "invalid_path",
+        "projectId must be a UUID",
+        400,
+        params.error.flatten(),
+      ),
+      requestId,
+    );
   }
 
   const body = CreateNodeSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
     // 422: well-formed transport, failed validation contract
-    return envelope(new ServiceError('validation_failed', 'Request body failed validation', 422, body.error.flatten()), requestId);
+    return envelope(
+      new ServiceError(
+        "validation_failed",
+        "Request body failed validation",
+        422,
+        body.error.flatten(),
+      ),
+      requestId,
+    );
   }
 
   try {
     const node = await createNode(params.data.projectId, body.data, requestId);
-    return NextResponse.json(node, { status: 201, headers: { 'X-Request-Id': requestId } });
+    return NextResponse.json(node, {
+      status: 201,
+      headers: { "X-Request-Id": requestId },
+    });
   } catch (err) {
     return envelope(toServiceError(err), requestId);
   }
@@ -110,11 +144,19 @@ export async function POST(
 function toServiceError(err: unknown): ServiceError {
   if (err instanceof ServiceError) return err;
   // Never surface the raw error/stack to the client.
-  return new ServiceError('internal_error', 'An unexpected error occurred', 500);
+  return new ServiceError(
+    "internal_error",
+    "An unexpected error occurred",
+    500,
+  );
 }
 
 // Stub — real impl lives in a service module, injected/imported, never inline here.
-declare function createNode(projectId: string, input: CreateNode, requestId: string): Promise<NodeResponse>;
+declare function createNode(
+  projectId: string,
+  input: CreateNode,
+  requestId: string,
+): Promise<NodeResponse>;
 ```
 
 **Why**

@@ -18,7 +18,7 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
  * (properties, typed relationships, glossary terms, wiki-page link row).
  * Pure presentation — rows, facet state and the inspector slice arrive via
  * props from the route container (list from /api/v1/entities, inspector from
- * /api/v1/entities/{id}).
+ * /api/v1/entities/\{id\}).
  */
 /** Re-exported so route containers can type chips without importing molecules. */
 export type EntitiesFilterChip = FilterBarChip;

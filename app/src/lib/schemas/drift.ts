@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Ontology self-drift detector (P5, .SPEC.md "P5 decisions" 2026-07-30 + item 6 of
- * .P5-HANDOFF.md). A run is Steward-triggered (on demand, no cron) and writes
+ * the P5 handoff). A run is Steward-triggered (on demand, no cron) and writes
  * `drift_finding` rows a Steward reads on Constitution → Overview. Nothing here
  * auto-merges — a finding is a claim card, at most dismissible.
  */
@@ -55,7 +55,7 @@ export const DriftRunsResponseSchema = z.object({
 });
 export type DriftRunsResponse = z.infer<typeof DriftRunsResponseSchema>;
 
-/** PATCH /api/v1/drift/findings/{id} body — dismiss only, never un-dismiss. */
+/** PATCH /api/v1/drift/findings/\{id\} body — dismiss only, never un-dismiss. */
 export const PatchDriftFindingSchema = z.object({
   dismissed: z.literal(true),
 });

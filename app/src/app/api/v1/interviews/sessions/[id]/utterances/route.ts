@@ -13,7 +13,7 @@ import {
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/v1/interviews/sessions/{id}/utterances — one SME turn. Stores it,
+ * POST /api/v1/interviews/sessions/\{id\}/utterances — one SME turn. Stores it,
  * runs a checkpoint distillation if the turn count just crossed a boundary
  * (CHECKPOINT_EVERY in engine.ts), then the AI's reply — over SSE, per .SPEC.md's
  * P5 decision ("Progress via SSE … for both ingest and interview jobs").
@@ -27,6 +27,10 @@ type Ctx = { params: Promise<{ id: string }> };
  * stream has no single JSON body for a chaos fault to replace, so the session/
  * permission checks it would otherwise run are done explicitly below instead.
  */
+// The same requireSession + requirePermission pair withChaos would run is called
+// on the first line below; only chaos fault injection is skipped, because an SSE
+// stream has no JSON body for a fault to replace.
+// nosemgrep: no-mutating-route-without-permission
 export async function POST(req: Request, ctx: Ctx): Promise<Response> {
   const instance = new URL(req.url).pathname;
   const authFailure = (await requireSession(req)) ?? (await requirePermission(req));

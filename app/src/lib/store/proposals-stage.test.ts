@@ -14,7 +14,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Executor } from "../db/pool";
 import type { NewChange, ProposalChange } from "../schemas/proposals";
 
-import { addProposalChange } from "./proposals";
+import { addProposalChange, setChangeStatus } from "./proposals";
 
 const BRANCH = "urn:weave:branch:probe";
 
@@ -164,5 +164,22 @@ describe("stage (via addProposalChange with a caller-supplied Executor)", () => 
       ],
     });
     expect(staged).toEqual(STAGED);
+  });
+});
+
+describe("setChangeStatus (fake Executor)", () => {
+  it("returns the updated change row, and null when no row matched", async () => {
+    const row = { entity: "x", kind: "system", tag: "ADD", note: "n", reviewed: false };
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce({ rows: [{ change: row }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const x = { query } as unknown as Executor;
+    await expect(setChangeStatus("p1", 1, "accepted", undefined, x)).resolves.toBe(row);
+    await expect(setChangeStatus("p1", 99, "rejected", "why", x)).resolves.toBeNull();
+    expect(query).toHaveBeenLastCalledWith(
+      expect.stringContaining("UPDATE proposal_change"),
+      ["p1", 99, "rejected", "why"],
+    );
   });
 });

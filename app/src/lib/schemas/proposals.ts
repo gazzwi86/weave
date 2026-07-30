@@ -83,7 +83,7 @@ export const MergeBlockerSchema = z.object({
 });
 export type MergeBlocker = z.infer<typeof MergeBlockerSchema>;
 
-/** POST /proposals/{id}/merge response — see the route for why a refusal is a 200. */
+/** POST /proposals/\{id\}/merge response — see the route for why a refusal is a 200. */
 export const MergeResponseSchema = z.object({
   merged: z.boolean().describe("false = the SHACL gate refused; nothing was written"),
   blocking: z
@@ -113,7 +113,7 @@ export const StagedTripleSchema = z.object({
 export type StagedTriple = z.infer<typeof StagedTripleSchema>;
 
 /**
- * POST /proposals/{id}/changes body. `triples`, when present, states the exact delta
+ * POST /proposals/\{id\}/changes body. `triples`, when present, states the exact delta
  * to stage (the P5 grammar: any fact, not just label/type/comment) and the display
  * strings become the reviewable description; absent, the delta is derived from them
  * (the original form grammar — see store/proposals.ts).
@@ -126,7 +126,7 @@ export const NewChangeSchema = z.object({
   triples: z.array(StagedTripleSchema).min(1).max(200).optional(),
   // Ingest-only, additive: a candidate's source quote and confidence, and a
   // pre-scored outcome. `status: "rejected"` (only a staging caller sets this — an
-  // undefined kind/connector, .P5-HANDOFF.md's review budget) stages the row WITHOUT
+  // undefined kind/connector, the P5 review-budget decision (.SPEC.md §10)) stages the row WITHOUT
   // writing branch quads (src/lib/store/proposals.ts `stage`), because nothing an AI
   // extracts is ever applied to the graph — a rejected claim is not even staged as a
   // fact, only recorded as a reviewable "no".
@@ -137,7 +137,7 @@ export const NewChangeSchema = z.object({
 });
 export type NewChange = z.infer<typeof NewChangeSchema>;
 
-/** PATCH /api/v1/proposals/{id}/changes/{seq} body — the human review action. */
+/** PATCH /api/v1/proposals/\{id\}/changes/\{seq\} body — the human review action. */
 export const ChangeReviewSchema = z
   .object({
     status: z.enum(["accepted", "rejected"]),

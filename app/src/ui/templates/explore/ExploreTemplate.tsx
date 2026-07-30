@@ -6,14 +6,8 @@ import { cx } from "@ui/atoms/cx";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { Graph3D } from "@ui/organisms/graph-canvas/Graph3D";
-import { GraphCanvas } from "@ui/organisms/graph-canvas/GraphCanvas";
 import { LegendPanel, type PropertyFilter } from "@ui/organisms/graph-canvas/LegendPanel";
-import {
-  clampZoom,
-  type CanvasEdge,
-  type KindMeta,
-  type StratumMeta,
-} from "@ui/organisms/graph-canvas/model";
+import type { CanvasEdge, KindMeta, StratumMeta } from "@ui/organisms/graph-canvas/model";
 
 import { AskPanel } from "./AskPanel";
 import { CanvasDock, type DockPanelId } from "./CanvasDock";
@@ -43,12 +37,11 @@ export type {
 } from "./types";
 
 /**
- * ExploreTemplate — the whole Explore canvas screen: GraphCanvas + legend-as-
- * filter + control dock + strata seg (filters only) + 2D|3D view pill (3D
- * swaps in the Graph3D WebGL strata view) + KPI strip + inspector + New-entity split
- * button with drawer forms + the ask bar. Pure presentation: all data and
- * mutation callbacks arrive via props; canvas/filter interaction state lives
- * here, never in the container.
+ * ExploreTemplate — the whole Explore canvas screen: the Graph3D strata view
+ * (the only canvas) + legend-as-filter + control dock + strata seg (filters
+ * only) + KPI strip + inspector + New-entity split button with drawer forms +
+ * the ask bar. Pure presentation: all data and mutation callbacks arrive via
+ * props; canvas/filter interaction state lives here, never in the container.
  */
 export interface ExploreTemplateProps {
   graph: ExploreGraphData;
@@ -59,7 +52,8 @@ export interface ExploreTemplateProps {
   wikiPages: Readonly<Record<string, WikiRef>>;
   inferredEdges: readonly CanvasEdge[];
   askAnswer: ExploreAskAnswer;
-  /** False while the container's ≥500ms spinner dwell runs; true fades the canvas in. */
+  /** False while the container loads — gates the empty-canvas notice (Graph3D
+   *  owns its own spinner dwell). */
   ready: boolean;
   /** Node pre-selected on mount (the `?select=` deep link) — opens the inspector. */
   initialSelectedId?: string;
@@ -181,19 +175,14 @@ function useCanvasFilters(graph: ExploreGraphData) {
   const [hiddenKinds, setHiddenKinds] = useState<readonly string[]>([]);
   const [hiddenConnectors, setHiddenConnectors] = useState<readonly string[]>([]);
   const [stratumFocus, setStratumFocus] = useState("all");
-  const [showEdgeLabels, setShowEdgeLabels] = useState(true);
   const [showInferred, setShowInferred] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [propertyFilters, setPropertyFilters] = useState<readonly PropertyFilter[]>([]);
   return {
     hiddenKinds,
     hiddenConnectors,
     stratumFocus,
     setStratumFocus,
-    showEdgeLabels,
     showInferred,
-    zoom,
-    setZoom,
     propertyFilters,
     active:
       hiddenKinds.length > 0 ||
@@ -214,9 +203,6 @@ function useCanvasFilters(graph: ExploreGraphData) {
       onIsolateConnector: (id: string) => {
         setHiddenConnectors(Object.keys(graph.connectors).filter((c) => c !== id));
       },
-      onToggleEdgeLabels: () => {
-        setShowEdgeLabels((on) => !on);
-      },
       onToggleInferred: () => {
         setShowInferred((on) => !on);
       },
@@ -231,15 +217,6 @@ function useCanvasFilters(graph: ExploreGraphData) {
         setHiddenConnectors([]);
         setStratumFocus("all");
         setPropertyFilters([]);
-      },
-      onZoomIn: () => {
-        setZoom((z) => clampZoom(z * 1.25));
-      },
-      onZoomOut: () => {
-        setZoom((z) => clampZoom(z / 1.25));
-      },
-      onZoomFit: () => {
-        setZoom(1);
       },
     },
   };
@@ -361,133 +338,6 @@ function StrataSeg({
   );
 }
 
-/** 2D|3D lives apart from the strata seg (views ≠ filters); strata filter drives both. */
-function ViewSeg({
-  view,
-  onChange,
-}: Readonly<{ view: "2d" | "3d"; onChange: (view: "2d" | "3d") => void }>): JSX.Element {
-  return (
-    <div className="glass absolute right-4 bottom-[124px] z-[21] flex w-[160px] items-center gap-0.5 p-[3px]">
-      <span className="px-[7px] pr-1 text-2xs font-semibold tracking-[.07em] text-text-subtle uppercase">
-        View
-      </span>
-      <button
-        type="button"
-        className={cx(
-          SEG_BUTTON,
-          view === "2d" ? SEG_ON : SEG_OFF,
-          "flex-1 justify-center",
-        )}
-        title="Flat whiteboard — drag nodes and edit detail"
-        onClick={() => {
-          onChange("2d");
-        }}
-      >
-        2D
-      </button>
-      <button
-        type="button"
-        className={cx(
-          SEG_BUTTON,
-          view === "3d" ? SEG_ON : SEG_OFF,
-          "flex-1 justify-center",
-        )}
-        title="Fly the four strata as 3D layers · drag to orbit"
-        onClick={() => {
-          onChange("3d");
-        }}
-      >
-        3D
-      </button>
-    </div>
-  );
-}
-
-/**
- * The canvas swap lives here so ExploreTemplate carries the props, not the branch.
- * `selectedId`/inspector-open state is owned by ExploreTemplate, not by GraphCanvas
- * or Graph3D — switching 2D↔3D swaps which component renders but never remounts
- * the selection state, so a selected node (and an open inspector) survives the
- * view switch in both directions.
- */
-function CanvasView({
-  view,
-  graph,
-  hiddenKinds,
-  hiddenConnectors,
-  stratumFocus,
-  spotlight,
-  inferredEdges,
-  showInferred,
-  showEdgeLabels,
-  selectedId,
-  onSelect,
-  termTips,
-  onBadgeClick,
-  zoom,
-  onZoomChange,
-  ready,
-}: Readonly<{
-  view: "2d" | "3d";
-  graph: ExploreGraphData;
-  hiddenKinds: readonly string[];
-  hiddenConnectors: readonly string[];
-  stratumFocus: string;
-  spotlight: readonly string[] | null;
-  inferredEdges: readonly CanvasEdge[];
-  showInferred: boolean;
-  showEdgeLabels: boolean;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  termTips: Readonly<Record<string, string>>;
-  onBadgeClick: (nodeId: string, hasTerm: boolean) => void;
-  zoom: number;
-  onZoomChange: (zoom: number) => void;
-  ready: boolean;
-}>): JSX.Element {
-  if (view === "3d") {
-    return (
-      <Graph3D
-        nodes={graph.nodes}
-        edges={graph.edges}
-        kinds={graph.kinds}
-        connectors={graph.connectors}
-        strata={graph.strata}
-        hiddenKinds={hiddenKinds}
-        hiddenConnectors={hiddenConnectors}
-        stratumFocus={stratumFocus}
-        spotlightIds={spotlight}
-        inferredEdges={inferredEdges}
-        showInferred={showInferred}
-        selectedId={selectedId}
-        onSelect={onSelect}
-      />
-    );
-  }
-  return (
-    <GraphCanvas
-      nodes={graph.nodes}
-      edges={graph.edges}
-      kinds={graph.kinds}
-      connectors={graph.connectors}
-      hiddenKinds={hiddenKinds}
-      hiddenConnectors={hiddenConnectors}
-      stratumFocus={stratumFocus}
-      spotlightIds={spotlight}
-      inferredEdges={inferredEdges}
-      showInferred={showInferred}
-      showEdgeLabels={showEdgeLabels}
-      selectedId={selectedId}
-      onSelect={onSelect}
-      termTips={termTips}
-      onBadgeClick={onBadgeClick}
-      zoom={zoom}
-      onZoomChange={onZoomChange}
-      ready={ready}
-    />
-  );
-}
-
 function SelectedInspector({
   graph,
   node,
@@ -578,9 +428,8 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     props.initialSelectedId ?? null,
   );
   const filters = useCanvasFilters(graph);
-  const { hiddenKinds, hiddenConnectors, stratumFocus, showEdgeLabels } = filters;
-  const { showInferred, zoom, propertyFilters } = filters;
-  const [view, setView] = useState<"2d" | "3d">("2d");
+  const { hiddenKinds, hiddenConnectors, stratumFocus } = filters;
+  const { showInferred, propertyFilters } = filters;
   const [openPanel, setOpenPanel] = useState<DockPanelId | null>(null);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [entityDrawerOpen, setEntityDrawerOpen] = useState(false);
@@ -661,23 +510,20 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
        * page's h1 and every section heading below it would be a level skip.
        */}
       <h1 className="sr-only">Graph Explorer</h1>
-      <CanvasView
-        view={view}
-        graph={graph}
+      <Graph3D
+        nodes={graph.nodes}
+        edges={graph.edges}
+        kinds={graph.kinds}
+        connectors={graph.connectors}
+        strata={graph.strata}
         hiddenKinds={effHiddenKinds}
         hiddenConnectors={effHiddenConnectors}
         stratumFocus={stratumFocus}
-        spotlight={spotlight}
+        spotlightIds={spotlight}
         inferredEdges={props.inferredEdges}
         showInferred={showInferred}
-        showEdgeLabels={showEdgeLabels}
         selectedId={selectedId}
         onSelect={setSelectedId}
-        termTips={props.termTips}
-        onBadgeClick={handleBadgeClick}
-        zoom={zoom}
-        onZoomChange={filters.setZoom}
-        ready={props.ready}
       />
       <EmptyCanvasNotice ready={props.ready} nodeCount={graph.nodes.length} />
       <CanvasDock
@@ -722,7 +568,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         edges={graph.edges}
         hiddenKinds={hiddenKinds}
         hiddenConnectors={hiddenConnectors}
-        showEdgeLabels={showEdgeLabels}
         inferredCount={props.inferredEdges.length}
         showInferred={showInferred}
         propertyFilters={propertyFilters}
@@ -730,7 +575,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         meta={`${String(Object.keys(graph.kinds).length)} types · published ${currentVersion}`}
         {...filters.handlers}
       />
-      <ViewSeg view={view} onChange={setView} />
       {selectedNode !== undefined && (
         <SelectedInspector
           graph={graph}

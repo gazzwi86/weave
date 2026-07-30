@@ -1,5 +1,5 @@
 /**
- * The Ingest surface's own contract (.SPEC.md §10 MVP item 8 / .P5-HANDOFF.md).
+ * The Ingest surface's own contract (.SPEC.md §10 MVP item 8).
  * `ProposalChangeSchema`/`NewChangeSchema` (proposals.ts) carry the AI-specific
  * fields (`quote`, `confidence`) additively; this file is what is Ingest-only.
  */

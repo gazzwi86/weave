@@ -12,11 +12,6 @@ import { listTokens, mintToken } from "@/lib/mcp/tokens";
  * Agent-scoped tokens (.SPEC.md §2 "Agent identity", decided 2026-07-30). Any
  * signed-in member manages their OWN tokens — this is not an admin surface, it is
  * the caller minting a bearer credential for an MCP client acting on their behalf.
- *
- * NOTE (see app/.notes-mcp.md): `POST`/`DELETE` here need a ROUTE_PERMISSIONS row in
- * src/lib/auth/access.ts — `graph:read` (every role, since a member manages only
- * their own tokens) — which this agent could not add (file ownership). Until that
- * row lands, `withChaos` denies both as "unmapped".
  */
 export const GET = withChaos(async (req: Request): Promise<Response> => {
   const session = await getAuth().api.getSession({ headers: req.headers });

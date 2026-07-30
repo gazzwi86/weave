@@ -6,7 +6,7 @@ import { dismissFinding } from "@/lib/drift/store";
 type Ctx = { params: Promise<{ id: string }> };
 
 /**
- * PATCH /api/v1/drift/findings/{id} — dismiss a finding. Dismissing is the only
+ * PATCH /api/v1/drift/findings/\{id\} — dismiss a finding. Dismissing is the only
  * write this surface allows: nothing here ever changes the graph (§4 — nothing
  * auto-merges). Gated on `governance:shape` (see .notes-drift.md).
  */

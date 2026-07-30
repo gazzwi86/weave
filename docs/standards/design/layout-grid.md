@@ -9,6 +9,8 @@ resource: docs/standards/design/layout-grid.md
 
 # Layout & Grid
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave's layout is **calm, dense, and graph-native**: a persistent app shell wrapping a large
 canvas, whitespace on an 8pt rhythm, a docked inspector that slides in, and a bento grid for the
 generative dashboard. The structure stays still while content moves (see
@@ -26,16 +28,16 @@ The grid is built on a `4px` base unit with an `8px` rhythm (`--space-1` … `--
 `tokens.md`). The rule: **every margin, padding, and gap is a `--space-*` token** — no literal px.
 The mapping of token to layout role:
 
-| Role | Token |
-|---|---|
-| Icon ↔ label gap, chip inner gap | `--space-1` (4px) |
-| Tight vertical stack, input padding-y | `--space-2` (8px) |
-| Button padding-y, card inner element gap | `--space-3` (12px) |
-| Card padding, default stack gap, list-row padding | `--space-4` (16px) |
-| Panel padding, gap between cards, section gap | `--space-5` (24px) |
-| Block gap, dashboard tile gap | `--space-6` (32px) |
-| Major section gap | `--space-8` (48px) |
-| Page-shell padding, hero spacing | `--space-10` (64px) |
+| Role                                              | Token               |
+| ------------------------------------------------- | ------------------- |
+| Icon ↔ label gap, chip inner gap                  | `--space-1` (4px)   |
+| Tight vertical stack, input padding-y             | `--space-2` (8px)   |
+| Button padding-y, card inner element gap          | `--space-3` (12px)  |
+| Card padding, default stack gap, list-row padding | `--space-4` (16px)  |
+| Panel padding, gap between cards, section gap     | `--space-5` (24px)  |
+| Block gap, dashboard tile gap                     | `--space-6` (32px)  |
+| Major section gap                                 | `--space-8` (48px)  |
+| Page-shell padding, hero spacing                  | `--space-10` (64px) |
 
 Whitespace philosophy: **calm over crammed.** Best-in-class dashboards show 5–9 core elements with
 generous whitespace and progressive disclosure (reveal-on-demand), not a wall of widgets. Prefer
@@ -50,14 +52,14 @@ Mobile-first. The SPA reflows usable down to 320 CSS px (the WCAG 1.4.10 floor �
 200% zoom without loss of function. Breakpoint values are canonical in `tokens.md` §breakpoint;
 this is the **behaviour at each step**:
 
-| Breakpoint (tokens.md) | Layout behaviour |
-|---|---|
+| Breakpoint (tokens.md)      | Layout behaviour                                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | base (< `--bp-sm`, ≥ 320px) | Single column. Topnav condenses to brand + overflow menu; sub-nav becomes a dropdown/segmented control; inspector becomes a full-screen sheet. Bento → 1 column. |
-| `--bp-sm` (640) | Large-phone tuning; bento stays 1 column; comfortable density only. |
-| `--bp-md` (768) | **Sub-nav collapses** to a compact form; bento → 2 columns; inspector is an overlay sheet (not docked). |
-| `--bp-lg` (1024) | **Side panel / inspector docks** beside the content instead of overlaying; bento → 3 columns; compact density becomes available. |
-| `--bp-xl` (1280) | **Full graph canvas + docked inspector** side by side; bento → 4 columns; comfortable max content width applies. |
-| `--bp-2xl` (1536) | Wide bento dashboards; content capped at the max container width (below) — extra space becomes margin, not stretched content. |
+| `--bp-sm` (640)             | Large-phone tuning; bento stays 1 column; comfortable density only.                                                                                              |
+| `--bp-md` (768)             | **Sub-nav collapses** to a compact form; bento → 2 columns; inspector is an overlay sheet (not docked).                                                          |
+| `--bp-lg` (1024)            | **Side panel / inspector docks** beside the content instead of overlaying; bento → 3 columns; compact density becomes available.                                 |
+| `--bp-xl` (1280)            | **Full graph canvas + docked inspector** side by side; bento → 4 columns; comfortable max content width applies.                                                 |
+| `--bp-2xl` (1536)           | Wide bento dashboards; content capped at the max container width (below) — extra space becomes margin, not stretched content.                                    |
 
 The docked-vs-overlay inspector and the sub-nav collapse are the two load-bearing transitions;
 drive them off the `--bp-*` tokens and the `--z-*` layers (the overlay inspector sits at
@@ -122,15 +124,15 @@ varied span, not a uniform matrix.
 Content does not stretch edge-to-edge on wide displays — beyond the max, extra space becomes
 margin.
 
-| Container | Max width | Use |
-|---|---|---|
-| Full-bleed | none | graph canvas, the bento dashboard grid (uses the full content region) |
-| Wide | ~1440px | dense table/list views, multi-column dashboards |
-| Reading | ~768px | prose, settings forms, spec/detail text, single-column flows |
-| Inspector column | fixed (~520px desktop / full-width mobile sheet) | the docked/overlay detail panel |
+| Container        | Max width                                        | Use                                                                   |
+| ---------------- | ------------------------------------------------ | --------------------------------------------------------------------- |
+| Full-bleed       | none                                             | graph canvas, the bento dashboard grid (uses the full content region) |
+| Wide             | ~1440px                                          | dense table/list views, multi-column dashboards                       |
+| Reading          | ~768px                                           | prose, settings forms, spec/detail text, single-column flows          |
+| Inspector column | fixed (~520px desktop / full-width mobile sheet) | the docked/overlay detail panel                                       |
 
 Centre capped containers in the content region; gutter with `--space-5`/`--space-6`. The graph
-canvas and bento grid are intentionally full-bleed — they *are* the content, and capping them
+canvas and bento grid are intentionally full-bleed — they _are_ the content, and capping them
 would waste the surface that makes Weave feel graph-native.
 
 ## Density modes
@@ -147,16 +149,16 @@ compact tightens each by one rung. The aliases are the only new names — they r
 ```css
 :root {
   /* comfortable — the default density */
-  --space-row:     var(--space-3);   /* list/table row padding-y: 12px */
-  --space-card:    var(--space-4);   /* card padding: 16px */
-  --space-section: var(--space-5);   /* section gap: 24px */
+  --space-row: var(--space-3); /* list/table row padding-y: 12px */
+  --space-card: var(--space-4); /* card padding: 16px */
+  --space-section: var(--space-5); /* section gap: 24px */
 }
 
 [data-density="compact"] {
   /* tighten the layout-facing aliases by one rung; the raw scale is unchanged */
-  --space-row:     var(--space-2);   /* 12px → 8px */
-  --space-card:    var(--space-3);   /* 16px → 12px */
-  --space-section: var(--space-4);   /* 24px → 16px */
+  --space-row: var(--space-2); /* 12px → 8px */
+  --space-card: var(--space-3); /* 16px → 12px */
+  --space-section: var(--space-4); /* 24px → 16px */
 }
 ```
 
@@ -165,7 +167,7 @@ compact tightens each by one rung. The aliases are the only new names — they r
 - **Compact** — for power users on dense data (tables, the task-tree, large graphs) who want more
   on screen; tightens row/card/section padding by one rung via the aliases above. Compact only
   becomes available at `--bp-lg`+ (it would break target sizes on small screens).
-- Interactive target sizes must hold in **both** densities — compact tightens *padding/gaps*, never
+- Interactive target sizes must hold in **both** densities — compact tightens _padding/gaps_, never
   the ≥24px hit area (`accessibility.md` owns the number). A compact row may be visually tighter
   but its control hit-targets stay ≥ the floor.
 

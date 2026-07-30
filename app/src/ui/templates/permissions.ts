@@ -1,9 +1,9 @@
 /**
  * The permission gate, POLICY side — the capability names and the sentence each
- * one shows. It lives under @ui/templates rather than @ui/atoms because the
+ * one shows. It lives under \@ui/templates rather than \@ui/atoms because the
  * containers in src/app must build a `Gates` object and the architecture
  * guardrail (eslint.config.mjs) lets a route import templates and nothing
- * smaller. The rendering half is @ui/atoms/PermissionNote.
+ * smaller. The rendering half is \@ui/atoms/PermissionNote.
  */
 /** The capabilities the interface gates on — the write rows of the role matrix. */
 export type Capability =

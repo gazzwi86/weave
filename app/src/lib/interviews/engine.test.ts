@@ -6,7 +6,7 @@
  *  - the turn-taking / distillation / confirmation flow against the live Postgres,
  *    same convention as src/lib/store/roundtrip.test.ts: ONE transaction, rolled
  *    back, never committed (the dev DB is shared). `complete` is mocked throughout
- *    — .P5-HANDOFF.md: never call the real model in tests.
+ *    — .SPEC.md §10: never call the real model in tests.
  */
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

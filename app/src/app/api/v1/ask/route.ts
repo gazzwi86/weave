@@ -1,5 +1,5 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, NoModelKeyError } from "@/lib/ai/anthropic";
+import { complete, NoModelKeyError, unfence } from "@/lib/ai/anthropic";
 import { withChaos } from "@/lib/chaos";
 import { renderPrompt } from "@/lib/prompts";
 import { AskRequestSchema, type AskResponse } from "@/lib/schemas/ask";
@@ -14,16 +14,6 @@ import { ontologySummary, PROMPT_PREFIXES } from "@/lib/store/ontology";
  * hides prompt weaknesses the user is trying to tune out (prompts/nl2sparql.*.md).
  * Empty results are a data-coverage statement, never a retry.
  */
-
-/** Model output sometimes arrives fenced; the query is what's inside. */
-function unfence(text: string): string {
-  const t = text.trim();
-  if (!t.startsWith("```")) return t;
-  return t
-    .replace(/^```\w*\n/, "")
-    .replace(/\n?```$/, "")
-    .trim();
-}
 
 interface RunOutcome {
   ok: boolean;

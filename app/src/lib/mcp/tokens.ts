@@ -49,7 +49,7 @@ export async function mintToken(
   return { id, label, token };
 }
 
-export interface AgentTokenRow {
+interface AgentTokenRow {
   id: string;
   label: string;
   createdAt: string;

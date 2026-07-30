@@ -4,7 +4,7 @@ import { entityDetail } from "@/lib/store";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** GET /api/v1/entities/{id} — inspector slice: entity + typed relations + terms + wiki link. */
+/** GET /api/v1/entities/\{id\} — inspector slice: entity + typed relations + terms + wiki link. */
 export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { id } = await ctx.params;
   const detail = await entityDetail(id);

@@ -34,7 +34,10 @@ const ontologySummary = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/store/ontology", () => ({ ontologySummary }));
 
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", () => ({ complete }));
+vi.mock("@/lib/ai/anthropic", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/anthropic")>()),
+  complete,
+}));
 
 const renderPrompt = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prompts", () => ({ renderPrompt }));

@@ -151,7 +151,7 @@ export const SessionCreatedSchema = z.object({
 });
 export type SessionCreated = z.infer<typeof SessionCreatedSchema>;
 
-/** GET /interviews/sessions/{id} — the live session's transcript + claim cards so far. */
+/** GET /interviews/sessions/\{id\} — the live session's transcript + claim cards so far. */
 export const SessionDetailSchema = z.object({
   id: z.string(),
   topic: z.string(),
@@ -163,18 +163,18 @@ export const SessionDetailSchema = z.object({
 });
 export type SessionDetail = z.infer<typeof SessionDetailSchema>;
 
-/** POST /interviews/sessions/{id}/utterances body. */
+/** POST /interviews/sessions/\{id\}/utterances body. */
 export const NewUtteranceSchema = z.object({ text: z.string().min(1) });
 export type NewUtterance = z.infer<typeof NewUtteranceSchema>;
 
-/** POST /interviews/sessions/{id}/claims/{claimId} body. */
+/** POST /interviews/sessions/\{id\}/claims/\{claimId\} body. */
 export const ClaimActionSchema = z.object({
   action: z.enum(["confirm", "reject"]),
   note: z.string().optional(),
 });
 export type ClaimAction = z.infer<typeof ClaimActionSchema>;
 
-/** POST /interviews/sessions/{id}/finish response. */
+/** POST /interviews/sessions/\{id\}/finish response. */
 export const FinishedSessionSchema = z.object({
   id: z.string(),
   status: z.literal("complete"),

@@ -24,8 +24,8 @@ const TECHNIQUE_LABEL: Record<Technique, string> = {
 };
 
 /**
- * NewInterviewDrawer — collects the `NewSessionSchema` body {topic, technique,
- * subject} and hands it to the container, which POSTs
+ * NewInterviewDrawer — collects the `NewSessionSchema` body \{topic, technique,
+ * subject\} and hands it to the container, which POSTs
  * `/api/v1/interviews/sessions` directly (.notes-interviews.md §6: no
  * `interview_request` row involved). Experimental techniques (untuned prompts)
  * are labelled as such, not hidden.

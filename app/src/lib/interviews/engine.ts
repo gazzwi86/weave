@@ -18,7 +18,7 @@
  * graph mid-conversation rather than being handed a pre-computed graph_context) —
  * until then it is a bigger dependency for the same one-shot completion.
  */
-import { complete } from "@/lib/ai/anthropic";
+import { complete, unfence } from "@/lib/ai/anthropic";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
 import type {
@@ -58,8 +58,7 @@ export function confidenceBand(confidence: number): "High" | "Medium" | "Low" {
 }
 
 /**
- * Claim distillation batches at checkpoints, not per-utterance (.P5-HANDOFF.md
- * review budget) — every CHECKPOINT_EVERY utterances (either speaker), not just
+ * Claim distillation batches at checkpoints, not per-utterance  * review budget) — every CHECKPOINT_EVERY utterances (either speaker), not just
  * SME ones, so a long AI-heavy stretch still checkpoints.
  * ponytail: fixed N rather than a stage-aware cadence. Upgrade path: let each
  * technique's skeleton name its own checkpoint stage instead of a flat count.
@@ -67,16 +66,6 @@ export function confidenceBand(confidence: number): "High" | "Medium" | "Low" {
 export const CHECKPOINT_EVERY = 6;
 export const shouldCheckpoint = (utteranceCount: number): boolean =>
   utteranceCount > 0 && utteranceCount % CHECKPOINT_EVERY === 0;
-
-const unfence = (text: string): string => {
-  const t = text.trim();
-  return t.startsWith("```")
-    ? t
-        .replace(/^```\w*\n/, "")
-        .replace(/\n?```$/, "")
-        .trim()
-    : t;
-};
 
 const transcriptText = (utterances: readonly UtteranceRow[]): string =>
   utterances.length === 0
@@ -374,8 +363,7 @@ export async function actOnClaim(
 
 /**
  * One narrative pass over the whole transcript, staged as a PAGE_UPSERT on the
- * SAME proposal claims land on — a mixed changeset, deliberately (.P5-HANDOFF.md
- * binding decision). ponytail: an inline prompt, not a `prompts/*.md` asset — the
+ * SAME proposal claims land on — a mixed changeset, deliberately  * binding decision). ponytail: an inline prompt, not a `prompts/*.md` asset — the
  * task explicitly allows this for the one-shot finish narrative; upgrade path is
  * a `interview.narrative.md` prompt asset the moment this needs eval coverage.
  */
@@ -430,7 +418,7 @@ export function toInterviewClaim(claim: ClaimRow): InterviewClaim {
   };
 }
 
-/** GET /interviews/sessions/{id} — full transcript + claim cards for a live session. */
+/** GET /interviews/sessions/\{id\} — full transcript + claim cards for a live session. */
 export async function sessionDetail(
   x: Executor,
   sessionId: string,

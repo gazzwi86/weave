@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * PATCH /api/v1/proposals/{id}/changes/{seq} — over the seed fixture (test/store-
+ * PATCH /api/v1/proposals/\{id\}/changes/\{seq\} — over the seed fixture (test/store-
  * fixture.ts), same convention as ../../route.test.ts.
  *
  * `graph:merge` here is asserted against a MOCKED `routePermission`: the route itself

@@ -10,7 +10,7 @@ import { Drawer } from "@ui/organisms/feedback/Drawer";
 
 import type { Goal } from "@/lib/schemas/drivers";
 
-/** {id,name} pickable option. */
+/** \{id,name\} pickable option. */
 export interface GoalOption {
   id: string;
   name: string;

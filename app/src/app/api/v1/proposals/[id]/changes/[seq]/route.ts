@@ -6,9 +6,9 @@ import { findProposal, setChangeStatus } from "@/lib/store";
 type Ctx = { params: Promise<{ id: string; seq: string }> };
 
 /**
- * PATCH /api/v1/proposals/{id}/changes/{seq} — the human review action on ONE staged
+ * PATCH /api/v1/proposals/\{id\}/changes/\{seq\} — the human review action on ONE staged
  * change (P5): accept or reject, with a note. Rejecting requires `reviewNote`
- * (`ChangeReviewSchema`'s own refinement) — .P5-HANDOFF.md: "Rejection requires a
+ * (`ChangeReviewSchema`'s own refinement) — .SPEC.md §10: "Rejection requires a
  * short reason, stored on the change; re-extraction of the same source carries prior
  * rejections into the prompt as 'do not re-propose'" (src/lib/store/ingest.ts
  * `rejectedClaimsForDocument`).

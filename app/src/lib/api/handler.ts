@@ -93,8 +93,8 @@ export async function requirePermission(req: Request): Promise<Response | null> 
 /**
  * WHO is acting — the signed-in user's name, for the routes that must record it.
  *
- * The name and not the id because that is the ledger's own actor key: `provenance.
- * actor_id` joins `prov_agent.name`, and `proposal.author_id` is a display name too
+ * The name and not the id because that is the ledger's own actor key:
+ * `provenance.actor_id` joins `prov_agent.name`, and `proposal.author_id` is a display name too
  * (`lib/store/provenance.ts`). A name that is in no `prov_agent` row records with a
  * null agent type rather than failing, which is the existing behaviour for authors.
  *

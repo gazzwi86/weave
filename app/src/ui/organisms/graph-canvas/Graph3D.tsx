@@ -2,17 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 // Type-only import — the actual module is loaded at runtime via `void import(...)`
-// below, inside a useEffect, so 3d-force-graph (and `three` transitively) never
-// touches the server bundle. `three` itself is not a top-level pnpm dependency —
-// it only exists in 3d-force-graph's own dependency subtree; real `three` APIs
-// (three-spritetext labels, custom shaders) need an explicit `pnpm add`, not just
-// an import, or pnpm's strict resolution will fail the build.
+// below, inside a useEffect, so 3d-force-graph never touches the server bundle
+// (it needs `document`/WebGL at import time). `three` itself is a declared
+// dependency and is import-safe everywhere — solids3d.ts imports it statically.
 import type { ForceGraph3DInstance } from "3d-force-graph";
+import type { Group } from "three";
 
 import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 
 import { graph3DAccessors } from "./graph3DStyles";
+import { buildShelfOverlay, disposeShelfOverlay, disposeSolidCaches } from "./solids3d";
+import "./graph-canvas.css";
 import {
   strata3DLayout,
   type CanvasEdge,
@@ -25,12 +26,13 @@ import {
 } from "./model";
 
 /**
- * Graph3D — the Explore WebGL view: the four strata flown as stacked 3D layers
- * (3d-force-graph, orbit controls). Selection stays in 3D — clicking a node
- * calls back to open the shared inspector; the parent holds `selectedId` so it
- * survives 2D↔3D both ways. First entry runs a ~500ms spinner dwell then fades
- * the scene in (mirrors GraphCanvas). WebGL/canvas absent (jsdom, no-GL) →
- * a testable flat-strata fallback, never a crash. Visual truth: mock wave4c.
+ * Graph3D — the Explore canvas: the four strata flown as bands of per-kind
+ * shelves (3d-force-graph, orbit controls), nodes drawn as the six-solid
+ * semiotic vocabulary (solids3d.ts). Selection stays in 3D — clicking a node
+ * calls back to open the shared inspector; the parent holds `selectedId`.
+ * First entry runs a ~500ms spinner dwell then fades the scene in.
+ * WebGL/canvas absent (jsdom, no-GL) → a testable flat-strata fallback, never
+ * a crash. Visual truth: mock 3d-strata-semiotics-options (rails · solids).
  */
 export interface Graph3DProps {
   nodes: readonly CanvasNode[];
@@ -57,8 +59,22 @@ type Graph3DApi = ForceGraph3DInstance<Node3D, Link3D>;
 /** v1.80 constructs with `new ForceGraph3D(el, opts)`; re-typed to our node/link. */
 type Graph3DCtor = new (el: HTMLElement, opts?: { controlType?: string }) => Graph3DApi;
 
+/** Stratum hues arrive as CSS `var(...)` tokens — three.js needs real colours. */
+function cssColorResolver(el: HTMLElement): (color: string) => string {
+  return (color) => {
+    if (!color.startsWith("var(")) return color;
+    const value = getComputedStyle(el).getPropertyValue(color.slice(4, -1)).trim();
+    return value === "" ? "#8a95a8" : value;
+  };
+}
+
 function hasWebGL(): boolean {
   try {
+    // Automated browsers (story tests, e2e) take the deterministic fallback:
+    // a WebGL scene is a per-instance requestAnimationFrame loop, and a dozen
+    // of them across parallel test iframes starve unrelated tests into flaky
+    // timeouts. Humans (incl. `pnpm storybook`) still get the real scene.
+    if (navigator.webdriver) return false;
     const probe = document.createElement("canvas");
     return Boolean(probe.getContext("webgl2") ?? probe.getContext("webgl"));
   } catch {
@@ -237,6 +253,30 @@ export function Graph3D({
   const [status, setStatus] = useState<Status>("loading");
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
+  // The shelf overlay follows kinds/strata: `kindShelves()` moves node Y when
+  // kinds change, so the rails must be rebuilt to match — disposing the old
+  // overlay's GPU resources first. Runs via the effect below once the scene
+  // exists; the async build effect calls the ref for the initial overlay.
+  const overlayRef = useRef<Group | null>(null);
+  const rebuildOverlay = useCallback(() => {
+    const graph = graphRef.current;
+    const el = containerRef.current;
+    if (graph === null || el === null) return;
+    if (overlayRef.current !== null) disposeShelfOverlay(overlayRef.current);
+    const overlay = buildShelfOverlay({
+      kinds,
+      strata,
+      resolveColor: cssColorResolver(el),
+    });
+    overlayRef.current = overlay;
+    graph.scene().add(overlay);
+  }, [kinds, strata]);
+  const rebuildOverlayRef = useRef(rebuildOverlay);
+  useEffect(() => {
+    rebuildOverlayRef.current = rebuildOverlay;
+    rebuildOverlay();
+  }, [rebuildOverlay]);
+
   // Re-push data + restyle whenever a filter/selection prop changes — the
   // instance is built once, so this never rebuilds the scene, only re-styles it.
   const apply = useCallback(() => {
@@ -267,8 +307,7 @@ export function Graph3D({
     // (warmup/cooldownTicks 0). Split restyle vs rebuild if the scene grows.
     graph
       .graphData({ nodes: n3d, links })
-      .nodeColor(style.nodeColor)
-      .nodeVal(style.nodeVal)
+      .nodeThreeObject(style.nodeObject)
       .nodeLabel(style.nodeLabel)
       .linkColor(style.linkColor)
       .linkLabel(style.linkLabel)
@@ -320,9 +359,6 @@ export function Graph3D({
           .warmupTicks(0)
           .cooldownTicks(0)
           .enableNodeDrag(false)
-          .nodeRelSize(3)
-          .nodeResolution(18) // smooth spheres, not faceted default dots
-          .nodeOpacity(0.95)
           .linkOpacity(0.6)
           .linkDirectionalArrowLength(2.5)
           .linkDirectionalArrowRelPos(1)
@@ -335,8 +371,9 @@ export function Graph3D({
           .onNodeHover((n) => {
             setHoveredId(n?.id ?? null);
           });
-        graph.cameraPosition({ x: 120, y: 320, z: 560 });
+        graph.cameraPosition({ x: 140, y: 360, z: 640 });
         graphRef.current = graph;
+        rebuildOverlayRef.current();
         applyRef.current();
         dwell = setTimeout(
           () => {
@@ -351,6 +388,11 @@ export function Graph3D({
     return () => {
       cancelled = true;
       clearTimeout(dwell);
+      if (overlayRef.current !== null) {
+        disposeShelfOverlay(overlayRef.current);
+        overlayRef.current = null;
+      }
+      disposeSolidCaches();
       graphRef.current?._destructor();
       graphRef.current = null;
     };
@@ -359,6 +401,7 @@ export function Graph3D({
   return (
     <div
       className={cx("gc-canvas relative h-full w-full overflow-hidden", className)}
+      role="group"
       aria-label="3D strata view"
     >
       {status !== "fallback" && (

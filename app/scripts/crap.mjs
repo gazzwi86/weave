@@ -12,7 +12,8 @@
  * ponytail: coverage-JSON-only complexity (no AST parse). Good enough to rank
  * risk; swap in a real complexity tool (e.g. escomplex) if precision matters.
  *
- * Fails (exit 1) if any function's CRAP exceeds CRAP_MAX (default 30).
+ * Fails (exit 1) if any function's CRAP exceeds the frozen threshold in
+ * gate-thresholds.json (F6: thresholds live in a tracked file, not an env var).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -20,7 +21,9 @@ import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const COVERAGE_JSON = path.join(ROOT, "coverage", "coverage-final.json");
-const CRAP_MAX = Number(process.env.CRAP_MAX ?? 30);
+const CRAP_MAX = JSON.parse(
+  readFileSync(path.join(ROOT, "gate-thresholds.json"), "utf8"),
+).crapMax;
 
 if (!existsSync(COVERAGE_JSON)) {
   console.log("No coverage found — running `vitest run --coverage` first…\n");

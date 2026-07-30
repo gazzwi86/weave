@@ -20,7 +20,7 @@ export interface CustomPropertyDef {
  * Local type alias + optional field, not an edit to KindMeta itself: custom-props
  * were built while model.ts/GraphCanvas.tsx/ExploreTemplate.tsx were hard-owned by
  * a concurrent agent, so extending via optional fields on a local alias (relying
- * on structural compatibility with Record<string, KindMeta>) was how new node/kind
+ * on structural compatibility with `Record<string, KindMeta>`) was how new node/kind
  * shape got added with zero changes to those three files. Same precedent applies
  * to any future node/kind shape extension.
  */

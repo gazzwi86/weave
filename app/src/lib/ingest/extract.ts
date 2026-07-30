@@ -1,6 +1,6 @@
 /**
- * The `ingest.extract` job (.SPEC.md §10 MVP item 8 / .P5-HANDOFF.md): document text
- * -> candidate facts -> ONE staged proposal per source (P5 binding decision).
+ * The `ingest.extract` job (.SPEC.md §10 MVP item 8): document text → candidate
+ * facts → ONE staged proposal per source (P5 binding decision).
  *
  * ABSOLUTE RULE, restated because this is the file that could violate it: nothing
  * extracted here is ever applied to the graph directly. Every candidate becomes a
@@ -13,7 +13,7 @@
 import { z } from "zod";
 
 import { captureAnchor } from "@/lib/annotation/anchor";
-import { complete } from "@/lib/ai/anthropic";
+import { complete, unfence } from "@/lib/ai/anthropic";
 import { withTransaction, type Executor } from "@/lib/db/pool";
 import { registerJobHandler } from "@/lib/jobs/boss";
 import { renderPrompt } from "@/lib/prompts";
@@ -42,17 +42,6 @@ const CandidateSchema = z.object({
 type Candidate = z.infer<typeof CandidateSchema>;
 
 const ExtractionSchema = z.object({ candidates: z.array(CandidateSchema) });
-
-/** Model output sometimes arrives fenced — same unwrap as src/app/api/v1/ask/route.ts. */
-function unfence(text: string): string {
-  const t = text.trim();
-  return t.startsWith("```")
-    ? t
-        .replace(/^```\w*\n/, "")
-        .replace(/\n?```$/, "")
-        .trim()
-    : t;
-}
 
 async function lookupByLabel(x: Executor, label: string): Promise<string | null> {
   const { rows } = await x.query<{ iri: string }>(
@@ -101,7 +90,7 @@ interface Outcome {
 
 /**
  * Pre-scores ONE candidate against the SHACL vocabulary — the review-budget rule
- * (.P5-HANDOFF.md): a candidate referencing an undefined kind/connector, or a quote
+ * (.SPEC.md §10): a candidate referencing an undefined kind/connector, or a quote
  * that does not verbatim appear in the document, auto-rejects with no quads written.
  */
 async function scoreCandidate(

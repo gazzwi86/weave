@@ -7,12 +7,14 @@ import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 
 import { playwright } from "@vitest/browser-playwright";
 
+import gateThresholds from "./gate-thresholds.json";
+
 const dirname =
   typeof __dirname !== "undefined"
     ? __dirname
     : path.dirname(fileURLToPath(import.meta.url));
 
-// Unit tests run with NO database (`env -u DATABASE_URL pnpm quality`), so the two
+// Unit tests run with NO database (`env -u DATABASE_URL pnpm test`), so the two
 // modules that need one are swapped for the fixtures under test/. Exact-match
 // regexes: `@/lib/store/graph` and every other real module still resolves normally.
 // The SQL they stand in for is covered by `pnpm e2e` against the live stack.
@@ -40,6 +42,9 @@ export default defineConfig({
       exclude: ["src/ui/**/*.stories.tsx"],
       reporter: ["text", "json"],
       reportsDirectory: "coverage",
+      // Floors frozen in gate-thresholds.json (F6) — set just under measured
+      // coverage so they enforce a ratchet without failing today's build.
+      thresholds: gateThresholds.coverage,
     },
     projects: [
       // Unit tests: jsdom + Testing Library, co-located *.test.tsx.
@@ -48,7 +53,7 @@ export default defineConfig({
           name: "unit",
           globals: true,
           environment: "jsdom",
-          include: ["src/**/*.test.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
         },
         resolve: { alias: aliases },
       },

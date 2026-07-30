@@ -104,7 +104,7 @@ const COMPARISON: Record<Exclude<FilterClause["op"], "pr">, Comparison> = {
 };
 
 /**
- * One parsed clause -> one SQL predicate. An attribute outside the list above
+ * One parsed clause → one SQL predicate. An attribute outside the list above
  * matches nothing, which is what `applyFilter` did with an unknown attribute too —
  * a filter naming a field that does not exist selects no rows rather than all of
  * them. LIKE metacharacters inside a value are harmless: the value is a parameter,

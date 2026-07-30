@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * `actOnClaim` (CRAP 90.0, CC 9 — see .P5-HANDOFF.md) with a fake Executor: no
+ * `actOnClaim` (CRAP 90.0, CC 9 — see .SPEC.md §10) with a fake Executor: no
  * DATABASE_URL, so this counts in the no-DB quality gate the DB-gated scenarios
  * in engine.test.ts cannot reach. Every store function it calls is mocked
  * (same pattern as src/lib/mcp/tools.test.ts); the raw `x.query` calls that live
@@ -41,7 +41,10 @@ const ontologySummary = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/store/ontology", () => ({ ontologySummary }));
 
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", () => ({ complete }));
+vi.mock("@/lib/ai/anthropic", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/anthropic")>()),
+  complete,
+}));
 
 const renderPrompt = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prompts", () => ({ renderPrompt }));

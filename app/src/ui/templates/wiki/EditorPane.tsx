@@ -69,9 +69,9 @@ function entityIri(e: WikiEntityRef): string {
  * the box edge. `oneDark` supplies the markdown syntax-highlight colours; this
  * theme is the only theme in play so the chrome (bg/caret/selection) is exact.
  * ponytail: syntax colours are oneDark's generic dark palette, not token-exact
- * (accent links / muted YAML keys) — HighlightStyle.define + @lezer/highlight tags
- * aren't reachable under this app's pnpm deps. Add @codemirror/language +
- * @codemirror/lang-yaml to get token-exact colours and real YAML tokenisation.
+ * (accent links / muted YAML keys) — HighlightStyle.define + \@lezer/highlight tags
+ * aren't reachable under this app's pnpm deps. Add \@codemirror/language +
+ * \@codemirror/lang-yaml to get token-exact colours and real YAML tokenisation.
  */
 const editorTheme = EditorView.theme(
   {

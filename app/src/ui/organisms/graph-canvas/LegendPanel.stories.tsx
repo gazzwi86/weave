@@ -29,8 +29,6 @@ const meta = {
     onToggleConnector: fn(),
     onIsolateKind: fn(),
     onIsolateConnector: fn(),
-    showEdgeLabels: true,
-    onToggleEdgeLabels: fn(),
     inferredCount: 3,
     showInferred: false,
     onToggleInferred: fn(),
@@ -40,9 +38,6 @@ const meta = {
     resetVisible: false,
     onReset: fn(),
     meta: `${String(Object.keys(graph.kinds).length)} types · published ${graph.currentVersion}`,
-    onZoomIn: fn(),
-    onZoomOut: fn(),
-    onZoomFit: fn(),
   },
 } satisfies Meta<typeof LegendPanel>;
 
@@ -58,9 +53,6 @@ export const Default: Story = {
     await expect(args.onToggleKind).toHaveBeenCalledWith("task");
     await userEvent.click(canvas.getByRole("button", { name: /Serving/ }));
     await expect(args.onToggleConnector).toHaveBeenCalledWith("serving");
-    // Zoom tools forward to the canvas.
-    await userEvent.click(canvas.getByRole("button", { name: "Zoom in" }));
-    await expect(args.onZoomIn).toHaveBeenCalled();
   },
 };
 

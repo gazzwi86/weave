@@ -47,3 +47,6 @@ storybook-static
 /test-results
 /playwright-report
 .claude/worktrees/
+
+# TypeDoc — generated locally (postinstall + pre-commit), never committed.
+/docs-api

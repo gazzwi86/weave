@@ -8,12 +8,12 @@
  * quote whose surrounding prose moved, without needing the whole document again).
  *
  * THE RULE:
- *   - exact, unique substring match            -> rebind, unmoved
- *   - exact match disambiguated by its context -> rebind, unmoved (still "exact":
+ *   - exact, unique substring match            → rebind, unmoved
+ *   - exact match disambiguated by its context → rebind, unmoved (still "exact":
  *     the quote text itself did not change, only which of several identical
  *     occurrences it was)
- *   - unique match ignoring case/whitespace     -> rebind, `moved: true`
- *   - anything else (none, or still ambiguous)  -> `orphaned` — provenance is never
+ *   - unique match ignoring case/whitespace     → rebind, `moved: true`
+ *   - anything else (none, or still ambiguous)  → `orphaned` — provenance is never
  *     silently deleted, so an orphan is reported, not dropped.
  */
 const CONTEXT_CHARS = 32;

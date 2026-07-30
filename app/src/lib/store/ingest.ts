@@ -1,5 +1,5 @@
 /**
- * Ingest documents (.SPEC.md §10 MVP item 8 / .P5-HANDOFF.md) — uploaded text, its
+ * Ingest documents (.SPEC.md §10 MVP item 8) — uploaded text, its
  * extraction status, and the ONE proposal it batches into (P5 binding decision: one
  * reviewable proposal per source). migrations/0011_ingest.sql owns the table.
  *
@@ -105,7 +105,7 @@ const DOCUMENT = `jsonb_build_object(
   )
 )`;
 
-// Counts are DERIVED here, never stored (.P5-HANDOFF.md's own rule for every other
+// Counts are DERIVED here, never stored (the P5 handoff's own rule for every other
 // slice) — one join from proposal_change, grouped by status, per document's proposal.
 const LIST_SQL = `
   SELECT ${DOCUMENT} AS document

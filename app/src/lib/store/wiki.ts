@@ -1,5 +1,5 @@
 /**
- * Wiki slices. A page's metadata IS its frontmatter (0001's `wiki_page.frontmatter`,
+ * Wiki slices. A page's metadata IS its frontmatter (the baseline's `wiki_page.frontmatter`,
  * where the linked entities are the `resource` key the OKF exporter also reads), and
  * its body is stored as one markdown string, split back into paragraphs on read.
  *

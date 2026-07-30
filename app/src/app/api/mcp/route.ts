@@ -1,8 +1,8 @@
 /**
  * MCP endpoint (.SPEC.md §5, binding decision 1) — Streamable HTTP, stateless: one
  * `McpServer` + one `WebStandardStreamableHTTPServerTransport` per request, per the
- * SDK's own example (`node_modules/@modelcontextprotocol/sdk/dist/esm/examples/
- * server/honoWebStandardStreamableHttp.js`). No `sessionIdGenerator` is passed, which
+ * SDK's own bundled example (`honoWebStandardStreamableHttp.js`, in
+ * `dist/esm/examples/server/`). No `sessionIdGenerator` is passed, which
  * is what puts the transport in stateless mode per its own doc comment.
  *
  * DELIBERATELY OUTSIDE `/api/v1` — this is MCP protocol framing (JSON-RPC over HTTP),

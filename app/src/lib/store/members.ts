@@ -2,11 +2,11 @@
  * Members slice — the `principal` side table (0003), people and agent principals in
  * one list, with the REAL permission role joined in from Better Auth's `member` table.
  *
- * ONE VOCABULARY (0009). `principal.role` is gone; `role` in the response is
+ * ONE VOCABULARY (the 0003 baseline). `principal.role` is gone; `role` in the response is
  * `member.role` — owner / steward / contributor / reader, the values `can()` reads —
  * so the Members screen shows and edits the thing that actually grants access. The
  * link is email, and the reasoning for that (rather than `principal.user_id`) is in
- * migrations/0009_one_role_vocabulary.sql.
+ * migrations/0003_baseline.sql.
  *
  * `you` is per-request: the principal whose email matches the caller's, falling back to
  * `is_persona` when there is no session. That fallback is 0003's original meaning ("who

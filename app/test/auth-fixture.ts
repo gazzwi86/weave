@@ -4,7 +4,7 @@
  * `vitest.config.ts` aliases `@/lib/auth` to this file (exact match — `@/lib/auth/client`
  * and `@/lib/auth/secret` still resolve normally), for the same reason `@/lib/store` is
  * aliased: the real module builds Better Auth over `getPool()`, which correctly refuses
- * to run without DATABASE_URL, and `pnpm quality` runs with it unset.
+ * to run without DATABASE_URL, and `pnpm gate` runs with it unset.
  *
  * A session exists iff the request carries a session cookie — so route tests exercise
  * both the authenticated path (the default in `src/lib/api/test-utils.ts`) and the 401.

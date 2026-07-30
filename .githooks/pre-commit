@@ -20,8 +20,8 @@
 # push" also turned off secret detection for the same commit. Skipping a slow gate
 # is a routine judgement call; skipping the scanner that stops a real credential
 # reaching git history should take a second, deliberate, differently-named act.
-# Never persist either in a shell rc file. (Matches the WEAVE_SCRUB=off convention
-# in docs/standards/secrets-scanning.md.)
+# Never persist either in a shell rc file. (Both are documented in
+# docs/standards/secrets-scanning.md.)
 
 set -euo pipefail
 
@@ -32,10 +32,11 @@ repo_root="$(git rev-parse --show-toplevel)"
 if [ "${WEAVE_SKIP_SECRET_SCAN:-}" = "1" ]; then
   echo "pre-commit: secret scan skipped (WEAVE_SKIP_SECRET_SCAN=1)"
 else
-# Reuses the pattern classes from docs/standards/secrets-scanning.md's
-# "generated-code secret gate" (AWS keys, provider API keys, DB DSNs) plus
-# the PII shapes the intake scrubber covers (emails, phone numbers). Scans
-# the staged diff (added lines only), not the whole working tree.
+# Credential shapes only (AWS keys, provider API keys, tokens, private keys, DB
+# DSNs) — see docs/standards/secrets-scanning.md. No email/phone/PII patterns:
+# they false-positive on this repo's own seed data and demo accounts, so PII in
+# interview content is a review responsibility, not this hook's. Scans the staged
+# diff (added lines only), not the whole working tree.
 # A staged binary file produces no +lines at all, so the scan below reads nothing
 # and waves it through — an AKIA key inside a .bin committed clean. Same hole for any
 # path marked -diff in .gitattributes. --numstat reports "-\t-\t<path>" for exactly

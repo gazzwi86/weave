@@ -12,6 +12,8 @@ verification: "rdflib Turtle parse OK; pyshacl conforming graph Conforms:True (e
 
 # Semantic Web — SHACL Shape (rdf)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 One `sh:NodeShape` per BPMO kind, expressing cardinality and data constraints as SHACL
 (not OWL axioms). The same shape both **validates** a graph edit before commit and **drives
 the authoring form** — every `sh:property` becomes a form field, so the shape is the single

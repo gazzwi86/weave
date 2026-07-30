@@ -6,7 +6,7 @@ import type { Executor } from "../db/pool";
 import { DEFAULT_ROLE, ensureMembership, FOUNDER_ROLE } from "./bootstrap";
 
 /*
- * `pnpm quality` runs with no DATABASE_URL, so the Executor is a stub that answers each
+ * `pnpm gate` runs with no DATABASE_URL, so the Executor is a stub that answers each
  * statement from a tiny in-memory world. That is enough for what is worth checking here
  * — WHICH role the bootstrap decides on, and whether it writes at all — because the SQL
  * itself is exercised for real by `pnpm seed` and by the sign-up path in `pnpm e2e`.

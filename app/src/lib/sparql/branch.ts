@@ -10,7 +10,7 @@
  *
  * THE RULE, and it is the whole file:
  *
- *     read(branch) = ( main ∪ adds(branch) ) \ dels(branch)
+ *     `read(branch) = ( main ∪ adds(branch) ) \ dels(branch)`
  *
  * A BRANCH IS TWO GRAPHS. An addition is a quad — it can be written into
  * `urn:weave:branch:{id}`. A deletion is the ABSENCE of a quad, which no quad can

@@ -30,3 +30,14 @@ export async function complete(model: string, prompt: string): Promise<string> {
     .map((block) => block.text)
     .join("");
 }
+
+/** Model output sometimes arrives fenced; the payload is what's inside. */
+export function unfence(text: string): string {
+  const t = text.trim();
+  return t.startsWith("```")
+    ? t
+        .replace(/^```\w*\n/, "")
+        .replace(/\n?```$/, "")
+        .trim()
+    : t;
+}

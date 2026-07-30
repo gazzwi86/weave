@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { Group } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Graph3D } from "./Graph3D";
@@ -32,9 +33,6 @@ const graph3d = vi.hoisted(() => {
     "warmupTicks",
     "cooldownTicks",
     "enableNodeDrag",
-    "nodeRelSize",
-    "nodeResolution",
-    "nodeOpacity",
     "linkOpacity",
     "linkDirectionalArrowLength",
     "linkDirectionalArrowRelPos",
@@ -43,8 +41,7 @@ const graph3d = vi.hoisted(() => {
     "linkDirectionalParticleColor",
     "cameraPosition",
     "graphData",
-    "nodeColor",
-    "nodeVal",
+    "nodeThreeObject",
     "nodeLabel",
     "linkColor",
     "linkLabel",
@@ -53,6 +50,9 @@ const graph3d = vi.hoisted(() => {
     "width",
     "height",
   ].forEach(chain);
+  // The shelf overlay lands in the scene right after construction.
+  const sceneAdd = vi.fn();
+  instance.scene = () => ({ add: sceneAdd });
   instance.onNodeClick = (fn: (n: { id: string }) => void) => {
     handlers.click = fn;
     return instance;
@@ -67,7 +67,7 @@ const graph3d = vi.hoisted(() => {
   const Ctor = vi.fn(function fakeForceGraph3D() {
     return instance;
   });
-  return { Ctor, instance, handlers };
+  return { Ctor, instance, handlers, sceneAdd };
 });
 
 vi.mock("3d-force-graph", () => ({ default: graph3d.Ctor }));
@@ -84,6 +84,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   graph3d.Ctor.mockClear();
+  graph3d.sceneAdd.mockClear();
   delete graph3d.handlers.click;
   delete graph3d.handlers.hover;
 });
@@ -110,6 +111,9 @@ describe("Graph3D — WebGL available", () => {
     const { unmount } = render(<Graph3D {...baseProps} onSelect={onSelect} />);
 
     await waitFor(() => expect(graph3d.Ctor).toHaveBeenCalledTimes(1));
+
+    // The shelf overlay Group lands in the scene as part of the init callback.
+    expect(graph3d.sceneAdd).toHaveBeenCalledWith(expect.any(Group));
 
     // The click/hover handlers registered on the fake instance are the same
     // ones the real .then() callback wires — invoking them covers the

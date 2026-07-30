@@ -31,7 +31,7 @@ export const GET = withChaos(async (): Promise<Response> => {
  * md/txt carry usable text today. pdf/docx are accepted (the upload itself is not
  * refused — a Steward should see the file listed, honestly marked, rather than a
  * bounced request) but staged `unsupported-format-yet`: no extraction library is
- * installed, and .P5-HANDOFF.md is explicit that P5 may add none. ponytail: the
+ * installed, and the P5 handoff was explicit that P5 may add none. ponytail: the
  * upgrade path is a real pdf/docx-to-text extractor behind a dependency decision —
  * until then this is an honest "not yet", not a silent no-op.
  */

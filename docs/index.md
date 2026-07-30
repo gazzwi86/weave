@@ -19,16 +19,16 @@ mapping — see [[knowledge-capture]].
 
 ## Start here
 
-| Page | What it covers |
-| --- | --- |
-| [[what-is-weave]] | The problem, the personas, the two authoring paths, and the non-goals. Read first. |
-| [[architecture]] | The modular monolith, the three externals, Postgres as system of record, and the rejected alternatives. |
-| [[semantic-foundation]] | What each W3C standard buys, and why the UI is built on the standards' own data models. |
-| [[knowledge-capture]] | How prose becomes triples: the OKF wiki bridge, document ingest, and AI-led SME interviews. |
-| [[explore-and-ux-rationale]] | Why the canvas is the hero, and which proven patterns were deliberately copied. |
-| [[how-this-was-built]] | Why the codebase looks the way it does — the two artifacts, library choices, and conventions. |
-| [[mcp]] | Using the MCP server: minting an agent token, the tool set, and why there is no merge tool. |
-| [[risks]] | The strongest arguments against the product as designed, kept so they keep getting answered. |
+| Page                         | What it covers                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [[what-is-weave]]            | The problem, the personas, the two authoring paths, and the non-goals. Read first.                      |
+| [[architecture]]             | The modular monolith, the three externals, Postgres as system of record, and the rejected alternatives. |
+| [[semantic-foundation]]      | What each W3C standard buys, and why the UI is built on the standards' own data models.                 |
+| [[knowledge-capture]]        | How prose becomes triples: the OKF wiki bridge, document ingest, and AI-led SME interviews.             |
+| [[explore-and-ux-rationale]] | Why the canvas is the hero, and which proven patterns were deliberately copied.                         |
+| [[how-this-was-built]]       | Why the codebase looks the way it does — the two artifacts, library choices, and conventions.           |
+| [[mcp]]                      | Using the MCP server: minting an agent token, the tool set, and why there is no merge tool.             |
+| [[risks]]                    | The strongest arguments against the product as designed, kept so they keep getting answered.            |
 
 `research/` holds forward-looking research notes — currently
 `research/elicitation-techniques.md`, the backlog of interview techniques beyond the
@@ -50,8 +50,14 @@ This bundle explains; it does not decide. Authority lives elsewhere:
   binding API/BFF contract. If this bundle and `.SPEC.md` disagree, `.SPEC.md` wins.
 - **`app/public/openapi.json`** — the machine-readable API contract, generated from the
   zod schemas in `app/src/lib/schemas/`. Regenerate with `pnpm openapi`.
-- **`.think.md`** (repo root) — the working decision log, including the binding
-  infrastructure decisions.
+- **`CLAUDE.md`** (repo root) — the rules an agent working in this repo must follow. It
+  restates no decisions; it names the commands that prove one.
+- **The code** — implementation reasoning lives in comments beside the code: the ceiling,
+  the trap, the rejected alternative. If this bundle states an implementation detail, the
+  detail is either wrong or duplicated.
+
+`.think.md` at the repo root is a scratchpad for live threads. It holds no decision
+`.SPEC.md` does not.
 
 ## Generating the graph
 

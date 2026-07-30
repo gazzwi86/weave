@@ -42,7 +42,7 @@ export interface LedgerTableProps {
   agents: Readonly<Record<string, ProvAgent>>;
   /** Options for the agent select — include "All agents" first. */
   agentOptions: readonly string[];
-  /** Options for the type chips — include { value: "all", label: "All" } first. */
+  /** Options for the type chips — include \{ value: "all", label: "All" \} first. */
   typeOptions: readonly { value: string; label: string }[];
   filters: LedgerFilters;
   onFilterChange: (next: LedgerFilters) => void;

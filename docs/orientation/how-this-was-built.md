@@ -7,7 +7,7 @@ tags: [orientation, history, conventions]
 
 This page exists so a newcomer isn't confused by the shape of what's in the
 repo. See [[what-is-weave]] for what the product is and [[architecture]] for
-how it's built underneath; this page is about *why* the code looks the way it
+how it's built underneath; this page is about _why_ the code looks the way it
 does, including a couple of decisions that will otherwise look like accidents.
 
 ## Two artifacts, and why they diverge
@@ -21,13 +21,9 @@ several concrete ways: a real CodeMirror 6 markdown editor for the wiki, custom
 properties on entities and types, a 3D WebGL explore mode, and edge
 `rationale` on relationships. None of these exist in the HTML mock.
 
-This is a deliberate scope decision, not neglect. A review of the HTML mock
-(`html-review.md`) confirms it is still in good shape on its own terms — clean
-console, no dead handlers, consistent counts — and explicitly chose to *note*
-the React-only features rather than port them back, precisely to "keep the
-delta small." Porting a CodeMirror editor, a new data model for custom
-properties, or a WebGL bundle into a single-file mock would each be a
-medium-or-larger rebuild for a prototype that isn't the canonical target. If
+This is a deliberate scope decision, not neglect. Porting a CodeMirror editor, a new
+data model for custom properties, or a WebGL bundle into a single-file mock would each be
+a medium-or-larger rebuild for a prototype that isn't the canonical target. If
 you're reading `refit-mock.html` and wondering why the wiki editor there looks
 simpler than the one in `app/`, or why entities in `app/` have properties the
 HTML mock doesn't render — this is why. `app/` is the artifact to build on;
@@ -37,11 +33,10 @@ misleading, nothing more.
 ## Why CodeMirror 6 and not a WYSIWYG
 
 This exact question has resurfaced more than once during the project and was
-each time re-settled the same way: keep CodeMirror, no WYSIWYG redo. The
-rationale (`t1a-wiki-editor.md`) scored six candidate markdown editors —
-CodeMirror 6, Milkdown, TipTap+markdown, ProseMirror, Lexical, and
-react-md-editor — against five binding criteria, with markdown
-source-of-truth as the tiebreaker. A raw-markdown buffer wins that criterion
+each time re-settled the same way: keep CodeMirror, no WYSIWYG redo. Six
+candidate markdown editors were scored — CodeMirror 6, Milkdown, TipTap+markdown,
+ProseMirror, Lexical and react-md-editor — against five binding criteria, with
+markdown source-of-truth as the tiebreaker. A raw-markdown buffer wins that criterion
 by identity: there is no serializer between what the user edits and what gets
 stored, so it structurally cannot emit "questionable markdown." Every WYSIWYG
 candidate keeps an internal document model and serializes back to markdown on
@@ -51,7 +46,7 @@ undo/redo (built-in history, versus react-md-editor's bare browser-textarea
 undo) and on cost — no serializer to own and maintain.
 
 It's worth being precise about what this decision does and doesn't settle.
-`.SPEC.md` names TipTap as the intended WYSIWYG direction for the *product*
+`.SPEC.md` names TipTap as the intended WYSIWYG direction for the _product_
 wiki editor eventually. The CodeMirror decision above is specifically about
 the editor implementation that exists today in `app/src/ui/templates/wiki/EditorPane.tsx`
 — it is a source editor, not a WYSIWYG surface, and that's the correct read of
@@ -73,37 +68,33 @@ sight:
   fix if the app ever runs more than one instance. Reading past a `ponytail:`
   comment without reading what it says is the most common way to accidentally
   "fix" something that was never broken.
-- **"Deliberate mock-tier limitation" vs "actual bug"** is a distinction the
-  codebase treats with real rigor, not as an excuse. One audit of
-  mutation-shaped UI actions found 13 of 15 were correctly documented
-  mock-tier limits and only 2 were genuine gaps — that ratio, and the habit of
-  checking it, is the methodological bar to match when you find something
-  that looks broken: confirm which category it's actually in before changing
-  it.
+- **"Documented limitation" vs "actual bug"** is a distinction the codebase treats with
+  rigour rather than as an excuse. Before changing something that looks broken, confirm
+  which of the two it is — the comment beside the code usually says, and a `ponytail:`
+  note always does.
 - **Atomic design layering** — atoms, molecules, organisms, templates, pages —
   is enforced in practice (verified by grepping for upward imports, which
-  return zero hits) but only *one* of these layering rules has actual lint
+  return zero hits) but only _one_ of these layering rules has actual lint
   teeth: a `no-restricted-imports` block stopping route handlers from
   importing UI atoms/molecules/organisms directly. The rest holds because
   contributors have stayed disciplined, not because tooling would catch a
   violation — see [[risks]] for the fuller technical-honesty note on this.
   Containers (the `page.tsx`/`layout.tsx` files) are kept thin by convention:
   they derive props and render one template, with no markup of their own.
-- **No hardcoded displayed numbers.** Every count or stat shown in the UI —
-  entity counts, violation counts, driver targets — is derived from the same
-  in-memory data the tables and canvas render, computed at the point of use
-  (`array.length`, a reduce over rules, and so on), never a literal written
-  into a route handler or component. This is cheap today because the whole
-  mock dataset fits in memory; it is one of the specific things that has to
-  be redesigned, not just re-implemented, when the store swaps to a paginated
-  real database (see [[risks]] for why).
+- **No hardcoded displayed numbers.** Every count or stat shown in the UI is derived
+  from the same data the tables and canvas render, never a literal written into a route
+  handler or component. Now that every slice is paginated out of Postgres, a total comes
+  back from the same query as its rows (`COUNT(*) OVER()`), so it structurally cannot
+  disagree with what is rendered. A stored or materialised counter is the thing the rule
+  forbids.
 
 ## The quality gate
 
-`pnpm quality` is the single command that gates a change, and it runs, in
-order: ESLint in strict mode plus the `sonarjs` plugin, then the Vitest suite,
-then a CRAP (Change Risk Anti-Patterns) maintainability score, then an OpenAPI
-freshness check. The CRAP gate has a threshold of 30, and the rule around it
+`pnpm gate` is the single command that gates a change: format check, typecheck, lint,
+custom Semgrep rules, the unit suite, an OpenAPI freshness check, then a dependency
+audit — cheapest first, so it fails fast. CI runs the same command and adds coverage
+floors, a CRAP (Change Risk Anti-Patterns) maintainability score, community Semgrep, the
+E2E suite and the visual suite. The CRAP gate has a threshold of 30, and the rule around it
 is explicit and has held so far: the threshold is never raised to let a
 complex function through. If a change pushes a function's CRAP score toward
 the ceiling, the fix is to refactor the function or add test coverage that

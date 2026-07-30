@@ -185,6 +185,18 @@
                             "type": "string",
                             "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
                           },
+                          "solid": {
+                            "type": "string",
+                            "enum": [
+                              "sphere",
+                              "cube",
+                              "cylinder",
+                              "octa",
+                              "icosa",
+                              "tetra"
+                            ],
+                            "description": "3D node solid — shape is type identity"
+                          },
                           "description": {
                             "type": "string"
                           },
@@ -237,6 +249,7 @@
                           "stratum",
                           "color",
                           "shape",
+                          "solid",
                           "description"
                         ],
                         "additionalProperties": false
@@ -850,6 +863,18 @@
                           "type": "string",
                           "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
                         },
+                        "solid": {
+                          "type": "string",
+                          "enum": [
+                            "sphere",
+                            "cube",
+                            "cylinder",
+                            "octa",
+                            "icosa",
+                            "tetra"
+                          ],
+                          "description": "3D node solid — shape is type identity"
+                        },
                         "description": {
                           "type": "string"
                         },
@@ -924,6 +949,7 @@
                         "stratum",
                         "color",
                         "shape",
+                        "solid",
                         "description",
                         "id"
                       ],

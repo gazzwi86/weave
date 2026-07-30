@@ -7,7 +7,7 @@ import { ClaimActionSchema } from "@/lib/schemas/interviews";
 type Ctx = { params: Promise<{ id: string; claimId: string }> };
 
 /**
- * POST /api/v1/interviews/sessions/{id}/claims/{claimId} — confirm or reject one
+ * POST /api/v1/interviews/sessions/\{id\}/claims/\{claimId\} — confirm or reject one
  * checkpoint claim card. ABSOLUTE RULE: confirming never writes graph quads
  * directly — it stages a `proposal_change` on the session's own proposal (created
  * lazily here on the FIRST confirmation) for a human steward to review, exactly the

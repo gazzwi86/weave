@@ -1,0 +1,17 @@
+[
+  {
+    "id": "GHSA-f88m-g3jw-g9cj",
+    "reason": "sharp via next 16.2.11 (image optimizer); no fixed transitive version yet — revisit on next upgrade",
+    "expires": "2026-08-31"
+  },
+  {
+    "id": "GHSA-6g55-p6wh-862q",
+    "reason": "postcss via next 16.2.11; build-time source-map handling, no fixed transitive version yet",
+    "expires": "2026-08-31"
+  },
+  {
+    "id": "GHSA-r28c-9q8g-f849",
+    "reason": "postcss via next 16.2.11; build-time source-map handling, no fixed transitive version yet",
+    "expires": "2026-08-31"
+  }
+]

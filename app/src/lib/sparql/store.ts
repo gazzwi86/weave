@@ -63,6 +63,70 @@ export function isReadOnlyQuery(sparql: string): boolean {
 }
 
 /**
+ * Pre-execution caps (.SPEC.md §11). oxigraph runs synchronously
+ * in WASM and cannot be interrupted, so one expensive query is a same-process
+ * denial of service — the only place to stop it is before `Store.query`.
+ *
+ * ponytail: static caps, not real cost estimation. The real fix is running the
+ * store in a worker thread with `terminate()` as the timeout; raise these limits
+ * (or move to that worker) if generated NL→SPARQL queries need more headroom.
+ * `maxLength` matches `QueryRequestSchema`'s `.max(4000)` so the API and the
+ * library reject at the same line.
+ */
+export const QUERY_LIMITS = {
+  maxLength: 4000,
+  maxOptionalUnion: 8,
+  maxPathOps: 8,
+} as const;
+
+// Replace string literals with `""` and IRIs with `<>` — SERVICE and the path
+// operators are then scanned only where SPARQL keywords/operators can actually
+// occur, so "service" in a literal or an IRI never false-positives. Literals
+// first (an IRI cannot contain a quote, but a literal can contain `<`), then
+// comments, which cannot start inside either once both are gone.
+function stripLiteralsAndIris(sparql: string): string {
+  return sparql
+    .replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, '""')
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""')
+    .replace(/<[^<>\s]*>/g, "<>")
+    .replace(/#[^\n]*/g, "");
+}
+
+/**
+ * Rejects federated queries and over-budget queries BEFORE oxigraph sees them.
+ * SERVICE is server-side request forgery; the caps are the §8.2 cost ceiling.
+ *
+ * ponytail: token-boundary regex on the stripped text, not a parse — oxigraph's
+ * WASM build exposes no standalone parser. Ceiling: it also rejects a variable
+ * or prefixed name spelled exactly `service` (`?service` survives via the `[?$]`
+ * guard; a prefix `service:x` does not). Upgrade path: swap for a real parser
+ * check if oxigraph ever exports one.
+ */
+function assertWithinLimits(sparql: string): void {
+  if (sparql.length > QUERY_LIMITS.maxLength) {
+    throw new Error(
+      `query too long: ${String(sparql.length)} chars (max ${String(QUERY_LIMITS.maxLength)})`,
+    );
+  }
+  const stripped = stripLiteralsAndIris(sparql);
+  if (/(?<![?$\w])SERVICE(?!\w)/i.test(stripped)) {
+    throw new Error("read-only SPARQL path: SERVICE (federated query) is not allowed");
+  }
+  const branches = stripped.match(/\b(?:OPTIONAL|UNION)\b/gi)?.length ?? 0;
+  // A path operator is `*`/`+` directly after a path element: `<>`, `)`, or a
+  // prefixed-name char. `SELECT *` and `COUNT(*)` follow whitespace or `(`, so
+  // they never match; arithmetic like `?a+?b` does, which only means arithmetic
+  // spends a little of the same complexity budget.
+  const pathOps = stripped.match(/[>)\w][*+]/g)?.length ?? 0;
+  if (branches > QUERY_LIMITS.maxOptionalUnion || pathOps > QUERY_LIMITS.maxPathOps) {
+    throw new Error(
+      `query too complex: ${String(branches)} OPTIONAL/UNION (max ${String(QUERY_LIMITS.maxOptionalUnion)}), ` +
+        `${String(pathOps)} path operators (max ${String(QUERY_LIMITS.maxPathOps)})`,
+    );
+  }
+}
+
+/**
  * Read-only SPARQL (.SPEC.md §7 "Query safety": generated NL→SPARQL and MCP read
  * tools "can never write").
  *
@@ -87,5 +151,6 @@ export function query(sparql: string, store: Store = getStore()): QueryResult {
   if (!isReadOnlyQuery(sparql)) {
     throw new Error("read-only SPARQL path: only SELECT, ASK, CONSTRUCT, DESCRIBE");
   }
+  assertWithinLimits(sparql);
   return store.query(sparql);
 }

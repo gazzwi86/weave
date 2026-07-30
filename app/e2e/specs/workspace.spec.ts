@@ -10,10 +10,9 @@ import { asAnalyst, asArchitect, asComplianceOfficer, asEngineer } from "../pers
  * Deliberately absent:
  * - "Search Around" (.SPEC.md §5) — the gesture is specified but not built;
  *   nothing in src/ implements it.
- * - clicking a node on the Explore canvas — the force layout decides where
- *   nodes land, and at 1280x800 the legend covers part of the field, so the
- *   click is position-dependent and flaky. The canvas render is asserted
- *   instead.
+ * - clicking a node on the Explore canvas — headless Chromium has no WebGL,
+ *   so the 3D scene never paints here; the no-WebGL fallback render is
+ *   asserted instead.
  *
  * These scenarios read seeded Bellbird data (43 entities, the "Menu refresh Q3"
  * proposal, the "Batch brew" glossary term). Seed content is owned elsewhere;
@@ -89,9 +88,13 @@ test.describe("Browsing the model", () => {
 
     await engineer.navigatesTo("explore");
 
-    // Headless Chromium has no WebGL, so the 2D whiteboard fallback is the one
-    // that renders — which is exactly the fallback §5 promises.
-    await expect(page.locator('[aria-label="Model graph"]')).toBeVisible();
+    // The 3D strata view is the only canvas. Under `navigator.webdriver`
+    // Graph3D skips WebGL entirely and renders the flat StrataFallback, so
+    // assert its node chips are actually visible rather than a pixel of a scene.
+    await expect(page.locator('[aria-label="3D strata view"]')).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /^Order placed —/ }).first(),
+    ).toBeVisible();
     await engineer.sees("Relates-to");
   });
 });

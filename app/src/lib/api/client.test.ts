@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError, parseLinkHeader } from "./client";
+import { api, ApiError, parseLinkHeader, toProblem } from "./client";
 
 describe("parseLinkHeader", () => {
   it("parses RFC 5988 rels", () => {
@@ -57,5 +57,17 @@ describe("api()", () => {
     expect(apiErr.status).toBe(404);
     expect(apiErr.problem.type).toBe("https://weave.dev/problems/not-found");
     expect(apiErr.isChaos).toBe(false);
+  });
+});
+
+describe("toProblem", () => {
+  it("passes an ApiError's own problem through untouched", () => {
+    const problem = { type: "about:blank", title: "Nope", status: 403 };
+    expect(toProblem(new ApiError(problem))).toBe(problem);
+  });
+
+  it("wraps a plain Error and a non-Error as an RFC 9457 shape", () => {
+    expect(toProblem(new Error("network down")).detail).toBe("network down");
+    expect(toProblem("boom")).toMatchObject({ status: 0, detail: "boom" });
   });
 });

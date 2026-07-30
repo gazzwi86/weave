@@ -38,7 +38,7 @@ export interface ClaimTriple {
 
 /**
  * "Square POS provides its functionality to Order placed". Falls back to
- * "{s} —{p}→ {o}" with local names when the predicate carries no template —
+ * "\{s\} —\{p\}→ \{o\}" with local names when the predicate carries no template —
  * readable enough to review, and honest that the vocabulary lacks the template.
  */
 export async function renderClaimSentence(
