@@ -9,7 +9,7 @@
  * Recent-changes card instead of erroring.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
@@ -17,7 +17,9 @@ import { aiConfigured, FirstRunTemplate } from "@ui/templates/first-run/FirstRun
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
   OverviewTemplate,
+  type DriftRunState,
   type OverviewChange,
+  type OverviewDriftFinding,
   type OverviewHealthRow,
   type OverviewStratum,
 } from "@ui/templates/overview/OverviewTemplate";
@@ -25,7 +27,15 @@ import {
 import { api, toProblem } from "@/lib/api/client";
 import type { ModelsConfig } from "@/lib/schemas/models";
 import type { Activity, ActivityResponse } from "@/lib/schemas/activity";
+import type { DriftRunEnqueued, DriftRunsResponse } from "@/lib/schemas/drift";
 import type { ExploreGraphResponse, KindId, StratumId } from "@/lib/schemas/graph";
+
+import { useGates } from "../useGates";
+
+// ponytail: caps the default render to the newest run's first 10 open findings —
+// a no-description sweep alone can return 37. Upgrade path: pagination on
+// GET /api/v1/drift/runs findings, the day a Steward asks to see the rest.
+const MAX_DRIFT_CARDS = 10;
 
 const STRATUM_ORDER: readonly StratumId[] = [
   "generics",
@@ -119,6 +129,28 @@ function deriveChanges(activity: ActivityResponse | undefined): OverviewChange[]
 
 export default function OverviewPage() {
   const router = useRouter();
+  const gates = useGates();
+  const queryClient = useQueryClient();
+  const driftQuery = useQuery({
+    queryKey: ["drift-runs"],
+    queryFn: () => api<DriftRunsResponse>("/api/v1/drift/runs"),
+    // The job runs in the background — poll a few times after triggering so the
+    // findings appear without a manual refresh, then stop.
+    refetchInterval: (query) =>
+      query.state.data?.data.runs[0]?.status === "running" ? 2000 : false,
+  });
+  const checkModelHealth = useMutation({
+    mutationFn: () => api<DriftRunEnqueued>("/api/v1/drift/runs", { method: "POST" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["drift-runs"] }),
+  });
+  const dismissFinding = useMutation({
+    mutationFn: (id: string) =>
+      api(`/api/v1/drift/findings/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ dismissed: true }),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["drift-runs"] }),
+  });
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
@@ -198,6 +230,20 @@ export default function OverviewPage() {
     );
   }
 
+  const latestRun = driftQuery.data?.data.runs[0];
+  const driftRunState: DriftRunState =
+    latestRun === undefined ? "idle" : latestRun.status;
+  const driftFindings: OverviewDriftFinding[] = (latestRun?.findings ?? [])
+    .filter((f) => f.dismissedAt === null)
+    .slice(0, MAX_DRIFT_CARDS)
+    .map((f) => ({
+      id: f.id,
+      sentence: f.sentence ?? f.detail,
+      detail: f.detail,
+      quote: f.quote ?? undefined,
+      onDismiss: () => void dismissFinding.mutateAsync(f.id),
+    }));
+
   return (
     <OverviewTemplate
       entityCount={graph.stats.entities}
@@ -209,6 +255,10 @@ export default function OverviewPage() {
       onOpenKind={(kindId) => {
         router.push(`/entities?kind=${kindId}`);
       }}
+      gates={gates}
+      driftRunState={driftRunState}
+      driftFindings={driftFindings}
+      onCheckModelHealth={() => void checkModelHealth.mutateAsync()}
     />
   );
 }

@@ -1,8 +1,12 @@
 "use client";
 
+import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
+
+import type { Gates } from "../permissions";
 
 /**
  * OverviewTemplate — the mock's `#sub-overview`: stratum-grouped kind tiles
@@ -48,6 +52,18 @@ export interface OverviewChange {
   when: string;
 }
 
+/** One drift finding, rendered as a claim card (never auto-applies anything). */
+export interface OverviewDriftFinding {
+  id: string;
+  /** Plain-language sentence (renderClaimSentence, or a mechanical template). */
+  sentence: string;
+  detail: string;
+  quote?: string;
+  onDismiss: () => void;
+}
+
+export type DriftRunState = "idle" | "running" | "done" | "degraded";
+
 export interface OverviewTemplateProps {
   entityCount: number;
   kindCount: number;
@@ -56,6 +72,10 @@ export interface OverviewTemplateProps {
   health: readonly OverviewHealthRow[];
   recentChanges: readonly OverviewChange[];
   onOpenKind: (kindId: string) => void;
+  gates?: Gates;
+  driftRunState: DriftRunState;
+  driftFindings: readonly OverviewDriftFinding[];
+  onCheckModelHealth: () => void;
 }
 
 const TONE_CLASSES: Record<OverviewHealthTone, string> = {
@@ -103,6 +123,13 @@ function KindTile({
   );
 }
 
+const DRIFT_STATUS_LABEL: Record<DriftRunState, string> = {
+  idle: "Not yet run",
+  running: "Checking…",
+  done: "Checked",
+  degraded: "Checked (contradiction check skipped — no model key)",
+};
+
 export function OverviewTemplate({
   entityCount,
   kindCount,
@@ -111,7 +138,12 @@ export function OverviewTemplate({
   health,
   recentChanges,
   onOpenKind,
+  gates = {},
+  driftRunState,
+  driftFindings,
+  onCheckModelHealth,
 }: Readonly<OverviewTemplateProps>) {
+  const driftNote = "drift-check-note";
   return (
     <main className="h-full min-h-0 overflow-y-auto bg-bg">
       <div className="max-w-[1140px] mx-auto px-6 py-6">
@@ -157,6 +189,41 @@ export function OverviewTemplate({
                 </div>
               </section>
             ))}
+            {driftFindings.length > 0 && (
+              <section aria-label="Drift findings">
+                <h2 className="m-0 mb-2.5 mt-6 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+                  Drift findings
+                </h2>
+                <div className="flex flex-col gap-2.5">
+                  {driftFindings.map((finding) => (
+                    <div
+                      key={finding.id}
+                      className="bg-surface border border-border rounded-lg p-3"
+                    >
+                      <p className="m-0 text-md text-text">{finding.sentence}</p>
+                      <p className="m-0 mt-1 text-sm text-text-muted">{finding.detail}</p>
+                      {finding.quote !== undefined && (
+                        <blockquote className="m-0 mt-1.5 pl-2.5 border-l-2 border-border-strong text-sm text-text-subtle italic">
+                          &ldquo;{finding.quote}&rdquo;
+                        </blockquote>
+                      )}
+                      <Button
+                        size="sm"
+                        className="mt-2"
+                        {...gated(gates.shape, `${driftNote}-${finding.id}`)}
+                        onClick={finding.onDismiss}
+                      >
+                        Dismiss
+                      </Button>
+                      <PermissionNote
+                        id={`${driftNote}-${finding.id}`}
+                        reason={gates.shape}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
           <div>
             <SideCard title="Model health" icon="shield">
@@ -175,6 +242,21 @@ export function OverviewTemplate({
                   </span>
                 </div>
               ))}
+              <div className="pt-2.5 mt-1 border-t border-border-soft">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-text-subtle">
+                    Drift check: {DRIFT_STATUS_LABEL[driftRunState]}
+                  </span>
+                  <Button
+                    size="sm"
+                    {...gated(gates.shape, driftNote)}
+                    onClick={onCheckModelHealth}
+                  >
+                    Check model health
+                  </Button>
+                </div>
+                <PermissionNote id={driftNote} reason={gates.shape} />
+              </div>
             </SideCard>
             <SideCard title="Recent changes" icon="git">
               {recentChanges.length === 0 && (

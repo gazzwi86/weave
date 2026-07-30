@@ -116,6 +116,16 @@ const meta = {
       },
     ],
     onOpenKind: fn(),
+    driftRunState: "done",
+    driftFindings: [
+      {
+        id: "f1",
+        sentence: "Cupping is a glossary term nothing in the model points to.",
+        detail: "cupping describes nothing and is not referenced by any other term",
+        onDismiss: fn(),
+      },
+    ],
+    onCheckModelHealth: fn(),
   },
 } satisfies Meta<typeof OverviewTemplate>;
 

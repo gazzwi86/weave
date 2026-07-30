@@ -1,0 +1,195 @@
+// @vitest-environment node
+import type { PoolClient } from "pg";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Executor } from "../db/pool";
+import { getPool } from "../db/pool";
+import { NoModelKeyError } from "../ai/anthropic";
+
+import { B, RDF, RDFS, W } from "../store/triples";
+
+const complete = vi.hoisted(() => vi.fn());
+vi.mock("../ai/anthropic", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ai/anthropic")>()),
+  complete,
+}));
+
+import { checkContradictions } from "./contradictions";
+
+// contradictions.ts issues three distinct queries (edges, node props, wiki
+// excerpts) against the one `x.query` — each SQL string is matched on a
+// substring unique to it so a fake row set can be routed to the right call.
+interface FakeRows {
+  edgeRows?: { stmt: string; v: Partial<Record<string, string>> }[];
+  propRows?: { iri: string; p: string; o: string }[];
+  wikiRows?: { path: string; body: string }[];
+}
+
+const fakeExecutor = ({
+  edgeRows = [],
+  propRows = [],
+  wikiRows = [],
+}: FakeRows): Executor =>
+  ({
+    query: (sql: string) => {
+      if (sql.includes("AS stmt")) return Promise.resolve({ rows: edgeRows });
+      if (sql.includes("wiki_page")) return Promise.resolve({ rows: wikiRows });
+      return Promise.resolve({ rows: propRows });
+    },
+  }) as unknown as Executor;
+
+const edgeRow = (id: string, overrides: Partial<Record<string, string>> = {}) => ({
+  stmt: `${B}edge/${id}`,
+  v: {
+    [`${RDF}subject`]: `${B}sys/pos`,
+    [`${RDF}object`]: `${B}task/order`,
+    [`${RDF}predicate`]: `${B}serving`,
+    [`${W}rationale`]: "POS serves the order flow",
+    ...overrides,
+  },
+});
+
+describe("checkContradictions (DB-free)", () => {
+  beforeEach(() => {
+    complete.mockClear();
+  });
+
+  it("short-circuits to [] when no edge carries all four required fields", async () => {
+    const x = fakeExecutor({
+      edgeRows: [
+        { stmt: `${B}edge/e1`, v: { [`${RDF}subject`]: `${B}sys/pos` } }, // missing the rest
+      ],
+    });
+    expect(await checkContradictions(x)).toEqual([]);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it("returns null (degraded) when there is no model key, without touching the wiki", async () => {
+    complete.mockRejectedValueOnce(new NoModelKeyError());
+    const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
+    expect(await checkContradictions(x)).toBeNull();
+  });
+
+  it("resolves labels and nodeIds, falling back to the IRI when neither is set", async () => {
+    complete.mockResolvedValueOnce(JSON.stringify({ contradictions: [] }));
+    const x = fakeExecutor({
+      edgeRows: [edgeRow("e1")],
+      propRows: [{ iri: `${B}sys/pos`, p: `${RDFS}label`, o: "POS" }],
+    });
+    const result = await checkContradictions(x);
+    expect(result).toEqual([]);
+    const prompt = complete.mock.calls[0]?.[1] as string;
+    // sourceLabel resolved from propRows; targetLabel fell back to its IRI.
+    expect(prompt).toContain("source: POS");
+    expect(prompt).toContain(`target: ${B}task/order`);
+  });
+
+  it("parses a genuine contradiction and attaches it to the matching edge", async () => {
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        contradictions: [
+          {
+            edge_id: "e1",
+            rationale_quote: "POS serves the order flow",
+            wiki_quote: "the POS no longer serves orders",
+            wiki_path: "systems/pos.md",
+            explanation: "the wiki now says otherwise",
+          },
+        ],
+      }),
+    );
+    const x = fakeExecutor({
+      edgeRows: [edgeRow("e1")],
+      propRows: [
+        { iri: `${B}sys/pos`, p: `${RDFS}label`, o: "POS" },
+        { iri: `${B}task/order`, p: `${RDFS}label`, o: "Order" },
+      ],
+      wikiRows: [{ path: "systems/pos.md", body: "para one\n\npara two" }],
+    });
+    const result = await checkContradictions(x);
+    expect(result).toEqual([
+      {
+        kind: "contradiction",
+        subjectIri: `${B}sys/pos`,
+        detail: "the wiki now says otherwise",
+        quote: "POS serves the order flow",
+        wikiPath: "systems/pos.md",
+        sentence:
+          "POS → Order: the recorded rationale may no longer match the wiki. the wiki now says otherwise",
+      },
+    ]);
+  });
+
+  it("drops a contradiction whose edge_id does not match any known edge", async () => {
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        contradictions: [
+          {
+            edge_id: "no-such-edge",
+            rationale_quote: "x",
+            wiki_quote: "y",
+            wiki_path: "z",
+            explanation: "w",
+          },
+        ],
+      }),
+    );
+    const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
+    expect(await checkContradictions(x)).toEqual([]);
+  });
+
+  it("strips a ```json fence from the model reply before parsing", async () => {
+    complete.mockResolvedValueOnce('```json\n{"contradictions": []}\n```');
+    const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
+    expect(await checkContradictions(x)).toEqual([]);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("checkContradictions (Postgres)", () => {
+  let tx: PoolClient;
+
+  beforeAll(async () => {
+    tx = await getPool().connect();
+    await tx.query("BEGIN");
+  });
+  afterAll(async () => {
+    await tx.query("ROLLBACK");
+    tx.release();
+    await getPool().end();
+  });
+
+  it("returns null (degraded), not an empty array, when there is no model key", async () => {
+    complete.mockRejectedValueOnce(new NoModelKeyError());
+    const result = await checkContradictions(tx);
+    expect(result).toBeNull();
+  });
+
+  it("parses genuine contradictions out of the model's JSON reply", async () => {
+    complete.mockImplementationOnce((_model: string, prompt: string) => {
+      const idMatch = /- id: (\S+),/.exec(prompt);
+      return Promise.resolve(
+        JSON.stringify({
+          contradictions: idMatch
+            ? [
+                {
+                  edge_id: idMatch[1],
+                  rationale_quote: "recorded rationale",
+                  wiki_quote: "wiki now says otherwise",
+                  wiki_path: "some/page",
+                  explanation: "the wiki contradicts the rationale",
+                },
+              ]
+            : [],
+        }),
+      );
+    });
+    const result = await checkContradictions(tx);
+    expect(result).not.toBeNull();
+    // Real seed data: either no rationale-carrying edges exist (empty array,
+    // short-circuited before the model call) or the mocked reply round-trips.
+    if (result !== null && result.length > 0) {
+      expect(result[0].kind).toBe("contradiction");
+      expect(result[0].quote).toBe("recorded rationale");
+    }
+  });
+});
