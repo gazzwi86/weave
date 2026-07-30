@@ -41,7 +41,8 @@ this way. This file is how you run it.
 | `pnpm test` / `pnpm test:unit`         | full suite with coverage / jsdom project only                |
 | `pnpm crap`                            | CRAP report (auto-runs coverage if missing)                  |
 | `pnpm openapi` / `openapi:check`       | regenerate `public/openapi.json` / staleness check           |
-| `pnpm quality`                         | the gate — see [Quality gates](#quality-gates)               |
+| `pnpm gate`                            | the gate — see [Quality gates](#quality-gates)               |
+| `pnpm quality`                         | slower local run: adds coverage + CRAP                       |
 | `pnpm e2e`                             | Playwright api + app projects against a running stack        |
 | `pnpm e2e:visual` / `e2e:update`       | screenshot suite in the pinned container / refresh baselines |
 | `pnpm semgrep`                         | Semgrep over the whole repo                                  |
@@ -166,8 +167,10 @@ oxigraph projection is a derived read cache and a divergent one must not serve r
 
 ## Quality gates
 
-`pnpm quality` = `lint && typecheck && format:check && test && crap && openapi:check`,
-in that order — first failure stops the chain. It is the same command CI runs.
+`pnpm gate` = `format:check && typecheck && lint && sast && test:unit && contract &&
+audit`, cheapest first — first failure stops the chain. It is the same command CI runs
+(plus the slow suites below). `pnpm quality` is the slower local run that adds the full
+coverage suite and CRAP.
 
 - **crap** — `node scripts/crap.mjs`, threshold **30**, never raised: over the line
   means refactor or add tests. Score off a full `pnpm test` run; a filtered run
@@ -176,7 +179,7 @@ in that order — first failure stops the chain. It is the same command CI runs.
 - Run repo-wide gates one process at a time. Concurrent `vitest run --coverage` runs
   clobber the shared `coverage/` directory and die during the coverage merge.
 
-Not in `pnpm quality`, and where they do run:
+Not in `pnpm gate`, and where they do run:
 
 | Gate                              | Runs in                                  |
 | --------------------------------- | ---------------------------------------- |

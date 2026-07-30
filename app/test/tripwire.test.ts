@@ -1,5 +1,5 @@
 /**
- * Tripwire (.AGENT_HARDENING_SPEC.md §4): asserts the gate configuration
+ * Tripwire (.SPEC.md §11): asserts the gate configuration
  * itself. Weakening a gate now requires editing this file too — a loud,
  * obvious diff instead of an invisible one.
  */

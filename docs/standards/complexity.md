@@ -26,7 +26,8 @@ and `pnpm lint` is the first step of the gate.
 
 CRAP is the one that tracks the trend: `CC² × (1 − coverage)³ + CC`, so complexity is only
 tolerated where tests cover it. **A rising CRAP score is a complexity smell.** Refactor or
-add tests. Never raise the threshold, and never set `CRAP_MAX` to get a pass.
+add tests. Never raise the threshold — it lives in `app/gate-thresholds.json`, the tripwire test
+asserts it, and a Semgrep rule blocks reading it from the environment.
 
 ## ADVISORY
 

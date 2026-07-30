@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stop hook: demand gate evidence before the turn ends (.AGENT_HARDENING_SPEC.md §9.4).
+# Stop hook: demand gate evidence before the turn ends (.SPEC.md §11).
 # Blocks (exit 2) if tracked files under app/ changed and no fresh gate marker exists.
 #
 # Spec §9.4 bypasses — structural vs implemented here:

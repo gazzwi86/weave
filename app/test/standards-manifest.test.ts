@@ -1,5 +1,5 @@
 /**
- * A claim without a gate is a bug (.AGENT_HARDENING_SPEC.md §4, spec F3).
+ * A claim without a gate is a bug (.SPEC.md §11, spec F3).
  *
  * Walks docs/standards/**\/*.md, extracts every command named by a
  * `**MACHINE-ENFORCED** (`command`)` label (syntax defined in

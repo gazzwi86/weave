@@ -101,7 +101,7 @@ describe("query", () => {
   });
 });
 
-describe("query — SERVICE rejection (.AGENT_HARDENING_SPEC.md §8.2)", () => {
+describe("query — SERVICE rejection (.SPEC.md §11)", () => {
   it("rejects a federated SERVICE clause before execution, in any case", () => {
     const variants = [
       "SELECT * WHERE { SERVICE <http://evil.example/sparql> { ?s ?p ?o } }",
@@ -128,7 +128,7 @@ describe("query — SERVICE rejection (.AGENT_HARDENING_SPEC.md §8.2)", () => {
   });
 });
 
-describe("query — cost cap (.AGENT_HARDENING_SPEC.md §8.2)", () => {
+describe("query — cost cap (.SPEC.md §11)", () => {
   it("rejects a query longer than the length cap", () => {
     const long = `SELECT * WHERE { GRAPH <urn:g> { ?s ?p ?o } } #${"x".repeat(QUERY_LIMITS.maxLength)}`;
     expect(() => query(long, loaded())).toThrow(/too long/i);

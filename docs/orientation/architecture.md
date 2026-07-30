@@ -143,9 +143,10 @@ revisiting the spec):
   3.1) is generated from the zod registry via zod v4's native `z.toJSONSchema` —
   no separate generator dependency to keep in sync. `pnpm openapi:check` fails the
   build if the committed spec drifts from the schemas.
-- **Quality gate** (`pnpm quality`): lint → typecheck → format:check → test → CRAP
-  (threshold 30, never raised) → OpenAPI freshness. CI runs the same command plus
-  Semgrep, the E2E suite and the visual suite. What runs where is in
+- **The gate** (`pnpm gate`): format:check → typecheck → lint → sast (custom Semgrep
+  rules) → unit tests → contract (OpenAPI freshness) → audit. CI runs the same command
+  plus coverage floors, CRAP (threshold 30, never raised), community Semgrep, the E2E
+  suite and the visual suite, nightly as well as on push. What runs where is in
   `docs/standards/git-workflow.md`.
 - **Numbers rule (binding):** no denormalised counts anywhere. Every count,
   total, or percentage shown in the UI is computed from the same arrays the

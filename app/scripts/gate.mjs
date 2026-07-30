@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The gate (.AGENT_HARDENING_SPEC.md §4): one command, ordered cheapest-first,
+ * The gate (.SPEC.md §11): one command, ordered cheapest-first,
  * fails fast. Slow suites (e2e, visual, storybook, CRAP) stay in CI.
  *
  * On completion (pass or fail) writes ../.claude/last-gate.json with

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Supply-chain gate (.AGENT_HARDENING_SPEC.md §7): fail on high/critical
+ * Supply-chain gate (.SPEC.md §11): fail on high/critical
  * advisories reaching production dependencies. Dev-only advisories are
  * reported but never block. An allowlist entry (audit-allowlist.json) must
  * carry a future `expires` ISO date — no expiry means no exemption.
