@@ -22,7 +22,7 @@ function CheckEmailContainer() {
     <CheckEmailTemplate
       email={email}
       onComplete={() => {
-        router.push("/overview");
+        router.push("/explore");
       }}
       onWrongAddress={() => {
         router.push("/sign-up");

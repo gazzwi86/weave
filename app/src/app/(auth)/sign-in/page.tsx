@@ -42,9 +42,9 @@ function SignInContainer() {
         return;
       }
       // refresh() before push: the session cookie only arrived on this response,
-      // and the router cache still holds the signed-out render of /overview.
+      // and the router cache still holds the signed-out render of /explore.
       router.refresh();
-      router.push("/overview");
+      router.push("/explore");
     });
   };
 
@@ -58,7 +58,7 @@ function SignInContainer() {
     // No push: a social sign-in leaves for the IdP and returns to callbackURL.
     // A provider with no credentials errors before any redirect happens.
     void authClient.signIn
-      .social({ provider: providerId, callbackURL: "/overview" })
+      .social({ provider: providerId, callbackURL: "/explore" })
       .then((result) => {
         if (result.error !== null)
           setError(
