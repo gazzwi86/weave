@@ -10,15 +10,15 @@ stack: rdf
 verification: "rdflib Turtle parse OK (syntax only; OWL 2 DL profile is enforced separately by HermiT in CI, not by this parse)"
 ---
 
-# Semantic Web — OWL 2 DL Ontology (rdf)
+# Semantic Web: OWL 2 DL Ontology (rdf)
 
-**ADVISORY** — reference pattern; no command enforces this document.
+**ADVISORY**: reference pattern. No command enforces this document.
 
 A minimal OWL 2 DL fragment in Turtle (the canonical serialisation): a class, an
 `rdfs:subClassOf`, an `owl:ObjectProperty` with `rdfs:domain`/`rdfs:range`, and an
 `owl:DatatypeProperty`. Classes are `weave:PascalCase`, properties `weave:camelCase`. This is
-BPMO-aligned framework, not populated taxonomy — `weave:Process` is one example kind; the
-authoritative kind set is served by a `GET /api/ontology/types` route handler backed by the
+BPMO-aligned framework, not populated taxonomy. `weave:Process` is one example kind. The
+authoritative kind set comes from a `GET /api/ontology/types` route handler backed by the
 Postgres-resident quad store, never hard-coded.
 
 ```turtle
@@ -80,30 +80,32 @@ weave:processCode
 
 **Why.** OWL 2 DL is the profile that supports complete, decidable reasoning. Concrete
 `rdfs:domain`/`rdfs:range` (never `owl:Thing`) keep inference sharp. Object properties relate
-individuals; datatype properties relate an individual to a literal — keeping them distinct is a
-DL requirement. The class/concept punning (decision B1) gives the structural class and its
+individuals. Datatype properties relate an individual to a literal. Keeping them distinct is a
+DL requirement.
+
+The class/concept punning (decision B1) gives the structural class and its
 glossary term one identity, so an OWL axiom and its SKOS definition are always about the same
-resource; the SHACL gate runs `inference='none'` precisely so this punning never forces the
+resource. The SHACL gate runs `inference='none'` precisely so this punning never forces the
 reasoner toward OWL Full during validation. SKOS `skos:exactMatch` records ArchiMate 3
 alignment without an `owl:equivalentClass` across notations.
 
-**Security.** An ontology is trusted framework, not user input — it is authored and reviewed,
-not accepted from a request. Client extensions and instances are added through the ontology
+**Security.** An ontology is a trusted-framework artifact, not user input. Humans author and review it.
+No request supplies it. Client extensions and instances enter through the ontology
 store's write path (in-process `oxigraph`, quads persisted in Postgres, with PROV-O and SHACL
 validation), never by editing the shipped upper ontology. Generated code that bakes
-domain-specific classes into the shipped ontology is a violation of the framework-not-taxonomy
+domain-specific classes into the shipped ontology violates the framework-not-taxonomy
 rule.
 
 **Anti-patterns.**
 
 - Mixing `rdfs:Class` and `owl:Class` for the same resource, or using `owl:Thing`/`owl:Nothing`
-  as domain/range — tips the ontology into OWL Full and weakens reasoning.
-- Class/individual punning (one IRI as both `owl:Class` and `owl:NamedIndividual`) — OWL 2 DL
-  _permits_ this (it does not tip to OWL Full), but as a house convention we don't use
+  as domain/range: this tips the ontology into OWL Full and weakens reasoning.
+- Class/individual punning (one IRI as both `owl:Class` and `owl:NamedIndividual`). OWL 2 DL
+  _permits_ this (it does not tip to OWL Full), but as a house convention we do not use
   it: it blurs whether an IRI denotes a type or a thing. This is a house rule, not a W3C
   constraint, and is distinct from the blessed class/concept identity above.
-- Checking in N-Triples or RDF/XML as the primary source — Turtle is canonical.
-- Hard-coding "8" / "13" / "14" kinds anywhere — resolve the kind set from the
+- Checking in N-Triples or RDF/XML as the primary source: Turtle is canonical.
+- Hard-coding "8" / "13" / "14" kinds anywhere. Resolve the kind set from the
   `GET /api/ontology/types` route handler.
-- Trusting a bare `rdflib`/parser call as an OWL 2 DL check: it verifies **syntax only**. Profile
-  conformance and consistency are checked by HermiT / `owl-api-tools` in CI.
+- Trusting a bare `rdflib`/parser call as an OWL 2 DL check: it verifies **syntax only**.
+  HermiT / `owl-api-tools` check profile conformance and consistency in CI.

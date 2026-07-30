@@ -6,14 +6,14 @@ tags: [orientation, mcp, agents, api]
 ---
 
 Weave ships an [MCP](https://modelcontextprotocol.io) server at `/api/mcp`, inside
-the same BFF process as everything else — see [[architecture]] for why there is one
+the same BFF process as everything else: see [[architecture]] for why there is one
 process at all. This page is about *using* it; the binding decisions behind its shape
 live in `.SPEC.md` §5 and §2.
 
 ## 1. The one guarantee
 
 **Every write an agent makes lands on a proposal branch. Nothing an agent does ever
-merges itself.** A merge is always a person pressing the button in the app — never a
+merges itself.** A merge is always a person pressing the button in the app, never a
 threshold, a confidence score, or an agent's own decision. There is deliberately no
 merge tool (decided 2026-07-30): a model merging the proposal it just staged is
 self-approval, even under a human-minted token.
@@ -21,7 +21,7 @@ self-approval, even under a human-minted token.
 ## 2. Minting a token
 
 Agent identity is an **agent-scoped bearer token minted by a human member**. The
-token carries that human's `member.role` in full — an agent does not get a narrower
+token carries that human's `member.role` in full: an agent does not get a narrower
 permission set of its own. What distinguishes an agent's write from the human's own
 is *provenance*, not permission: every write records `prov:SoftwareAgent
 actedOnBehalfOf` the minting human, so the ledger always names a person.
@@ -71,12 +71,12 @@ Claude Desktop (`claude_desktop_config.json`):
 
 Any MCP client that speaks Streamable HTTP works the same way: point it at
 `/api/mcp` with `Authorization: Bearer wvat_…`. There are no session cookies on this
-endpoint — it is not part of the BFF's `/api/v1` contract (`public/openapi.json`
+endpoint: it is not part of the BFF's `/api/v1` contract (`public/openapi.json`
 does not list it; it is MCP protocol framing, not REST).
 
 ## 4. The tools
 
-**Read tools** — no permission check beyond a valid token, since every read is
+**Read tools**: no permission check beyond a valid token, since every read is
 already open to Readers:
 
 | Tool | What it does |
@@ -85,10 +85,10 @@ already open to Readers:
 | `get_entity` | One entity by IRI: label, kind, description, typed relations, glossary terms, wiki link. |
 | `get_wiki_page` | One wiki page by path: markdown body + frontmatter. |
 | `neighborhood` | Entities within N hops (max 2) of an IRI, optionally filtered by connector. |
-| `sparql` | Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE) over the guarded path — `SERVICE` is blocked, queries have a time budget and a row cap. |
+| `sparql` | Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE) over the guarded path: `SERVICE` is blocked, queries have a time budget and a row cap. |
 | `validate` | Runs SHACL over a graph (main or a proposal branch); violations block merges, warnings don't. |
 
-**Write tools** — every one stages onto a proposal branch and checks the token's
+**Write tools**: every one stages onto a proposal branch and checks the token's
 snapshotted role before doing anything:
 
 | Tool | Requires | What it does |
@@ -97,13 +97,13 @@ snapshotted role before doing anything:
 | `propose_mutations` | `graph:stage` | Stages explicit triples (adds/retractions) on a proposal. A human reviews every change before merge. |
 | `write_wiki_page` | `wiki:edit` (Contributor+) | Stages a wiki page create/update on a proposal. Same review rule. |
 
-An agent stops at `propose_mutations`/`write_wiki_page` — there is no merge tool.
+An agent stops at `propose_mutations`/`write_wiki_page`: there is no merge tool.
 Staging is cheap and reversible; merging is a person's own act, done in the app
 (`src/lib/store/merge.ts`).
 
 ## 5. What's NOT here yet
 
 `search` degrades to keyword-only (`tsvector`, no embedding fusion) until an ingest
-pipeline starts populating `search_chunk.embedding` — see the `ponytail:` comment in
+pipeline starts populating `search_chunk.embedding`: see the `ponytail:` comment in
 `src/lib/mcp/store.ts`. Nothing currently writes to `search_chunk` at all, so `search`
 returns no hits until that lands; the query itself is real and ready for when it does.

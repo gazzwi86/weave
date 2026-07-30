@@ -9,74 +9,78 @@ resource: docs/standards/design/color.md
 
 # Colour
 
-**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+**ADVISORY**: design guidance. No command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs. That gate asserts pixels, not these rules.
 
-Weave is **dark-first**. The canvas is a deep navy, text is off-white, and the brand is a
-full-spectrum gradient (cyan → teal → magenta → purple → amber → lime → blue) lifted directly from
-the Weave mark — where the "W" is literally a node-graph rendered in that spectrum. This file owns
-every colour value; [`tokens.md`](tokens.md) owns the structure and the compile pipeline.
+Weave is **dark-first**. The canvas is a deep navy and text is off-white. The brand is a
+full-spectrum gradient (cyan → teal → magenta → purple → amber → lime → blue). The gradient comes
+directly from the Weave mark, where the "W" is literally a node-graph rendered in that spectrum.
+This file owns every colour value. [`tokens.md`](tokens.md) owns the structure and the compile
+pipeline.
 
-**All contrast ratios below are computed** (WCAG 2.x relative-luminance formula) against the stated
-background, not asserted. The base navy is `#0A0E14`. Contrast _floors_ (which ratio applies where)
-live in [`accessibility.md`](../accessibility.md) — this file proves the tokens clear them; it does
-not restate the WCAG thresholds.
+**Every contrast ratio below comes from the WCAG 2.x relative-luminance formula** against the
+stated background, not from assertion. The base navy is `#0A0E14`. Contrast _floors_ (which ratio
+applies where) live in [`accessibility.md`](../accessibility.md). This file proves the tokens
+clear them. It does not restate the WCAG thresholds.
 
-## Surface & elevation ramp (dark — primary)
+## Surface & elevation ramp (dark, primary)
 
-The Blushift navy ramp is adopted as the base scaffold. Elevation is conveyed by _lightening the
-surface_, not by heavy shadow — flat-fast surfaces keep Lighthouse-100. Shadow/glow is reserved for
-overlays and brand moments (see `tokens.md` `shadow`).
+The palette adopts the Blushift navy ramp as the base scaffold. A _lighter surface_, not heavy
+shadow, conveys elevation. Flat-fast surfaces keep Lighthouse-100. The system reserves shadow and
+glow for overlays and brand moments (see `tokens.md` `shadow`).
 
 | Token                   | Hex       | OKLCH (L C H)     | Role                                      |
 | ----------------------- | --------- | ----------------- | ----------------------------------------- |
-| `--color-bg`            | `#0A0E14` | `0.162 0.014 258` | App canvas — deepest navy                 |
+| `--color-bg`            | `#0A0E14` | `0.162 0.014 258` | App canvas, deepest navy                  |
 | `--color-surface`       | `#0E1420` | `0.192 0.026 264` | Cards, panels, default surface            |
 | `--color-raised`        | `#131A28` | `0.218 0.030 264` | Raised within a surface (toolbar, header) |
 | `--color-overlay`       | `#1A2236` | `0.255 0.040 267` | Modal / command-palette / popover base    |
 | `--color-hover`         | `#1E2740` | `0.277 0.048 268` | Hover fill on interactive rows            |
 | `--color-raised-strong` | `#1B2434` | `0.260 0.033 262` | Selected / pressed surface                |
 
-## Text ramp (dark) — computed contrast
+## Text ramp (dark): computed contrast
 
 Body text uses off-white `#E5EAF2`, never pure white (eye-strain on true-dark). Every text token
-clears its floor on every surface it is used on.
+clears its floor on every surface that carries it.
 
-| Token                  | Hex       | on `bg` | on `surface` | on `raised` | on `overlay` | Use                                                             |
-| ---------------------- | --------- | ------- | ------------ | ----------- | ------------ | --------------------------------------------------------------- |
-| `--color-text-default` | `#E5EAF2` | 16.01   | 15.25        | 14.41       | 13.11        | Body, headings, primary content                                 |
-| `--color-text-muted`   | `#8A95A8` | 6.40    | 6.09         | 5.76        | 5.24         | Secondary text, labels, captions                                |
-| `--color-text-subtle`  | `#7A8598` | 5.19    | 4.95         | 4.67        | 4.25         | Tertiary text — eyebrow labels, captions, placeholder, disabled |
-| `--color-text-faint`   | `#404B5E` | —       | —            | —           | —            | Decorative / dividers only — **never** for text                 |
+| Token                  | Hex       | on `bg` | on `surface` | on `raised` | on `overlay` | Use                                                            |
+| ---------------------- | --------- | ------- | ------------ | ----------- | ------------ | -------------------------------------------------------------- |
+| `--color-text-default` | `#E5EAF2` | 16.01   | 15.25        | 14.41       | 13.11        | Body, headings, primary content                                |
+| `--color-text-muted`   | `#8A95A8` | 6.40    | 6.09         | 5.76        | 5.24         | Secondary text, labels, captions                               |
+| `--color-text-subtle`  | `#7A8598` | 5.19    | 4.95         | 4.67        | 4.25         | Tertiary text: eyebrow labels, captions, placeholder, disabled |
+| `--color-text-faint`   | `#404B5E` | n/a     | n/a          | n/a         | n/a          | Decorative / dividers only. **Never** for text                 |
 
 **Disabled/faded text is a COLOUR, never an opacity.** `opacity` fades the foreground toward
 whatever is behind it, so it reduces contrast by construction and no starting token survives it:
 `KChip`'s `dimmed` state was `opacity-[.38]` over `--color-text-muted` and measured **1.81:1**
-(axe, serious ×5 on `/settings/members`, 2026-07-30). Faded now means `--color-text-subtle` on
-`--color-raised` (**4.67**) with `--color-border-soft` a step back from `border-strong` — the same
-substitution the permission-gating work made for disabled controls. There is no alpha value that
-makes body text at 11.5–13.5px legal; if a state needs to recede, it recedes down the text ramp.
+(axe, serious ×5 on `/settings/members`, 2026-07-30).
+
+Faded now means `--color-text-subtle` on `--color-raised` (**4.67**) with `--color-border-soft` a
+step back from `border-strong`. The permission-gating work made the same substitution for disabled
+controls. No alpha value makes body text at 11.5 to 13.5px legal. If a state needs to recede, it
+recedes down the text ramp.
 
 - `--color-text-default` and `--color-text-muted` clear 4.5:1 on every surface up to `overlay`
-  (body-text floor) — safe for all running text.
-- `--color-text-subtle` **was `#5C6779`** (3.38 / 3.22 / 3.04 / 2.77) and was specified here as a
-  large-text/non-text token. The app used it as the standard tertiary text colour instead —
-  uppercase eyebrow labels, side-card headers, captions, all at 11.5–13.5px — and the axe gate
+  (body-text floor), so both are safe for all running text.
+- `--color-text-subtle` **was `#5C6779`** (3.38 / 3.22 / 3.04 / 2.77), and this file specified it
+  as a large-text/non-text token. The app used it as the standard tertiary text colour instead:
+  uppercase eyebrow labels, side-card headers, captions, all at 11.5 to 13.5px. The axe gate
   (`accessibility.md`) found 97 nodes failing 4.5:1 across the five gated surfaces. Restating the
   rule would have meant rewriting ~225 call sites and deleting a whole tier of the text ramp, so
-  the **token** moved instead: lifted along the same hue ramp (`+0.098` OKLCH L, hue held; channel
-  deltas +30/+30/+31) to **`#7A8598`**, which clears the 4.5:1 body floor on `bg`, `surface`,
-  `raised` and the glass panel. It is now a real body-text token.
+  the **token** moved instead. The team lifted it along the same hue ramp (`+0.098` OKLCH L, hue
+  held, channel deltas +30/+30/+31) to **`#7A8598`**, which clears the 4.5:1 body floor on
+  `bg`, `surface`, `raised` and the glass panel. It is now a real body-text token.
 - It still falls short on `overlay` (**4.25**). Overlay-backed chips and pills therefore use
-  `--color-text-muted` (5.24) — the same rule as before, now the only remaining restriction. A
+  `--color-text-muted` (5.24), the same rule as before, now the only remaining restriction. A
   value light enough to clear 4.5:1 on `overlay` would sit within ~9 sRGB units of
-  `--color-text-muted` and collapse the muted/subtle distinction, so the ramp keeps three tiers and
-  the overlay case is a usage rule.
-- Pure white `#FFFFFF` on `bg` = 19.34 — reserved for the wordmark and brand moments only.
+  `--color-text-muted` and collapse the muted/subtle distinction. So the ramp keeps three tiers
+  and the overlay case is a usage rule.
+- Pure white `#FFFFFF` on `bg` = 19.34. The palette reserves it for the wordmark and brand
+  moments only.
 
 ## Border ramp (dark)
 
-Borders are structural, not text — they sit below the text floor by design (low-contrast dividers
-read as calm). They are decorative; meaning is never carried by a border alone.
+Borders are structural, not text. They sit below the text floor by design (low-contrast dividers
+read as calm). They are decorative. A border alone never carries meaning.
 
 | Token                   | Hex       | on `bg` | Use                                   |
 | ----------------------- | --------- | ------- | ------------------------------------- |
@@ -86,7 +90,7 @@ read as calm). They are decorative; meaning is never carried by a border alone.
 
 ## Brand spectrum + gradient
 
-The seven spectrum stops are sampled from the Weave mark and tuned to OKLCH so each is vivid and
+The seven spectrum stops come from the Weave mark, tuned to OKLCH so each is vivid and
 high-contrast on navy. These drive the brand gradient, the accent, the active-node glow, and the
 living-graph moment. Every stop clears large-text/UI contrast on navy with wide margin.
 
@@ -104,7 +108,7 @@ living-graph moment. Every stop clears large-text/UI contrast on navy with wide 
 
 | Token                   | Definition                                                                               | Use                                                |
 | ----------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `--gradient-brand`      | `linear-gradient(100deg, #22D3EE, #2DD4BF, #E879F9, #A78BFA, #FBBF24, #A3E635, #60A5FA)` | The full sweep — hero, the W mark, brand cards     |
+| `--gradient-brand`      | `linear-gradient(100deg, #22D3EE, #2DD4BF, #E879F9, #A78BFA, #FBBF24, #A3E635, #60A5FA)` | The full sweep: hero, the W mark, brand cards      |
 | `--gradient-brand-text` | same stops, clipped to text (`background-clip: text`)                                    | Display headline accent only                       |
 | `--gradient-accent`     | `linear-gradient(120deg, #22D3EE, #A78BFA)`                                              | Active node halo, primary-CTA sheen, focus moments |
 
@@ -112,7 +116,7 @@ living-graph moment. Every stop clears large-text/UI contrast on navy with wide 
 
 | Token                    | Dark hex                | Light hex               | Note                                                               |
 | ------------------------ | ----------------------- | ----------------------- | ------------------------------------------------------------------ |
-| `--color-accent-primary` | `#22D3EE` (cyan)        | `#0E7490`               | Primary interactive accent; light is darkened cyan for AA on white |
+| `--color-accent-primary` | `#22D3EE` (cyan)        | `#0E7490`               | Primary interactive accent. Light is a darker cyan for AA on white |
 | `--color-accent-hover`   | `#67E8F9`               | `#0891B2`               | Hover state                                                        |
 | `--color-accent-soft`    | `rgba(34,211,238,0.12)` | `rgba(14,116,144,0.10)` | Low-alpha fill behind active items                                 |
 
@@ -124,10 +128,10 @@ The gradient is an **event, not a texture**. Overuse cheapens it and harms contr
   moment, the active/selected graph node halo, and the Cmd-K command-palette accent edge.
 - **DO** reserve `--glow-brand` (`tokens.md`) and glass for key surfaces only: graph canvas,
   overlays, modals, command palette.
-- **DON'T** put the gradient behind body text, on default buttons, on cards, or on data-viz series
-  (kinds own the data-viz palette — never the brand gradient).
-- **DON'T** animate the gradient where it competes with reading. `gradientDrift` is `linear`, slow,
-  and has a `prefers-reduced-motion` static fallback.
+- **DO NOT** put the gradient behind body text, on default buttons, on cards, or on data-viz
+  series (kinds own the data-viz palette, never the brand gradient).
+- **DO NOT** animate the gradient where it competes with reading. `gradientDrift` is `linear`,
+  slow, and has a `prefers-reduced-motion` static fallback.
 
 ## Semantic status colours
 
@@ -143,50 +147,53 @@ both the brand spectrum and the kind palette so an "error" never reads as a "Pro
 
 The soft backgrounds are **≤10% alpha for a reason**: `--color-danger` (`#EF4444`) is the darkest
 status hue, and its own tint lightens the backdrop faster than it lightens the text. Measured on
-`--color-surface`: a 14% danger tint drops danger-on-tint to **4.29:1** (axe, `ProposalCard` DEL
-chip); 10% gives 4.49 — still short; **8% gives 4.58** and is what the deletion chip now uses.
-Success/warn/info are light enough that 10–14% is safe.
+`--color-surface`, a 14% danger tint drops danger-on-tint to **4.29:1** (axe, `ProposalCard` DEL
+chip). A 10% tint gives 4.49, still short. **8% gives 4.58** and is what the deletion chip now
+uses. Success/warn/info are light enough that 10 to 14% is safe.
 
 `SeverityBadge`'s `violation`/`critical` pill hit the same wall independently and took the same
 fix (axe, serious ×3 on `/governance`, 2026-07-30): **12% measured 4.4:1** on `--color-surface` at
-11.5px, 8% is **4.59:1**. Treat 8% as the ceiling for danger, not a starting point — on
-`--color-raised` even 8% is only **4.33**, which is the same shape of usage rule as text-subtle on
+11.5px, while 8% is **4.59:1**. Treat 8% as the ceiling for danger, not a starting point. On
+`--color-raised` even 8% is only **4.33**, the same shape of usage rule as text-subtle on
 `overlay`. A danger badge that has to sit on `raised` needs the token lifted, not the tint thinned.
 
-Status is always paired with an icon and text (`AlertBanner` severity, toast `role="alert"`), never
-colour alone — see `accessibility.md`.
+Status always pairs with an icon and text (`AlertBanner` severity, toast `role="alert"`), never
+colour alone. See `accessibility.md`.
 
 ## The 14 BPMO kind colours (the categorical system of record)
 
 The 14 BPMO kind hexes from the Graph Explorer PRD (E1-S1 / FR-002) are the **canonical categorical
-language** — the system of record the CE serves and the graph colours by. They are _not_ re-sampled
-from the brand spectrum (that would sacrifice mutual distinguishability across 14 categories).
-Instead each is a **hybrid**: the PRD hue is preserved (so PRD/CE stay authoritative) but **tuned to
-an OKLCH dark-variant** that (a) passes ≥3:1 on navy — and in fact we target **≥4.5:1** so kinds
-read as confidently as the brand wants on the navy canvas — and (b) sits in the brand family by
-holding hue and lifting lightness only. The **original PRD hex is kept as the light-theme value**
-(darkened where needed for AA on white).
+language**. They are the system of record the CE serves and the graph colours by. The palette does
+_not_ re-sample them from the brand spectrum. Re-sampling would sacrifice mutual distinguishability
+across 14 categories. Instead each is a **hybrid** that keeps the PRD hue (so PRD/CE stay
+authoritative) with an **OKLCH dark-variant tuning**.
 
-**Method (reproducible):** convert the PRD hex to OKLCH; lift `L` (holding hue `H`, trimming chroma
-only as needed to stay in sRGB gamut) until contrast-on-`#0A0E14` ≥ 4.5:1. Light variant: take the
-PRD hex, darken `L` until contrast-on-`#FFFFFF` ≥ 4.5:1. Ratios below are computed.
+The tuned variant (a) passes ≥3:1 on navy. In fact we target **≥4.5:1**, so kinds read as
+confidently as the brand wants on the navy canvas. It also (b) sits in the brand family, because
+the tuning holds hue and lifts lightness only. The light theme **keeps the original PRD hex as its
+value** (darkened where needed for AA on white).
 
-### Every kind passes ≥3:1 raw — but three are tight
+**Method (reproducible):** convert the PRD hex to OKLCH. Lift `L` (holding hue `H`, trimming
+chroma only as needed to stay in sRGB gamut) until contrast-on-`#0A0E14` ≥ 4.5:1. Light variant:
+take the PRD hex, darken `L` until contrast-on-`#FFFFFF` ≥ 4.5:1. This method produced every
+ratio below.
 
-A finding worth stating plainly: contrary to the initial research hypothesis, **all 14 raw PRD hexes
-already clear 3:1 on `#0A0E14`** (the non-text/UI floor, WCAG 1.4.11). The research flagged System,
-BusinessDomain, and Policy as likely failures — the computed ratios show they _pass but are the
-tightest_: **Policy `#be185d` = 3.20**, **BusinessDomain `#7c3aed` = 3.39**, **System `#2563eb` =
-3.74**. Those three therefore take the **biggest tuning shift** to reach the confident ≥4.5:1 bar.
-The raw `Process #dc2626` (4.00) also gets a small lift.
+### Every kind passes ≥3:1 raw, but three are tight
+
+This finding is worth stating plainly. Contrary to the initial research hypothesis, **all 14 raw
+PRD hexes already clear 3:1 on `#0A0E14`** (the non-text/UI floor, WCAG 1.4.11). The research
+flagged System, BusinessDomain, and Policy as likely failures. The computed ratios show they
+_pass but are the tightest_: **Policy `#be185d` = 3.20**, **BusinessDomain `#7c3aed` = 3.39**,
+**System `#2563eb` = 3.74**. Those three therefore take the **biggest tuning shift** to reach the
+confident ≥4.5:1 bar. The raw `Process #dc2626` (4.00) also gets a small lift.
 
 ### Kind palette table
 
 `Δ` is the OKLCH lightness lift from raw PRD hex to the tuned dark variant. Dark contrast is on
-`#0A0E14`; light contrast is on `#FFFFFF`.
+`#0A0E14`. Light contrast is on `#FFFFFF`.
 
-Each kind is identified by **silhouette + interior glyph** (the two together, so no two kinds rely on
-size or stroke alone). The `Shape · glyph` column gives both.
+A **silhouette + interior glyph** pair identifies each kind (the two together, so no two kinds
+rely on size or stroke alone). The `Shape · glyph` column gives both.
 
 | Kind               | PRD hex (orig) | raw c/navy | **Dark variant** (OKLCH → hex)       | dark c/navy | **Light variant** | light c/white | Δ L       | Shape · glyph                  |
 | ------------------ | -------------- | ---------- | ------------------------------------ | ----------- | ----------------- | ------------- | --------- | ------------------------------ |
@@ -207,61 +214,64 @@ size or stroke alone). The `Shape · glyph` column gives both.
 | _fallback_         | `#64748b`      | 4.06       | `oklch(0.584 0.041 257)` → `#6D7D94` | **4.62**    | `#64748B`         | 4.76          | +0.03     | dotted-circle · question-mark  |
 
 Tokens: `--color-kind-process`, `--color-kind-activity`, … `--color-kind-class`,
-`--color-kind-fallback` (dark `:root`; light values under `@media prefers-color-scheme: light`).
+`--color-kind-fallback` (dark `:root`, light values under `@media prefers-color-scheme: light`).
 
-**The ≥4.5:1 guarantee above is on `#0A0E14` AND NOWHERE ELSE — so a kind hue is not a text
-colour on an elevated surface.** Every step up the ramp eats the margin: `System` `#3272FB` is
-4.55 on `bg`, 4.33 on `surface`, 4.09 on `raised` and **3.72 on `overlay`** — which is exactly
-what axe found on the `RuleRow` target chip (serious, `/governance`, 2026-07-30), a
-`bg-overlay` pill whose label took the kind hue. And the app's live hues are `seed/data/graph.json`,
-not this table: `#6366F1` there is **4.33 even on navy**, so "put it on navy" is a fix that a data
-change can undo. The rule, therefore: **on any surface above `bg`, the kind hue is a non-text
-signal** — an `aria-hidden` dot, judged against 1.4.11's 3:1 — and the label carries the meaning
-in `--color-text-muted`. `atoms/KChip`'s `dotColor` is the reference implementation; `RuleRow`'s
-target chip now matches it.
-`Process` keeps its prominent red and is the visually first-class kind (PRD FR-002).
+**The ≥4.5:1 guarantee above is on `#0A0E14` AND NOWHERE ELSE.** So a kind hue is not a text
+colour on an elevated surface. Every step up the ramp eats the margin: `System` `#3272FB` is
+4.55 on `bg`, 4.33 on `surface`, 4.09 on `raised` and **3.72 on `overlay`**. That overlay figure
+is exactly what axe found on the `RuleRow` target chip (serious, `/governance`, 2026-07-30). That
+chip is a `bg-overlay` pill whose label took the kind hue.
 
-### Biggest shifts — flagged
+The app's live hues sit in `seed/data/graph.json`, not this table: `#6366F1` there is **4.33 even
+on navy**, so "put it on navy" is a fix that a data change can undo. The rule, therefore: **on any
+surface above `bg`, the kind hue is a non-text signal**. Render it as an `aria-hidden` dot, judged
+against 1.4.11's 3:1. The label carries the meaning in `--color-text-muted`. `atoms/KChip`'s
+`dotColor` is the reference implementation, and `RuleRow`'s target chip now matches it.
+
+`Process` keeps its prominent red. It remains the visually foremost kind (PRD FR-002).
+
+### Biggest shifts, flagged
 
 The three kinds that needed real tuning to reach ≥4.5:1 on navy, in order:
 
-1. **Policy `#be185d` → `#DB3B74`** (Δ L +0.08, raw 3.20). The largest shift; the deep crimson-pink
-   was the darkest hue on navy. Tuned variant is a brighter rose, hue held at ~4°.
-2. **BusinessDomain `#7c3aed` → `#9054FF`** (Δ L +0.07, raw 3.39). The signature violet lifted into a
-   vivid brand-purple that sits cleanly in the spectrum family.
+1. **Policy `#be185d` → `#DB3B74`** (Δ L +0.08, raw 3.20). The largest shift: the deep
+   crimson-pink was the darkest hue on navy. The tuned variant is a brighter rose, hue held at ~4°.
+2. **BusinessDomain `#7c3aed` → `#9054FF`** (Δ L +0.07, raw 3.39). The signature violet lifted into
+   a vivid brand-purple that sits cleanly in the spectrum family.
 3. **System `#2563eb` → `#3272FB`** (Δ L +0.05, raw 3.74). The blue brightened a notch.
 
 All other kinds were already ≥4.5:1 (or close enough that a sub-0.03 lift suffices) and keep their
 PRD hex essentially unchanged in dark mode.
 
-### Why colour alone is never enough — paired shapes (resolves OQ-08)
+### Why colour alone is never enough: paired shapes (resolves OQ-08)
 
-WCAG 1.4.1 forbids colour as the only carrier of meaning, and 14 categorical hues exceed the
+WCAG 1.4.1 forbids colour as the only carrier of meaning. And 14 categorical hues exceed the
 reliable perceptual limit even when each clears contrast. **Each kind therefore gets a paired
 shape + interior glyph (the `Shape · glyph` column above), a `--shape-kind-*` token, and a legend
-entry** so a kind is identifiable without colour — in greyscale or for colour-blind users. This is
+entry.** So a kind is identifiable without colour, in greyscale or for colour-blind users. This is
 the design system's proposed resolution to PRD **OQ-08** (kind→shape mapping), handed back to the
 Architect/PO:
 
 - **Silhouette first, glyph second.** Most kinds are distinct by outline alone (hexagon, diamond,
-  cylinder, triangle, shield, star, pentagon, gear, tag). Where outlines would be close —
+  cylinder, triangle, shield, star, pentagon, gear, tag). Some outlines would be close:
   Actor (circle) vs Concept (ring) vs fallback (dotted-circle), and BusinessDomain (rounded-square)
-  vs System (sharp square) — the **interior glyph carries the distinction** (person vs lightbulb vs
-  question-mark; folder vs CPU-chip), and the legend always labels them. No kind is distinguished by
-  _size alone_: the earlier diamond/small-diamond clash is removed — Field is now a **tag**, not a
-  smaller diamond.
-- `Process` (first-class) gets the most prominent filled hexagon; the unknown/extension `fallback`
-  gets a neutral dotted-circle + question-mark so client-extension kinds read as "uncategorised",
-  not as a real kind.
-- The graph canvas (Cytoscape.js) renders shape + glyph + fill + label; the side-panel legend maps
+  vs System (sharp square). There the **interior glyph carries the distinction** (person vs
+  lightbulb vs question-mark, folder vs CPU-chip), and the legend always labels them. Size alone
+  never distinguishes a kind: the set removes the earlier diamond/small-diamond clash, so Field is
+  now a **tag**, not a smaller diamond.
+- `Process` (the foremost kind) gets the most prominent filled hexagon. The unknown/extension
+  `fallback` gets a neutral dotted-circle + question-mark, so client-extension kinds read as
+  "uncategorised", not as a real kind.
+- The graph canvas (Cytoscape.js) renders shape + glyph + fill + label. The side-panel legend maps
   shape+glyph+colour→kind name. This satisfies 1.4.1 _and_ the PRD's "single ellipse in v1,
-  kind→shape deferred" note — the design system unblocks the upgrade from ellipse-only. At extreme
-  zoom-out where a glyph is sub-pixel, the legend and the node label remain the non-colour fallback.
+  kind→shape deferred" note: the design system unblocks the upgrade from ellipse-only. At extreme
+  zoom-out where a glyph is sub-pixel, the legend and the node label remain the non-colour
+  fallback.
 
 ## Cross-references (do not duplicate)
 
-- [`tokens.md`](tokens.md) — taxonomy, naming, the dark↔light theming model, compile pipeline.
-- [`accessibility.md`](../accessibility.md) — the WCAG 2.1 AA contrast _floors_ these tokens are
-  computed against, the non-colour-encoding rule, axe gate, legend requirement.
-- [`typography.md`](typography.md) — text uses these colour tokens; type sizes set which contrast
+- [`tokens.md`](tokens.md): taxonomy, naming, the dark↔light theming model, compile pipeline.
+- [`accessibility.md`](../accessibility.md): the WCAG 2.1 AA contrast _floors_ this file computes
+  the tokens against, the non-colour-encoding rule, axe gate, legend requirement.
+- [`typography.md`](typography.md): text uses these colour tokens. Type sizes set which contrast
   floor applies.

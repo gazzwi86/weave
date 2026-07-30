@@ -1,6 +1,6 @@
 /**
  * PROV-O sentence rendering — a direct port of the mock's `provSlug` /
- * `provSentence` (refit-mock.html, "Audit: PROV-O provenance data").
+ * `provSentence` (prototype.html, "Audit: PROV-O provenance data").
  */
 export interface LedgerEntry {
   id: string;

@@ -14,7 +14,7 @@ still appear in the changed text in reworded form, or is it gone?
 - If a span of the changed text states the SAME fact, return it verbatim as the
   new quote with `decision: "rebind"`.
 - If the fact was removed or now reads differently in substance, return
-  `decision: "orphan"` — never force a rebind; an orphaned annotation is honest,
+  `decision: "orphan"`: never force a rebind; an orphaned annotation is honest,
   a wrong one poisons provenance.
 
 Return JSON: `{"decision": "rebind|orphan", "new_quote"?, "reason"}`.

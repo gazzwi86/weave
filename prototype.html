@@ -733,13 +733,13 @@
   .lg-sec .n{color:var(--text-subtle); font-weight:500;}
   .lg-row{display:flex; align-items:center; gap:7px; width:100%; padding:3px 6px; border-radius:6px; background:none; border:none; color:var(--text-muted); font-size:12.5px; font-family:inherit; cursor:pointer; text-align:left; transition:background .12s, opacity .15s;}
   .lg-row:hover{background:var(--hover); color:var(--text);}
-  .lg-row .sw{width:9px; height:9px; flex:none;}
+  .lg-row .sw{width:13px; height:13px; flex:none;}
   .lg-row .nm{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .lg-row .ct{font-family:var(--font-mono); font-size:11px; color:var(--text-subtle);}
   .lg-row .only{font-size:10.5px; color:var(--accent); opacity:0; transition:opacity .12s; flex:none;}
   .lg-row:hover .only{opacity:1;}
   .lg-row.off{opacity:.35;}
-  .lg-row.off .sw{background:var(--text-subtle) !important;}
+  .lg-row.off .sw{background:var(--text-subtle) !important; color:var(--text-subtle) !important;}
   .lg-row svg.conn-sample{flex:none;}
   .legend .lg-foot{border-top:1px solid var(--border-soft); padding:8px 14px 10px; flex:none;}
   .legend .lg-foot .tools{border-top:none; padding-top:0;}
@@ -1156,6 +1156,173 @@
   /* wave7: provider rows (Settings → Models & AI) */
   .prov-row{display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border-soft); font-size:13.5px;}
   .prov-row:last-child{border-bottom:none;}
+
+  /* ============ refit: canvas-first shell ============
+     Explore is home; app chrome is stripped back so the graph is the product.
+     Every rule below is additive and tagged — delete this block to restore the
+     previous shell exactly. Paired JS edits carry the same "refit" tag. */
+
+  /* refit: the topbar jump bar folds into the Explore ask bar (openPalette) */
+  .cmdbar-wrap{display:none;}
+
+  /* refit: canvas chrome — control dock, canvas KPI strip, 2D|3D switcher, legend footer */
+  .exp-canvas .dock,
+  .exp-canvas .kpi-strip,
+  .exp-canvas .view-seg,
+  .legend .lg-foot{display:none;}
+  /* refit: one-way 3D — the inspector's 2D escape goes with the switcher.
+     Note: the automatic 2D fallback in toggle3D() stays. It is degradation for a
+     failed CDN load, not a user-facing view, so nothing can strand on a blank canvas. */
+  .exp-canvas.mode3d #ins-2d{display:none;}
+  /* refit: assistant is reached from the palette now, not a fixed edge tab */
+  .assistant-tab{display:none;}
+
+  /* refit: the ask bar is a palette trigger, so the input reads as a button */
+  #ask-input{cursor:pointer;}
+
+  /* refit: the workspace name anchors the left, the action group anchors the right,
+     and the gap between them is the spacer (margin-right:auto on the left group). */
+  .topbar-left{width:auto; min-width:0; margin-right:auto; gap:var(--sp-3); flex:0 1 auto; overflow:hidden;}
+  /* refit: the action group never shrinks — when the bar runs out of room the counts give way,
+     because New/notifications/profile are things you press and counts are things you read. */
+  .top-actions{width:auto; gap:var(--sp-3); flex:0 0 auto;}
+  .workspace-name{
+    background:none; border:none; padding:0; font-family:inherit; font-size:14px; font-weight:600;
+    color:var(--text); white-space:nowrap; letter-spacing:-.01em; transition:color .13s var(--ease-out);
+  }
+  .workspace-name:hover{color:var(--accent);}
+
+  /* refit: counts sit left, next to the workspace, separated by a full-height rule so the
+     name and the numbers read as two things. The stats then get their own hairlines —
+     shorter and softer, because they divide within a group rather than between groups. */
+  #topbar-model{display:none; align-items:center; min-width:0;}
+  #topbar-model .tk-rule{
+    width:1px; height:20px; background:var(--border-strong); flex:0 0 auto; margin:0 7px 0 1px;
+  }
+  #topbar-model .tk-sep{
+    width:1px; height:11px; background:var(--border); flex:0 0 auto; margin:0 13px;
+  }
+  .top-actions .tk-new{display:none;}
+  body.on-explore .top-actions .tk-new{display:block; animation:fadeIn .2s var(--ease-out);}
+  body.on-explore #topbar-model{display:flex; animation:fadeIn .2s var(--ease-out);}
+  body.on-explore #breadcrumb{display:none;}
+  #topbar-model .tk-counts{display:flex; align-items:center; gap:0;} /* refit: .tk-sep carries the spacing */
+  #topbar-model .tk{display:flex; align-items:baseline; gap:5px; white-space:nowrap;}
+  #topbar-model .tk .v{font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:14px; font-weight:600; color:var(--text);}
+  #topbar-model .tk .l{font-size:10.5px; color:var(--text-subtle); letter-spacing:.04em; text-transform:uppercase;}
+  .top-actions .tk-new{position:relative; flex:0 0 auto;}
+  .top-actions .split-btn{margin:0;}
+  /* refit: fixed to the viewport and anchored in JS from the button's rect — see positionNewMenu() */
+  .new-menu{position:fixed; top:auto; left:auto; right:auto; z-index:200;}
+
+  /* refit: the rail owns the sidebar toggle now, pinned below the spacer, and it works both
+     ways — the glyph flips rather than the button moving to the sidebar's head when open. */
+  #sidebar-expand-btn{display:none; margin-bottom:0;}
+  #sidebar-expand-btn.show{display:flex;}
+  #sidebar-expand-btn .sb-ico-close{display:none;}
+  body.sidebar-open #sidebar-expand-btn .sb-ico-open{display:none;}
+  body.sidebar-open #sidebar-expand-btn .sb-ico-close{display:block;}
+  body.sidebar-open #sidebar-expand-btn{background:var(--accent-soft); color:var(--accent);}
+  /* refit: a rail click peeks a section's nav without moving the content, so the rail needs
+     two states — where you are (.active) and whose nav you are reading (.peek). */
+  .rail-item.peek{background:var(--hover); color:var(--text);}
+  .rail-item.peek::before{top:14px; height:12px; background:var(--text-subtle);}
+
+  /* refit: the inspector's resting state — same slot, same plate, so selecting a node
+     replaces the panel rather than conjuring one. Hidden the moment .show lands. */
+  /* ============ refit: one panel head ============
+     Legend & filters and the node inspector are the same kind of object, so they get the
+     same head — matched to the strata segmented control's 33px so the three floating
+     controls on the canvas sit on one rhythm instead of three near-misses. */
+  .legend .lg-head,
+  .exp-inspector-empty .panel-head{
+    height:33px; min-height:33px; flex:0 0 33px; box-sizing:border-box;
+    display:flex; align-items:center; gap:8px; padding:0 6px 0 14px; cursor:pointer;
+    border-bottom:1px solid var(--border-soft); user-select:none;
+  }
+  .legend .lg-head h5,
+  .exp-inspector-empty .panel-head h5{
+    margin:0; flex:1; font-size:12px; font-weight:600; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--text-subtle); white-space:nowrap;
+  }
+  .legend .lg-head:hover h5,
+  .exp-inspector-empty .panel-head:hover h5{color:var(--text-muted);}
+  /* chevron reads as the gesture it offers: down to open, up to close */
+  .legend .lg-head .icon-btn svg,
+  .exp-inspector-empty .panel-head .icon-btn svg{transform:rotate(180deg); transition:transform .2s var(--ease-out);}
+  .legend.folded .lg-head .icon-btn svg,
+  .exp-inspector-empty.folded .panel-head .icon-btn svg{transform:rotate(0deg);}
+  .legend.folded .lg-head,
+  .exp-inspector-empty.folded .panel-head{border-bottom:none;}
+
+  /* refit: the inspector's resting state — a panel, not a poster. Expanded by default. */
+  .exp-inspector-empty{
+    position:absolute; top:16px; right:16px; width:238px; padding:0; z-index:25;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  .exp-inspector-empty.hide{display:none;}
+  .exp-inspector-empty .panel-body{padding:12px 14px 14px;}
+  .exp-inspector-empty.folded .panel-body{display:none;}
+  .exp-inspector-empty p{margin:0; font-size:13px; line-height:1.5; color:var(--text-muted);}
+  /* refit: the placeholder says this already — one voice, not two */
+  .exp-canvas.mode3d .hint-3d{display:none;}
+
+  /* refit: legend moves to the top-left, leaving the bottom of the canvas to the ask bar */
+  .legend{top:16px; bottom:auto; max-height:calc(100vh - 140px);}
+
+  /* ============ refit: one surface, two sizes ============
+     The ask bar and the palette are the same object. Shorter copy means a smaller pill;
+     no submit arrow, because it opens a sheet rather than submitting. The pill is centred
+     on the *viewport*, not the canvas, so it sits exactly where the sheet will open —
+     that shared centre line is what makes the morph land instead of slide sideways. */
+  .ask-bar{position:fixed; left:50%; bottom:22px; width:420px; max-width:calc(100vw - 48px); cursor:pointer;}
+  .ask-bar .ask-go{display:none;}
+  .ask-pill{padding:10px 18px;}
+  .ask-pill input{cursor:pointer; font-size:15px;}
+  .answer-panel{left:50%;}
+  /* the pill steps aside while its own sheet is open */
+  body.pal-open .ask-bar{opacity:0; transition:opacity .12s var(--ease-out);}
+
+  /* refit: the sheet wears the pill's rainbow edge and a larger radius, so growing one into
+     the other is a change of size, not of identity. */
+  .palette{
+    border-radius:20px; animation:none;
+    background-image:linear-gradient(rgba(19,26,40,.94),rgba(19,26,40,.94)), var(--gradient-brand);
+    background-origin:border-box; background-clip:padding-box, border-box; border:1px solid transparent;
+    box-shadow:var(--shadow-overlay);
+  }
+  .palette.pop{animation:popIn .16s var(--ease-out);} /* fallback when there is no pill to grow from */
+  .palette-input-row{border-bottom-color:var(--border-soft);}
+  .pal-spark{color:var(--accent); display:flex; flex:0 0 auto;}
+
+  /* refit: the morph. The sheet is pinned to the pill's exact box, then animated to its own —
+     position, size and radius together, so it reads as the pill opening rather than a new
+     panel appearing. Only the results and hints cross-fade; the input row is continuous. */
+  .palette.morph{position:fixed; margin:0; animation:none; overflow:hidden;}
+  /* the start frame must land instantly — .open is added after the reflow, so the transition
+     only exists on the way *in*. Declaring it on .morph would make the 0 state transition too,
+     and the two would cancel each other out. */
+  .palette.morph .palette-body,
+  .palette.morph .palette-hint{opacity:var(--pal-op,1);}
+  .palette.morph .palette-input-row{border-bottom-color:transparent;}
+  .palette.morph.open .palette-body,
+  .palette.morph.open .palette-hint{transition:opacity .22s var(--ease-out) .1s;}
+  .palette.morph.open .palette-input-row{border-bottom-color:var(--border-soft); transition:border-color .22s var(--ease-out) .1s;}
+  @media (prefers-reduced-motion:reduce){
+    .palette.morph{transition:none !important;}
+  }
+  /* refit: tighten, never strip — "43 60 2 v14" without labels is not a number, it's noise.
+     Past the point where tightening stops working, drop the counts whole rather than clip
+     them mid-word; they still live on Overview and Governance. */
+  @media (max-width:1180px){
+    #topbar-model .tk-sep{margin:0 9px;}
+    #topbar-model .tk{gap:3px;}
+    #topbar-model .tk .v{font-size:13px;}
+    #topbar-model .tk .l{font-size:9.5px;}
+  }
+  @media (max-width:900px){
+    body.on-explore #topbar-model{display:none;}
+  }
 </style>
 
 <body>
@@ -1208,7 +1375,9 @@
 
   <!-- PRIMARY NAV: icon rail -->
   <nav class="icon-rail" aria-label="Primary">
-    <div class="rail-logo" title="Weave">
+    <!-- refit: the logo is home, and home is the Explore canvas -->
+    <button class="rail-logo" title="Weave — home" onclick="goHome()" aria-label="Weave — home"
+            style="background:none; border:none; padding:0;">
       <svg viewBox="0 0 64 64" width="26" height="26" fill="none" role="img" aria-label="Weave">
         <defs>
           <linearGradient id="lgAB" x1="6" y1="14" x2="16" y2="50" gradientUnits="userSpaceOnUse">
@@ -1238,17 +1407,22 @@
           <circle cx="58" cy="14" r="5.5" fill="#A3E635"/>
         </g>
       </svg>
-    </div>
-    <button class="rail-item active" id="rail-constitution" onclick="switchSection('constitution')" aria-label="Constitution">
+    </button>
+    <button class="rail-item active" id="rail-constitution" onclick="peekSection('constitution')" aria-label="Constitution">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-graph"/></svg>
       <span class="tip">Constitution</span></button>
-    <button class="rail-item" id="rail-audit" onclick="switchSection('audit')" aria-label="Activity">
+    <button class="rail-item" id="rail-audit" onclick="peekSection('audit')" aria-label="Activity">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scroll"/></svg>
       <span class="tip">Activity</span></button>
-    <button class="rail-item" id="rail-settings" onclick="switchSection('settings')" aria-label="Settings">
+    <button class="rail-item" id="rail-settings" onclick="peekSection('settings')" aria-label="Settings">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-gear"/></svg>
       <span class="tip">Settings</span></button>
     <div class="rail-spacer"></div>
+    <!-- refit: one toggle, one place. Opens and closes the sidebar from the foot of the rail. -->
+    <button class="rail-item" id="sidebar-expand-btn" onclick="toggleSidebar()" aria-label="Show sidebar">
+      <svg class="sb-ico-open" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-open"/></svg>
+      <svg class="sb-ico-close" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-close"/></svg>
+      <span class="tip" id="sidebar-toggle-tip">Show sidebar</span></button>
   </nav>
 
   <!-- SECONDARY NAV: contextual sidebar -->
@@ -1258,10 +1432,15 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-left">
-        <button class="panel-toggle" id="sidebar-expand-btn" onclick="toggleSidebar()" title="Show sidebar">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-open"/></svg>
-        </button>
+        <!-- refit: the workspace takes the slot the sidebar toggle used to hold -->
+        <button class="workspace-name" onclick="goHome()" title="Bellbird Coffee — home">Bellbird Coffee</button>
         <div class="breadcrumb" id="breadcrumb"></div>
+        <!-- refit: on Explore the breadcrumb yields to the model counts + New entity.
+             Counts are written by fillTopKpis() from NODES/EDGES/RULES — never hand-typed. -->
+        <div id="topbar-model">
+          <span class="tk-rule"></span>
+          <div class="tk-counts" id="topbar-counts"></div>
+        </div>
       </div>
       <div class="cmdbar-wrap">
         <button class="cmdbar" onclick="openPalette()">
@@ -1271,6 +1450,16 @@
         </button>
       </div>
       <div class="top-actions">
+        <!-- refit: New entity joins notifications + profile as one right-aligned action group -->
+        <div class="tk-new">
+          <div class="split-btn" title="Add to the model">
+            <button class="main-action" onclick="canvasNewEntity()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>
+              New entity</button>
+            <button class="caret" aria-label="New — more options" onclick="toggleNewMenu()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg></button>
+          </div>
+        </div>
         <button class="icon-btn" id="notif-btn" onclick="toggleFlyout('notif')" aria-label="Notifications">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bell"/></svg>
           <span class="badge-dot" id="notif-dot"></span></button>
@@ -1344,7 +1533,8 @@
       <section class="screen active" id="screen-constitution">
 
         <!-- EXPLORE (canvas) -->
-        <div class="subscreen" id="sub-explore">
+        <!-- refit: Explore is the landing surface -->
+        <div class="subscreen active" id="sub-explore">
           <div class="exp-canvas">
             <svg class="graph" id="graph" viewBox="0 0 1240 800" preserveAspectRatio="xMidYMid meet"></svg>
 
@@ -1393,9 +1583,6 @@
               </div>
             </div>
 
-            <!-- new-entity menu (canvas split-button dropdown) -->
-            <div class="glass new-menu" id="new-menu"></div>
-
             <!-- top-center toolbar: strata segmented control (filters) -->
             <div class="seg-wrap">
               <div class="glass strata-seg" id="strata-seg"></div>
@@ -1406,6 +1593,20 @@
 
             <!-- KPI strip (computed from the model — see fillKpis) -->
             <div class="glass kpi-strip" id="kpi-strip"></div>
+
+            <!-- refit: the inspector's resting state — the slot is occupied before anything is
+                 selected, so the panel arrives in place instead of appearing from nowhere.
+                 Kept as a separate element so .show still means "a node is selected" for
+                 w4cSelId() and the assistant's context header. Same head, same collapse
+                 behaviour as Legend & filters — two panels on one canvas, one grammar. -->
+            <div class="glass exp-inspector-empty" id="exp-inspector-empty">
+              <div class="panel-head" onclick="togglePanel('exp-inspector-empty')">
+                <h5>Node inspector</h5>
+                <button class="icon-btn" style="width:22px;height:22px;" aria-label="Collapse node inspector">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg></button>
+              </div>
+              <div class="panel-body"><p>Click a node to inspect it.</p></div>
+            </div>
 
             <!-- inspector -->
             <div class="glass exp-inspector" id="exp-inspector">
@@ -1432,10 +1633,11 @@
 
             <!-- legend = filter controller (Bloom pattern): kinds by stratum + connector types + property filter -->
             <div class="glass legend" id="legend-panel">
-              <div class="lg-head">
-                <h5 style="cursor:pointer;" onclick="document.getElementById('legend-panel').classList.toggle('folded')">Legend &amp; filters<span data-qt="canvas" data-up="1"></span></h5>
-                <button class="lg-reset" id="lg-reset" onclick="resetLegendFilters()">reset</button>
-                <button class="icon-btn" style="width:22px;height:22px;" onclick="document.getElementById('legend-panel').classList.toggle('folded')" aria-label="Collapse legend">
+              <!-- refit: shares .panel-head with the node inspector — one head, one height, one gesture -->
+              <div class="lg-head panel-head" onclick="togglePanel('legend-panel')">
+                <h5>Legend &amp; filters<span data-qt="canvas" data-up="1"></span></h5>
+                <button class="lg-reset" id="lg-reset" onclick="event.stopPropagation();resetLegendFilters()">reset</button>
+                <button class="icon-btn" style="width:22px;height:22px;" aria-label="Collapse legend">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-chev-d"/></svg></button>
               </div>
               <div class="lg-scroll" id="legend-rows"></div>
@@ -1495,19 +1697,20 @@
   }
 }</pre>
             </div>
-            <div class="ask-bar">
+            <!-- refit: the app's one search surface. No submit arrow — it opens a sheet, it does
+                 not submit; the whole pill is the target. Its copy, icon and position match the
+                 sheet's input row exactly, which is what lets one morph into the other. -->
+            <div class="ask-bar" onclick="openPalette()">
               <div class="ask-pill">
                 <span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
-                <input id="ask-input" placeholder="Ask the model — “what depends on Square POS?”" onkeydown="if(event.key==='Enter')runAsk()">
-                <button class="ask-go" onclick="runAsk()" aria-label="Ask">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                <input id="ask-input" readonly placeholder="Ask anything or jump anywhere" aria-label="Ask anything or jump anywhere">
               </div>
             </div>
           </div>
         </div>
 
         <!-- OVERVIEW -->
-        <div class="subscreen content-page active" id="sub-overview">
+        <div class="subscreen content-page" id="sub-overview">
           <div class="content-inner">
             <div class="page-eyebrow">Constitution</div>
             <h1 class="page-title">Overview</h1>
@@ -1516,6 +1719,13 @@
               <div>
                 <h6 style="margin:0 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle);">Jump into the model<span data-qt="kinds"></span></h6>
                 <div id="kind-tiles"></div>
+                <!-- impl-sync 2026-07-30: Drift findings (OverviewTemplate.tsx) — claim cards produced by the
+                     drift check. Nothing auto-applies; Dismiss is permission-gated in the app. Populated by
+                     ovCheckDrift() below. -->
+                <div id="ov-drift" style="display:none;">
+                  <h6 style="margin:24px 0 10px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle);">Drift findings</h6>
+                  <div id="ov-drift-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+                </div>
               </div>
               <div>
                 <div class="side-card">
@@ -1525,6 +1735,13 @@
                   <div class="health-row"><span title="Can every rule and relationship be true at once? A contradiction means two definitions clash — e.g. one rule says a process has exactly one owner, and it has two.">OWL consistency</span><span class="v ok">passing</span></div>
                   <div class="health-row"><span title="The frozen, numbered snapshot that answers and integrations are grounded in.">Published version</span><span class="v">v14 · 2h ago</span></div>
                   <div class="health-row"><span title="Edits merged from proposals, waiting to be published as the next version.">Draft changes</span><span class="v">6 pending</span></div>
+                  <!-- impl-sync 2026-07-30: drift-check runner (OverviewTemplate DriftRunState). Status strings:
+                       "Not yet run" / "Checking…" / "Checked" / "Checked (contradiction check skipped — no model key)"
+                       — that last degraded state fires when no provider key is connected. -->
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:10px; margin-top:4px; border-top:1px solid var(--border-soft);">
+                    <span style="font-size:12px; color:var(--text-subtle);">Drift check: <span id="ov-drift-status">Not yet run</span></span>
+                    <button class="ghost-btn" style="height:28px; flex:none;" onclick="ovCheckDrift()">Check model health</button>
+                  </div>
                 </div>
                 <div class="side-card">
                   <h6><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-git"/></svg>Recent changes</h6>
@@ -1533,6 +1750,47 @@
                   <div class="change-row"><span class="cdot" style="background:var(--accent);"></span><div><b>Par level</b> — glossary term confirmed<span class="when">Yesterday · Jordan Barnard</span></div></div>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FIRST RUN (impl-sync 2026-07-30: FirstRunTemplate.tsx — rendered INSTEAD of Overview when the
+             workspace has zero entities. Not in the nav for the same reason; preview via the command palette
+             ("Preview: first-run") or showSub('firstrun'). Connect-key notice shows when no provider key. -->
+        <div class="subscreen content-page" id="sub-firstrun">
+          <div class="content-inner" style="max-width:860px;">
+            <div class="page-eyebrow">Constitution</div>
+            <h1 class="page-title">Bellbird Coffee has no model yet</h1>
+            <p class="page-sub">Nothing is broken — there is simply nothing in the graph to describe, check or query. Put the first few things in and every other screen starts to mean something.</p>
+            <div style="display:flex; align-items:flex-start; gap:12px; border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); background:color-mix(in srgb, var(--warn) 10%, transparent); border-radius:var(--radius-lg); padding:14px; margin-bottom:16px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;"><use href="#i-zap"/></svg>
+              <div style="flex:1; font-size:13.5px; color:var(--text-muted); line-height:1.55;"><b style="display:block; color:var(--text);">Connect a model key to read your documents and interview your experts</b>Weave is BYO-key, and this workspace has none connected yet, so the AI half is paused. Reading, exploring, querying the model and writing proposals by hand all keep working — and nothing AI proposes is ever merged without a human anyway.</div>
+              <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; flex:none;" onclick="showSub('set-models','Models & AI')">Connect a key</button>
+            </div>
+            <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:0 0 10px;">Three ways in</h6>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="side-card" style="margin:0; display:flex; gap:12px;">
+                <span class="fh-icon" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-upload"/></svg></span>
+                <div style="flex:1;"><b style="font-size:14px;"><span class="mono" style="font-size:12px; color:var(--text-subtle); margin-right:6px;">1.</span>Import what you already have</b>
+                  <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted); line-height:1.55;">Drop a runbook, SOP or handbook — Weave reads it and proposes typed entities and links, each with the passage that justified it. Needs a model key.</p>
+                  <button class="ghost-btn" style="height:28px; margin-top:8px;" onclick="showSub('ce-ingest','Import')">Import a document</button></div>
+              </div>
+              <div class="side-card" style="margin:0; display:flex; gap:12px;">
+                <span class="fh-icon" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-msg"/></svg></span>
+                <div style="flex:1;"><b style="font-size:14px;"><span class="mono" style="font-size:12px; color:var(--text-subtle); margin-right:6px;">2.</span>Interview an expert</b>
+                  <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted); line-height:1.55;">A text chat with the AI interviewer turns what someone knows into staged, reviewable claims. Needs a model key.</p>
+                  <button class="ghost-btn" style="height:28px; margin-top:8px;" onclick="showSub('ce-interviews','Interviews')">Start an interview</button></div>
+              </div>
+              <div class="side-card" style="margin:0; display:flex; gap:12px;">
+                <span class="fh-icon" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-plus"/></svg></span>
+                <div style="flex:1;"><b style="font-size:14px;"><span class="mono" style="font-size:12px; color:var(--text-subtle); margin-right:6px;">3.</span>Add the first entities by hand</b>
+                  <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted); line-height:1.55;">Start from the types — a domain, a process, the people. No key needed; the manual write path always works.</p>
+                  <button class="ghost-btn" style="height:28px; margin-top:8px;" onclick="showSub('types','Ontology')">Open the ontology</button></div>
+              </div>
+            </div>
+            <div class="side-card" style="margin-top:20px;">
+              <h6><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-shield"/></svg>Why every number reads zero</h6>
+              <p style="margin:0; font-size:13.5px; color:var(--text-muted); line-height:1.6;">Coverage, rule violations and unowned-component counts all measure the model against itself. On an empty graph they are all zero, and that is the honest answer — an empty model has nothing to be wrong about. Once real entities land, those dashboards start reporting real gaps, and a gap in the record is not the same as a gap in the business: absence of record is not absence of fact, and every finding is a prompt to check, not a verdict.</p>
             </div>
           </div>
         </div>
@@ -1710,12 +1968,23 @@
               <button class="ask-go" onclick="runQuery()" aria-label="Run query">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
             </div>
+            <!-- impl-sync 2026-07-30: ConnectKeyNotice (AskTemplate) — shown when aiConfigured() is false.
+                 The demo workspace has a key, so hidden; run demoNoKey() in the console to preview all of these.
+                 The app also disables the question bar into an "Asking…" state while NL→SPARQL runs. -->
+            <div class="connect-key-note" style="display:none; align-items:flex-start; gap:12px; border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); background:color-mix(in srgb, var(--warn) 10%, transparent); border-radius:var(--radius-lg); padding:14px; margin-top:10px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;"><use href="#i-zap"/></svg>
+              <div style="flex:1; font-size:13.5px; color:var(--text-muted); line-height:1.55;"><b style="display:block; color:var(--text);">Connect a model key to turn plain-language questions into SPARQL</b>Weave is BYO-key, and this workspace has none connected yet, so the AI half is paused. Reading, exploring, querying the model and writing proposals by hand all keep working — and nothing AI proposes is ever merged without a human anyway.</div>
+              <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; flex:none;" onclick="showSub('set-models','Models & AI')">Connect a key</button>
+            </div>
+            <!-- impl-sync 2026-07-30: askNote (AskTemplate) — the honest-empty / could-not-run explanation,
+                 rendered where the question was typed. Replaced the old "not translated yet" notice. -->
+            <div id="q-note" style="display:none; font-size:13px; color:var(--text-muted); line-height:1.55; border:1px solid var(--border-soft); border-radius:var(--radius-lg); padding:10px 14px; margin-top:10px;"></div>
             <div class="qchip-row">
               <span style="font-size:12px; color:var(--text-subtle);">Examples:</span>
               <button class="kchip" id="qx-select" onclick="setQueryExample('select')"><span class="dot" style="background:var(--accent);"></span>SELECT · table</button>
               <button class="kchip" id="qx-ask" onclick="setQueryExample('ask')"><span class="dot" style="background:var(--success);"></span>ASK · boolean</button>
               <button class="kchip" id="qx-describe" onclick="setQueryExample('describe')"><span class="dot" style="background:var(--s-technology);"></span>DESCRIBE · graph</button>
-              <button class="kchip" id="qx-error" onclick="setQueryExample('error')"><span class="dot" style="background:var(--danger);"></span>Simulate timeout</button>
+              <button class="kchip" id="qx-error" onclick="setQueryExample('error')"><span class="dot" style="background:var(--danger);"></span>Could not run</button>
             </div>
             <div id="q-result" style="display:none;">
               <div class="q-panes">
@@ -1730,7 +1999,9 @@
                 </div>
                 <div id="q-render"></div>
               </div>
-              <div class="error-card" id="q-error" style="display:none; margin-top:12px;"><div class="ec-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div><div class="ec-body"><b>Query timed out after 10 s</b>The store may be busy. Your query is unchanged — try again, or narrow it with a LIMIT.</div><button class="ghost-btn" onclick="setQueryExample('select');toast('success','Query ran in 1.2 s.')">Retry</button></div>
+              <!-- impl-sync 2026-07-30: the app attempts ONE automatic repair of a failing generated query,
+                   then shows the failing query and the engine error inspectably (.SPEC.md §ask). -->
+              <div class="error-card" id="q-error" style="display:none; margin-top:12px;"><div class="ec-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div><div class="ec-body"><b>Couldn&rsquo;t run this query — one automatic repair was attempted</b>The generated SPARQL failed, the repair failed too. The failing query is in the editor and the engine said: <span class="mono" style="font-size:11.5px;">Lexical error at line 4: unresolved prefix &ldquo;bellbrd:&rdquo;</span>. Fix it by hand and re-run, or rephrase the question.</div><button class="ghost-btn" onclick="setQueryExample('select');toast('success','Query ran in 1.2 s.')">Rephrase &amp; retry</button></div>
             </div>
             <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:var(--sp-5) 0 8px;">Saved queries</h6>
             <div class="saved-q">
@@ -1844,18 +2115,31 @@
             <div class="page-eyebrow">Constitution</div>
             <h1 class="page-title">Import</h1>
             <p class="page-sub">Bring what you already have — files and connected systems become typed, staged model changes with a confidence score and the source passage that justified each one. Nothing commits until you approve it onto a proposal.</p>
+            <!-- impl-sync 2026-07-30: ConnectKeyNotice (ImportTemplate) — hidden while a key is connected;
+                 demoNoKey() previews. Extraction is the AI half; the review queue below still reads fine. -->
+            <div class="connect-key-note" style="display:none; align-items:flex-start; gap:12px; border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); background:color-mix(in srgb, var(--warn) 10%, transparent); border-radius:var(--radius-lg); padding:14px; margin-bottom:16px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;"><use href="#i-zap"/></svg>
+              <div style="flex:1; font-size:13.5px; color:var(--text-muted); line-height:1.55;"><b style="display:block; color:var(--text);">Connect a model key to extract changes from your documents</b>Weave is BYO-key, and this workspace has none connected yet, so the AI half is paused. Reading, exploring, querying the model and writing proposals by hand all keep working — and nothing AI proposes is ever merged without a human anyway.</div>
+              <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; flex:none;" onclick="showSub('set-models','Models & AI')">Connect a key</button>
+            </div>
             <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:0 0 10px;">Import from a connected system</h6>
             <div class="ing-sources">
               <div id="ing-sys-chips" style="display:flex; gap:8px; flex-wrap:wrap; flex:1; min-width:0;"></div>
               <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; white-space:nowrap;" id="ing-scan-btn" onclick="ingScanSystem()">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;"><use href="#i-zap"/></svg>Scan for changes</button>
             </div>
-            <div class="ph-card" style="padding:28px 24px; cursor:pointer;" onclick="toast('info','Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here to stage changes for review.')">
+            <!-- impl-sync 2026-07-30: honest formats (ImportTemplate) — md/txt extract for real today;
+                 PDF & DOCX are accepted but marked "Not supported yet" rather than silently failing. -->
+            <div class="ph-card" style="padding:28px 24px; cursor:pointer;" onclick="toast('info','Demo — drop a Markdown or text file here to stage changes for review. PDF & DOCX are accepted but marked “Not supported yet”.')">
               <div class="ph-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-upload"/></svg></div>
-              <h3>Drop files — PDF, DOCX, CSV, XLSX, Turtle</h3>
-              <p>Weave reads what's dropped here and proposes entities, links and mappings against the current model.</p>
+              <h3>Drop files — Markdown &amp; plain text</h3>
+              <p>Weave reads what's dropped here and proposes entities, links and mappings against the current model. One proposal per source document. PDF and DOCX are accepted but not extracted yet — they're marked honestly, not failed silently.</p>
             </div>
             <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:var(--sp-5) 0 10px;">In review</h6>
+            <!-- impl-sync 2026-07-30: review-budget guardrails (.SPEC.md §ingest) — every claim pre-scored;
+                 claims naming an undefined kind/connector auto-reject at staging; rejection reasons persist
+                 and feed back as "do not re-propose". -->
+            <p style="font-size:12.5px; color:var(--text-muted); margin:-2px 0 10px; line-height:1.55;">Every claim arrives pre-scored. A claim naming a kind or connector the model doesn&rsquo;t define is auto-rejected at staging with a &ldquo;propose the type first&rdquo; note — and rejection reasons are kept, so the same claim isn&rsquo;t re-proposed next scan.</p>
             <div class="side-card" style="padding:0; overflow:hidden;">
               <div style="display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border-soft); flex-wrap:wrap;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-table"/></svg>
@@ -1883,29 +2167,44 @@
                 <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" id="ing-add-btn" onclick="ingestAddToProposal()">Add approved to proposal</button>
               </div>
             </div>
+            <!-- impl-sync 2026-07-30: per-upload status rows (ImportTemplate IngestUploadState).
+                 Statuses: Queued… / Extracting… / Done / Failed / Not supported yet.
+                 A Done upload links to the ONE proposal its source produced. -->
             <div class="file-row" style="margin-top:10px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>
+              <b>kitchen-runbook.md</b><span class="cell-desc" style="color:var(--success);">Done</span><span class="cell-desc">· 4 staged changes on its proposal</span>
+              <button class="ghost-btn" style="margin-left:auto; height:28px;" onclick="switchSub('versions');toast('info','Opening the proposal kitchen-runbook.md produced — one proposal per source.')">Review proposal</button>
+            </div>
+            <div class="file-row">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-subtle)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scroll"/></svg>
-              <b>kitchen-roster.pdf</b><span class="cell-desc">4 staged changes · awaiting review</span>
-              <button class="ghost-btn" style="margin-left:auto; height:28px;" onclick="toast('info','Opening kitchen-roster.pdf — 4 staged changes to review.')">Review</button>
+              <b>supplier-contract.pdf</b><span class="cell-desc" style="color:var(--warn);">Not supported yet</span><span class="cell-desc">· PDF extraction hasn't shipped — the file is kept, nothing was staged.</span>
             </div>
             <div class="file-row err" id="ing-err-row">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>
-              <b>menu-photos.zip</b><span class="cell-desc" style="color:var(--danger);">Unsupported format — Weave can't extract model changes from image archives.</span>
+              <b>menu-photos.zip</b><span class="cell-desc" style="color:var(--danger);">Failed — Weave can't extract model changes from image archives.</span>
               <button class="ghost-btn" style="margin-left:auto; height:28px;" onclick="document.getElementById('ing-err-row').remove();toast('info','Dismissed — menu-photos.zip removed from the queue.')">Dismiss</button>
             </div>
             <p style="font-size:12px; color:var(--text-subtle); margin-top:10px;">Approved changes land on a proposal — the same reviewed, validated write path as manual edits. Rules run before merge, provenance recorded.</p>
           </div>
         </div>
 
-        <!-- INTERVIEWS (wave6b — AI interviews the experts; W5=C hybrid: technique skeleton + free probing) -->
+        <!-- INTERVIEWS (impl-sync 2026-07-30: direct-chat model — you talk to the AI interviewer yourself,
+             right here; no SME dispatch/notification round-trip. Five techniques (schema enum), three of
+             them labelled Experimental. Claims surface mid-session as confirm/reject checkpoint cards. -->
         <div class="subscreen content-page" id="sub-ce-interviews">
           <div class="content-inner" style="max-width:1000px;">
             <div class="page-eyebrow">Constitution</div>
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
               <div><h1 class="page-title">Interviews<span data-qt="interviews"></span></h1>
-              <p class="page-sub">The AI interviews your experts. Pick the people and the goal — it matches the elicitation technique, runs a ~15-minute chat session, and turns what it hears into staged model changes and wiki drafts. Every claim keeps a link to the words it came from.</p></div>
+              <p class="page-sub">Chat with the AI interviewer directly — a text session, right here. Pick a topic and a technique; what you confirm becomes staged model changes and wiki drafts, and every claim keeps a link to the words it came from.</p></div>
               <button class="ghost-btn" style="height:32px; font-size:13px; flex:0 0 auto;" onclick="openIvModal()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>New interview</button>
+            </div>
+            <!-- impl-sync 2026-07-30: ConnectKeyNotice (InterviewsTemplate) — hidden while a key is connected -->
+            <div class="connect-key-note" style="display:none; align-items:flex-start; gap:12px; border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); background:color-mix(in srgb, var(--warn) 10%, transparent); border-radius:var(--radius-lg); padding:14px; margin:4px 0 12px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:2px;"><use href="#i-zap"/></svg>
+              <div style="flex:1; font-size:13.5px; color:var(--text-muted); line-height:1.55;"><b style="display:block; color:var(--text);">Connect a model key to interview your experts</b>Weave is BYO-key, and this workspace has none connected yet, so the AI half is paused. Reading, exploring, querying the model and writing proposals by hand all keep working — and nothing AI proposes is ever merged without a human anyway.</div>
+              <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; flex:none;" onclick="showSub('set-models','Models & AI')">Connect a key</button>
             </div>
             <div id="iv-main"></div>
           </div>
@@ -1965,41 +2264,36 @@
         <div class="drawer-head">
           <div class="fh-icon" style="background:var(--accent-soft); color:var(--accent);">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-msg"/></svg></div>
-          <div class="t">New interview request</div>
+          <div class="t">New interview</div>
           <button class="icon-btn" style="width:28px;height:28px;" onclick="closeIvModal()" aria-label="Close">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><use href="#i-x"/></svg></button>
         </div>
         <div class="drawer-body">
-          <p style="font-size:13px; color:var(--text-muted); line-height:1.55; margin:0 0 14px;">Tell the AI what you&rsquo;re after and who knows it. It matches the technique to the goal, notifies the SMEs, and every answer is staged for review — never merged on its own.</p>
+          <!-- impl-sync 2026-07-30: NewInterviewDrawer.tsx — NewSessionSchema is exactly {topic, technique,
+               subject}. Technique enum is the five below; experimental ones say so, they aren't hidden. -->
+          <p style="font-size:13px; color:var(--text-muted); line-height:1.55; margin:0 0 14px;">You chat with the AI interviewer directly — a text session, right here. Every claim keeps a link to the words it came from.</p>
           <div class="field"><label>Topic <span style="color:var(--danger);">*</span></label>
-            <input id="iv-topic" placeholder="e.g. How the coffee ordering decision really gets made">
-            <span class="ferr" id="iv-topic-err">A topic is required — it&rsquo;s the one-sentence brief the SME sees.</span></div>
-          <div class="field"><label>Goal</label>
-            <select id="iv-goal" onchange="ivGoalChange()">
-              <option value="new-domain">New domain mapping — a blank area of the model</option>
-              <option value="process" selected>Process detail — how something actually runs</option>
-              <option value="rationale">Rationale — why is it like this</option>
-              <option value="risks">Risks &amp; constraints</option>
-              <option value="glossary">Glossary &amp; naming</option>
-              <option value="validation">Validation — check what&rsquo;s already modelled</option>
+            <input id="iv-topic" placeholder="e.g. Kitchen prep — how it really runs">
+            <span class="ferr" id="iv-topic-err">A topic is required — it anchors the session.</span></div>
+          <div class="field"><label>Technique</label>
+            <select id="iv-technique" onchange="ivTechChange()">
+              <option value="laddering" selected>Laddering</option>
+              <option value="teach-back">Teach-back</option>
+              <option value="critical-incident">Critical incident (experimental)</option>
+              <option value="card-sort">Card sort (experimental)</option>
+              <option value="walkthrough">Walkthrough (experimental)</option>
             </select>
-            <span class="hint">Drives the technique suggestion below — you can brief the AI further in the note.</span></div>
-          <div class="field"><label>Suggested technique</label>
-            <div id="iv-tech" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding-top:2px;"></div>
-            <span class="hint">The technique is the session skeleton — the AI probes freely inside each beat and always closes with a teach-back.</span></div>
-          <div class="field"><label>SMEs to interview <span style="color:var(--danger);">*</span></label>
-            <select id="iv-smes" multiple size="5">
-              <option>Matty Young</option><option>Shelley Hamer</option><option>Jordan Barnard</option><option>Rod Sampera</option><option>Ben Melbourne</option><option>Liam Chapman</option><option>Chris Halley</option>
+            <span class="hint">The elicitation method the AI interviewer follows.</span>
+            <span class="hint" id="iv-exp-warn" style="display:none; color:var(--warn);">Experimental: this technique&rsquo;s prompts are untuned — expect rougher probes.</span></div>
+          <div class="field"><label>Subject <span style="color:var(--danger);">*</span></label>
+            <select id="iv-subject">
+              <option>Gareth Williams</option><option>Matty Young</option><option>Shelley Hamer</option><option>Jordan Barnard</option><option>Rod Sampera</option><option>Ben Melbourne</option><option>Liam Chapman</option><option>Chris Halley</option>
             </select>
-            <span class="hint">Hold ⌘ to pick more than one. 3+ people on a contested topic unlocks Delphi rounds.</span>
-            <span class="ferr" id="iv-smes-err">Pick at least one person to interview.</span></div>
-          <div class="field"><label>Probe depth</label>
-            <select id="iv-depth"><option value="1">1 — light · clarify only</option><option value="2" selected>2 — standard · two &ldquo;why&rdquo; levels</option><option value="3">3 — deep · three levels, longer session</option></select></div>
-          <div class="field"><label>Note to the SME</label><textarea id="iv-note" placeholder="Optional — why you&rsquo;re asking; shown in their notification."></textarea></div>
+            <span class="hint">Who is being interviewed — usually whoever is at the keyboard.</span></div>
         </div>
         <div class="drawer-foot">
           <button class="btn-line" style="padding:8px 14px; border-radius:7px; font-size:13.5px;" onclick="closeIvModal()">Cancel</button>
-          <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" onclick="ivSendRequest()">Send request</button>
+          <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" onclick="ivStart()">Start interview</button>
         </div>
       </aside>
 
@@ -2164,6 +2458,9 @@
                 <span class="kind-swatch" style="background:var(--s-data);"></span>
                 <span class="kind-swatch" style="background:var(--accent);"></span>
               </div></div>
+            <div class="field"><label>3D shape</label>
+              <div style="display:flex; gap:6px;" id="drawer-solid-row"></div>
+              <span class="hint" id="drawer-solid-hint">The shape every entity of this type wears on the canvas — it signs the type&rsquo;s role, the colour names the type.</span></div>
             <div class="field"><label>Validation rules</label>
               <div style="font-size:13px; color:var(--text-muted); line-height:1.55;">Every entity of this type is checked on save — author the checks in plain English on Governance → Rules.</div>
               <span class="hint">Stored as <span class="mono" id="drawer-shape-iri" style="font-size:11.5px; color:#9fd8e8;">bellbird:NewShape</span> (the technical rule-set id — created for you).</span></div>
@@ -2919,8 +3216,10 @@
 <div class="palette-backdrop" id="palette-backdrop">
   <div class="palette glass">
     <div class="palette-input-row">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-search"/></svg>
-      <input class="palette-input" id="palette-input" placeholder="Search pages, actions and entities…" autocomplete="off">
+      <!-- refit: the pill's sparkle, not a magnifier — the same glyph has to survive the morph -->
+      <span class="pal-spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
+      <!-- refit: same words as the ask bar, so the morph reads as one surface opening -->
+      <input class="palette-input" id="palette-input" placeholder="Ask anything or jump anywhere" autocomplete="off">
       <div class="palette-esc">ESC</div>
     </div>
     <div class="palette-body" id="palette-body"></div>
@@ -2929,6 +3228,12 @@
     </div>
   </div>
 </div>
+
+<!-- refit: the New-entity menu lives at document level, not inside .topbar. Nested in the
+     topbar it inherited that element's z-index:60 stacking context, so anything outside it —
+     the WebGL canvas being the live risk — could composite over the top. At body level with
+     position:fixed there is no ancestor context to be trapped by and nothing to clip it. -->
+<div class="glass new-menu" id="new-menu"></div>
 
 <!-- BADGE HOVER TIP (glossary badges on the canvas) -->
 <div id="badge-tip" class="glass"></div>
@@ -3005,10 +3310,9 @@
 <script>
   /* ---------- sidebar content per section ---------- */
   const ICON = n => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#${n}"/></svg>`;
-  const collapseBtn = `
-    <button class="panel-toggle" onclick="toggleSidebar()" title="Hide sidebar (⌘\\)">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-close"/></svg>
-    </button>`;
+  /* refit: no in-sidebar collapse button. The rail toggle opens *and* closes, staying in one
+     place rather than hopping from the rail's foot to the sidebar's head and back. */
+  const collapseBtn = '';
   const item = (icon, label, extra='', cls='', sub='') =>
     `<div class="sb-item ${cls}" ${sub ? `data-sub="${sub}"` : ''}>${ICON(icon)}<span class="grow">${label}</span>${extra}</div>`;
 
@@ -3021,8 +3325,9 @@
     constitution: `
       <div class="sidebar-head"><div class="sidebar-title">Constitution</div>${collapseBtn}</div>
       <div class="sb-group"><div class="sb-group-label">Model</div>
-        ${item('i-home','Overview','', 'active','overview')}
-        ${item('i-graph','Explore','','','explore')}
+        ${item('i-home','Overview','', '','overview')}
+        ${item('i-graph','Explore','','active','explore')}  <!-- refit: Explore is home -->
+
         ${item('i-tag','Types','','','types')}
         ${item('i-table','Entities','','','instances')}
         ${item('i-sparkles','Ask','','','query')}
@@ -3065,36 +3370,81 @@
       </div>`,
   };
   const SECTION_LABEL = { notifications:'Notifications', constitution:'Constitution', audit:'Activity', settings:'Settings' };
-  const SUB_LABEL = { notifications:'All', constitution:'Overview', audit:'Overview', settings:'General' };
+  const SUB_LABEL = { notifications:'All', constitution:'Explore', audit:'Overview', settings:'General' }; /* refit: Explore is home */
 
   let currentSection = 'constitution';
+  /* refit: the section whose nav the sidebar is showing. Usually the same as currentSection,
+     but a rail click "peeks" another section's nav without moving the content — so you can
+     read where Settings goes while still standing on the canvas. Committed on item click. */
+  let sidebarSection = 'constitution';
   const sidebarEl = document.getElementById('sidebar');
 
   function renderSection(){
-    document.querySelectorAll('.rail-item').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.rail-item').forEach(b => b.classList.remove('active','peek'));
     const rail = document.getElementById('rail-' + currentSection);
     if (rail) rail.classList.add('active');
-    const sb = SIDEBARS[currentSection];
+    const peeking = sidebarSection !== currentSection && !sidebarCollapsed;
+    if (peeking) document.getElementById('rail-' + sidebarSection)?.classList.add('peek');
+    const sb = SIDEBARS[sidebarSection];
     sidebarEl.innerHTML = sb || '';
-    sidebarEl.classList.toggle('collapsed', !sb || sidebarCollapsed);
-    document.getElementById('sidebar-expand-btn').classList.toggle('show', !!sb && sidebarCollapsed);
+    const open = !!sb && !sidebarCollapsed;
+    sidebarEl.classList.toggle('collapsed', !open);
+    /* refit: the toggle is present whenever the section has a sidebar, open or closed */
+    const tog = document.getElementById('sidebar-expand-btn');
+    tog.classList.toggle('show', !!sb);
+    document.body.classList.toggle('sidebar-open', open);
+    tog.setAttribute('aria-label', open ? 'Hide sidebar' : 'Show sidebar');
+    document.getElementById('sidebar-toggle-tip').textContent = open ? 'Hide sidebar' : 'Show sidebar';
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById('screen-' + currentSection).classList.add('active');
     document.getElementById('breadcrumb').innerHTML =
       `<b>${SECTION_LABEL[currentSection]}</b>` +
       (SUB_LABEL[currentSection] ? `<span class="sep">/</span><span>${SUB_LABEL[currentSection]}</span>` : '');
+    /* refit: while peeking, no item is "where you are" — nothing in this nav is active yet */
+    if (peeking) sidebarEl.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
     sidebarEl.querySelectorAll('.sb-item:not(.disabled)').forEach(el => {
       el.addEventListener('click', () => {
-        sidebarEl.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
-        el.classList.add('active');
-        const label = el.querySelector('.grow').textContent;
+        const sub = el.dataset.sub, label = el.querySelector('.grow').textContent;
+        /* refit: picking an item is what commits a peek — this is the navigation gesture */
+        if (currentSection !== sidebarSection){ switchSection(sidebarSection); }
+        else { sidebarEl.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active')); el.classList.add('active'); }
         document.getElementById('breadcrumb').innerHTML =
           `<b>${SECTION_LABEL[currentSection]}</b><span class="sep">/</span><span>${label}</span>`;
-        if (el.dataset.sub) showSub(el.dataset.sub, label);
+        if (sub) showSub(sub, label);
       });
     });
+    syncTopbar();
   }
-  function switchSection(sec){ currentSection = sec; renderSection(); }
+  function switchSection(sec){ currentSection = sec; sidebarSection = sec; renderSection(); }
+
+  /* refit: a rail click reveals that section's nav; it does not navigate. Clicking the rail
+     item whose nav is already open closes the sidebar again, so the button is never dead. */
+  function peekSection(sec){
+    if (!sidebarCollapsed && sidebarSection === sec){ sidebarCollapsed = true; sidebarSection = currentSection; renderSection(); return; }
+    sidebarSection = sec;
+    sidebarCollapsed = false;
+    renderSection();
+  }
+
+  /* ============ refit: Explore is home ============
+     The logo and the workspace name both land here. Overview keeps its sidebar
+     entry and palette row — it is a page now, not the front door. */
+  function goHome(){
+    switchSection('constitution');
+    showSub('explore', 'Explore');
+  }
+  /* refit: canvas panels collapse the same way — Legend & filters and the node inspector
+     share this, so there is one gesture to learn rather than one per panel. */
+  function togglePanel(id){ document.getElementById(id).classList.toggle('folded'); }
+
+  /* refit: on Explore the topbar carries the model (counts + New entity) instead of a
+     breadcrumb — one line of chrome doing the job of two plates on the canvas. */
+  function syncTopbar(){
+    const onExplore = currentSection === 'constitution'
+      && !!document.querySelector('#sub-explore.active');
+    document.body.classList.toggle('on-explore', onExplore);
+    if (!onExplore) closeNewMenu();
+  }
 
   /* ============ Sub-screen switching (any section) ============ */
   function showSub(sub, label){
@@ -3116,6 +3466,7 @@
       canvasBuildingShow('Laying out the graph…');
       canvasBuildingHide();
     }
+    syncTopbar(); /* refit */
   }
 
   /* wave6c: canvas loader — min ~500ms dwell so the build never flashes; 'settled' kills the entrance
@@ -3145,27 +3496,43 @@
     data:      { label:'Data',       color:'var(--s-data)',       desc:'What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse.' },
   };
   const KINDS = {
-    /* Generics — ArchiMate flavour */
-    domain:     { label:'Domain',              stratum:'generics',   color:'#9054FF', shape:'hexagon' },
-    capability: { label:'Capability',          stratum:'generics',   color:'#A78BFA', shape:'roundsquare' },
-    actor:      { label:'Actor',  stratum:'generics',   color:'#C084FC', shape:'circle' },
-    constraint: { label:'Driver', stratum:'generics',   color:'#E879F9', shape:'shield' },  /* label renamed; id + IRIs stay `constraint` */
+    /* Generics — ArchiMate flavour. `solid` = the 3D semiotic shape (per-type identity, unique within a stratum). */
+    domain:     { label:'Domain',              stratum:'generics',   color:'#9054FF', shape:'hexagon',     solid:'icosa' },
+    capability: { label:'Capability',          stratum:'generics',   color:'#A78BFA', shape:'roundsquare', solid:'cube' },
+    actor:      { label:'Actor',  stratum:'generics',   color:'#C084FC', shape:'circle', solid:'sphere' },
+    constraint: { label:'Driver', stratum:'generics',   color:'#E879F9', shape:'shield', solid:'tetra' },  /* label renamed; id + IRIs stay `constraint` */
     /* Triggers — BPMN flavour */
-    event:      { label:'Event',       stratum:'triggers', color:'#FBBF24', shape:'ring' },
-    task:       { label:'Task',        stratum:'triggers', color:'#F59E0B', shape:'roundrect' },
-    subprocess: { label:'Sub-process', stratum:'triggers', color:'#FB923C', shape:'subproc' },
-    gateway:    { label:'Gateway',     stratum:'triggers', color:'#F97316', shape:'diamond' },
+    event:      { label:'Event',       stratum:'triggers', color:'#FBBF24', shape:'ring',      solid:'sphere' },
+    task:       { label:'Task',        stratum:'triggers', color:'#F59E0B', shape:'roundrect', solid:'cube' },
+    subprocess: { label:'Sub-process', stratum:'triggers', color:'#FB923C', shape:'subproc',   solid:'icosa' },
+    gateway:    { label:'Gateway',     stratum:'triggers', color:'#F97316', shape:'diamond',   solid:'octa' },
     /* Technology — ArchiMate flavour */
-    component:  { label:'Component', stratum:'technology', color:'#3272FB', shape:'component' },
-    func:       { label:'Function',  stratum:'technology', color:'#22D3EE', shape:'chevron' },
-    service:    { label:'Service',   stratum:'technology', color:'#0EA5E9', shape:'pill' },
-    node:       { label:'Node',      stratum:'technology', color:'#6366F1', shape:'box3d' },
+    component:  { label:'Component', stratum:'technology', color:'#3272FB', shape:'component', solid:'cube' },
+    func:       { label:'Function',  stratum:'technology', color:'#22D3EE', shape:'chevron',   solid:'tetra' },
+    service:    { label:'Service',   stratum:'technology', color:'#0EA5E9', shape:'pill',      solid:'cylinder' },
+    node:       { label:'Node',      stratum:'technology', color:'#6366F1', shape:'box3d',     solid:'icosa' },
     /* Data */
-    artefact:   { label:'Artefact',  stratum:'data', color:'#34D399', shape:'doc' },
-    dataset:    { label:'Dataset',   stratum:'data', color:'#10B981', shape:'cylinder' },
-    dimension:  { label:'Dimension', stratum:'data', color:'#A3E635', shape:'parallelogram' },
-    fact:       { label:'Fact',      stratum:'data', color:'#16A34A', shape:'cube' },
-    field:      { label:'Field',     stratum:'data', color:'#84CC16', shape:'tag' },
+    artefact:   { label:'Artefact',  stratum:'data', color:'#34D399', shape:'doc',           solid:'icosa' },
+    dataset:    { label:'Dataset',   stratum:'data', color:'#10B981', shape:'cylinder',      solid:'cylinder' },
+    dimension:  { label:'Dimension', stratum:'data', color:'#A3E635', shape:'parallelogram', solid:'octa' },
+    fact:       { label:'Fact',      stratum:'data', color:'#16A34A', shape:'cube',          solid:'cube' },
+    field:      { label:'Field',     stratum:'data', color:'#84CC16', shape:'tag',           solid:'tetra' },
+  };
+  /* Six-solid semiotic vocabulary (approved 2026-07-29) — colour + shelf carry kind identity;
+     the solid signs a coarser role. Picked once per type in the type drawer. */
+  const SOLIDS = {
+    sphere:   { label:'Sphere',      hint:'Agents and moments — it faces every way at once.',
+                glyph:'<circle r="8" fill="currentColor"/>' },
+    cube:     { label:'Cube',        hint:'Work, facts, machines — the load-bearing block.',
+                glyph:'<path d="M-8 -4 0 -9 8 -4v8L0 9 -8 4Z" fill="currentColor"/><path d="M-8 -4 0 1l8 -5M0 1v8" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.2"/>' },
+    cylinder: { label:'Cylinder',    hint:'Stores and conduits — capacity holding flow.',
+                glyph:'<path d="M-7 -5v10c0 2.2 3.1 3.6 7 3.6s7-1.4 7-3.6V-5" fill="currentColor"/><ellipse cy="-5" rx="7" ry="3" fill="currentColor" stroke="rgba(0,0,0,.35)"/>' },
+    octa:     { label:'Octahedron',  hint:'Decisions and facets — where paths or views diverge.',
+                glyph:'<path d="M0 -9 8 0 0 9 -8 0Z" fill="currentColor"/><path d="M0 -9v18M-8 0h16" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>' },
+    icosa:    { label:'Icosahedron', hint:'A many-faceted whole — composed of parts.',
+                glyph:'<path d="M-4.5 -8h9l4.5 8-4.5 8h-9L-9 0Z" fill="currentColor"/><path d="M-4.5 -8 0 0l4.5 -8M0 0l-4.5 8M0 0l4.5 8M-9 0h18" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1"/>' },
+    tetra:    { label:'Tetrahedron', hint:'Points of pressure, atoms of data.',
+                glyph:'<path d="M0 -9 8 7h-16Z" fill="currentColor"/><path d="M0 -9v16M0 7l-8 0M0 7l8 0" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>' },
   };
   const CONNECTORS = {
     owns:      { label:'Owns',        dash:'',    ms:'',        me:'arrow',  cls:'w2', hint:'A domain or actor is accountable for the target.' },
@@ -3509,7 +3876,6 @@
     document.getElementById('graph').classList.toggle('labels-off', !showEdgeLabels);
     buildLegend();
   }
-  const swStyle = k => (k.shape==='circle'||k.shape==='ring') ? 'border-radius:50%;' : k.shape==='diamond' ? 'border-radius:2px; transform:rotate(45deg);' : 'border-radius:3px;';
   function connSampleSVG(C, w){
     w = w || 26; const y = 4, x2 = w - (C.me ? 8 : 2);
     let s = `<svg class="conn-sample" width="${w}" height="9" viewBox="0 0 ${w} 9">`;
@@ -3527,7 +3893,7 @@
       html += `<div class="lg-sec" style="color:${s.color};" title="${s.desc}">${s.label}<span class="n">${stratumCount(sid)}</span></div>`;
       Object.entries(KINDS).filter(([,k]) => k.stratum===sid).forEach(([id,k]) => {
         html += `<button class="lg-row${kindFilter.has(id) ? ' off' : ''}" onclick="toggleKind('${id}')" title="Toggle — matching nodes grey out">`
-          + `<span class="sw" style="background:${k.color}; ${swStyle(k)}"></span><span class="nm">${k.label}</span>`
+          + `<svg class="sw" viewBox="-12 -12 24 24" style="color:${k.color};" title="${SOLIDS[k.solid].label}">${SOLIDS[k.solid].glyph}</svg><span class="nm">${k.label}</span>`
           + `<span class="only" onclick="event.stopPropagation();isolateKind('${id}')">only</span><span class="ct">${KIND_COUNTS[id]}</span></button>`;
       });
     });
@@ -3607,6 +3973,24 @@
       + `<div class="kpi" title="The typed links between entities — who owns what, what serves what."><div class="v">${EDGES.length}</div><div class="l">relations</div></div>`
       + `<div class="kpi" title="Entities currently breaking a rule — see Governance → Rules for which ones and why."><div class="v" style="color:var(--danger);">${VIOLATION_COUNT}</div><div class="l">violations</div></div>`
       + `<div class="kpi" title="The frozen version answers are grounded in — edits stay on a draft until published."><div class="v">${CURRENT_VERSION}</div><div class="l">published</div></div>`;
+  }
+
+  /* ---- refit: the same four numbers, now in the topbar ----
+     Numbers rule (SPEC §4): every value is derived from the arrays the app renders.
+     Violations come from RULES, so this is called after buildRules() exists. */
+  function fillTopKpis(){
+    const violations = typeof RULES === 'undefined' ? VIOLATION_COUNT
+      : RULES.reduce((n, r) => n + (r.sev === 'violation' ? r.fails.length : 0), 0);
+    const tk = (v, l, title, color) =>
+      `<span class="tk" title="${title}"><span class="v"${color ? ` style="color:${color};"` : ''}>${v}</span><span class="l">${l}</span></span>`;
+    document.getElementById('topbar-counts').innerHTML = [
+      tk(NODES.length, 'entities', 'Everything modelled — one for each real thing in the business.'),
+      tk(EDGES.length, 'relations', 'The typed links between entities — who owns what, what serves what.'),
+      tk(violations, 'violations', 'Entities currently breaking a rule — see Governance → Rules for which ones and why.', 'var(--danger)'),
+    ].join('<span class="tk-sep"></span>'); /* refit: hairline between each, so they read one at a time */
+      /* refit: "published v14" parked for now. The answer panel still says "grounded in v14",
+         so the reference survives; restore this line to put the anchor back in the frame.
+      + tk(CURRENT_VERSION, 'published', 'The frozen version answers are grounded in — edits stay on a draft until published.'); */
   }
 
   /* ---- ask flow ---- */
@@ -3771,10 +4155,26 @@
     const el = document.getElementById('drawer-shape-iri');
     if (el) el.textContent = `bellbird:${(label || '').replace(/[^A-Za-z]/g, '') || 'New'}Shape`;
   }
+  /* Per-type 3D shape picker — the six-solid semiotic palette. Built-ins are read-only. */
+  function buildSolidRow(selected, readonly){
+    const row = document.getElementById('drawer-solid-row');
+    row.innerHTML = Object.entries(SOLIDS).map(([id, s]) =>
+      `<button type="button" title="${s.label} — ${s.hint}" onclick="${readonly ? '' : `pickSolid('${id}')`}"
+        style="flex:1; display:flex; align-items:center; justify-content:center; height:38px; background:${id===selected ? 'var(--accent-soft)' : 'var(--raised)'};
+        border:1px solid ${id===selected ? 'var(--accent)' : 'var(--border-strong)'}; border-radius:8px;
+        color:${id===selected ? 'var(--accent)' : 'var(--text-muted)'}; cursor:${readonly ? 'default' : 'pointer'}; opacity:${readonly && id!==selected ? .35 : 1};">
+        <svg width="20" height="20" viewBox="-12 -12 24 24">${s.glyph}</svg></button>`).join('');
+    const sel = SOLIDS[selected];
+    document.getElementById('drawer-solid-hint').innerHTML = readonly
+      ? `<b style="color:var(--text);">${sel.label}</b> — ${sel.hint} Built-in types keep their shape.`
+      : `<b style="color:var(--text);">${sel.label}</b> — ${sel.hint}`;
+  }
+  function pickSolid(id){ buildSolidRow(id, false); }
   function openDrawer(kindId){
-    if (kindId === 'new') return openEdit('New custom type', '', '', 'var(--accent)');
+    if (kindId === 'new'){ openEdit('New custom type', '', '', 'var(--accent)'); return buildSolidRow('cube', false); }
     const k = KINDS[kindId];
     openEdit(`Edit type — ${k.label}`, k.label, TYPE_DESCS[kindId], k.color);
+    buildSolidRow(k.solid, true);
   }
   function closeDrawer(){
     document.getElementById('drawer-backdrop').classList.remove('show');
@@ -4193,13 +4593,17 @@
   }
   function runQuery(){
     document.getElementById('q-result').style.display = 'block';
-    const err = document.getElementById('q-error'), render = document.getElementById('q-render');
+    const err = document.getElementById('q-error'), render = document.getElementById('q-render'), note = document.getElementById('q-note');
     if (qShape === 'error'){
       err.style.display = 'flex';
-      render.innerHTML = `<div class="side-card" style="margin:0; text-align:center; color:var(--text-subtle); font-size:13.5px; padding:34px 20px;">No result — the query timed out.</div>`;
+      /* impl-sync 2026-07-30: askNote — the plain-language account of why there is no answer */
+      note.style.display = 'block';
+      note.innerHTML = `<b style="color:var(--text);">No answer this time.</b> The question translated, but the query couldn&rsquo;t run even after one automatic repair — details below. An empty result would look different: that means the model genuinely has no data on what you asked.`;
+      render.innerHTML = `<div class="side-card" style="margin:0; text-align:center; color:var(--text-subtle); font-size:13.5px; padding:34px 20px;">No result — the query could not run.</div>`;
       return;
     }
     err.style.display = 'none';
+    note.style.display = 'none';
     render.innerHTML = qShape==='select' ? renderSelectResult() : qShape==='ask' ? renderAskResult() : renderDescribeResult();
   }
 
@@ -4434,10 +4838,29 @@
        <div class="menu-item" onclick="closeNewMenu();govJump('rules');openRuleDrawer(null)">${ICON('i-shield')}New rule</div>
        <div class="menu-item" onclick="closeNewMenu();switchSub('glossary');openTermDrawer()">${ICON('i-book')}New term</div>`;
   }
-  function toggleNewMenu(){ buildNewMenu(); document.getElementById('new-menu').classList.toggle('show'); }
+  /* refit: the menu is fixed at document level, so it is anchored to its button here rather
+     than by CSS. Right edges align; it flips above the button if it would run off the bottom. */
+  function positionNewMenu(){
+    const host = document.querySelector('.top-actions .tk-new');
+    const menu = document.getElementById('new-menu');
+    if (!host) return;
+    const b = host.getBoundingClientRect();
+    const h = menu.offsetHeight || 220;
+    const below = b.bottom + 8;
+    menu.style.top = `${below + h > innerHeight - 8 ? Math.max(8, b.top - 8 - h) : below}px`;
+    menu.style.left = `${Math.max(8, b.right - menu.offsetWidth)}px`;
+  }
+  function toggleNewMenu(){
+    const menu = document.getElementById('new-menu');
+    buildNewMenu();
+    if (menu.classList.contains('show')) return closeNewMenu();
+    menu.classList.add('show');
+    positionNewMenu();          /* after .show, so offsetHeight/Width are real */
+  }
   function closeNewMenu(){ document.getElementById('new-menu').classList.remove('show'); }
+  window.addEventListener('resize', closeNewMenu); /* refit: a fixed anchor goes stale on resize */
   document.addEventListener('click', e => {
-    if (!e.target.closest('.dock-new') && !e.target.closest('#new-menu')) closeNewMenu();
+    if (!e.target.closest('.dock-new') && !e.target.closest('.tk-new') && !e.target.closest('#new-menu')) closeNewMenu(); /* refit: .tk-new = topbar host */
   });
 
   /* ---- Drivers page: cards computed from the constraint nodes + their typed edges ---- */
@@ -4570,11 +4993,12 @@
   }
 
   /* ---------- sidebar collapse (one consistent pattern) ---------- */
-  let sidebarCollapsed = false;
+  let sidebarCollapsed = true; /* refit: canvas first — the sidebar is opened, not dismissed */
   function toggleSidebar(){
     sidebarCollapsed = !sidebarCollapsed;
-    sidebarEl.classList.toggle('collapsed', sidebarCollapsed || !SIDEBARS[currentSection]);
-    document.getElementById('sidebar-expand-btn').classList.toggle('show', sidebarCollapsed && !!SIDEBARS[currentSection]);
+    /* refit: closing the sidebar abandons any peek — it reopens on where you actually are */
+    if (sidebarCollapsed) sidebarSection = currentSection;
+    renderSection();
   }
 
   /* ---------- flyouts ---------- */
@@ -4648,7 +5072,7 @@
 
   /* ---------- palette (wave4b: functional — pages + actions + entities, type-to-filter, ↑↓/Enter) ---------- */
   const palGoSub = (sec, sub, label) => { switchSection(sec); showSub(sub, label); };
-  const palExplore = () => { palGoSub('constitution','explore','Explore'); if (typeof mode3d !== 'undefined' && mode3d) exit3D(); };
+  const palExplore = () => palGoSub('constitution','explore','Explore'); /* refit: no exit3D — 3D is the view */
   const PALETTE_ITEMS = [
     /* pages — every screen incl. governance tabs, audit views, settings subpages */
     { group:'Pages', icon:'i-home',     name:'Overview',                 type:'Constitution', go:() => palGoSub('constitution','overview','Overview') },
@@ -4683,20 +5107,44 @@
     { group:'Actions', icon:'i-book',     name:'New term',                type:'Create', go:() => { palGoSub('constitution','glossary','Glossary'); openTermDrawer(); } },
     { group:'Actions', icon:'i-shield',   name:'New rule',                type:'Create', go:() => { govJump('rules'); openRuleDrawer(null); } },
     { group:'Actions', icon:'i-upload',   name:'Upload to Import',        type:'Create', go:() => { palGoSub('constitution','ce-ingest','Import'); toast('info','Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file to stage changes for review.'); } },
-    { group:'Actions', icon:'i-msg',      name:'New interview request',   type:'Create', go:() => { palGoSub('constitution','ce-interviews','Interviews'); openIvModal(); } },
+    { group:'Actions', icon:'i-msg',      name:'New interview',           type:'Create', go:() => { palGoSub('constitution','ce-interviews','Interviews'); openIvModal(); } },
+    { group:'Actions', icon:'i-sparkles', name:'Preview: first-run (empty workspace)', type:'View', go:() => palGoSub('constitution','firstrun','Overview') },
     { group:'Actions', icon:'i-user',     name:'View sign-in screen',     type:'Auth',   go:() => showAuth('signin') },
+    /* refit: the fixed edge tab is gone, so this is the way in to the Assistant */
+    { group:'Actions', icon:'i-sparkles', name:'Open Assistant',          type:'Author', go:() => { if (currentSection !== 'constitution') goHome(); openAssistant(); } },
     /* entities — searchable, only shown once you type */
     ...NODES.map(n => ({ group:'Entities', k:n.kind, name:n.name, type:KINDS[n.kind].label,
       go:() => { palExplore(); selectNode(n.id); } })),
   ];
   let palFiltered = [], palSel = 0;
+  /* ============ refit: the palette is the ask bar ============
+     The topbar jump bar is gone; the Explore ask bar opens this sheet instead. So one input
+     carries two intents — ask the model, or jump to a page/action/entity. Ask is always
+     offered; it only *preselects* when the text reads as a question, or when nothing matches.
+     Whitespace alone will not do as the test: most entity names are multi-word ("Square POS",
+     "Order placed"), and keying on a space would hand every one of them to Ask. */
+  const palEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const PAL_ASK_OPENERS = /^(what|which|who|whose|where|when|why|how|does|do|did|is|are|was|were|can|could|should|would|will|show|list|find|tell)\b/i;
+  const palIsQuestion = q => q.endsWith('?') || PAL_ASK_OPENERS.test(q);
+  let palAutoSel = true;
+  function palAsk(q){
+    palExplore();
+    document.getElementById('ask-input').value = q;
+    runAsk();
+  }
   function paletteRender(){
-    const q = document.getElementById('palette-input').value.trim().toLowerCase();
-    palFiltered = PALETTE_ITEMS.filter(it =>
+    const raw = document.getElementById('palette-input').value.trim();
+    const q = raw.toLowerCase();
+    const matches = PALETTE_ITEMS.filter(it =>
       (q ? (it.name.toLowerCase().includes(q) || it.type.toLowerCase().includes(q)) : it.group !== 'Entities' && it.group !== 'Wiki'));
+    const ask = raw
+      ? [{ group:'Ask', icon:'i-sparkles', name:`Ask the model — “${palEsc(raw)}”`, type:'Question', go:() => palAsk(raw) }]
+      : [];
+    palFiltered = [...ask, ...matches];
+    if (palAutoSel) palSel = (ask.length && (palIsQuestion(raw) || !matches.length)) ? 0 : ask.length;
     palSel = Math.max(0, Math.min(palSel, palFiltered.length - 1));
     let html = '';
-    ['Pages','Wiki','Actions','Entities'].forEach(g => {
+    ['Ask','Pages','Wiki','Actions','Entities'].forEach(g => {
       const items = palFiltered.filter(it => it.group === g);
       if (!items.length) return;
       html += `<div class="palette-group-label">${g}</div>` + items.map(it => {
@@ -4704,7 +5152,7 @@
         const ic = it.k
           ? `<span style="width:9px;height:9px;border-radius:50%;background:${KINDS[it.k].color};flex:0 0 auto;margin:0 3px;"></span>`
           : ICON(it.icon);
-        return `<div class="palette-row${i === palSel ? ' sel' : ''}" onclick="palGo(${i})" onmousemove="if(palSel!==${i}){palSel=${i};paletteRender();}">${ic}<span class="name">${it.name}</span><span class="type">${it.type}</span></div>`;
+        return `<div class="palette-row${i === palSel ? ' sel' : ''}" onclick="palGo(${i})" onmousemove="if(palSel!==${i}){palAutoSel=false;palSel=${i};paletteRender();}">${ic}<span class="name">${it.name}</span><span class="type">${it.type}</span></div>`;
       }).join('');
     });
     document.getElementById('palette-body').innerHTML =
@@ -4718,21 +5166,84 @@
     closePalette();
     it.go();
   }
+  /* ============ refit: the ask bar grows into the sheet ============
+     A FLIP on the sheet itself. Measure the pill, pin the sheet to that exact box, then let it
+     animate to its own — position, size and corner radius at once. The input row is deliberately
+     continuous (same sparkle, same words, same centre line), so only the results cross-fade and
+     the eye reads one surface opening rather than two surfaces swapping.
+     Falls back to the stock pop when there is no pill on screen (⌘K from Settings, say). */
+  const PAL_MORPH_MS = 380, PAL_CLOSE_MS = 200;
+  let palMorphT = null;
+  const palPill = () => document.body.classList.contains('on-explore')
+    ? document.querySelector('.ask-bar .ask-pill') : null;
+
+  function palMorphReset(pal){
+    clearTimeout(palMorphT);
+    pal.classList.remove('morph', 'open', 'pop');
+    pal.style.cssText = '';
+  }
+  function palMorphBox(pal, r, radius, op){
+    pal.style.left = `${r.left}px`; pal.style.top = `${r.top}px`;
+    pal.style.width = `${r.width}px`; pal.style.height = `${r.height}px`;
+    pal.style.borderRadius = radius;
+    pal.style.setProperty('--pal-op', op);
+  }
+  const palTransition = ms =>
+    ['left','top','width','height','border-radius'].map(p => `${p} ${ms}ms var(--ease-out)`).join(',');
+
   function openPalette(){
-    document.getElementById('palette-backdrop').classList.add('show');
+    const bd = document.getElementById('palette-backdrop');
+    const pal = bd.querySelector('.palette');
     const inp = document.getElementById('palette-input');
-    inp.value = ''; palSel = 0;
+    palMorphReset(pal);
+    bd.classList.add('show');
+    document.body.classList.add('pal-open');
+    inp.value = ''; palSel = 0; palAutoSel = true; /* refit */
     paletteRender();
+
+    const pill = palPill();
+    if (!pill){ pal.classList.add('pop'); }
+    else {
+      const to = pal.getBoundingClientRect();          /* measured with popIn disabled, so it is true */
+      const from = pill.getBoundingClientRect();
+      pal.classList.add('morph');
+      pal.style.transition = 'none';
+      palMorphBox(pal, from, '999px', 0);
+      void pal.offsetWidth;                            /* commit the start frame before transitioning */
+      pal.style.transition = palTransition(PAL_MORPH_MS);
+      pal.classList.add('open');
+      palMorphBox(pal, to, '20px', 1);
+      /* hand the sheet back to normal layout once it has arrived, so filtering can resize it freely */
+      palMorphT = setTimeout(() => palMorphReset(pal), PAL_MORPH_MS + 40);
+    }
     setTimeout(() => inp.focus(), 30);
   }
-  function closePalette(){ document.getElementById('palette-backdrop').classList.remove('show'); }
+
+  function closePalette(){
+    const bd = document.getElementById('palette-backdrop');
+    const pal = bd.querySelector('.palette');
+    if (!bd.classList.contains('show')) return;
+    document.body.classList.remove('pal-open');
+    const pill = palPill();
+    if (!pill){ palMorphReset(pal); bd.classList.remove('show'); return; }
+    /* reverse: shrink back into the pill, then get out of the way */
+    const from = pal.getBoundingClientRect();
+    palMorphReset(pal);
+    pal.classList.add('morph');
+    pal.style.transition = 'none';
+    palMorphBox(pal, from, '20px', 1);
+    void pal.offsetWidth;
+    pal.style.transition = palTransition(PAL_CLOSE_MS);
+    palMorphBox(pal, pill.getBoundingClientRect(), '999px', 0);
+    palMorphT = setTimeout(() => { bd.classList.remove('show'); palMorphReset(pal); }, PAL_CLOSE_MS);
+  }
   document.getElementById('palette-backdrop').addEventListener('click', e => {
     if (e.target.id === 'palette-backdrop') closePalette();
   });
-  document.getElementById('palette-input').addEventListener('input', () => { palSel = 0; paletteRender(); });
+  document.getElementById('palette-input').addEventListener('input', () => { palAutoSel = true; paletteRender(); }); /* refit: intent is re-read on every keystroke */
   document.getElementById('palette-input').addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown'){ e.preventDefault(); palSel = Math.min(palSel + 1, palFiltered.length - 1); paletteRender(); }
-    else if (e.key === 'ArrowUp'){ e.preventDefault(); palSel = Math.max(palSel - 1, 0); paletteRender(); }
+    if (e.key === 'ArrowDown'){ e.preventDefault(); palAutoSel = false; palSel = Math.min(palSel + 1, palFiltered.length - 1); paletteRender(); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); palAutoSel = false; palSel = Math.max(palSel - 1, 0); paletteRender(); }
     else if (e.key === 'Enter'){ e.preventDefault(); palGo(palSel); }
   });
 
@@ -4832,6 +5343,9 @@
         { e:'86’d flow', k:'Event', tag:'MOD', note:'renamed from “Out of stock”', rev:false },
         { e:'Menu photos v2', k:'Artefact', tag:'DEL', note:'superseded by v3 photography', rev:false },
         { e:'Square POS', k:'Component', tag:'MOD', note:'new Serving link to Order handling', rev:false },
+        /* impl-sync 2026-07-30: AI-derived rows (Ingest) — carry quote/conf/st, unlike manual rows above */
+        { e:'Oat-milk flat white', k:'Dimension', tag:'ADD', note:'AI-extracted from kitchen-runbook.md', rev:false, conf:.92, st:'pending', quote:'Oat milk becomes a standard option across all espresso drinks from July.' },
+        { e:'Bakery delivery day', k:'Event', tag:'MOD', note:'AI-extracted — delivery moves to Tuesday', rev:false, conf:.61, st:'accepted', quote:'Bakery deliveries shift to Tuesdays starting next month.' },
       ],
       conflicts:[
         { q:'Order handling has two owners — a functional property can only keep one.',
@@ -4902,12 +5416,24 @@
   }
   function renderPropDetail(p){
     const rev = p.changes.filter(c => c.rev).length, total = p.changes.length;
+    /* impl-sync 2026-07-30: ChangeRow.tsx — quote/conf/st appear only on AI-derived (Ingest/Interview)
+       changes: confidence BAND (High ≥0.8 / Medium ≥0.5 / Low; exact value on hover), tri-state review
+       status, Accept/Reject while pending (reject requires a reason), and the verbatim source passage.
+       Manual changes render exactly as before. */
+    const bandPill = conf => {
+      const [label, col] = conf >= .8 ? ['High','var(--success)'] : conf >= .5 ? ['Medium','var(--warn)'] : ['Low','var(--danger)'];
+      return `<span class="pill" style="color:${col};" title="Confidence ${conf.toFixed(2)}">${label}</span>`;
+    };
     const rows = p.changes.map((c, i) =>
-      `<div class="chlog-row${c.rev ? ' rev' : ''}">
+      `<div class="chlog-row${c.rev ? ' rev' : ''}"${c.quote ? ' style="flex-wrap:wrap;"' : ''}>
         <input type="checkbox" ${c.rev ? 'checked' : ''} ${p.status === 'merged' ? 'disabled' : ''} onchange="markReviewed('${p.id}',${i},this.checked)" title="Mark reviewed" style="accent-color:var(--accent);">
         <b style="font-weight:600;">${c.e}</b>
         <span class="pill">${c.k}</span>${tagChip(c.tag)}
         <span class="cl-note">${c.note}</span>
+        ${c.conf !== undefined ? bandPill(c.conf) : ''}
+        ${c.st ? `<span style="font-size:11px; font-weight:500; color:${c.st === 'accepted' ? 'var(--success)' : c.st === 'rejected' ? 'var(--danger)' : 'var(--text-subtle)'};">${c.st}</span>` : ''}
+        ${c.st === 'pending' ? `<span style="display:flex; gap:6px;"><button class="ghost-btn" style="height:24px;" onclick="event.stopPropagation();chgReview('${p.id}',${i},'accepted')">Accept</button><button class="ghost-btn" style="height:24px;" onclick="event.stopPropagation();chgReview('${p.id}',${i},'rejected')">Reject</button></span>` : ''}
+        ${c.quote ? `<blockquote style="width:100%; margin:0; padding-left:10px; border-left:2px solid var(--border-strong); font-size:11.5px; font-style:italic; color:var(--text-subtle);">&ldquo;${c.quote}&rdquo;</blockquote>` : ''}
       </div>`).join('')
       || `<div style="text-align:center; padding:22px 14px; color:var(--text-subtle); font-size:13.5px;">No changes yet — edits made while viewing this proposal land here as reviewable ADD / MOD / DEL / PAGE items.</div>`;
     let actions = '';
@@ -5592,6 +6118,7 @@
   buildInstances(); buildGlossary(); buildGovDocs();
   buildBilling();
   hydrateTips();
+  fillTopKpis(); /* refit: after RULES exists, so violations stay derived */
   renderSection();
 
   /* ================================================================
@@ -6209,10 +6736,18 @@
     'https://unpkg.com/three@0.146/build/three.min.js',
     'https://unpkg.com/3d-force-graph@1.70/dist/3d-force-graph.min.js',
   ];
-  const W4C_Y = { generics:210, triggers:70, technology:-70, data:-210 }; /* Generics on top, Data at the base */
+  /* Kind shelves (approved 2026-07-29): each type gets its own shelf, grouped inside its
+     stratum band — Generics on top, Data at the base. Rails treatment: outline per shelf, no fills. */
+  const W4C_BAND = { generics:255, triggers:85, technology:-85, data:-255 }; /* stratum band centres */
+  const W4C_GAP = 26;     /* shelf spacing within a band */
   const W4C_S = 0.5;      /* 2D px → 3D units */
-  const W4C_ZS = 1.6;     /* stretch within-stratum rows so they read as depth */
-  let w4cPlanes = null;
+  const W4C_ZS = 0.8;     /* within-shelf depth from the 2D y spread */
+  const w4cKindsIn = sid => Object.keys(KINDS).filter(k => KINDS[k].stratum === sid);
+  function w4cShelfY(kind){
+    const sid = KINDS[kind].stratum, ks = w4cKindsIn(sid), i = ks.indexOf(kind);
+    return W4C_BAND[sid] - (i - (ks.length - 1)/2) * W4C_GAP;
+  }
+  let w4cRails = null;
 
   function w4cCssVar(v){ return getComputedStyle(document.documentElement).getPropertyValue(v.replace(/^var\(|\)$/g,'')).trim(); }
   function w4cFallbackToast(){
@@ -6252,26 +6787,48 @@
     });
     const nodes = NODES.map(n => {
       const st = KINDS[n.kind].stratum;
-      const x = (n.x - 620)*W4C_S, y = W4C_Y[st], z = (n.y - zc[st])*W4C_S*W4C_ZS;
+      const x = (n.x - 620)*W4C_S, y = w4cShelfY(n.kind), z = (n.y - zc[st])*W4C_S*W4C_ZS;
       return { id:n.id, kind:n.kind, stratum:st, x, y, z, fx:x, fy:y, fz:z };
     });
     const links = EDGES.map(([a,b,conn]) => ({ source:a, target:b, conn, inf:false }));
     if (window.showInferred) INFERRED_EDGES.forEach(([a,b,label]) => links.push({ source:a, target:b, conn:label, inf:true }));
     return { nodes, links };
   }
-  const w4cNodeDim = n => kindFilter.has(n.kind) || (strataSel !== 'all' && n.stratum !== strataSel);
-  const w4cEndDim = o => { const n = nmap[o.id || o]; return kindFilter.has(n.kind) || (strataSel !== 'all' && KINDS[n.kind].stratum !== strataSel); };
-  const w4cNodeColor = n => w4cNodeDim(n) ? 'rgba(110,120,145,0.12)' : KINDS[n.kind].color;
+  /* refit: 3D is the only view now, so the ask spotlight has to live here too — without this
+     an answer highlights nothing and the answer panel's "highlighted on the canvas" is a lie.
+     askSpot is null when no question is active, so ordinary filtering is untouched. */
+  const w4cFocusDim = id => !!window.focusSet && !window.focusSet.includes(id);
+  const w4cNodeDim = n => w4cFocusDim(n.id) || kindFilter.has(n.kind) || (strataSel !== 'all' && n.stratum !== strataSel);
+  const w4cEndDim = o => { const id = o.id || o, n = nmap[id]; return w4cFocusDim(id) || kindFilter.has(n.kind) || (strataSel !== 'all' && KINDS[n.kind].stratum !== strataSel); };
   /* wave6c: the selected node reads as selected in 3D too — bigger, always-labelled */
   const w4cSelId = () => (typeof selectedNodeId !== 'undefined' && selectedNodeId
     && document.getElementById('exp-inspector').classList.contains('show')) ? selectedNodeId : null;
-  const w4cNodeVal = n => n.id === w4cSelId() ? 13 : (n.kind === 'domain' ? 9 : 3.5);
-  const w4cNodeObj = n => {   /* always-on labels for Domains + the current selection; everything else on hover */
-    const sel = n.id === w4cSelId();
-    if (n.kind !== 'domain' && !sel) return undefined;
-    const spr = w4cTextSprite(nmap[n.id].name, sel ? '#7DE9FC' : '#EDE9FE', 7);
-    spr.position.y = sel ? 12 : 9;
-    return spr;
+  /* Six-solid semiotic vocabulary — every node is a Mesh in its type's solid; dimming is
+     baked into material opacity because custom objects ignore the nodeColor accessor. */
+  function w4cSolidGeo(id){
+    switch (id){
+      case 'sphere':   return new THREE.SphereGeometry(6, 24, 16);
+      case 'cylinder': return new THREE.CylinderGeometry(5.5, 5.5, 8, 22);
+      case 'octa':     return new THREE.OctahedronGeometry(7);
+      case 'icosa':    return new THREE.IcosahedronGeometry(7);
+      case 'tetra':    return new THREE.TetrahedronGeometry(7);
+      default:         return new THREE.BoxGeometry(7.5, 7.5, 7.5);
+    }
+  }
+  const w4cNodeObj = n => {
+    const sel = n.id === w4cSelId(), dim = w4cNodeDim(n);
+    const g = new THREE.Group();
+    const mesh = new THREE.Mesh(w4cSolidGeo(KINDS[n.kind].solid),
+      new THREE.MeshLambertMaterial({ color:KINDS[n.kind].color, transparent:true, opacity:dim ? .12 : .95 }));
+    const s = (n.kind === 'domain' ? 1.45 : 1) * (sel ? 1.8 : 1);
+    mesh.scale.set(s, s, s);
+    g.add(mesh);
+    if (n.kind === 'domain' || sel){   /* always-on labels for Domains + the current selection; everything else on hover */
+      const spr = w4cTextSprite(nmap[n.id].name, sel ? '#7DE9FC' : '#EDE9FE', 7);
+      spr.position.y = sel ? 16 : 12;
+      if (!dim) g.add(spr);
+    }
+    return g;
   };
   function w4cLinkColor(l){
     if (w4cEndDim(l.source) || w4cEndDim(l.target) || (!l.inf && connFilter.has(l.conn))) return 'rgba(110,120,145,0.05)';
@@ -6289,34 +6846,42 @@
     spr.scale.set(h*c.width/c.height, h, 1);
     return spr;
   }
-  function w4cAddPlanes(){
-    /* faint translucent plane + grid per stratum, name floating at its edge — makes "strata" legible */
-    w4cPlanes = {};
+  function w4cRailRect(w, d, color, opacity){
+    const pts = [[-w/2,0,-d/2],[w/2,0,-d/2],[w/2,0,d/2],[-w/2,0,d/2],[-w/2,0,-d/2]].map(p => new THREE.Vector3(...p));
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color, transparent:true, opacity, depthWrite:false }));
+  }
+  function w4cAddRails(){
+    /* rails treatment: one outline rail + right-edge label per kind shelf, stratum name at each
+       band's upper-left — no fills, no grids. Kept per-kind so filters can dim individual rails. */
+    w4cRails = {};
     Object.entries(STRATA).forEach(([sid, s]) => {
-      const col = new THREE.Color(w4cCssVar(s.color));
-      const g = new THREE.Group();
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(660, 220),
-        new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.05, side:THREE.DoubleSide, depthWrite:false }));
-      plane.rotation.x = -Math.PI/2;
-      const grid = new THREE.GridHelper(660, 12, col, col);
-      grid.material.transparent = true; grid.material.opacity = .08; grid.material.depthWrite = false;
-      grid.scale.z = 220/660;
-      const label = w4cTextSprite(s.label, '#'+col.getHexString(), 15);
-      label.material.opacity = .55;
-      label.position.set(-330 - label.scale.x/2 - 8, 4, 0);
-      g.add(plane, grid, label);
-      g.position.y = W4C_Y[sid];
-      graph3d.scene().add(g);
-      w4cPlanes[sid] = { plane, grid };
+      const ks = w4cKindsIn(sid), span = (ks.length - 1) * W4C_GAP;
+      const sl = w4cTextSprite(s.label.toUpperCase(), w4cCssVar(s.color), 12);
+      sl.material.opacity = .6;
+      sl.position.set(-350 - sl.scale.x/2 - 6, W4C_BAND[sid] + span/2 + 18, 0);
+      graph3d.scene().add(sl);
+      ks.forEach(kid => {
+        const k = KINDS[kid];
+        const g = new THREE.Group();
+        const rail = w4cRailRect(640, 250, new THREE.Color(k.color), .3);
+        const lbl = w4cTextSprite(k.label, k.color, 8);
+        lbl.material.opacity = .8;
+        lbl.position.set(330 + lbl.scale.x/2 + 6, 2, 0);
+        g.add(rail, lbl);
+        g.position.y = w4cShelfY(kid);
+        graph3d.scene().add(g);
+        w4cRails[kid] = { rail, lbl };
+      });
     });
   }
   function w4cRefresh3DStyles(){
     if (!graph3d) return;
-    graph3d.nodeColor(w4cNodeColor).linkColor(w4cLinkColor).nodeVal(w4cNodeVal).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
-    if (w4cPlanes) Object.entries(w4cPlanes).forEach(([sid, p]) => {
-      const sel = strataSel === 'all' || strataSel === sid;
-      p.plane.material.opacity = sel ? .05 : .015;
-      p.grid.material.opacity = sel ? .08 : .025;
+    graph3d.linkColor(w4cLinkColor).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
+    if (w4cRails) Object.entries(w4cRails).forEach(([kid, r]) => {
+      const sel = (strataSel === 'all' || strataSel === KINDS[kid].stratum) && !kindFilter.has(kid);
+      r.rail.material.opacity = sel ? .3 : .06;
+      r.lbl.material.opacity = sel ? .8 : .15;
     });
   }
   function w4cInit3D(el){
@@ -6326,23 +6891,23 @@
       .showNavInfo(false)
       .warmupTicks(0).cooldownTicks(0)           /* positions are fixed — no simulation needed for 43 nodes */
       .enableNodeDrag(false)
-      .nodeRelSize(3)
-      .nodeVal(w4cNodeVal)
-      .nodeOpacity(.92)
-      .nodeColor(w4cNodeColor)
       .nodeLabel(n => `${nmap[n.id].name} — ${KINDS[n.kind].label} · ${STRATA[n.stratum].label}`)
-      .nodeThreeObjectExtend(true)
+      .nodeThreeObjectExtend(false)  /* solids replace the default sphere entirely */
       .nodeThreeObject(w4cNodeObj)
       .linkColor(w4cLinkColor)
       .linkOpacity(.55)
       .linkLabel(l => l.inf ? `⊨ ${l.conn}` : CONNECTORS[l.conn].label)
       .linkDirectionalArrowLength(2.5).linkDirectionalArrowRelPos(1)
       .onNodeClick(n => selectNode(n.id)) /* wave6c: stays in 3D — the inspector opens over the 3D view */
+      /* refit: clicking empty space clears the selection. Guarded on pointer travel, because an
+         orbit-drag also ends in a click event and would otherwise deselect on every rotation. */
+      .onBackgroundClick(e => { if (w4cClickWasStill(e)) closeInspector(); })
       .graphData(w4cGraphData());
+    el.addEventListener('pointerdown', e => { w4cDownAt = [e.clientX, e.clientY]; });
     if (graph3d.linkLineDash)                    /* typed dash where the lib supports it */
       graph3d.linkLineDash(l => l.inf ? [2, 1.5] : (CONNECTORS[l.conn] && CONNECTORS[l.conn].dash ? [2, 1] : null));
-    w4cAddPlanes();
-    graph3d.cameraPosition({ x:120, y:320, z:560 });
+    w4cAddRails();
+    graph3d.cameraPosition({ x:120, y:360, z:700 }); /* pulled back — shelf bands span higher than the old 4 planes */
   }
   function enter3D(){
     mode3d = true;
@@ -6369,21 +6934,84 @@
     if (graph3d) graph3d.pauseAnimation();
     buildViewSeg();
   }
+  /* ============ refit: focus — one node's neighbourhood, everything else ghosted ============
+     `focusSet` is the set of ids kept at full visibility; null means show everything. Two
+     gestures set it: asking a question (pulses the matches) and selecting a node (does not —
+     the selected node already reads as selected, and 20 pulsing neighbours is noise).
+
+     It layers *on top of* the legend/strata dimming rather than replacing it. applyGraphFilters
+     rewrites .dim from scratch on every filter change, so focus can only ever ADD dim after
+     that runs — otherwise toggling any legend row would silently drop the focus. */
+  const neighbourhood = id => {
+    const set = new Set([id]);
+    EDGES.forEach(([a, b]) => { if (a === id) set.add(b); else if (b === id) set.add(a); });
+    /* x-ray links count only while they are actually on screen */
+    if (window.showInferred) INFERRED_EDGES.forEach(([a, b]) => { if (a === id) set.add(b); else if (b === id) set.add(a); });
+    return [...set];
+  };
+  function applyFocus2D(){
+    const f = window.focusSet, pulse = !!window.focusPulse;
+    document.querySelectorAll('.node').forEach(g => {
+      const out = !!f && !f.includes(g.dataset.id);
+      if (out) g.classList.add('dim');            /* add only — never clear a filter's dim */
+      g.classList.toggle('spot', pulse && !!f && !out);
+    });
+    if (!f) return;
+    document.querySelectorAll('.edgeg').forEach(e => {
+      if (!(f.includes(e.dataset.a) && f.includes(e.dataset.b))) e.classList.add('dim');
+    });
+  }
+  function setFocus(ids, pulse){
+    window.focusSet = ids && ids.length ? ids : null;
+    window.focusPulse = !!pulse;
+    applyGraphFilters();                          /* re-runs the base pass, then layers focus */
+  }
+
+  /* refit: a click counts as a click only if the pointer barely moved — otherwise every orbit
+     drag in 3D and every node drag in 2D would read as "clicked the background" and deselect. */
+  let w4cDownAt = null;
+  const w4cClickWasStill = e =>
+    !w4cDownAt || Math.hypot(e.clientX - w4cDownAt[0], e.clientY - w4cDownAt[1]) < 5;
+  /* the 2D fallback canvas gets the same gesture */
+  const graph2d = document.getElementById('graph');
+  graph2d.addEventListener('pointerdown', e => { w4cDownAt = [e.clientX, e.clientY]; });
+  graph2d.addEventListener('click', e => {
+    if (!e.target.closest('.node') && w4cClickWasStill(e)) closeInspector();
+  });
+
   /* stratum seg + legend kind/connector toggles reach 3D through the same entry point 2D uses */
   const w4cApply2D = applyGraphFilters;
-  applyGraphFilters = function(){ w4cApply2D(); if (mode3d) w4cRefresh3DStyles(); };
+  applyGraphFilters = function(){ w4cApply2D(); applyFocus2D(); if (mode3d) w4cRefresh3DStyles(); };
   /* wave6c: selection is one state across both views — select/deselect restyles the 3D scene too */
   const w4cSelect2D = selectNode;
-  selectNode = function(id){ w4cSelect2D(id); if (mode3d) w4cRefresh3DStyles(); };
+  selectNode = function(id){ w4cSelect2D(id); setFocus(neighbourhood(id), false); syncInspectorEmpty(); };
   const w4cCloseIns2D = closeInspector;
-  closeInspector = function(){ w4cCloseIns2D(); if (mode3d && graph3d) w4cRefresh3DStyles(); };
+  closeInspector = function(){ w4cCloseIns2D(); setFocus(null); syncInspectorEmpty(); };
+  /* refit: the placeholder holds the inspector's slot until a node is selected, then steps aside */
+  function syncInspectorEmpty(){
+    document.getElementById('exp-inspector-empty').classList
+      .toggle('hide', document.getElementById('exp-inspector').classList.contains('show'));
+  }
+  syncInspectorEmpty();
   /* x-ray toggle rebuilds the 3D link set too */
   const w4cToggleInf = toggleInferredEdges;
   toggleInferredEdges = function(){ w4cToggleInf(); if (mode3d && graph3d) graph3d.graphData(w4cGraphData()); };
   window.addEventListener('resize', () => {
     if (mode3d && graph3d){ const el = document.getElementById('graph3d'); graph3d.width(el.clientWidth).height(el.clientHeight); }
   });
-  buildViewSeg(); /* initial render of the 2D|3D view switcher */
+  /* ============ refit: 3D is the view ============
+     The 2D|3D switcher is gone, so asking has to light up the 3D scene the same way it
+     lights up the SVG. Same wrapper idiom as the filter/selection bridges above. */
+  const w4cRunAsk2D = runAsk;
+  runAsk = function(){ w4cRunAsk2D(); setFocus(SPOT, true); };   /* pulses — these are answers */
+  const w4cClearAsk2D = clearAsk;
+  clearAsk = function(){ w4cClearAsk2D(); setFocus(null); };
+
+  /* refit: Explore is home and home is 3D — enter on boot, behind the existing loader.
+     toggle3D() keeps its own guards: no WebGL or no CDN falls back to the 2D canvas with a
+     toast, which is the only thing standing between an offline user and a blank home page. */
+  window.expCanvasLoaded = true; /* the 3D loader owns the first-paint spinner */
+  toggle3D();
 
   /* ============ wave5: glossary coverage panel · governance doc viewer · docked assistant ============ */
 
@@ -6552,7 +7180,8 @@
   }
   function cpSync(){
     const onConst = currentSection === 'constitution';
-    document.getElementById('assistant-tab').style.display = onConst && !cpOpen ? 'flex' : 'none';
+    /* refit: the fixed edge tab is hidden — the Assistant opens from the palette instead.
+       The panel and its Constitution-only scoping below are untouched. */
     if (!onConst && cpOpen) return cpClose(); /* assistant lives on Constitution pages only */
     if (cpOpen){
       document.getElementById('cp-ctx-label').textContent = cpContextLabel();
@@ -7173,33 +7802,71 @@
   buildWikiTree();
   wkRender();
 
-  /* ============ wave6b: Interviews — the AI interviews the experts (W5=C hybrid) ============
-     Requester picks people + goal → technique auto-suggested from the elicitation research table →
-     SME gets a notification → chat session (consent → anchor → technique loop → teach-back) →
-     claims with per-utterance provenance → same mutation grammar as Import / assistant / wiki. */
-  const IV_TECH_TIP = { 'Laddering':'tech-laddering', 'Scenario walkthrough':'tech-walkthrough', 'Critical incident':'tech-critical',
-    'Pre-mortem':'tech-premortem', '20 questions':'tech-20q', 'Card sort':'tech-cardsort', 'Teach-back':'tech-teachback',
-    '5 Whys':'tech-5whys', 'Delphi':'tech-delphi' };
-  const IV_GOALS = {
-    'new-domain': { label:'New domain mapping',  tech:['Scenario walkthrough','Laddering'] },
-    'process':    { label:'Process detail',       tech:['Scenario walkthrough','Critical incident'] },
-    'rationale':  { label:'Rationale',            tech:['5 Whys','Laddering'] },
-    'risks':      { label:'Risks & constraints',  tech:['Pre-mortem','Critical incident'] },
-    'glossary':   { label:'Glossary & naming',    tech:['20 questions','Card sort'] },
-    'validation': { label:'Validation',           tech:['Teach-back','Card sort'] },
-  };
-  const INTERVIEWS = [
-    { id:'kitchen-prep', topic:'Kitchen prep — how it really runs', goal:'process', status:'in progress', smes:['Jordan Barnard'], claims:0, tech:['Scenario walkthrough','Laddering'], when:'started today 08:15' },
-    { id:'par-owner', topic:'Par-level ownership & review cadence', goal:'validation', status:'complete', smes:['Ben Melbourne','Rod Sampera'], claims:8, tech:['Teach-back','Critical incident'], when:'completed Jul 21' },
-    { id:'busy-sat', topic:'What breaks on a busy Saturday', goal:'risks', status:'sent', smes:['Matty Young','Shelley Hamer'], claims:0, tech:['Pre-mortem','Critical incident'], when:'sent yesterday' },
-    { id:'payroll-map', topic:'Admin domain — payroll in practice', goal:'new-domain', status:'draft', smes:['Chris Halley'], claims:0, tech:['Scenario walkthrough','Laddering'], when:'draft' },
+  /* ---- impl-sync 2026-07-30: Overview drift check (OverviewTemplate driftRunState + findings) ---- */
+  const OV_DRIFT = [
+    { id:'d1', sentence:'Kitchen prep’s wiki page says knife work starts before the counts lap — the model records counts first.',
+      detail:'The Prep routines page contradicts the task order on Kitchen prep.',
+      quote:'Start knife work while the counts lap happens if you’re short-staffed.' },
+    { id:'d2', sentence:'MarketMan is described as setting par levels, but the model records humans as the source of the numbers.',
+      detail:'Connector description vs. the Manages link on PAR sheet.' },
   ];
-  let ivView = 'list', ivBeat = 2, ivSent = false, ivDelphiDone = false;
+  function ovCheckDrift(){
+    const st = document.getElementById('ov-drift-status');
+    st.textContent = 'Checking…';
+    setTimeout(() => {
+      st.textContent = 'Checked'; /* degraded state reads: "Checked (contradiction check skipped — no model key)" */
+      document.getElementById('ov-drift').style.display = 'block';
+      document.getElementById('ov-drift-list').innerHTML = OV_DRIFT.map(f => `
+        <div class="side-card" style="margin:0;" id="ov-drift-${f.id}">
+          <p style="margin:0; font-size:14px;">${f.sentence}</p>
+          <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-muted);">${f.detail}</p>
+          ${f.quote ? `<blockquote style="margin:6px 0 0; padding-left:10px; border-left:2px solid var(--border-strong); font-size:12.5px; color:var(--text-subtle); font-style:italic;">“${f.quote}”</blockquote>` : ''}
+          <button class="ghost-btn" style="height:26px; margin-top:8px;" onclick="document.getElementById('ov-drift-${f.id}').remove()">Dismiss</button>
+        </div>`).join('');
+      toast('info', 'Drift check complete — 2 findings. Nothing auto-applies; dismiss or act on each.');
+    }, 900);
+  }
+
+  /* impl-sync 2026-07-30: preview helper — flips every ConnectKeyNotice visible (the no-key degraded
+     state on Ask / Import / Interviews). Console-only; the demo workspace has a key connected. */
+  function demoNoKey(){ document.querySelectorAll('.connect-key-note').forEach(n => n.style.display = 'flex'); }
+
+  /* impl-sync 2026-07-30: per-change AI review (ChangeRow Accept/Reject →
+     PATCH /proposals/{id}/changes/{seq}). The app collects a rejection reason before rejecting. */
+  function chgReview(pid, i, st){
+    const c = propById(pid).changes[i];
+    c.st = st;
+    if (st === 'rejected') c.note += ' · reason: not supported by the source';
+    buildProposals();
+    toast(st === 'accepted' ? 'success' : 'info', st === 'accepted' ? `Accepted — “${c.e}” stays on the proposal.` : `Rejected — reason recorded and fed back so it isn’t re-proposed.`);
+  }
+
+  /* ============ Interviews (impl-sync 2026-07-30: direct-chat model) ============
+     You chat with the AI interviewer yourself — no SME dispatch/notification round-trip.
+     NewSessionSchema = {topic, technique, subject}; statuses in_progress / abandoned / complete;
+     claims surface mid-session as confirm/reject checkpoint cards; /finish yields a wiki draft.
+     Confirmed claims land on the session's proposal — same mutation grammar as Import. */
+  const IV_TECHNIQUES = {
+    'laddering':         { label:'Laddering',         exp:false, tip:'tech-laddering' },
+    'teach-back':        { label:'Teach-back',        exp:false, tip:'tech-teachback' },
+    'critical-incident': { label:'Critical incident', exp:true,  tip:'tech-critical' },
+    'card-sort':         { label:'Card sort',         exp:true,  tip:'tech-cardsort' },
+    'walkthrough':       { label:'Walkthrough',       exp:true,  tip:'tech-walkthrough' },
+  };
+  const ivTechPills = t => `<span class="pill" style="font-size:11px;">${IV_TECHNIQUES[t].label}</span>`
+    + (IV_TECHNIQUES[t].exp ? `<span class="pill" style="font-size:11px; color:var(--warn);" title="Untuned prompts — expect rougher probes.">Experimental</span>` : '');
+  /* smes[] beyond the single subject is mock-ahead: multi-SME synthesis + Delphi (results view below) —
+     the app is single-subject direct chat today. */
+  const INTERVIEWS = [
+    { id:'kitchen-prep', topic:'Kitchen prep — how it really runs', status:'in_progress', smes:['Jordan Barnard'], claims:2, tech:'laddering', when:'started today 08:15' },
+    { id:'par-owner', topic:'Par-level ownership & review cadence', status:'complete', smes:['Ben Melbourne','Rod Sampera'], claims:8, tech:'teach-back', when:'completed Jul 21' },
+    { id:'busy-sat', topic:'What breaks on a busy Saturday', status:'abandoned', smes:['Matty Young'], claims:0, tech:'critical-incident', when:'abandoned yesterday' },
+  ];
+  let ivView = 'list', ivSent = false, ivDelphiDone = false;
   const ivStatusPill = st =>
-    st === 'draft' ? `<span class="status-pill status-draft" title="Still being written — the SMEs haven’t been asked yet.">draft</span>`
-    : st === 'sent' ? `<span class="status-pill" style="color:var(--accent); background:var(--accent-soft);" title="The SMEs have been notified — the session opens when they start.">sent</span>`
-    : st === 'in progress' ? `<span class="status-pill" style="color:var(--warn); background:color-mix(in srgb, var(--warn) 14%, transparent);" title="A session is live — the transcript grows as they talk.">in progress</span>`
-    : `<span class="status-pill status-active" title="Sessions done — claims extracted and ready to send to a proposal.">complete</span>`;
+    st === 'in_progress' ? `<span class="status-pill" style="color:var(--warn); background:color-mix(in srgb, var(--warn) 14%, transparent);" title="A session is live — the transcript grows as you talk.">in progress</span>`
+    : st === 'abandoned' ? `<span class="status-pill status-draft" title="Left without finishing — the transcript is kept, nothing was staged.">abandoned</span>`
+    : `<span class="status-pill status-active" title="Session finished — confirmed claims are staged on its proposal.">complete</span>`;
 
   /* ---- session transcript (in-progress demo: laddering on kitchen prep) ---- */
   const IV_SESSION = [
@@ -7221,8 +7888,29 @@
     if (!t) return;
     IV_SESSION.push({ who:'sme', text:cpEsc(t) });
     IV_SESSION.push({ who:'ai', text:'Good — that closes the ladder. <b>Teach-back time.</b> Here’s what I think I learned: 1) counts before knife work, because prep follows the sheet’s 48-hour demand, not memory; 2) batches deliberately small — the second batch is made only if the first sells; 3) unwritten rule: over ~$50 of product or anything allergen-related escalates to Rod. <b>What did I get wrong?</b>' });
-    if (ivBeat < 3) ivBeat = 3;
     ivRender();
+  }
+
+  /* impl-sync 2026-07-30: live checkpoint cards (SessionView "Claims to confirm") — the API computes the
+     band (>=0.8 High, >=0.5 Medium, else Low); the UI renders it, never recomputes. */
+  const IV_LIVE_CLAIMS = [
+    { id:'lc1', text:'Counts happen before any knife work — prep follows the sheet’s 48-hour demand, not memory.', conf:.9, band:'High', tech:'laddering', status:'pending' },
+    { id:'lc2', text:'Anything over ~$50 of product, or anything allergen-related, escalates to the chef.', conf:.72, band:'Medium', tech:'laddering', status:'pending' },
+  ];
+  let ivFinished = false;
+  function ivClaimAction(id, action){
+    const c = IV_LIVE_CLAIMS.find(x => x.id === id);
+    c.status = action === 'confirm' ? 'confirmed' : 'rejected';
+    ivRender();
+    toast(action === 'confirm' ? 'success' : 'info', action === 'confirm'
+      ? 'Confirmed — staged on this session’s proposal with your name attached.'
+      : 'Rejected — kept in the transcript, never staged.');
+  }
+  function ivFinish(){
+    ivFinished = true;
+    ivById('kitchen-prep').status = 'complete';
+    ivRender();
+    toast('success', 'Session finished — a wiki draft was produced and confirmed claims are staged on the session’s proposal.');
   }
 
   /* ---- results demo (complete: par-level ownership, two SMEs, conflict → Delphi) ---- */
@@ -7265,11 +7953,11 @@
     el.innerHTML = `
       <div class="table-card">
         <table class="data-table">
-          <thead><tr><th>Topic</th><th style="width:230px;">Technique</th><th style="width:110px;">SMEs</th><th style="width:100px;">Claims</th><th style="width:110px;">Status</th><th style="width:150px;">When</th></tr></thead>
+          <thead><tr><th>Topic</th><th style="width:220px;">Technique</th><th style="width:110px;">Subject</th><th style="width:100px;">Claims</th><th style="width:110px;">Status</th><th style="width:150px;">When</th></tr></thead>
           <tbody>${INTERVIEWS.map(v => `
             <tr class="rowlink" tabindex="0" onclick="ivOpen('${v.id}')" onkeydown="if(event.key==='Enter')ivOpen('${v.id}')">
-              <td><b style="font-weight:600;">${v.topic}</b><span class="pill" style="display:inline-block; font-size:11px; margin-left:7px;" title="The elicitation goal — it picked the technique.">${IV_GOALS[v.goal].label}</span></td>
-              <td>${v.tech.map(t => `<span class="pill" style="font-size:11px;">${t}</span>`).join(' ')}</td>
+              <td><b style="font-weight:600;">${v.topic}</b></td>
+              <td>${ivTechPills(v.tech)}</td>
               <td>${v.smes.map(s => `<span class="av-sm" title="${s}">${initials(s)}</span>`).join(' ')}</td>
               <td class="cell-count">${v.claims ? v.claims + ' extracted' : '—'}</td>
               <td>${ivStatusPill(v.status)}</td>
@@ -7277,44 +7965,65 @@
             </tr>`).join('')}</tbody>
         </table>
       </div>
-      <p style="font-size:12px; color:var(--text-subtle); margin-top:10px;">Every session is a <span class="mono" style="font-size:11px;">prov:Activity</span> — the interviewer is a software agent acting on behalf of the requester, and each extracted claim links back to the utterance that justified it. See Activity → History.</p>`;
+      <p style="font-size:12px; color:var(--text-subtle); margin-top:10px;">Every session is a <span class="mono" style="font-size:11px;">prov:Activity</span> — the interviewer is a software agent, and each extracted claim links back to the utterance that justified it. See Activity → History.</p>`;
   }
   function ivOpen(id){
     const v = ivById(id);
     if (!v) return;
-    if (v.status === 'in progress'){ ivView = 'session'; ivRender(); }
+    if (v.status === 'in_progress' || (v.id === 'kitchen-prep' && ivFinished)){ ivView = 'session'; ivRender(); }
     else if (v.status === 'complete'){ ivView = 'results'; ivRender(); }
-    else if (v.status === 'sent') toast('info', `Waiting on ${v.smes.join(' and ')} — the session appears here once they start.`);
-    else toast('info', 'Still a draft — send it and the SMEs get notified.');
+    else toast('info', 'Abandoned — the transcript is kept, nothing was staged.');
   }
   function ivGo(id){
     switchSection('constitution');
     showSub('ce-interviews', 'Interviews');
     if (id) ivOpen(id); else { ivView = 'list'; ivRender(); }
   }
-  const ivBeatsHTML = () => [['Consent', 0], ['Concrete anchor', 1], ['Laddering loop', 2], ['Teach-back', 3]].map(([label, i], k) =>
-    (k ? '<span class="iv-beat-sep"></span>' : '')
-    + `<span class="iv-beat${i < ivBeat ? ' done' : i === ivBeat ? ' cur' : ''}" id="iv-beat-${i}">${i < ivBeat ? '✓ ' : ''}${label}${i === ivBeat ? ' · now' : ''}</span>`).join('');
+  /* impl-sync 2026-07-30: SessionView.tsx — disclosure banner, live transcript, "Claims to confirm"
+     checkpoint cards (Confirm/Reject per claim), Finish button, wiki-draft outcome once complete.
+     The old technique-beats bar is gone — the app doesn't render session phases. */
   function ivRenderSession(el){
     const v = ivById('kitchen-prep');
+    const claimCards = IV_LIVE_CLAIMS.length ? `
+      <div style="border-top:1px solid var(--border-soft); padding:12px 14px;">
+        <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Claims to confirm</div>
+        ${IV_LIVE_CLAIMS.map(c => `
+          <div style="border:1px solid var(--border-soft); border-radius:var(--radius-lg); padding:10px 12px; margin-bottom:8px;">
+            <div style="font-size:13.5px;">${c.text}</div>
+            <div style="display:flex; align-items:center; gap:6px; margin-top:7px; flex-wrap:wrap;">
+              <span class="pill" style="font-size:11px;">${IV_TECHNIQUES[c.tech].label}</span>
+              <span class="pill" style="font-size:11px; color:${c.band === 'High' ? 'var(--success)' : c.band === 'Medium' ? 'var(--warn)' : 'var(--danger)'};" title="Confidence ${c.conf.toFixed(2)} — band computed by the API, never the UI.">${c.band} confidence</span>
+              ${c.status === 'pending'
+                ? `<span style="display:flex; gap:6px; margin-left:auto;"><button class="ghost-btn" style="height:26px;" onclick="ivClaimAction('${c.id}','confirm')">Confirm</button><button class="ghost-btn" style="height:26px;" onclick="ivClaimAction('${c.id}','reject')">Reject</button></span>`
+                : `<span class="status-pill ${c.status === 'confirmed' ? 'status-active' : 'status-draft'}" style="margin-left:auto;">${c.status}</span>`}
+            </div>
+          </div>`).join('')}
+      </div>` : '';
+    const footer = ivFinished ? `
+      <div style="border-top:1px solid var(--border-soft); padding:12px 14px;">
+        <div style="font-size:12px; font-weight:600; color:var(--text-muted); margin-bottom:8px;">Session complete</div>
+        <div style="border:1px solid var(--border-soft); background:var(--raised); border-radius:var(--radius-base); padding:12px; font-size:13px; color:var(--text-muted); line-height:1.6; white-space:pre-wrap;"># Kitchen prep — how it really runs\n\nPrep follows the PAR sheet, not memory: the counts lap (with fridge temps) comes before any knife work, so the day's prep tracks the next 48 hours of demand. Batches are kept deliberately small — a second batch is made only if the first sells.</div>
+        <p style="margin:8px 0 0; font-size:12px; color:var(--text-subtle);">Confirmed claims are staged on this session's proposal — find it under Versions.</p>
+      </div>` : `
+      <div class="cp-input" style="margin:10px 14px 14px; display:flex; gap:8px; align-items:center;">
+        <input id="iv-text" style="flex:1;" placeholder="Say what you know…" onkeydown="if(event.key==='Enter')ivSay()">
+        <button class="ask-go" onclick="ivSay()" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14 0M13 6l6 6-6 6"/></svg></button>
+        <button class="ghost-btn" style="height:32px;" onclick="ivFinish()">Finish</button>
+      </div>`;
     el.innerHTML = `
       <button class="ghost-btn" style="height:28px; margin-bottom:12px;" onclick="ivGo()">← All interviews</button>
       <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
         <span class="av-sm" title="Jordan Barnard">JB</span><b style="font-size:15px;">${v.topic}</b>
-        ${ivStatusPill(v.status)}${v.tech.map(t => `<span class="pill" style="font-size:11px;">${t}</span>`).join('')}
-        <span class="pill" style="font-size:11px;">~15 min · resumable</span>
+        ${ivStatusPill(v.status)}${ivTechPills(v.tech)}
       </div>
       <div class="iv-disclose">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none; margin-top:1px;"><use href="#i-sparkles"/></svg>
-        <span><b style="color:var(--text);">You’re talking to Weave’s interviewer — an AI.</b> Your answers feed the model and the wiki as staged, reviewable changes with your name attached (<span class="mono" style="font-size:11px;">prov:wasAttributedTo</span>). Flag anything as off-record and it stays out.</span>
+        <span><b style="color:var(--text);">You are talking to an AI interviewer, not a person.</b> What you say here becomes claims a human reviews before anything joins the model.</span>
       </div>
-      <div class="iv-beats">${ivBeatsHTML()}</div>
-      <div class="side-card" style="padding:0; overflow:hidden;">
+      <div class="side-card" style="padding:0; overflow:hidden; margin-top:12px;">
         <div class="iv-thread" id="iv-thread">${IV_SESSION.map(m => `<div class="cp-msg ${m.who === 'sme' ? 'user' : 'ai'}">${m.text}</div>`).join('')}</div>
-        <div class="cp-input" style="margin:10px 14px 14px;">
-          <input id="iv-text" placeholder="Answer as Jordan… (demo — press Enter to send)" onkeydown="if(event.key==='Enter')ivSay()">
-          <button class="ask-go" onclick="ivSay()" aria-label="Send"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14 0M13 6l6 6-6 6"/></svg></button>
-        </div>
+        ${claimCards}
+        ${footer}
       </div>`;
     const th = document.getElementById('iv-thread');
     th.scrollTop = th.scrollHeight;
@@ -7349,9 +8058,11 @@
       <button class="ghost-btn" style="height:28px; margin-bottom:12px;" onclick="ivGo()">← All interviews</button>
       <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-bottom:12px;">
         ${v.smes.map(s => `<span class="av-sm" title="${s}">${initials(s)}</span>`).join('')}<b style="font-size:15px;">${v.topic}</b>
-        ${ivStatusPill(v.status)}${v.tech.map(t => `<span class="pill" style="font-size:11px;">${t}</span>`).join('')}
+        ${ivStatusPill(v.status)}${ivTechPills(v.tech)}
         <span class="pill" style="font-size:11px;">2 sessions · ${v.claims} claims</span>
       </div>
+      <!-- mock-ahead: everything below (multi-SME synthesis, conflict pair, Delphi rounds) goes beyond the
+           app's single-subject sessions — kept as the design target for multi-source reconciliation. -->
       <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:0 0 10px;">Extracted claims — each links to the words it came from</h6>
       ${IV_CLAIMS.map(claimCard).join('')}
       <div class="pick-card" style="margin:14px 0;">
@@ -7401,19 +8112,18 @@
   function ivStartDelphi(){
     if (ivDelphiDone) return;
     ivDelphiDone = true;
-    INTERVIEWS.unshift({ id:'par-delphi', topic:'Par-level ownership — Delphi round 2', goal:'validation', status:'sent', smes:['Ben Melbourne','Rod Sampera'], claims:0, tech:['Delphi','Teach-back'], when:'sent just now' });
+    INTERVIEWS.unshift({ id:'par-delphi', topic:'Par-level ownership — Delphi round 2', status:'in_progress', smes:['Ben Melbourne','Rod Sampera'], claims:0, tech:'teach-back', when:'started just now' });
     ivRender();
     toast('success', 'Delphi round 2 sent — Ben and Rod each see the anonymised group view and their own delta. The two claims stay staged until it converges.');
   }
 
-  /* ---- new-interview modal ---- */
+  /* ---- new-interview drawer (impl-sync 2026-07-30: NewInterviewDrawer — {topic, technique, subject};
+          the session starts immediately with the AI's opening turn, no dispatch round-trip) ---- */
   function openIvModal(){
     document.getElementById('iv-topic').value = '';
-    document.getElementById('iv-note').value = '';
     document.getElementById('iv-topic').classList.remove('invalid');
     document.getElementById('iv-topic-err').classList.remove('show');
-    document.getElementById('iv-smes-err').classList.remove('show');
-    ivGoalChange();
+    ivTechChange();
     document.getElementById('iv-backdrop').classList.add('show');
     document.getElementById('iv-modal').classList.add('show');
     setTimeout(() => document.getElementById('iv-topic').focus(), 30);
@@ -7422,35 +8132,23 @@
     document.getElementById('iv-backdrop').classList.remove('show');
     document.getElementById('iv-modal').classList.remove('show');
   }
-  function ivGoalChange(){
-    const g = IV_GOALS[document.getElementById('iv-goal').value];
-    document.getElementById('iv-tech').innerHTML =
-      g.tech.map(t => `<span class="echip" style="font-size:12px;">${t}<span data-qt="${IV_TECH_TIP[t]}"></span></span>`).join('')
-      + `<span class="echip" style="font-size:12px; color:var(--text-subtle);">+ Teach-back close · always on<span data-qt="tech-teachback"></span></span>`;
-    hydrateTips();
+  function ivTechChange(){
+    const t = document.getElementById('iv-technique').value;
+    document.getElementById('iv-exp-warn').style.display = IV_TECHNIQUES[t].exp ? 'block' : 'none';
   }
-  function ivSendRequest(){
+  function ivStart(){
     const topicEl = document.getElementById('iv-topic');
     const topic = topicEl.value.trim();
-    const smes = [...document.getElementById('iv-smes').selectedOptions].map(o => o.value);
     topicEl.classList.toggle('invalid', !topic);
     document.getElementById('iv-topic-err').classList.toggle('show', !topic);
-    document.getElementById('iv-smes-err').classList.toggle('show', !smes.length);
-    if (!topic || !smes.length){ if (!topic) topicEl.focus(); return; }
-    const g = document.getElementById('iv-goal').value;
-    const id = 'iv' + Date.now();
-    INTERVIEWS.unshift({ id, topic, goal:g, status:'sent', smes, claims:0, tech:IV_GOALS[g].tech, when:'sent just now' });
-    const safe = topic.replace(/</g, '&lt;').replace(/"/g, '&quot;');
-    document.querySelector('#sub-notifications .table-card').insertAdjacentHTML('afterbegin', `
-      <div class="notif-row" data-cat="approval" style="cursor:pointer;" onclick="pageNotifRead(this);ivGo('${id}')">
-        <div class="ni c-model"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-msg"/></svg></div>
-        <div class="nt"><b>You&rsquo;ve been asked for a 15-min interview on &ldquo;${safe}&rdquo;</b> — ${IV_GOALS[g].label.toLowerCase()} · start when ready.<span class="when">Interviews · just now</span></div>
-        <div class="nd"></div>
-      </div>`);
+    if (!topic){ topicEl.focus(); return; }
+    const tech = document.getElementById('iv-technique').value;
+    const subject = document.getElementById('iv-subject').value;
+    INTERVIEWS.unshift({ id:'iv' + Date.now(), topic, status:'in_progress', smes:[subject], claims:0, tech, when:'started just now' });
     closeIvModal();
     ivView = 'list';
     ivRender();
-    toast('success', `Request sent to ${smes.join(', ')} — they get a notification and the session opens when they start.`);
+    toast('success', `Session started — the interviewer opens with its first question. (Demo: open “Kitchen prep” for the live-session view.)`);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeIvModal(); });
 

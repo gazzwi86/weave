@@ -9,12 +9,12 @@ topic: frontend
 stack: typescript
 ---
 
-# Frontend — Next.js 15 Server Page + shadcn/ui Client Form (typescript)
+# Frontend: Next.js 15 Server Page + shadcn/ui Client Form (typescript)
 
-**ADVISORY** — reference pattern; no command enforces this document.
+**ADVISORY**: reference pattern. No command enforces this document.
 
 **Deployment model:** the app ships as a **single Next.js 15 App Router container** (deployed to
-AWS Fargate), running a normal per-request server — there is no static export and no separate
+AWS Fargate), running a normal per-request server. There is no static export and no separate
 backend. The Next.js **route handlers are the API** (see
 [`nextjs-route-handler.md`](nextjs-route-handler.md)). A page Server Component can fetch
 server-side directly (reading the Better Auth session from cookies) since it runs per-request,
@@ -25,8 +25,9 @@ not at build time.
 The page is a **Server Component**: it reads the Better Auth session, fetches the initial data
 server-side, and renders the shell plus a small `'use client'` island for interactive editing.
 The client island owns form state via `react-hook-form` + a `zod` resolver (matching the
-server-side zod/SHACL validation contract) and posts back to the app's own route handler — the
-browser never holds a service credential; Better Auth's session cookie is sent automatically.
+server-side zod/SHACL validation contract) and posts back to the app's own route handler. The
+browser never holds a service credential. The browser sends Better Auth's session cookie
+automatically.
 Renders a shadcn/ui form with correct labels, `aria-*`, and `data-testid` selectors (the only
 selector E2E uses).
 
@@ -198,46 +199,46 @@ async function extractMessage(res: Response): Promise<string> {
 **Why**
 
 - The Server Component runs per-request in the single container, so it can safely read the
-  Better Auth session and fetch initial data server-side — no client-side loading flash for the
+  Better Auth session and fetch initial data server-side: no client-side loading flash for the
   first render, and no secret ever needs to reach the browser to do it.
-- The child is the minimal `'use client'` island — it owns form state via `react-hook-form`
+- The child is the minimal `'use client'` island. It owns form state via `react-hook-form`
   and validates via `zodResolver(FormSchema)`, matching the server-side zod/SHACL contract so
   the client and server validate the same shape.
-- `defaultValues` seeds the form from the server-fetched data — no extra client fetch, no
+- `defaultValues` seeds the form from the server-fetched data: no extra client fetch, no
   `useEffect`, so `react-hooks/exhaustive-deps` has nothing to flag.
 - No explicit `React.JSX.Element` return type: annotating the `React` namespace without importing
   it is **ts(2686)** ("`React` refers to a UMD global … in a module"). Let Next infer, or
   `import type { JSX } from 'react'` and annotate `JSX.Element`.
-- Accessibility: every input has a real `<Label htmlFor>`; **both** fields link their error with
-  `aria-describedby` + `aria-invalid` and announce it via `role="alert"`; `aria-busy` reflects the
+- Accessibility: every input has a real `<Label htmlFor>`. **Both** fields link their error with
+  `aria-describedby` + `aria-invalid` and announce it via `role="alert"`. `aria-busy` reflects the
   in-flight submit. This satisfies the WCAG 2.1 AA / axe-zero gate.
-- `data-testid` is present on the page, form, each field, each error, and the submit — the only
-  selector E2E is allowed to use.
+- `data-testid` is present on the page, form, each field, each error, and the submit: the only
+  selector E2E may use.
 
 **Security**
 
 - **No static service token in the browser.** Auth is the Better Auth session cookie
-  (`HttpOnly`/`Secure`/`SameSite`), attached automatically by the browser's `fetch` — never a
+  (`HttpOnly`/`Secure`/`SameSite`), attached automatically by the browser's `fetch`: never a
   long-lived `Bearer <static token>` and never a secret interpolated into a request.
 - The client never trusts itself: `onSubmit` posts to the app's own route handler, which
-  **re-validates and enforces RBAC** (403, audited — see `audit-immutability.md`) and SHACL
+  **re-validates and enforces RBAC** (403, audited, see `audit-immutability.md`) and SHACL
   (422). Client-side zod is UX, not a control.
-- Errors are read through `extractMessage`, which pulls only the safe human-readable
-  `error.message` from the response envelope — never rendering raw error objects, stacks, or PII.
+- The form reads errors through `extractMessage`, which pulls only the safe human-readable
+  `error.message` from the response envelope. It never renders raw error objects, stacks, or PII.
 - `noValidate` hands validation to zod/RHF (consistent messaging) rather than the browser.
 
 **Anti-patterns**
 
 - Fetching per-user data only on the client when the Server Component could fetch it
-  server-side on first render — causes an avoidable loading flash.
-- Embedding a static service token or any secret value in a client-side request — that is a
+  server-side on first render: this causes an avoidable loading flash.
+- Embedding a static service token or any secret value in a client-side request. That is a
   forbidden auth shape and (in a client bundle) leaks.
-- Annotating `: React.JSX.Element` / `: Promise<React.JSX.Element>` without importing React —
-  ts(2686) UMD-global-in-module; drop the annotation or `import type { JSX } from 'react'`.
-- `onSubmit={handleSubmit(onSubmit)}` — the promise-returning handler trips
-  `@typescript-eslint/no-misused-promises`; wrap as `onSubmit={(e) => void handleSubmit(onSubmit)(e)}`.
+- Annotating `: React.JSX.Element` / `: Promise<React.JSX.Element>` without importing React:
+  ts(2686) UMD-global-in-module. Drop the annotation or `import type { JSX } from 'react'`.
+- `onSubmit={handleSubmit(onSubmit)}`: the promise-returning handler trips
+  `@typescript-eslint/no-misused-promises`. Wrap as `onSubmit={(e) => void handleSubmit(onSubmit)(e)}`.
 - Placeholder text as the only label, colour-only error signalling, or wiring aria on one field but
-  not the other — fails WCAG 2.1 AA.
+  not the other: each fails WCAG 2.1 AA.
 - Selecting elements by class/tag/text in E2E instead of `data-testid`.
-- Treating client-side zod as the authorisation/validation boundary; the route handler must
+- Treating client-side zod as the authorisation/validation boundary. The route handler must
   re-check.

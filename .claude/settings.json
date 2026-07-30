@@ -14,8 +14,7 @@
       "_CronCreate",
       "_CronDelete",
       "_CronList",
-      "Bash(git commit:*--no-verify*)",
-      "Bash(git commit --no-verify:*)",
+      "Bash(git commit*--no-verify*)",
       "Bash(CRAP_MAX=*)"
     ]
   },
@@ -25,7 +24,9 @@
   "disableClaudeAiConnectors": true,
   "disableArtifact": true,
   "enabledPlugins": {
-    "mattpocock-skills@mattpocock": true
+    "mattpocock-skills@mattpocock": true,
+    "caveman@caveman": true,
+    "ponytail@ponytail": true
   },
   "advisorModel": "fable",
   "hooks": {

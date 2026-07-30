@@ -1,16 +1,16 @@
 # Prompt assets
 
-One central folder; `<surface>.<task>.md`, flat, glanceable. Editing a file changes
-what the app does — next request in development, next boot in production. Loader:
-`src/lib/prompts/` (`loadPrompt` / `renderPrompt`; unknown or missing variables fail
-loudly). Lives inside `app/` (not the repo root) because the Docker build context is
-`./app` — files outside it never reach the image.
+One central folder: `<surface>.<task>.md`, flat, glanceable. Editing a file changes
+what the app does (next request in development, next boot in production). Loader:
+`src/lib/prompts/` (`loadPrompt` / `renderPrompt`). Unknown or missing variables fail
+loudly. Lives inside `app/` (not the repo root) because the Docker build context is
+`./app`. Files outside it never reach the image.
 
 | Asset                                      | Does                                                                         |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | `ingest.extract.md`                        | document → candidate facts + source spans                                    |
 | `ingest.classify.md`                       | which kind/connector a candidate belongs to                                  |
-| `language.align.md`                        | surface vocabulary → glossary terms; unknown/conflicting → glossary proposal |
+| `language.align.md`                        | surface vocabulary → glossary terms, unknown/conflicting → glossary proposal |
 | `interview.technique.laddering.md`         | technique Skill: why-chains upward (tuned)                                   |
 | `interview.technique.teach-back.md`        | technique Skill: explain-back and correct (tuned)                            |
 | `interview.technique.critical-incident.md` | technique Skill: exceptions from incidents (experimental)                    |
@@ -24,5 +24,5 @@ loudly). Lives inside `app/` (not the repo root) because the Docker build contex
 | `drift.detect.md`                          | model rot: stale, orphaned, contradicted                                     |
 | `annotation.anchor.md`                     | ambiguous re-anchor adjudication after fuzzy match fails                     |
 
-`evals/` holds the harness (`pnpm evals`) — process scaffolded, zero cases by
-design: cases are commissioned once the prompts are hand-tuned.
+`evals/` holds the harness (`pnpm evals`): process scaffolded, zero cases by
+design. Cases follow once the prompts are hand-tuned.

@@ -1,5 +1,5 @@
 /**
- * Canned reasoner output, lifted verbatim from refit-mock.html's `INFERENCES`.
+ * Canned reasoner output, lifted verbatim from prototype.html's `INFERENCES`.
  *
  * ponytail: the BFF has no reasoner slice yet — when `/api/v1/insights` lands,
  * this fixture moves into `src/data` and the container fetches it instead.

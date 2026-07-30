@@ -1,7 +1,7 @@
 import type { MutationType } from "@ui/molecules/mutation-card/MutationCard";
 
 /**
- * Canned Import-queue content, lifted verbatim from refit-mock.html's `MUTS` /
+ * Canned Import-queue content, lifted verbatim from prototype.html's `MUTS` /
  * `VANTA_MUTS` / file rows.
  *
  * ponytail: the BFF has no import slice yet — when `/api/v1/import` lands,

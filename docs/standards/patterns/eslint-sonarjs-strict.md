@@ -9,9 +9,9 @@ topic: linting
 stack: typescript
 ---
 
-# Linting — ESLint Flat Config with typescript-eslint + SonarJS (typescript)
+# Linting: ESLint Flat Config with typescript-eslint + SonarJS (typescript)
 
-**ADVISORY** — reference pattern. The live config is `app/eslint.config.mjs` (run by `pnpm lint`), which pins only cyclomatic and cognitive complexity, both at 15 — not the six budgets shown here.
+**ADVISORY**: reference pattern. The live config is `app/eslint.config.mjs` (run by `pnpm lint`), which pins only cyclomatic and cognitive complexity, both at 15, not the six budgets shown here.
 
 ## Intent
 
@@ -20,7 +20,7 @@ complexity budget (`complexity.md`, `linting.md`). It layers `@eslint/js` recomm
 `typescript-eslint` type-checked rules (so `any`-leaks and unsafe access are caught), and
 `eslint-plugin-sonarjs` cognitive-complexity analysis, then pins the six hard budgets:
 cyclomatic `<= 10`, cognitive `<= 15`, function `<= 50` lines, file `<= 300` lines, params
-`<= 5`, nesting depth `<= 4`. A rule breach is `error` — it blocks the merge; a waiver needs a
+`<= 5`, nesting depth `<= 4`. A rule breach is `error` and blocks the merge. A waiver needs a
 `// eslint-disable-next-line <rule> -- allow-complex reason="…"` comment logged to
 `.claude/state/complexity-waivers.md`.
 
@@ -94,12 +94,12 @@ export default tseslint.config(
 - The Next configs are the standard lint baseline for this stack (`next/core-web-vitals` +
   `next/typescript` + sonarjs). `core-web-vitals` already bundles
   `eslint-plugin-react-hooks` (`react-hooks/rules-of-hooks`, `react-hooks/exhaustive-deps`),
-  `jsx-a11y`, and `@next/next` — so a component that misuses a hook or ships an a11y regression
-  fails this same gate; no separate react-hooks install is needed.
-- `projectService: true` + `tsconfigRootDir` turn on type-aware linting — the prerequisite for
+  `jsx-a11y`, and `@next/next`. A component that misuses a hook or ships an a11y regression
+  therefore fails this same gate. The gate needs no separate react-hooks install.
+- `projectService: true` + `tsconfigRootDir` turn on type-aware linting: the prerequisite for
   `no-floating-promises` and the `no-unsafe-*` family that keep `any` from leaking through I/O.
 - Every budget rule is `error`, not `warn`: `complexity`/`max-*` come from ESLint core,
-  `sonarjs/cognitive-complexity` from SonarJS. This is the exact set in `complexity.md` — no
+  `sonarjs/cognitive-complexity` from SonarJS. This is the exact set in `complexity.md`: no
   budget is left to a human eyeball.
 - `no-unused-vars` ignores `^_` so intentionally-unused params (e.g. a handler's leading arg)
   do not force a waiver.
@@ -107,18 +107,18 @@ export default tseslint.config(
 **Security**
 
 - `no-explicit-any` + the type-checked preset stop untyped `any` from carrying unvalidated
-  external data past a boundary — the lint-level complement to zod validation.
+  external data past a boundary: the lint-level complement to zod validation.
 - `no-floating-promises` catches an un-awaited async call (e.g. a fire-and-forget audit or
   fetch) that could drop an error or a security-relevant write silently.
-- Config is committed and reviewed; do not weaken a budget rule to `warn` or `off` globally —
-  scope any exception to a single line with a logged `allow-complex` reason.
+- The repo commits and reviews the config. Do not weaken a budget rule to `warn` or `off`
+  globally. Scope any exception to a single line with a logged `allow-complex` reason.
 
 **Anti-patterns**
 
-- Legacy `.eslintrc.json` / `extends` — this is flat-config only (`eslint.config.*`).
-- Forgetting to spread `tseslint.configs.recommendedTypeChecked` (it is an array) — passing it
+- Legacy `.eslintrc.json` / `extends`: this is flat-config only (`eslint.config.*`).
+- Forgetting to spread `tseslint.configs.recommendedTypeChecked` (it is an array). Passing it
   as a single object silently drops rules.
-- Setting budgets to `warn` — a warning does not block merge, so the budget is not enforced.
-- Omitting `projectService`/`tsconfigRootDir` — type-checked rules then error at load time or
+- Setting budgets to `warn`: a warning does not block merge, so the budget does not bind.
+- Omitting `projectService`/`tsconfigRootDir`: type-checked rules then error at load time or
   silently no-op.
 - Blanket `/* eslint-disable */` at file top instead of a single-line waiver with a reason.

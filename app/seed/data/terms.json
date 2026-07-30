@@ -1,7 +1,7 @@
 [
   {
     "term": "86’d",
-    "definition": "Taken off sale because it has run out — “the salmon bagel is 86’d”.",
+    "definition": "Taken off sale because the item has run out.",
     "aka": ["Eighty-sixed"],
     "broader": "",
     "narrower": [],
@@ -31,7 +31,7 @@
   },
   {
     "term": "Cash-up",
-    "definition": "Counting the till against recorded sales at close — the human half of end-of-day reconciliation.",
+    "definition": "Counting the till against recorded sales at close: the human half of end-of-day reconciliation.",
     "aka": ["Till count"],
     "broader": "",
     "narrower": [],
@@ -41,7 +41,7 @@
   },
   {
     "term": "Comp",
-    "definition": "An item given free of charge — recorded against the sale so margins stay honest.",
+    "definition": "An item given free of charge, recorded against the sale so margins stay honest.",
     "aka": ["On the house"],
     "broader": "",
     "narrower": [],
@@ -51,7 +51,7 @@
   },
   {
     "term": "Cover",
-    "definition": "One customer served — how the kitchen counts volume per service.",
+    "definition": "One customer served: how the kitchen counts volume per service.",
     "aka": [],
     "broader": "",
     "narrower": [],
@@ -91,7 +91,7 @@
   },
   {
     "term": "Dialling in",
-    "definition": "Tuning grind size, dose and shot time until the espresso tastes right — done every morning and after every bean change.",
+    "definition": "Tuning grind size, dose and shot time until the espresso tastes right, done every morning and after every bean change.",
     "aka": ["Dialing in"],
     "broader": "",
     "narrower": [],
@@ -111,7 +111,7 @@
   },
   {
     "term": "FIFO",
-    "definition": "First in, first out — older stock is always used before newer stock.",
+    "definition": "First in, first out: older stock is always used before newer stock.",
     "aka": ["First in first out"],
     "broader": "",
     "narrower": [],
@@ -151,7 +151,7 @@
   },
   {
     "term": "Settle",
-    "definition": "The card terminal’s end-of-day batch settlement — card takings leave the terminal for the bank.",
+    "definition": "The card terminal’s end-of-day batch process: card takings leave the terminal for the bank.",
     "aka": ["Settlement"],
     "broader": "",
     "narrower": [],
@@ -161,7 +161,7 @@
   },
   {
     "term": "Shrinkage",
-    "definition": "Stock lost to waste, theft or error — the gap between what we bought and what we sold.",
+    "definition": "Stock lost to waste, theft or error: the gap between what we bought and what we sold.",
     "aka": [],
     "broader": "",
     "narrower": ["Wastage"],
@@ -171,7 +171,7 @@
   },
   {
     "term": "Split shift",
-    "definition": "A shift broken into two blocks in one day — common across the lunch and dinner peaks.",
+    "definition": "A shift broken into two blocks in one day, common across the lunch and dinner peaks.",
     "aka": [],
     "broader": "",
     "narrower": [],
@@ -201,7 +201,7 @@
   },
   {
     "term": "Void",
-    "definition": "Removing a mis-rung item from a sale before payment — distinct from a comp.",
+    "definition": "Removing a mis-rung item from a sale before payment, distinct from a comp.",
     "aka": [],
     "broader": "",
     "narrower": [],
@@ -211,7 +211,7 @@
   },
   {
     "term": "Wastage",
-    "definition": "Food or drink made but not sold — logged daily against the wastage target.",
+    "definition": "Food or drink made but not sold, logged daily against a daily target.",
     "aka": ["Waste"],
     "broader": "Shrinkage",
     "narrower": [],

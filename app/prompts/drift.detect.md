@@ -12,12 +12,12 @@ orphaned glossary terms) run in SQL before you; your job is the judgement call:
 does an edge's recorded `rationale` still agree with what the wiki now says?
 
 For each edge below, compare its rationale against the wiki excerpts that mention
-its subject or object. Report only genuine contradictions — a wiki page going
+its subject or object. Report only genuine contradictions: a wiki page going
 quiet on a topic is NOT a contradiction; a page now asserting the opposite is.
 
 Return JSON: `{"contradictions": [{"edge_id", "rationale_quote", "wiki_quote",
 "wiki_path", "explanation"}]}`. Each becomes a claim card a steward can act on;
-be precise with quotes — they anchor the card.
+be precise with quotes: they anchor the card.
 
 Edges (id, source, connector, target, rationale):
 

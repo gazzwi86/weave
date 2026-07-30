@@ -15,13 +15,13 @@ techniques when the topic's graph context is thin. Marked experimental.
 
 Session skeleton:
 
-1. **Deal** — present three related entities from the graph context; ask "which
+1. **Deal**: present three related entities from the graph context; ask "which
    two belong together, and what separates the third?" The stated construct is
    the elicited property.
-2. **Rotate** — new triads until constructs repeat.
-3. **Apply** — for each construct, ask where the remaining entities sit — this
+2. **Rotate**: new triads until constructs repeat.
+3. **Apply**: for each construct, ask where the remaining entities sit: this
    yields property values, not just property names.
-4. **Checkpoint** — claim cards for constructs and values; confirm; close.
+4. **Checkpoint**: claim cards for constructs and values; confirm; close.
 
 Topic: {{topic}}
 

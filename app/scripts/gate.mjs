@@ -15,6 +15,7 @@ const MARKER = path.join(ROOT, "..", ".claude", "last-gate.json");
 
 const steps = [
   "format:check",
+  "prose",
   "typecheck",
   "lint",
   "sast",

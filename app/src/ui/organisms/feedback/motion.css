@@ -1,5 +1,5 @@
 /*
- * Feedback-layer motion — keyframes lifted from refit-mock.html.
+ * Feedback-layer motion — keyframes lifted from prototype.html.
  * Referenced via Tailwind arbitrary animations, e.g.
  * `animate-[toast-in_.25s_var(--ease-out)]`. Shared by the feedback
  * organisms and the signed-out template (fade-in / pop-in).

@@ -1,10 +1,10 @@
 # Prompt evals
 
-Process scaffolding only — **zero cases by design**. Prompts are being hand-tuned
-first; cases written against unrefined prompts would be thrown away. Commission
+Process scaffolding only: **zero cases by design**. We hand-tune the prompts
+first. A case written against an unrefined prompt is throwaway work. Commission
 cases per prompt once its shape settles.
 
-## How an eval is defined
+## How to define an eval
 
 One suite per prompt, named by the prompt's `eval` frontmatter field. A suite is a
 directory under `cases/<suite>/` holding one `.json` file per case:
@@ -31,32 +31,32 @@ referenced with `"@file": "menu.md"` in place of a string.
 
 ## Running
 
-- `pnpm evals` — every suite.
-- `pnpm evals ingest.extract` — one suite.
+- `pnpm evals`: every suite.
+- `pnpm evals ingest.extract`: one suite.
 - The harness discovers suites from `cases/*/`, loads the named prompt, renders
   each case's vars, calls the model named in the prompt's frontmatter (BYO key via
   `ANTHROPIC_API_KEY`), applies the checks, reports pass/fail per case and a
   summary. Exit code is non-zero on any failure.
-- With zero cases it reports exactly that and exits 0 — a green empty run is
-  honest; it is deliberately NOT part of `pnpm gate` (a gate with no cases is
+- With zero cases it reports exactly that and exits 0. A green empty run is
+  honest. It is deliberately NOT part of `pnpm gate` (a gate with no cases is
   decoration).
 - **In CI: human-triggered only.** `.github/workflows/evals.yml` runs on
   `workflow_dispatch` behind the `evals` environment (add a required reviewer
   there for a second approval), because every case costs real model tokens.
-  `ANTHROPIC_API_KEY` lives as a secret on that environment and is referenced by
-  no other workflow — push/nightly CI never touches a model.
+  `ANTHROPIC_API_KEY` lives as a secret on that environment. No other workflow
+  references it. Push and nightly CI never touch a model.
 
 ## Scoring
 
 Deterministic checks only (substring, JSON-path equality) until someone
-commissions rubric scoring — do not add an LLM judge speculatively.
+commissions rubric scoring. Do not add an LLM judge speculatively.
 
-## The `mcp.tools` suite — agent-in-the-loop (shape only, decided 2026-07-30)
+## The `mcp.tools` suite: agent-in-the-loop (shape only, decided 2026-07-30)
 
-The MCP server's _surface_ is gated deterministically in vitest/Playwright
+Vitest and Playwright gate the MCP server's _surface_ deterministically
 (`src/lib/mcp/*`, `e2e/api/mcp.spec.ts`). Whether a real model _uses the tools
-well_ — picks the right tool, passes sane arguments, stops at staging — is
-non-deterministic, so it lives here, never in `pnpm quality`.
+well_ (right tool, sane arguments, stops at staging) is non-deterministic.
+So it lives here, never in `pnpm quality`.
 
 A `cases/mcp.tools/` case adds two fields to the standard shape:
 
@@ -75,8 +75,8 @@ A `cases/mcp.tools/` case adds two fields to the standard shape:
 }
 ```
 
-The executor (unimplemented — the harness fails loudly if a `session` case
+The executor (unimplemented: the harness fails loudly if a `session` case
 exists before it lands) connects a model to the running app's `/api/mcp` with a
 freshly minted token, gives it `session.task`, records the tool-call transcript,
 and applies the checks to transcript + final answer. Everything the agent stages
-lands on a proposal branch like any other caller — an eval run never merges.
+lands on a proposal branch like any other caller: an eval run never merges.

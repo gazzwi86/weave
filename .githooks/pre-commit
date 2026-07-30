@@ -97,11 +97,28 @@ if [ "$hit" -eq 1 ]; then
 fi
 fi # end secret scan
 
-# ── 2. ESLint on staged TS files ────────────────────────────────────────────
+# ── 2. ESLint on staged TS files + prose lint on staged markdown ────────────
 if [ "${WEAVE_SKIP_HOOKS:-}" = "1" ]; then
-  echo "pre-commit: ESLint skipped (WEAVE_SKIP_HOOKS=1)"
+  echo "pre-commit: ESLint + prose lint skipped (WEAVE_SKIP_HOOKS=1)"
   echo "pre-commit: ok"
   exit 0
+fi
+
+# Prose lint (docs/standards/prose-style.md) on staged .md files and, when the
+# seed prose changed, the glossary/wiki JSON. Fast: word lists + regexes only.
+staged_prose=()
+while IFS= read -r f; do
+  [ -n "$f" ] && staged_prose+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACM -- '*.md' \
+  'app/seed/data/terms.json' 'app/seed/data/wiki.json' || true)
+
+if [ "${#staged_prose[@]}" -gt 0 ]; then
+  ( cd "$repo_root/app" && node scripts/prose-lint.mjs "${staged_prose[@]/#/../}" ) || {
+    echo "" >&2
+    echo "pre-commit: prose lint failed — docs/standards/prose-style.md has the rules." >&2
+    echo "Bypass: WEAVE_SKIP_HOOKS=1 git commit ... (CI runs the same check in pnpm gate)." >&2
+    exit 1
+  }
 fi
 
 # (macOS ships bash 3.2 — no `mapfile`, hence the read loop.)

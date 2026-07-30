@@ -122,7 +122,7 @@ async function upsert(x, table, rows, keys) {
  * Entities, relationships and the meta-model, as triples on the published graph.
  *
  * Connector predicates are `bellbird:<connector>` because that is what the product
- * already speaks: the saved SPARQL in refit-mock.html reads
+ * already speaks: the saved SPARQL in prototype.html reads
  * `bellbird:constraint/pci-dss-compliance bellbird:influences ?x`.
  *
  * Canvas coordinates, hex colours and SVG marker config are NOT here — they are
