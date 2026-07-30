@@ -84,8 +84,14 @@ let child: ChildProcess | null = null;
 let ready: Promise<void> | null = null;
 let nextId = 0;
 
+// Segments joined at runtime, deliberately NOT a literal in the fork() call:
+// Turbopack statically resolves string arguments to fork() as module imports and
+// fails the production build on this plain-.mjs child (it is traced into the
+// image by next.config.ts's outputFileTracingIncludes, not bundled).
+const WORKER_SEGMENTS = ["workers", "sparql-worker.mjs"];
+
 function spawnWorker(): ChildProcess {
-  const spawned = fork(path.join(process.cwd(), "workers", "sparql-worker.mjs"), {
+  const spawned = fork(path.join(process.cwd(), ...WORKER_SEGMENTS), {
     env: process.env,
   });
   ready = new Promise((resolve) => {
