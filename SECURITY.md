@@ -18,6 +18,7 @@ Anything that breaks a trust boundary. The interesting ones here:
 - Anything that lets AI-derived content reach the published graph without a
   human merge.
 - SPARQL guard escapes (write forms or `SERVICE` reaching execution).
+- Prompt injection and AI related exploits.
 
 ## Handling secrets
 
