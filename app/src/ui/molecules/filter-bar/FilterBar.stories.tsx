@@ -7,10 +7,34 @@ import { FilterBar } from "./FilterBar";
 import type { FilterBarChip } from "./FilterBar";
 
 const STRATA_CHIPS: FilterBarChip[] = [
-  { id: "generics", label: "Generics", dotColor: "var(--color-stratum-generics)", active: true, count: 12 },
-  { id: "triggers", label: "Triggers", dotColor: "var(--color-stratum-triggers)", active: true, count: 9 },
-  { id: "technology", label: "Technology", dotColor: "var(--color-stratum-technology)", active: true, count: 14 },
-  { id: "data", label: "Data", dotColor: "var(--color-stratum-data)", dimmed: true, count: 8 },
+  {
+    id: "generics",
+    label: "Generics",
+    dotColor: "var(--color-stratum-generics)",
+    active: true,
+    count: 12,
+  },
+  {
+    id: "triggers",
+    label: "Triggers",
+    dotColor: "var(--color-stratum-triggers)",
+    active: true,
+    count: 9,
+  },
+  {
+    id: "technology",
+    label: "Technology",
+    dotColor: "var(--color-stratum-technology)",
+    active: true,
+    count: 14,
+  },
+  {
+    id: "data",
+    label: "Data",
+    dotColor: "var(--color-stratum-data)",
+    dimmed: true,
+    count: 8,
+  },
 ];
 
 const meta = {

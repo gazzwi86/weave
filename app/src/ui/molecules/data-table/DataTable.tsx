@@ -94,7 +94,13 @@ export function DataTable<Row>({
               <Fragment key={key}>
                 <tr
                   tabIndex={clickable ? 0 : undefined}
-                  onClick={onRowClick ? () => { onRowClick(row); } : undefined}
+                  onClick={
+                    onRowClick
+                      ? () => {
+                          onRowClick(row);
+                        }
+                      : undefined
+                  }
                   onKeyDown={
                     onRowClick
                       ? (event) => {
@@ -102,7 +108,9 @@ export function DataTable<Row>({
                         }
                       : undefined
                   }
-                  aria-expanded={clickable && renderExpanded !== undefined ? expanded : undefined}
+                  aria-expanded={
+                    clickable && renderExpanded !== undefined ? expanded : undefined
+                  }
                   className={cx(
                     "transition-colors duration-100 hover:bg-hover",
                     clickable &&

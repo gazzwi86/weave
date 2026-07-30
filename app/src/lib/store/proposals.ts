@@ -206,7 +206,12 @@ async function stageExplicit(
   branch: string,
   triples: NonNullable<NewChange["triples"]>,
 ): Promise<Term> {
-  const delta = triples.map((t) => ({ op: t.op, s: iri(t.s), p: iri(t.p), o: asTerm(t.o) }));
+  const delta = triples.map((t) => ({
+    op: t.op,
+    s: iri(t.s),
+    p: iri(t.p),
+    o: asTerm(t.o),
+  }));
   const adds = delta.filter((t) => t.op === "add");
   const dels = delta.filter((t) => t.op === "del");
   if (adds.length > 0) await addQuads(x, branch, adds);

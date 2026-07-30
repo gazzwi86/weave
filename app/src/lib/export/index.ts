@@ -10,12 +10,11 @@
  * (`turtle.ts`, `okf.ts`, `tar.ts`) and is tested without a database. What is left
  * here is I/O: read rows, hand them to the pure functions, PUT the result.
  */
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-
 import { matchQuads, type Triple } from "../db/quads";
 import type { Executor } from "../db/pool";
 
 import { bundlePath, renderPage, type WikiPage } from "./okf";
+import { s3Fetch } from "./s3";
 import { tar, type TarEntry } from "./tar";
 import { serializeTurtle } from "./turtle";
 
@@ -109,30 +108,15 @@ export async function buildExportTar(x: Executor): Promise<Buffer> {
 }
 
 /**
- * PUTs the tarball. The client is built per call from the three env vars in
- * `.env.example` — module scope would construct it at import time, which breaks
- * every test that only wants the pure serializers.
+ * PUTs the tarball, SigV4-signed by `./s3.ts` over `fetch` — no SDK. The config is read
+ * per call from the env vars in `.env.example`, never at import time, which is what
+ * keeps a test that only wants the pure serializers from needing an object store.
  *
- * `forcePathStyle` is what makes one code path serve MinIO locally and S3 in cloud.
+ * Path-style addressing is the signer's only mode, which is the same single code path
+ * `forcePathStyle: true` bought: MinIO locally, S3 in cloud.
  */
 export async function uploadExport(key: string, body: Buffer): Promise<void> {
-  const client = new S3Client({
-    region: process.env.S3_REGION,
-    endpoint: process.env.S3_ENDPOINT,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
-      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
-    },
-  });
-  await client.send(
-    new PutObjectCommand({
-      Bucket: process.env.S3_BUCKET,
-      Key: key,
-      Body: body,
-      ContentType: "application/x-tar",
-    }),
-  );
+  await s3Fetch({ method: "PUT", key, body, contentType: "application/x-tar" });
 }
 
 /** Build + upload in one call. Returns the object key the tarball landed on. */

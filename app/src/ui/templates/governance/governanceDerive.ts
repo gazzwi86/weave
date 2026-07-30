@@ -40,7 +40,12 @@ export function humaniseKind(label: string, description: string): string {
   const dotIdx = first.indexOf(". ");
   if (dotIdx >= 0) first = first.slice(0, dotIdx);
   first = first.replaceAll("&rsquo;", "’").trimEnd();
-  while (first.endsWith("—") || first.endsWith("–") || first.endsWith("-") || first.endsWith("."))
+  while (
+    first.endsWith("—") ||
+    first.endsWith("–") ||
+    first.endsWith("-") ||
+    first.endsWith(".")
+  )
     first = first.slice(0, -1).trimEnd();
   return `${label} — ${first.charAt(0).toLowerCase()}${first.slice(1)}`;
 }
@@ -127,13 +132,7 @@ export function ruleHealth(rules: readonly Rule[]): RuleHealth[] {
 }
 
 export type ConstraintType =
-  | "required"
-  | "minmax"
-  | "datatype"
-  | "pattern"
-  | "enum"
-  | "range"
-  | "sparql";
+  "required" | "minmax" | "datatype" | "pattern" | "enum" | "range" | "sparql";
 
 export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
   required: "required (sh:minCount 1)",

@@ -19,7 +19,10 @@ import { ontologySummary, PROMPT_PREFIXES } from "@/lib/store/ontology";
 function unfence(text: string): string {
   const t = text.trim();
   if (!t.startsWith("```")) return t;
-  return t.replace(/^```\w*\n/, "").replace(/\n?```$/, "").trim();
+  return t
+    .replace(/^```\w*\n/, "")
+    .replace(/\n?```$/, "")
+    .trim();
 }
 
 interface RunOutcome {
@@ -32,7 +35,10 @@ async function run(sparql: string): Promise<RunOutcome> {
   const checked = checkQuery(sparql);
   if (!checked.ok) return { ok: false, error: checked.detail };
   try {
-    return { ok: true, result: await guardedQuery(sparql, QueryFormSchema.parse(checked.form)) };
+    return {
+      ok: true,
+      result: await guardedQuery(sparql, QueryFormSchema.parse(checked.form)),
+    };
   } catch (e) {
     if (e instanceof QueryTimeoutError) return { ok: false, error: e.message };
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -40,7 +46,9 @@ async function run(sparql: string): Promise<RunOutcome> {
 }
 
 const isEmpty = (result: NonNullable<AskResponse["result"]>): boolean =>
-  (result.rows?.length ?? 0) === 0 && (result.triples?.length ?? 0) === 0 && result.boolean !== true;
+  (result.rows?.length ?? 0) === 0 &&
+  (result.triples?.length ?? 0) === 0 &&
+  result.boolean !== true;
 
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;

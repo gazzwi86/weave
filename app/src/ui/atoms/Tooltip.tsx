@@ -22,7 +22,13 @@ export interface TooltipProps {
   alignRight?: boolean;
 }
 
-export function Tooltip({ title, children, how, up = false, alignRight = false }: Readonly<TooltipProps>) {
+export function Tooltip({
+  title,
+  children,
+  how,
+  up = false,
+  alignRight = false,
+}: Readonly<TooltipProps>) {
   const id = useId();
   return (
     <span className="group relative inline-flex align-middle">

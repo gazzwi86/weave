@@ -29,7 +29,7 @@ import { ACCOUNTS, sessionCookies } from "../personas";
  * Delete this one `test.use` and the whole file 401s — which is the point.
  */
 test.use({
-  storageState: { cookies: sessionCookies(ACCOUNTS.architect.email), origins: [] },
+  storageState: { cookies: [...sessionCookies(ACCOUNTS.architect.email)], origins: [] },
 });
 
 const PROBLEM_BASE = "https://weave.dev/problems";
@@ -118,7 +118,7 @@ test.describe("RFC 9457 — every non-2xx is a problem document", () => {
 
   test("a role change on an agent principal conflicts", async ({ request }) => {
     const res = await request.patch("/api/v1/members/weave-agent", {
-      data: { role: "Modeller" },
+      data: { role: "contributor" },
     });
     await problemOf(res, 409, "conflict");
   });
@@ -249,6 +249,51 @@ interface Member {
   role: string;
 }
 
+/** The live `member.role` for a principal, read the way a client reads it. */
+const roleOf = async (
+  request: { get: (url: string) => Promise<APIResponse> },
+  id: string,
+): Promise<string> => {
+  const res = await request.get("/api/v1/members");
+  const members = (await res.json()) as Member[];
+  return members.find((m) => m.id === id)?.role ?? "";
+};
+
+/**
+ * THE LAST-OWNER GUARD, against the real SQL (src/lib/store/members.ts
+ * UPDATE_ROLE_SQL's `EXISTS`). The unit test in src/app/api/v1/members/route.test.ts
+ * asserts this rule against test/store-fixture.ts's re-implementation of it, so it stays
+ * green with the `EXISTS` deleted — a workspace-lockout guard verified only by test code.
+ * This is the check: one HTTP PATCH, one Postgres UPDATE, no fixture in the path.
+ *
+ * Serial, and no Idempotency-Key: a stored 409 replayed on a later run would pass
+ * without the guard ever firing.
+ */
+test.describe("The last Owner cannot be demoted", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("409 problem+json, and the role is unchanged", async ({ request }) => {
+    const res = await request.get("/api/v1/members");
+    expect(res.status()).toBe(200);
+    const owners = ((await res.json()) as Member[]).filter((m) =>
+      m.role.split(",").includes("owner"),
+    );
+    // A PRECONDITION, not diagnostics: with a second Owner present the PATCH below
+    // would legitimately succeed and demote the caller — `member:update` is Owner-only,
+    // so the API could not then restore itself. Fail here instead.
+    expect(owners.map((m) => m.id)).toHaveLength(1);
+    const only = owners[0];
+
+    const demote = await request.patch(`/api/v1/members/${only.id}`, {
+      data: { role: "steward" },
+    });
+    const body = await problemOf(demote, 409, "conflict");
+    expect(body.detail).toContain("last Owner");
+    expect(body.instance).toBe(`/api/v1/members/${only.id}`);
+    expect(await roleOf(request, only.id)).toBe(only.role);
+  });
+});
+
 test.describe("Idempotency-Key replay", () => {
   /*
    * This scenario mutates seeded state: it changes matty's role and puts it
@@ -258,15 +303,6 @@ test.describe("Idempotency-Key replay", () => {
    */
   test.describe.configure({ mode: "serial" });
 
-  const roleOf = async (
-    request: { get: (url: string) => Promise<APIResponse> },
-    id: string,
-  ): Promise<string> => {
-    const res = await request.get("/api/v1/members");
-    const members = (await res.json()) as Member[];
-    return members.find((m) => m.id === id)?.role ?? "";
-  };
-
   test("a replayed key returns the stored response and does not re-apply", async ({
     request,
   }) => {
@@ -275,22 +311,22 @@ test.describe("Idempotency-Key replay", () => {
 
     const first = await request.patch("/api/v1/members/matty", {
       headers: { "Idempotency-Key": key },
-      data: { role: "Reviewer" },
+      data: { role: "contributor" },
     });
     expect(first.status()).toBe(200);
     expect(first.headers()["idempotency-replayed"]).toBeUndefined();
-    expect((await first.json()) as Member).toMatchObject({ role: "Reviewer" });
+    expect((await first.json()) as Member).toMatchObject({ role: "contributor" });
 
     // Same key, DIFFERENT body: the stored response must win and the new role
     // must never land.
     const replay = await request.patch("/api/v1/members/matty", {
       headers: { "Idempotency-Key": key },
-      data: { role: "Workspace admin" },
+      data: { role: "reader" },
     });
     expect(replay.status()).toBe(200);
     expect(replay.headers()["idempotency-replayed"]).toBe("true");
-    expect((await replay.json()) as Member).toMatchObject({ role: "Reviewer" });
-    expect(await roleOf(request, "matty")).toBe("Reviewer");
+    expect((await replay.json()) as Member).toMatchObject({ role: "contributor" });
+    expect(await roleOf(request, "matty")).toBe("contributor");
 
     // Restore, with a fresh key so the write actually applies.
     const restore = await request.patch("/api/v1/members/matty", {
@@ -301,11 +337,18 @@ test.describe("Idempotency-Key replay", () => {
     expect(await roleOf(request, "matty")).toBe(original);
   });
 
+  /*
+   * These PATCHes now change REAL permissions, not the display labels they used to
+   * write. Two consequences worth keeping in mind before adding a case here: a target
+   * whose role another test signs in as will flake, and `original` must be a value the
+   * role enum accepts — the bootstrap grant "owner,steward" is not, so restoring an
+   * Owner+Steward would 400 and leave them demoted.
+   */
   test("without a key, each request applies", async ({ request }) => {
     const original = await roleOf(request, "shelley");
 
-    await request.patch("/api/v1/members/shelley", { data: { role: "Reviewer" } });
-    expect(await roleOf(request, "shelley")).toBe("Reviewer");
+    await request.patch("/api/v1/members/shelley", { data: { role: "contributor" } });
+    expect(await roleOf(request, "shelley")).toBe("contributor");
 
     await request.patch("/api/v1/members/shelley", { data: { role: original } });
     expect(await roleOf(request, "shelley")).toBe(original);
@@ -330,7 +373,7 @@ test.describe("Authentication — /api/v1 is closed, /api/v1/health is not", () 
 
   test("an anonymous write is refused too, and never applies", async ({ request }) => {
     const res = await request.patch("/api/v1/members/matty", {
-      data: { role: "Workspace admin" },
+      data: { role: "reader" },
     });
     const body = await problemOf(res, 401, "unauthorized");
     expect(body.instance).toBe("/api/v1/members/matty");

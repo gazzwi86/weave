@@ -76,7 +76,10 @@ export function DriverCard({
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         {linkGroups.map((group) => (
-          <span key={group.connector} className="flex basis-full flex-wrap items-center gap-1.5">
+          <span
+            key={group.connector}
+            className="flex basis-full flex-wrap items-center gap-1.5"
+          >
             <ConnChip label={group.connector} />
             {group.entities.map((entity) => (
               <EntityChip key={entity.name} entity={entity} />

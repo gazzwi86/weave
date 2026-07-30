@@ -46,7 +46,9 @@ export const SaveFlow: Story = {
     await userEvent.click(save);
     await expect(args.onSave).toHaveBeenCalledWith("Operations manager");
     await waitFor(async () => {
-      await expect(canvas.getByText(/Profile saved — as Operations manager/)).toBeVisible();
+      await expect(
+        canvas.getByText(/Profile saved — as Operations manager/),
+      ).toBeVisible();
     });
     await userEvent.click(canvas.getByRole("button", { name: "Sign out" }));
     await expect(args.onSignOut).toHaveBeenCalled();

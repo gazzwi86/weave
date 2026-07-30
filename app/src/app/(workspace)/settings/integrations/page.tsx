@@ -15,7 +15,6 @@ import { SettingsIntegrationsTemplate } from "@ui/templates/settings/SettingsInt
 import { api, toProblem } from "@/lib/api/client";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 
-
 export default function SettingsIntegrationsRoute() {
   const query = useQuery({
     queryKey: ["integrations"],

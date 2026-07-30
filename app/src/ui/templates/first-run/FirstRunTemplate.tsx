@@ -55,9 +55,7 @@ function StepCard({
       </span>
       <div className="min-w-0 flex-1">
         <h3 className="m-0 text-md font-semibold text-text">
-          <span className="mr-1.5 font-mono text-sm text-text-subtle">
-            {index + 1}.
-          </span>
+          <span className="mr-1.5 font-mono text-sm text-text-subtle">{index + 1}.</span>
           {step.title}
         </h3>
         <p className="m-0 mt-1 text-sm leading-relaxed text-text-muted">{step.body}</p>

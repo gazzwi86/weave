@@ -24,13 +24,23 @@
  * the plugin does. Passing `{ ac, roles }` to `organization()` in ./index.ts makes the
  * plugin's OWN member endpoints agree with this file, so there is one matrix and not two.
  *
- * ponytail: today this matrix is a strict hierarchy — Owner ⊇ Steward ⊇ Contributor ⊇
- * Reader — so a single integer rank per role would decide every row. It is written as
- * an access-control matrix anyway because that is what a role is expected to be able to
- * stop being: the first non-nested capability (an auditor who may read the ledger and
- * nothing else, a bot that may only stage) turns a rank into a rewrite. Ceiling: roles
- * are fixed at build time. Upgrade path: the organization plugin's `dynamicAccessControl`,
- * which stores per-organization roles in a table and merges them over these.
+ * ponytail: THE MATRIX IS A RANK (decided 2026-07-29). The table above is a strict
+ * hierarchy — Owner ⊇ Steward ⊇ Contributor ⊇ Reader — so every rule in it is
+ * expressible as `rank >= N`, and it is written that way below: one integer per role,
+ * one integer per capability, and `roles` for the plugin DERIVED from the two rather
+ * than hand-listed a second time.
+ *
+ * CEILING, precisely: every rule is currently expressible as "rank >= N". The first
+ * NON-HIERARCHICAL principal breaks that, and it is already scheduled — P5's MCP agent
+ * role, which may stage proposals (contributor-ish) yet must never read interview
+ * transcripts (below reader). That does not sit on a line at any rank. A second symptom
+ * of the same collapse: `"owner,steward"` is now vestigial, because max(3, 2) = 3 —
+ * the comma-split survives only because the column already holds that value.
+ *
+ * UPGRADE PATH: restore a capability matrix — `ac.newRole({...})` per role, as this file
+ * held until 2026-07-29 (git). The table-driven test in ./access.test.ts is the spec to
+ * restore it against: its `MATRIX` is hand-written from .SPEC.md §2 and NOT derived from
+ * this file, so it keeps meaning exactly what the roles mean after the rank is gone.
  */
 import { createAccessControl } from "better-auth/plugins/access";
 import { defaultStatements } from "better-auth/plugins/organization/access";
@@ -54,84 +64,88 @@ export type Permission = {
   [R in keyof typeof statement]: `${R & string}:${(typeof statement)[R][number]}`;
 }[keyof typeof statement];
 
-/* -- the four roles, as the table above reads left to right ------------------ */
-
-const reader = ac.newRole({
-  graph: ["read"],
-  wiki: ["read"],
-  glossary: ["read"],
-  interview: ["read"],
-  governance: ["read"],
-  audit: ["read"],
-  settings: ["read"],
-});
-
-const contributor = ac.newRole({
-  graph: ["read", "stage"],
-  wiki: ["read", "edit"],
-  glossary: ["read", "create"],
-  interview: ["read", "run"],
-  governance: ["read"],
-  audit: ["read"],
-  settings: ["read"],
-});
-
-const steward = ac.newRole({
-  graph: ["read", "stage", "merge", "publish"],
-  wiki: ["read", "edit"],
-  glossary: ["read", "create"],
-  interview: ["read", "run"],
-  governance: ["read", "shape"],
-  audit: ["read"],
-  settings: ["read"],
-});
-
-const owner = ac.newRole({
-  graph: ["read", "stage", "merge", "publish"],
-  wiki: ["read", "edit"],
-  glossary: ["read", "create"],
-  interview: ["read", "run"],
-  governance: ["read", "shape"],
-  audit: ["read"],
-  settings: ["read", "manage"],
-  // The organization plugin's own statements: administering the workspace is the
-  // Owner row of the table, so it is granted here and nowhere else.
-  organization: ["update", "delete"],
-  member: ["create", "update", "delete"],
-  invitation: ["create", "cancel"],
-  team: ["create", "update", "delete"],
-  ac: ["create", "read", "update", "delete"],
-});
-
-/** Structural view of `Role` — keeps `ROLES` a plain lookup instead of a union of four generics. */
-interface Authorizer {
-  authorize: (request: Record<string, string[]>) => { success: boolean };
-}
+/* -- the rank ---------------------------------------------------------------- */
 
 /**
- * The role names as they are stored in `member.role`. Lower-case because the plugin
- * compares the column verbatim, and `owner` matches its `creatorRole` default. This is
- * the object handed to `organization({ ac, roles })` in ./index.ts.
+ * The ladder, as the table above reads left to right. Values are ordinal only — the
+ * gaps mean nothing and nothing arithmetic is done with them beyond `>=`.
  */
-export const roles = { owner, steward, contributor, reader };
+const RANK = { reader: 0, contributor: 1, steward: 2, owner: 3 } as const;
 
-const ROLES: Record<string, Authorizer | undefined> = roles;
+/**
+ * The lowest rank that carries each capability — one row of the table above per block.
+ * A capability NOT listed here needs Owner, which is the fail-closed direction and is
+ * what covers `defaultStatements` (organization/member/invitation/team/ac): every one
+ * of those is the Owner row, and a statement Better Auth adds in a future release lands
+ * on Owner rather than silently widening Reader.
+ */
+const MIN_RANK: Partial<Record<Permission, number>> = {
+  "graph:read": RANK.reader,
+  "wiki:read": RANK.reader,
+  "glossary:read": RANK.reader,
+  "interview:read": RANK.reader,
+  "governance:read": RANK.reader,
+  "audit:read": RANK.reader,
+  "settings:read": RANK.reader,
+
+  "graph:stage": RANK.contributor,
+  "wiki:edit": RANK.contributor,
+  "glossary:create": RANK.contributor,
+  "interview:run": RANK.contributor,
+
+  "graph:merge": RANK.steward,
+  "graph:publish": RANK.steward,
+  "governance:shape": RANK.steward,
+  // settings:manage and every defaultStatement fall through to Owner.
+};
+
+/** Same table, indexable by an arbitrary stored string. */
+const RANKS: Record<string, number | undefined> = RANK;
 
 /** Every role name, for the table-driven test and for validating a stored value. */
-export const ROLE_NAMES = Object.keys(ROLES);
+export const ROLE_NAMES = Object.keys(RANK);
 
 /**
- * Does `role` — one name, or the comma-separated list `member.role` really holds —
- * carry `permission`? Any one of the listed roles granting it is enough, which is how
- * `"owner,steward"` is both.
+ * PURE, AND CLIENT-SAFE — no database, no session, no Better Auth import on this path.
+ * The UI imports it to decide what to render; `requirePermission` (lib/api/handler.ts)
+ * calls the same function on the same values, so the screen and the server cannot
+ * disagree about what a role carries.
+ *
+ * `role` is one name, or the comma-separated list `member.role` really holds. The
+ * highest rank in the list wins, which is how `"owner,steward"` is both — vestigial
+ * under a rank (see the header), kept because the column already holds that value.
  */
 export function can(role: string | null, permission: Permission): boolean {
   if (role === null) return false;
-  const [resource, action] = permission.split(":");
-  return role
+  const held = role
     .split(",")
-    .some((name) => ROLES[name.trim()]?.authorize({ [resource]: [action] }).success);
+    // -1 for an unknown name: below Reader, so it carries nothing at all.
+    .map((name) => RANKS[name.trim()] ?? -1)
+    .reduce((a, b) => Math.max(a, b), -1);
+  return held >= (MIN_RANK[permission] ?? RANK.owner);
 }
+
+/**
+ * The plugin's view of the same rank — `organization({ ac, roles })` in ./index.ts, so
+ * Better Auth's own member endpoints answer exactly what `can()` answers. DERIVED, not
+ * a second hand-written copy: that is the whole point of collapsing the matrix.
+ */
+const roleFor = (name: keyof typeof RANK) =>
+  ac.newRole(
+    Object.fromEntries(
+      Object.entries(statement).map(([resource, actions]) => [
+        resource,
+        actions.filter((action) => can(name, `${resource}:${action}` as Permission)),
+      ]),
+    ),
+  );
+
+export const roles = {
+  owner: roleFor("owner"),
+  steward: roleFor("steward"),
+  contributor: roleFor("contributor"),
+  reader: roleFor("reader"),
+};
 
 /* -- route → permission ------------------------------------------------------ */
 

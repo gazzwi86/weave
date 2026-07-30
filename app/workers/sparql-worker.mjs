@@ -84,7 +84,11 @@ process.on("message", async ({ id, sparql, form }) => {
     const started = Date.now();
     const store = await buildStore();
     const result = store.query(sparql);
-    process.send({ id, ok: true, response: serialize(form, result, Date.now() - started) });
+    process.send({
+      id,
+      ok: true,
+      response: serialize(form, result, Date.now() - started),
+    });
   } catch (e) {
     process.send({ id, ok: false, error: e instanceof Error ? e.message : String(e) });
   }

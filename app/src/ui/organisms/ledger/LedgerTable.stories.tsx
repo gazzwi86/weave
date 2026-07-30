@@ -97,9 +97,9 @@ export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Published v14")).toBeVisible();
     // MCP agent cell carries its qualified type.
-    await expect(
-      canvas.getAllByText("prov:SoftwareAgent · MCP").length,
-    ).toBeGreaterThan(0);
+    await expect(canvas.getAllByText("prov:SoftwareAgent · MCP").length).toBeGreaterThan(
+      0,
+    );
     await expect(canvas.getByText(/Showing 1–18 of 18/)).toBeVisible();
   },
 };
@@ -107,9 +107,7 @@ export const Default: Story = {
 /** Expanding a row reveals the PROV sentence and the prov:hadPlan block. */
 export const ExpandRow: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByText("AI drafted rule DatasetClassificationShape"),
-    );
+    await userEvent.click(canvas.getByText("AI drafted rule DatasetClassificationShape"));
     await expect(
       canvas.getByText(/prov:wasAssociatedWith weave:weave-agent/),
     ).toBeVisible();
@@ -120,9 +118,7 @@ export const ExpandRow: Story = {
     await userEvent.click(canvas.getByText(/View plan \(prov:hadPlan\)/));
     await expect(canvas.getByText(/Draft a SHACL NodeShape/)).toBeVisible();
     // Clicking again collapses the detail row.
-    await userEvent.click(
-      canvas.getByText("AI drafted rule DatasetClassificationShape"),
-    );
+    await userEvent.click(canvas.getByText("AI drafted rule DatasetClassificationShape"));
     expect(canvas.queryByText(/prov:wasAssociatedWith weave:weave-agent/)).toBeNull();
   },
 };
@@ -157,9 +153,7 @@ export const EmptyState: Story = {
     initialFilters: { ...DEFAULT_FILTERS, from: "2020-01-01", to: "2020-01-02" },
   },
   play: async ({ args, canvas, userEvent }) => {
-    await expect(
-      canvas.getByText("No activities match these filters."),
-    ).toBeVisible();
+    await expect(canvas.getByText("No activities match these filters.")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Clear filters" }));
     await expect(args.onReset).toHaveBeenCalledOnce();
     await expect(canvas.getByText("Published v14")).toBeVisible();

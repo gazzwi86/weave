@@ -54,8 +54,7 @@ const DETAIL: InspectorDetail = {
   kindLabel: "Component",
   kindColor: "#38BDF8",
   stratumLabel: "Technology",
-  description:
-    "The point-of-sale terminal — takes every order and payment on the floor.",
+  description: "The point-of-sale terminal — takes every order and payment on the floor.",
   properties: [
     { label: "IRI", value: "bellbird:component/square-pos", mono: true },
     { label: "Status", value: "published" },

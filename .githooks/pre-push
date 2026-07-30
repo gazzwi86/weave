@@ -1,14 +1,22 @@
 #!/usr/bin/env bash
-# pre-push — the real gate: the full local quality suite.
+# pre-push — fast gates only: lint, typecheck, unit tests.
 #
-# Runs `pnpm quality` (lint → test → CRAP → OpenAPI freshness, .SPEC.md §8)
-# plus Semgrep (measured at ~6s for the whole src/ tree — fast enough to run
-# here rather than being pushed out to `pnpm quality:full`).
+# It used to run the whole `pnpm quality` chain plus Semgrep. The expensive parts of
+# that are the `storybook` vitest project (every story in a real Chromium) and the
+# coverage run `pnpm crap` needs; together they dominate the wall clock, and a hook
+# slow enough to be annoying gets bypassed habitually — which is worse than a hook
+# that checks less. So the browser project, the coverage/CRAP gate, OpenAPI
+# freshness, prettier and Semgrep move to CI (.github/workflows/ci.yml), which runs
+# the full `pnpm quality` + Semgrep + `pnpm e2e` + the visual suite on every push.
 #
-# schema:test is deliberately NOT run here — it needs a live migrated DB,
-# which a push-time hook can't assume exists.
+# That trade is only safe BECAUSE CI runs them. If the e2e/quality workflow is ever
+# removed or disabled, put them back here.
+#
+# schema:test is still not run here — it needs a live migrated DB, which a push-time
+# hook can't assume exists.
 #
 # Escape hatch: WEAVE_SKIP_HOOKS=1 git push ...
+# (Secret detection lives in pre-commit and has its own variable — see that hook.)
 
 set -euo pipefail
 
@@ -19,9 +27,10 @@ fi
 
 repo_root="$(git rev-parse --show-toplevel)"
 
-( cd "$repo_root/app" && pnpm quality && pnpm semgrep ) || {
+( cd "$repo_root/app" && pnpm lint && pnpm typecheck && pnpm test:unit ) || {
   echo "" >&2
-  echo "pre-push: quality gate failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git push ... to bypass." >&2
+  echo "pre-push: fast gate failed. Fix the errors above, or WEAVE_SKIP_HOOKS=1 git push ... to bypass." >&2
+  echo "(CI runs the full quality suite, Semgrep, e2e and the visual suite on the push.)" >&2
   exit 1
 }
 

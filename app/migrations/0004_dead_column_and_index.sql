@@ -1,0 +1,62 @@
+-- Two objects nothing reads (.think.md item 11, decided 2026-07-30).
+--
+-- Both DROPs are `IF EXISTS`, and that is not defensive sloppiness — it is the whole
+-- reason this is a separate file from the baseline. 0003_baseline.sql never creates
+-- either object, so on a VIRGIN database both statements are no-ops. On the one
+-- ALREADY-MIGRATED database the baseline is adopted rather than run (see 0003's
+-- guard section), so both objects are still there and this file is what removes them.
+-- One file, two paths, same end state — which is exactly what
+-- `pg_dump --schema-only` has to agree on.
+
+-- ---------------------------------------------------------------------------
+-- proposal.approvals_required — a threshold nothing enforces
+-- ---------------------------------------------------------------------------
+-- 0001 gave every proposal `approvals_required INT NOT NULL DEFAULT 1`. Two years of
+-- greps later: no schema in src/lib/schemas/ mentions it, no store query selects it,
+-- public/openapi.json does not contain it, the seed never sets it and no route
+-- compares it against `reported_approvals`. There is no merge gate reading it, so the
+-- column does not gate anything — it is a number that has always been 1.
+--
+-- Dropping it is safe in the direction that matters: a column nothing reads cannot
+-- break a reader. When approvals become real events, the threshold comes back
+-- alongside the `proposal_approval` table that `reported_approvals` already names as
+-- its own upgrade path, and it will be a policy value with a rule behind it rather
+-- than a default nobody chose.
+ALTER TABLE proposal DROP COLUMN IF EXISTS approvals_required;
+
+-- ---------------------------------------------------------------------------
+-- organization_slug_uidx — the second unique index on the same column
+-- ---------------------------------------------------------------------------
+-- 0002 is Better Auth CLI output and emits BOTH `"slug" text not null unique` (which
+-- Postgres implements as the unique constraint `organization_slug_key` and its
+-- backing index) AND an explicit `create unique index "organization_slug_uidx"`. Two
+-- unique btrees on `organization(slug)`: identical semantics, twice the write cost,
+-- twice the bloat.
+--
+-- `organization_slug_key` is the survivor because it is the one the CLI cannot
+-- express without also expressing the column, and it is a CONSTRAINT — the stronger
+-- object, the one an FK could reference, and the one whose name appears in Postgres'
+-- own violation messages.
+--
+-- The user made this conditional on Better Auth's schema generator still reporting an
+-- empty delta afterwards, since 0002's header documents that check as the contract
+-- with upstream. Verified 2026-07-30 against a clone of the migrated database with
+-- this index already dropped, using better-auth 1.6.25's own
+-- getMigrations(auth.options) (the 1.4.21 CLI cannot load this config — it wants a
+-- default export or a `auth` variable, and src/lib/auth/index.ts exports getAuth()):
+--
+--   toBeCreated: []
+--   toBeAdded:   []
+--
+-- and, as a positive control that the check is not vacuously empty, the same call
+-- against a clone with `session."ipAddress"` dropped DOES report it:
+--
+--   toBeAdded: [{"table":"session","fields":{"ipAddress":{...}},"order":2}]
+--
+-- So the generator introspects column-level uniqueness, not index names, and
+-- `organization_slug_key` satisfies it. Note for whoever reads this next:
+-- src/lib/auth/bootstrap.ts's comment names `organization_slug_uidx` as what stops
+-- two concurrent sign-ups racing on the slug. That protection is unchanged —
+-- `organization_slug_key` is the same unique btree — but the comment now names a
+-- dropped index and should be updated when that file is next touched.
+DROP INDEX IF EXISTS organization_slug_uidx;

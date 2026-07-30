@@ -26,12 +26,16 @@ export function SideCard({
   className,
 }: Readonly<SideCardProps>) {
   return (
-    <section className={cx("bg-surface border border-border rounded-lg p-4 mb-4", className)}>
+    <section
+      className={cx("bg-surface border border-border rounded-lg p-4 mb-4", className)}
+    >
       <h2 className="m-0 mb-2.5 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
         {icon !== undefined && <Icon name={icon} size={13} />}
         {title}
         {actions !== undefined && (
-          <span className="ml-auto normal-case tracking-normal font-normal">{actions}</span>
+          <span className="ml-auto normal-case tracking-normal font-normal">
+            {actions}
+          </span>
         )}
       </h2>
       {children}

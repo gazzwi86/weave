@@ -32,7 +32,9 @@ describe("ChangeRow", () => {
 
   it("reports checkbox toggles with the next value", () => {
     const onReviewedChange = setup();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mark Order handling reviewed" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Mark Order handling reviewed" }),
+    );
     expect(onReviewedChange).toHaveBeenCalledWith(true);
   });
 
@@ -57,7 +59,9 @@ describe("ReviewProgress", () => {
   it("derives the percentage and label from counts", () => {
     render(<ReviewProgress reviewed={4} total={8} />);
     expect(
-      screen.getByRole("progressbar", { name: "4/8 reviewed" }).getAttribute("aria-valuenow"),
+      screen
+        .getByRole("progressbar", { name: "4/8 reviewed" })
+        .getAttribute("aria-valuenow"),
     ).toBe("50");
     expect(screen.getByText("4/8 reviewed")).not.toBeNull();
   });

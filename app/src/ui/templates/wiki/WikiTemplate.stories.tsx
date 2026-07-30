@@ -13,6 +13,7 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import { WikiTemplate } from "./WikiTemplate";
 import type { WikiEntityRef } from "./wikiParse";
+import { GATE_REASONS, type Gates } from "../permissions";
 
 const graph = graphJson as unknown as Graph;
 const PAGES = wikiJson.pages as unknown as WikiPage[];
@@ -45,10 +46,12 @@ function WikiHost({
   initialId,
   outcome = "success",
   onStageChange,
+  gates,
 }: Readonly<{
   initialId: string | null;
   outcome?: "success" | "error";
   onStageChange?: (change: NewChange) => void;
+  gates?: Gates;
 }>) {
   const [activeId, setActiveId] = useState<string | null>(initialId);
   return (
@@ -66,6 +69,7 @@ function WikiHost({
         else result.onSuccess();
       }}
       onOpenEntity={fn()}
+      gates={gates}
     />
   );
 }
@@ -223,7 +227,9 @@ export const DeleteError: Story = {
     await userEvent.click(dialog.getByRole("button", { name: "Delete" }));
     // Chaos 500: error toast, and the page stays selected (rollback).
     await waitFor(() =>
-      expect(canvas.getByText(/Couldn’t delete “Why Bellbird exists”/)).toBeInTheDocument(),
+      expect(
+        canvas.getByText(/Couldn’t delete “Why Bellbird exists”/),
+      ).toBeInTheDocument(),
     );
     await expect(
       canvas.getByText(/specialty-grade coffee, zero gatekeeping/),
@@ -281,4 +287,9 @@ export const DeleteWithUndo: Story = {
       canvas.getByText(/specialty-grade coffee, zero gatekeeping/),
     ).toBeInTheDocument();
   },
+};
+
+/** A READER: New page / Edit page / Delete / Scaffold are all visibly off. */
+export const GatedForReader: Story = {
+  args: { initialId: "company/culture", gates: { wiki: GATE_REASONS.wiki } },
 };

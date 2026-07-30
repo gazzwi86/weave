@@ -76,7 +76,10 @@ describe("blockingViolations", () => {
     expect(
       blockingViolations(
         report([result("urn:new", "Violation")]),
-        report([result("urn:new", "Violation"), result("urn:new", "Violation", { sourceShape: "T" })]),
+        report([
+          result("urn:new", "Violation"),
+          result("urn:new", "Violation", { sourceShape: "T" }),
+        ]),
         touched,
       ).map((r) => r.sourceShape),
     ).toEqual(["T"]);

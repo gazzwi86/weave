@@ -145,11 +145,25 @@ export function getAuth(): ReturnType<typeof buildAuth> {
  * user has one membership — and the matching is `can()`'s, which splits the column
  * exactly the way the plugin's own `hasPermissionFn` does.
  *
- * ponytail: same second `getSession()` as `sessionActor` — `withChaos` already fetched
- * one. Ceiling: two session lookups plus one member lookup on a mutating request; reads
- * pay nothing, because `routePermission` returns null before this is called. Upgrade
- * path is the same one `sessionActor` names — thread the session through the wrapper.
+ * ponytail: same repeated `getSession()` as `sessionActor` and `sessionEmail` —
+ * `withChaos` already fetched one and threw it away. Ceiling: PATCH /members/{id} now
+ * costs three session lookups (requireSession, sessionRole, sessionEmail) plus one
+ * member lookup; a GET pays one, and an unauthenticated read pays nothing because
+ * `routePermission` returns null before any of this. Upgrade path is the one
+ * `sessionActor` names — thread the session through the wrapper, which changes the
+ * signature of every route in the app.
  */
+/**
+ * The caller's email address, or `null` when there is no session — the key the members
+ * slice joins a `principal` row to a Better Auth account on (migrations/0009). It is
+ * what turns `you: true` from "who this deployment demos as" into "the caller", and so
+ * what lets the browser read the caller's OWN role off GET /api/v1/members.
+ */
+export async function sessionEmail(req: Request): Promise<string | null> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  return session?.user.email ?? null;
+}
+
 export async function sessionRole(req: Request): Promise<string | null> {
   const session = await getAuth().api.getSession({ headers: req.headers });
   if (session === null) return null;

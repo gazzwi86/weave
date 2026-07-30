@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { cx } from "@ui/atoms/cx";
 import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
 import { CheckIcon } from "@ui/molecules/mutation-card/icons";
@@ -28,13 +31,17 @@ export interface ProposalDetailProps {
   /** Complete the merge; `picks[i]` = chosen option index per conflict. */
   onMerge: (picks: readonly number[]) => void;
   onViewRules?: () => void;
+  /** Reasons the signed-in role may not stage or merge; `{}` = it may. */
+  gates?: Gates;
 }
 
 function ConflictPicker({
   proposal,
   onCancel,
   onMerge,
-}: Readonly<Pick<ProposalDetailProps, "proposal" | "onMerge"> & { onCancel: () => void }>) {
+}: Readonly<
+  Pick<ProposalDetailProps, "proposal" | "onMerge"> & { onCancel: () => void }
+>) {
   const [picks, setPicks] = useState<readonly (number | null)[]>(
     proposal.conflicts.map((c) => c.pick),
   );
@@ -49,9 +56,7 @@ function ConflictPicker({
         <span aria-hidden className="text-warn">
           <Icon name="shield" size={14} />
         </span>
-        <b className="font-semibold">
-          {proposal.conflicts.length} competing facts
-        </b>
+        <b className="font-semibold">{proposal.conflicts.length} competing facts</b>
         <span className="text-text-muted">
           — the merge is a clean union except these; pick which value wins.
         </span>
@@ -125,40 +130,71 @@ function Actions({
   onOpenDiff,
   onStageChange,
   onStartMerge,
+  gates = {},
 }: Readonly<
   Pick<
     ProposalDetailProps,
-    "proposal" | "onApprove" | "onRequestChanges" | "onOpenDiff" | "onStageChange"
+    | "proposal"
+    | "onApprove"
+    | "onRequestChanges"
+    | "onOpenDiff"
+    | "onStageChange"
+    | "gates"
   > & { onStartMerge: () => void }
 >) {
+  // One id pair per rendered proposal — several proposals expand at once, and a
+  // literal id would make `aria-describedby` point at the first card's note.
+  const base = useId();
+  const stageNote = `${base}-stage`;
+  const mergeNote = `${base}-merge`;
+
   if (proposal.status === "merged") {
     return (
       <span className="text-sm text-success">
-        ✓ Merged into the draft{proposal.mergedOn === undefined ? "" : ` ${proposal.mergedOn}`}{" "}
-        — see “Review &amp; publish draft” above.
+        ✓ Merged into the draft
+        {proposal.mergedOn === undefined ? "" : ` ${proposal.mergedOn}`} — see “Review
+        &amp; publish draft” above.
       </span>
     );
   }
   if (proposal.status === "draft") {
     return (
       <>
-        <Button onClick={onStageChange}>Stage a change</Button>
-        <Button onClick={onRequestChanges}>Submit for review</Button>
+        <Button {...gated(gates.stage, stageNote)} onClick={onStageChange}>
+          Stage a change
+        </Button>
+        <Button {...gated(gates.stage, stageNote)} onClick={onRequestChanges}>
+          Submit for review
+        </Button>
+        <PermissionNote id={stageNote} reason={gates.stage} className="w-full" />
       </>
     );
   }
   return (
     <>
-      <Button onClick={onApprove}>
+      <Button {...gated(gates.stage, stageNote)} onClick={onApprove}>
         <CheckIcon size={12} strokeWidth={2.4} />
         Approve
       </Button>
-      <Button onClick={onRequestChanges}>Request changes</Button>
+      <Button {...gated(gates.stage, stageNote)} onClick={onRequestChanges}>
+        Request changes
+      </Button>
+      {/* Triple diff is a READ — every role has it, so it is never gated. */}
       <Button onClick={onOpenDiff}>Triple diff</Button>
-      <Button onClick={onStageChange}>Stage a change</Button>
-      <Button variant="gradient" size="md" className="ml-auto" onClick={onStartMerge}>
+      <Button {...gated(gates.stage, stageNote)} onClick={onStageChange}>
+        Stage a change
+      </Button>
+      <Button
+        variant="gradient"
+        size="md"
+        className="ml-auto"
+        {...gated(gates.merge, mergeNote)}
+        onClick={onStartMerge}
+      >
         Merge into main
       </Button>
+      <PermissionNote id={stageNote} reason={gates.stage} className="w-full" />
+      <PermissionNote id={mergeNote} reason={gates.merge} className="w-full" />
     </>
   );
 }
@@ -173,6 +209,7 @@ export function ProposalDetail({
   onStageChange,
   onMerge,
   onViewRules,
+  gates,
 }: Readonly<ProposalDetailProps>) {
   const [merging, setMerging] = useState(false);
 
@@ -240,6 +277,7 @@ export function ProposalDetail({
             onRequestChanges={onRequestChanges}
             onOpenDiff={onOpenDiff}
             onStageChange={onStageChange}
+            gates={gates}
             onStartMerge={() => {
               if (proposal.conflicts.length === 0) onMerge([]);
               else setMerging(true);

@@ -6,6 +6,7 @@ inputs: [question, failed_query, error]
 outputs: sparql
 eval: nl2sparql.repair
 ---
+
 A generated SPARQL query failed. Produce a corrected query — ONE attempt; if the
 error indicates the question cannot be answered against this ontology, return the
 single line `CANNOT_REPAIR` instead of guessing.

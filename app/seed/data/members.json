@@ -5,7 +5,7 @@
     "title": "Founder & GM",
     "email": "gareth@bellbird.coffee",
     "initials": "GW",
-    "role": "Workspace admin",
+    "role": "owner",
     "type": "person",
     "status": "active",
     "lastActive": "now",
@@ -17,7 +17,7 @@
     "title": "Head barista",
     "email": "matty@bellbird.coffee",
     "initials": "MY",
-    "role": "Modeller",
+    "role": "contributor",
     "type": "person",
     "status": "active",
     "lastActive": "2h ago"
@@ -28,7 +28,7 @@
     "title": "Ops manager",
     "email": "shelley@bellbird.coffee",
     "initials": "SH",
-    "role": "Modeller",
+    "role": "steward",
     "type": "person",
     "status": "active",
     "lastActive": "1h ago"
@@ -39,7 +39,7 @@
     "title": "Chef",
     "email": "jordan@bellbird.coffee",
     "initials": "JB",
-    "role": "Reviewer",
+    "role": "reader",
     "type": "person",
     "status": "active",
     "lastActive": "yesterday"
@@ -50,7 +50,7 @@
     "title": "Accounts",
     "email": "liam@bellbird.coffee",
     "initials": "LC",
-    "role": "Reviewer",
+    "role": "reader",
     "type": "person",
     "status": "active",
     "lastActive": "3 days ago"

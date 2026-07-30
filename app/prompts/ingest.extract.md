@@ -6,6 +6,7 @@ inputs: [document_text, ontology_summary, rejected_claims]
 outputs: candidate_facts
 eval: ingest.extract
 ---
+
 You extract candidate facts from a company document for review by a human steward.
 Nothing you produce is applied automatically; every candidate becomes a staged
 proposal a person accepts or rejects.
@@ -15,6 +16,7 @@ The ontology you extract against:
 {{ontology_summary}}
 
 Rules:
+
 - Propose only facts the text actually states. Never infer, never supplement.
 - Every candidate MUST carry the exact source sentence, verbatim, as `quote`.
 - Use only kinds and connectors from the ontology summary above. If the text

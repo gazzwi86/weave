@@ -6,6 +6,7 @@ inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.walkthrough
 ---
+
 # Technique: Graph walkthrough by MCQ (experimental)
 
 Walk the seeded graph as a sequence of low-effort multiple-choice questions —

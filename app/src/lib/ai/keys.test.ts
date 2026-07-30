@@ -57,7 +57,9 @@ describe("getAnthropicKey", () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "s3cret");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("DATABASE_URL", "postgres://x");
-    expect(await getAnthropicKey(executorWith(encryptKey("sk-db-key")))).toBe("sk-db-key");
+    expect(await getAnthropicKey(executorWith(encryptKey("sk-db-key")))).toBe(
+      "sk-db-key",
+    );
   });
 
   it("is null when the row holds no key", async () => {

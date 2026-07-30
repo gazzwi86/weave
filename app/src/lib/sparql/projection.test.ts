@@ -8,11 +8,20 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPool } from "../db/pool";
 import { addQuads, removeQuads, type Triple } from "../db/quads";
 import type { Term } from "../db/terms";
-import { appliedVersion, bootstrap, settledBatch, tick, type TickResult } from "./projection";
+import {
+  appliedVersion,
+  bootstrap,
+  settledBatch,
+  tick,
+  type TickResult,
+} from "./projection";
 import { query } from "./store";
 
 describe("settledBatch", () => {
-  const row = (version: string, settled: boolean): { version: string; settled: boolean } => ({
+  const row = (
+    version: string,
+    settled: boolean,
+  ): { version: string; settled: boolean } => ({
     version,
     settled,
   });

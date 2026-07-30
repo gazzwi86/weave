@@ -51,8 +51,7 @@ export interface LedgerTableProps {
   pagination?: ReactNode;
 }
 
-const FF_LABEL =
-  "text-xs font-semibold uppercase tracking-[0.05em] text-text-subtle";
+const FF_LABEL = "text-xs font-semibold uppercase tracking-[0.05em] text-text-subtle";
 const FF_INPUT =
   "h-8 rounded-md border border-border-strong bg-raised px-2 text-md text-text outline-none focus:border-accent focus:shadow-[0_0_0_3px_rgb(34_211_238/0.12)]";
 
@@ -216,9 +215,7 @@ function AgentCell({
       <Avatar name={name} variant={variant} size={24} />
       <span className="overflow-hidden text-ellipsis whitespace-nowrap text-md font-medium">
         {name}
-        <span className="block font-mono text-2xs text-text-subtle">
-          {provType}
-        </span>
+        <span className="block font-mono text-2xs text-text-subtle">{provType}</span>
       </span>
     </div>
   );
@@ -301,9 +298,7 @@ function LedgerRow({
         <td className={cx(TD, "text-text-muted")}>
           {entry.onBehalfOf ?? <span className="text-text-subtle">—</span>}
         </td>
-        <td className={cx(TD, "font-mono text-sm text-text-subtle")}>
-          {entry.when}
-        </td>
+        <td className={cx(TD, "font-mono text-sm text-text-subtle")}>{entry.when}</td>
         <td className={TD}>
           <UsedGenerated used={entry.used} generated={entry.generated} />
         </td>

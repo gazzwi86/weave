@@ -21,7 +21,6 @@ import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { api, toProblem } from "@/lib/api/client";
 import type { ActivityResponse } from "@/lib/schemas/activity";
 
-
 /** The mock's default 7-day window. */
 const DEFAULT_FILTERS: ActivityLedgerFilters = {
   agent: "All agents",

@@ -48,9 +48,9 @@ export const WithActions: Story = {
     actions: <Button variant="ghost">+ New goal</Button>,
     children: (
       <p className="m-0 text-md leading-[1.6] text-text-muted">
-        Serve the neighbourhood the best flat white in Northcote — every driver
-        card links the actual <span className="font-mono text-xs">influences</span>{" "}
-        edges in the graph.
+        Serve the neighbourhood the best flat white in Northcote — every driver card links
+        the actual <span className="font-mono text-xs">influences</span> edges in the
+        graph.
       </p>
     ),
   },

@@ -112,7 +112,8 @@ export default function AskPage() {
 
   // The freshest of the two mutations owns the result pane.
   const askIsLatest =
-    ask.data !== undefined && (run.submittedAt === 0 || ask.submittedAt > run.submittedAt);
+    ask.data !== undefined &&
+    (run.submittedAt === 0 || ask.submittedAt > run.submittedAt);
   const result = askIsLatest ? ask.data.data.result : run.data?.data;
   const runProblem = run.isError ? toProblem(run.error) : undefined;
   const problem = ask.isError ? toProblem(ask.error) : runProblem;

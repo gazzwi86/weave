@@ -78,7 +78,10 @@ describe.skipIf(!process.env.DATABASE_URL)("explicit-triple staging (Postgres)",
     // No derivation happened: nothing about the display label reached any graph.
     const derived = await matchQuads(
       tx,
-      { g: iri(MAIN_GRAPH), s: iri("https://ont.bellbird.coffee/system/espresso-machine-probe") },
+      {
+        g: iri(MAIN_GRAPH),
+        s: iri("https://ont.bellbird.coffee/system/espresso-machine-probe"),
+      },
       ALL,
     );
     expect(derived.total).toBe(0);

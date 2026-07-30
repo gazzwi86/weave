@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { cx } from "@ui/atoms/cx";
 import { Icon, type IconName } from "@ui/atoms/Icon";
@@ -48,16 +42,13 @@ export function filterPalette(
   const q = query.trim().toLowerCase();
   return q
     ? items.filter(
-        (it) =>
-          it.name.toLowerCase().includes(q) || it.type.toLowerCase().includes(q),
+        (it) => it.name.toLowerCase().includes(q) || it.type.toLowerCase().includes(q),
       )
     : items.filter((it) => !it.searchOnly);
 }
 
 /** Group labels in first-seen order over the filtered list. */
-export function paletteGroups(
-  items: readonly PaletteItem[],
-): readonly string[] {
+export function paletteGroups(items: readonly PaletteItem[]): readonly string[] {
   return [...new Set(items.map((it) => it.group))];
 }
 
@@ -147,9 +138,7 @@ export function CommandPalette({
           aria-expanded="true"
           aria-controls="palette-body"
           aria-activedescendant={
-            clampedSel < filtered.length
-              ? optionId(filtered[clampedSel])
-              : undefined
+            clampedSel < filtered.length ? optionId(filtered[clampedSel]) : undefined
           }
           aria-label="Search pages, actions and entities"
           className="flex-1 border-none bg-transparent text-base font-medium text-text outline-none placeholder:text-text-subtle"

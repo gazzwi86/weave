@@ -32,7 +32,9 @@ describe("POST /api/v1/ask", () => {
   });
 
   it("returns the generated query inspectably, with an honest-empty note", async () => {
-    complete.mockResolvedValueOnce("```sparql\nSELECT ?s WHERE { ?s ?p ?o } LIMIT 5\n```");
+    complete.mockResolvedValueOnce(
+      "```sparql\nSELECT ?s WHERE { ?s ?p ?o } LIMIT 5\n```",
+    );
     const res = await post("which systems have no owner?");
     expect(res.status).toBe(200);
     const body = await jsonOf<AskResponse>(res);

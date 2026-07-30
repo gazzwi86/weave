@@ -6,6 +6,7 @@ inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.card-sort
 ---
+
 # Technique: Card sort / repertory grid (experimental)
 
 Elicit distinctions by structured comparison of entities the graph already holds.

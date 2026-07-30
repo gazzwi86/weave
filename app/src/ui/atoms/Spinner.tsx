@@ -9,7 +9,11 @@ export interface SpinnerProps {
   className?: string;
 }
 
-export function Spinner({ size = 16, label = "Loading", className }: Readonly<SpinnerProps>) {
+export function Spinner({
+  size = 16,
+  label = "Loading",
+  className,
+}: Readonly<SpinnerProps>) {
   return (
     <span
       role="status"

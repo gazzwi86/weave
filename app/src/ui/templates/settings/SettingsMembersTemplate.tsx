@@ -6,6 +6,9 @@ import { Avatar } from "@ui/atoms/Avatar";
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { Pill } from "@ui/atoms/Pill";
 import { Select } from "@ui/atoms/select/Select";
 import { TextInput } from "@ui/atoms/TextInput";
@@ -42,13 +45,24 @@ export interface SettingsMembersTemplateProps {
   roleOptions: readonly string[];
   /** Fired on every role change (including Undo) — container PATCHes. */
   onRoleChange: (id: string, role: string) => void;
+  /** Reasons the signed-in role may not administer members; `{}` = it may. */
+  gates?: Gates;
 }
 
+/** Literal id — this template renders once per page, so it cannot collide. */
+const MEMBERS_NOTE = "gate-members-manage";
+
+/*
+ * One vocabulary (2026-07-29): these are src/lib/auth/access.ts's role names,
+ * the same values `member.role` stores and `can()` reads, not a display-only
+ * taxonomy that has to be mapped to them.
+ */
 const CHIPS = [
   { id: "all", label: "All" },
-  { id: "Workspace admin", label: "Admins" },
-  { id: "Modeller", label: "Modellers" },
-  { id: "Reviewer", label: "Reviewers" },
+  { id: "owner", label: "Owners" },
+  { id: "steward", label: "Stewards" },
+  { id: "contributor", label: "Contributors" },
+  { id: "reader", label: "Readers" },
   { id: "agent", label: "Agents" },
 ];
 
@@ -75,7 +89,8 @@ function MemberCell({ member }: Readonly<{ member: MemberRow }>) {
 }
 
 function matchesFilters(m: MemberRow, chip: string, search: string): boolean {
-  const chipOk = chip === "all" || (chip === "agent" ? m.type === "agent" : m.role === chip);
+  const chipOk =
+    chip === "all" || (chip === "agent" ? m.type === "agent" : m.role === chip);
   const q = search.trim().toLowerCase();
   const text = `${m.name} ${m.title} ${m.email ?? ""}`.toLowerCase();
   return chipOk && (q === "" || text.includes(q));
@@ -109,6 +124,7 @@ export function SettingsMembersTemplate({
   members,
   roleOptions,
   onRoleChange,
+  gates = {},
 }: Readonly<SettingsMembersTemplateProps>) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -119,7 +135,7 @@ export function SettingsMembersTemplate({
   const [pendingDelete, setPendingDelete] = useState<MemberRow>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("rod.sampera@bellbird");
-  const [inviteRole, setInviteRole] = useState("Modeller");
+  const [inviteRole, setInviteRole] = useState("contributor");
   const [inviteError, setInviteError] = useState<string>();
 
   const roleOf = (m: MemberRow) => roleOverrides[m.id] ?? m.role;
@@ -129,7 +145,13 @@ export function SettingsMembersTemplate({
     onRoleChange(id, role);
   };
 
+  const memberGate = gated(gates.members, MEMBERS_NOTE);
+
   const changeRole = (m: MemberRow, next: string) => {
+    // The gate, in fact and not only in label: a `<select>` cannot be made inert
+    // by an attribute, so the write is refused here. The value is controlled by
+    // `roleOf`, so the dropdown snaps straight back to where it was.
+    if (gates.members !== undefined) return;
     const prev = roleOf(m);
     setRole(m.id, next);
     toast("success", `${m.name} is now a ${next}`, {
@@ -184,12 +206,15 @@ export function SettingsMembersTemplate({
         ) : (
           <Select
             aria-label={`Role of ${m.name}`}
+            {...memberGate}
             value={roleOf(m)}
             onChange={(e) => {
               changeRole(m, e.target.value);
             }}
           >
-            {roleOptions.map((r) => (
+            {/* The member's CURRENT role first, so the bootstrap grant
+                "owner,steward" — real, but not assignable — still displays. */}
+            {[...new Set([roleOf(m), ...roleOptions])].map((r) => (
               <option key={r}>{r}</option>
             ))}
           </Select>
@@ -218,6 +243,7 @@ export function SettingsMembersTemplate({
             <IconButton
               size="sm"
               aria-label={`Revoke invite for ${m.name}`}
+              {...memberGate}
               onClick={() => {
                 revokeInvite(m.id);
               }}
@@ -230,6 +256,7 @@ export function SettingsMembersTemplate({
           <IconButton
             size="sm"
             aria-label={`Remove ${m.name}`}
+            {...memberGate}
             onClick={() => {
               setPendingDelete(m);
             }}
@@ -262,16 +289,26 @@ export function SettingsMembersTemplate({
             title="Members"
             sub="Who's in the workspace and what they can do."
           />
-          <Button
-            className="h-8 flex-none"
-            onClick={() => {
-              setInviteError(undefined);
-              setInviteOpen(true);
-            }}
-          >
-            <Icon name="user" size={13} />
-            Invite member
-          </Button>
+          <div className="flex max-w-[320px] flex-none flex-col items-end gap-2">
+            <Button
+              className="h-8 flex-none"
+              {...memberGate}
+              onClick={() => {
+                setInviteError(undefined);
+                setInviteOpen(true);
+              }}
+            >
+              <Icon name="user" size={13} />
+              Invite member
+            </Button>
+            {/* One visible reason per surface; every gated member control on
+                the page points its aria-describedby here. */}
+            <PermissionNote
+              id={MEMBERS_NOTE}
+              reason={gates.members}
+              className="text-right"
+            />
+          </div>
         </div>
         <FilterBar
           searchValue={search}

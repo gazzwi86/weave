@@ -6,6 +6,7 @@ inputs: []
 outputs: tool_descriptions
 eval: mcp.tools
 ---
+
 # MCP tool descriptions
 
 Read by the CALLER's model, not by ours — these strings are the interface an

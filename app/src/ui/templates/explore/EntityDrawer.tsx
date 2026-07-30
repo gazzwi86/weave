@@ -71,7 +71,13 @@ export function EntityDrawer({
 }: Readonly<EntityDrawerProps>) {
   // ponytail: state seeds once from `initial` — callers remount (open toggles) to
   // switch rows, so row-to-row Edit without closing won't refresh fields (mock ok).
-  const seed = { name: "", kind: "", domain: "Company-wide", description: "", ...initial };
+  const seed = {
+    name: "",
+    kind: "",
+    domain: "Company-wide",
+    description: "",
+    ...initial,
+  };
   const [name, setName] = useState(seed.name);
   const [kind, setKind] = useState(seed.kind);
   const [domain, setDomain] = useState(seed.domain);

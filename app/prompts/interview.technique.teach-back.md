@@ -6,6 +6,7 @@ inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.teach-back
 ---
+
 # Technique: Teach-back (tuned tier)
 
 Convert the graph's current gaps into confirmable claims: the agent explains its

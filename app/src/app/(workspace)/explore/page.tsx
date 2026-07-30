@@ -85,7 +85,9 @@ function draftTermBody(node: GraphNode): NewTerm {
   return {
     term: node.name,
     // `||` not `??`: an empty-string description would fail NewTermSchema's .min(1).
-    definition: node.description || `${node.name} — AI-drafted from the entity and its relationships; review before publishing.`,
+    definition:
+      node.description ||
+      `${node.name} — AI-drafted from the entity and its relationships; review before publishing.`,
     aka: [],
     broader: "",
     narrower: [],

@@ -91,9 +91,13 @@ export const Interactions: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "View on canvas" }));
     await expect(args.onView).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole("button", { name: "Edit PCI-DSS compliance" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Edit PCI-DSS compliance" }),
+    );
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole("button", { name: "Delete PCI-DSS compliance" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Delete PCI-DSS compliance" }),
+    );
     await expect(args.onDelete).toHaveBeenCalledTimes(1);
   },
 };

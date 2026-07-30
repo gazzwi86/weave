@@ -6,7 +6,13 @@ import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
 import { cx } from "@ui/atoms/cx";
 
-import type { CanvasEdge, CanvasNode, ConnectorMeta, KindMeta, StratumMeta } from "./model";
+import type {
+  CanvasEdge,
+  CanvasNode,
+  ConnectorMeta,
+  KindMeta,
+  StratumMeta,
+} from "./model";
 import { ConnectorSample } from "./shapes";
 
 /** Custom-property def as the legend sees it (rides along on the kind meta). */
@@ -264,12 +270,7 @@ export function LegendPanel({
   );
 
   return (
-    <div
-      className={cx(
-        "glass flex max-h-[56vh] w-[252px] flex-col",
-        className,
-      )}
-    >
+    <div className={cx("glass flex max-h-[56vh] w-[252px] flex-col", className)}>
       <div
         className={cx(
           "flex flex-none items-center gap-2 px-3.5 pt-2.5 pb-2",
@@ -379,7 +380,13 @@ export function LegendPanel({
               off={!showEdgeLabels}
               onToggle={onToggleEdgeLabels}
               sample={
-                <svg className="shrink-0" width="26" height="9" viewBox="0 0 26 9" aria-hidden>
+                <svg
+                  className="shrink-0"
+                  width="26"
+                  height="9"
+                  viewBox="0 0 26 9"
+                  aria-hidden
+                >
                   <text
                     x="13"
                     y="7.5"
@@ -399,7 +406,13 @@ export function LegendPanel({
                 off={!showInferred}
                 onToggle={onToggleInferred}
                 sample={
-                  <svg className="shrink-0" width="26" height="9" viewBox="0 0 26 9" aria-hidden>
+                  <svg
+                    className="shrink-0"
+                    width="26"
+                    height="9"
+                    viewBox="0 0 26 9"
+                    aria-hidden
+                  >
                     <line
                       x1="1"
                       y1="4"
@@ -429,13 +442,28 @@ export function LegendPanel({
             <div className="mt-1.5 flex items-center justify-between text-sm text-text-subtle">
               <span>{meta}</span>
               <div className="flex gap-1">
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Zoom in" onClick={onZoomIn}>
+                <button
+                  type="button"
+                  className={ZOOM_BUTTON_CLASS}
+                  aria-label="Zoom in"
+                  onClick={onZoomIn}
+                >
                   +
                 </button>
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Zoom out" onClick={onZoomOut}>
+                <button
+                  type="button"
+                  className={ZOOM_BUTTON_CLASS}
+                  aria-label="Zoom out"
+                  onClick={onZoomOut}
+                >
                   −
                 </button>
-                <button type="button" className={ZOOM_BUTTON_CLASS} aria-label="Fit" onClick={onZoomFit}>
+                <button
+                  type="button"
+                  className={ZOOM_BUTTON_CLASS}
+                  aria-label="Fit"
+                  onClick={onZoomFit}
+                >
                   ⤢
                 </button>
               </div>

@@ -6,6 +6,9 @@ import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
 import { ConfidenceBar } from "@ui/atoms/ConfidenceBar";
 import { Icon } from "@ui/atoms/Icon";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { Pill } from "@ui/atoms/Pill";
 import { StatusDot } from "@ui/atoms/StatusDot";
 import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
@@ -55,7 +58,12 @@ export interface GlossaryTemplateProps {
   claims?: readonly Claim[];
   /** Jump from the drawer to the full PROV-O record. */
   onOpenProvenance?: (activityId: string) => void;
+  /** Reasons the signed-in role may not create terms; `{}` = it may. */
+  gates?: Gates;
 }
+
+/** Literal id — this template renders once per page, so it cannot collide. */
+const GLOSSARY_NOTE = "gate-glossary-create";
 
 const PAGE_SIZE = 20;
 
@@ -309,7 +317,8 @@ function EvidencePanel({
         <div className="mt-2 flex flex-col gap-1.5">
           <p className="m-0 text-sm text-text">
             {provenance.activity} — <b>{provenance.agent}</b>
-            {provenance.onBehalfOf !== undefined && ` on behalf of ${provenance.onBehalfOf}`}
+            {provenance.onBehalfOf !== undefined &&
+              ` on behalf of ${provenance.onBehalfOf}`}
             <span className="text-text-subtle"> · {provenance.when}</span>
           </p>
           {provenance.approximate && (
@@ -427,6 +436,7 @@ export function GlossaryTemplate({
   activity = [],
   claims = [],
   onOpenProvenance,
+  gates = {},
 }: Readonly<GlossaryTemplateProps>) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -514,15 +524,21 @@ export function GlossaryTemplate({
           sub="The shared language of the café — SKOS-backed, linked into the model. Unconfirmed terms were suggested by AI and await a steward's sign-off."
           actions={
             <>
-              <Button
-                variant="gradient"
-                size="sm"
-                onClick={() => {
-                  setNewTermOpen(true);
-                }}
-              >
-                + New term
-              </Button>
+              {/* Column, and capped: PageHeader's actions slot is `shrink-0`,
+                  so an uncapped sentence in here squeezes the title and lede. */}
+              <div className="flex max-w-[260px] flex-col items-end gap-1.5">
+                <Button
+                  variant="gradient"
+                  size="sm"
+                  {...gated(gates.glossary, GLOSSARY_NOTE)}
+                  onClick={() => {
+                    setNewTermOpen(true);
+                  }}
+                >
+                  + New term
+                </Button>
+                <PermissionNote id={GLOSSARY_NOTE} reason={gates.glossary} />
+              </div>
               <a
                 href="#gloss-coverage"
                 className="inline-flex items-center gap-1.5 rounded-full border border-warn/45 bg-warn/10 px-3 py-1.5 text-sm text-warn no-underline hover:border-warn"

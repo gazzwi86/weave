@@ -29,8 +29,11 @@ import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
 
+import { useGates } from "../useGates";
+
 export default function GlossaryPage() {
   const router = useRouter();
+  const gates = useGates();
   const queryClient = useQueryClient();
   const glossaryQuery = useQuery({
     queryKey: ["glossary"],
@@ -82,6 +85,7 @@ export default function GlossaryPage() {
 
   return (
     <GlossaryTemplate
+      gates={gates}
       terms={slice.terms}
       gaps={slice.gaps}
       entities={entities}

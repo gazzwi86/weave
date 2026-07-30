@@ -134,7 +134,10 @@ async function runInWorker(sparql: string, form: QueryForm): Promise<QueryRespon
  * Runs a checked query and returns the wire shape. Callers should `checkQuery`
  * first for a 400-with-detail; this throws on anything the check missed.
  */
-export async function guardedQuery(sparql: string, form: QueryForm): Promise<QueryResponse> {
+export async function guardedQuery(
+  sparql: string,
+  form: QueryForm,
+): Promise<QueryResponse> {
   if (process.env.DATABASE_URL === undefined) {
     const started = Date.now();
     return serializeResult(form, query(sparql), Date.now() - started);

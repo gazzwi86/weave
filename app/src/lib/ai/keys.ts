@@ -25,15 +25,15 @@ export function encryptKey(plaintext: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", derivedKey(), iv);
   const enc = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-  return [iv, enc, cipher.getAuthTag()]
-    .map((b) => b.toString("base64url"))
-    .join(".");
+  return [iv, enc, cipher.getAuthTag()].map((b) => b.toString("base64url")).join(".");
 }
 
 export function decryptKey(stored: string): string {
   const [iv, enc, tag] = stored.split(".").map((part) => Buffer.from(part, "base64url"));
   // authTagLength: a truncated tag must fail loudly, not verify weakly (semgrep gcm-no-tag-length).
-  const decipher = createDecipheriv("aes-256-gcm", derivedKey(), iv, { authTagLength: 16 });
+  const decipher = createDecipheriv("aes-256-gcm", derivedKey(), iv, {
+    authTagLength: 16,
+  });
   if (tag.length !== 16) throw new Error("model-key ciphertext is corrupt");
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");

@@ -9,7 +9,15 @@ import type { RuleRowProps } from "./RuleRow";
 /* Bellbird SHACL shapes (src/data/governance.json rules). */
 type RuleData = Pick<
   RuleRowProps,
-  "id" | "message" | "constraint" | "target" | "targetColor" | "severity" | "targets" | "fails" | "note"
+  | "id"
+  | "message"
+  | "constraint"
+  | "target"
+  | "targetColor"
+  | "severity"
+  | "targets"
+  | "fails"
+  | "note"
 >;
 
 const rules: RuleData[] = [
@@ -146,9 +154,13 @@ export const Interactions: Story = {
     );
     await userEvent.click(canvas.getByRole("button", { name: "Open instance" }));
     await expect(args.onOpenInstance).toHaveBeenCalledWith("ds-staff");
-    await userEvent.click(canvas.getByRole("button", { name: /DatasetClassificationShape.*violation/ }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: /DatasetClassificationShape.*violation/ }),
+    );
     await expect(args.onToggle).toHaveBeenCalledTimes(1);
-    await userEvent.click(canvas.getByRole("button", { name: "Edit DatasetClassificationShape" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Edit DatasetClassificationShape" }),
+    );
     await expect(args.onEdit).toHaveBeenCalledTimes(1);
     await expect(args.onToggle).toHaveBeenCalledTimes(1); // stopPropagation held
   },

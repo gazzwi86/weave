@@ -10,7 +10,9 @@ export const DriverChipSchema = z.object({
 
 /** A typed connector group — the actual influences/realizes/dictates edges. */
 export const DriverLinkGroupSchema = z.object({
-  connector: z.string().describe("Humanised connector — dictates / influences / realized by"),
+  connector: z
+    .string()
+    .describe("Humanised connector — dictates / influences / realized by"),
   entities: z.array(DriverChipSchema),
 });
 export type DriverLinkGroup = z.infer<typeof DriverLinkGroupSchema>;
@@ -87,10 +89,12 @@ export function deriveDrivers(graph: Graph): Driver[] {
         list.push(chip(e.target));
         groups.set(e.connector, list);
       }
-      const linkGroups: DriverLinkGroup[] = [...groups.entries()].map(([connector, entities]) => ({
-        connector: humaniseConnector(connector, isDriver, graph),
-        entities,
-      }));
+      const linkGroups: DriverLinkGroup[] = [...groups.entries()].map(
+        ([connector, entities]) => ({
+          connector: humaniseConnector(connector, isDriver, graph),
+          entities,
+        }),
+      );
       const realizedBy = graph.edges
         .filter((e) => e.target === n.id && e.connector === "realizes")
         .map((e) => chip(e.source));

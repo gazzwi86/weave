@@ -6,6 +6,7 @@ inputs: [quote, prefix, suffix, changed_text]
 outputs: anchor_decision
 eval: annotation.anchor
 ---
+
 A sentence anchor (TextQuote selector) no longer matches its source text after an
 edit, and fuzzy matching found no confident rebind. Decide: does the quoted claim
 still appear in the changed text in reworded form, or is it gone?

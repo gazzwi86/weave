@@ -20,6 +20,12 @@ export default defineConfig({
   globalSetup: "./preflight.ts",
   fullyParallel: true,
   forbidOnly: process.env.CI !== undefined,
+  /*
+   * Retries in CI only. Better Auth rate-limits sign-in to 3 requests per 10s per IP,
+   * and the persona suite has tripped it under full parallel load — a real flake now
+   * that e2e runs on every push. Locally a flake should be seen, not smoothed over.
+   */
+  retries: process.env.CI !== undefined ? 2 : 0,
   reporter: [["list"]],
   use: {
     baseURL: BASE_URL,

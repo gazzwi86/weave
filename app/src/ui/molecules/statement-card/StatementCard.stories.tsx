@@ -62,7 +62,8 @@ export const BrandStatement: Story = {
     name: "Tone of voice",
     document: "Brand Guidelines v3",
     section: "§1.1",
-    quote: "The brand voice SHOULD sound like a knowledgeable friend — warm, direct, never fussy.",
+    quote:
+      "The brand voice SHOULD sound like a knowledgeable friend — warm, direct, never fussy.",
     rfc: "SHOULD",
     enforcedBy: undefined,
   },
@@ -71,7 +72,9 @@ export const BrandStatement: Story = {
 /** Enforced-by opens the shape; recorded-only compiles a draft rule. */
 export const Interactions: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: /Enforced by CardDataShape/ }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Enforced by CardDataShape/ }),
+    );
     await expect(args.onOpenShape).toHaveBeenCalledTimes(1);
   },
 };
@@ -81,7 +84,9 @@ export const CompileInteraction: Story = {
   args: { enforcedBy: undefined },
   play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByText(/Recorded only/)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: /Compile to rule with AI/ }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: /Compile to rule with AI/ }),
+    );
     await expect(args.onCompile).toHaveBeenCalledTimes(1);
   },
 };

@@ -47,7 +47,10 @@ export default function DriversPage() {
     graph === undefined
       ? {}
       : Object.fromEntries(
-          graph.nodes.map((n) => [n.id, { name: n.name, color: graph.kinds[n.kind].color }]),
+          graph.nodes.map((n) => [
+            n.id,
+            { name: n.name, color: graph.kinds[n.kind].color },
+          ]),
         );
 
   // Non-constraint entities, grouped by stratum, for the goal links picker.
@@ -57,7 +60,9 @@ export default function DriversPage() {
       : Object.entries(graph.strata).map(([stratumId, stratum]) => ({
           label: stratum.label,
           options: graph.nodes
-            .filter((n) => n.kind !== "constraint" && graph.kinds[n.kind].stratum === stratumId)
+            .filter(
+              (n) => n.kind !== "constraint" && graph.kinds[n.kind].stratum === stratumId,
+            )
             .map((n) => ({ id: n.id, name: n.name })),
         }));
 

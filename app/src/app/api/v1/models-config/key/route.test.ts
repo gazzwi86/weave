@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
+import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { SetKeyResponse } from "@/lib/schemas/ask";
 
 const setProviderKey = vi.hoisted(() => vi.fn());
@@ -9,7 +9,10 @@ vi.mock("@/lib/ai/keys", () => ({ setProviderKey }));
 
 import { POST } from "./route";
 
-const post = (body: unknown) => POST(jsonReq("/api/v1/models-config/key", "POST", body));
+// Key management is Owner-only (settings:manage) — the fixture's default reader
+// would 403, which forbidden.test.ts covers for every gated route.
+const post = (body: unknown) =>
+  POST(jsonReq("/api/v1/models-config/key", "POST", body, asRole("owner")));
 
 describe("POST /api/v1/models-config/key", () => {
   it("connects a key and reports the new status without echoing the key", async () => {

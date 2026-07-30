@@ -23,7 +23,9 @@ type Story = StoryObj<typeof meta>;
 
 export const NewCustomType: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    await expect(canvas.getByRole("heading", { name: "New custom type" })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { name: "New custom type" }),
+    ).toBeInTheDocument();
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
     // The repeatable custom-property field group: fill one, add & remove a row.
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "spice");

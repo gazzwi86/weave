@@ -11,7 +11,9 @@ type SocialProviders = NonNullable<BetterAuthOptions["socialProviders"]>;
  * email + password auth. Half-configured (id set, secret missing) is treated as
  * absent — better to hide the button than to render one that dead-ends at the IdP.
  */
-export const socialProvidersFromEnv = (env: Readonly<Record<string, string | undefined>>): SocialProviders => {
+export const socialProvidersFromEnv = (
+  env: Readonly<Record<string, string | undefined>>,
+): SocialProviders => {
   const providers: SocialProviders = {};
 
   if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {

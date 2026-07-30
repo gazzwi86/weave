@@ -229,7 +229,11 @@ const ROUTES_RAW: RouteDef[] = [
       "degraded state).",
     body: AskRequestSchema,
     responses: [
-      { status: 200, description: "Generated query and result", schema: AskResponseSchema },
+      {
+        status: 200,
+        description: "Generated query and result",
+        schema: AskResponseSchema,
+      },
       {
         status: 400,
         description:
@@ -252,7 +256,11 @@ const ROUTES_RAW: RouteDef[] = [
       { status: 200, description: "New provider status", schema: SetKeyResponseSchema },
       PROBLEM_400,
       PROBLEM_403,
-      { status: 404, description: "Unknown provider (application/problem+json)", problem: true },
+      {
+        status: 404,
+        description: "Unknown provider (application/problem+json)",
+        problem: true,
+      },
     ],
   },
   {

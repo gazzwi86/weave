@@ -46,9 +46,7 @@ export function ActivityRunsTemplate({
       header: "Inferred",
       width: "110px",
       render: (r) => (
-        <span className="font-mono text-[12.5px] text-success">
-          +{r.inferred} links
-        </span>
+        <span className="font-mono text-[12.5px] text-success">+{r.inferred} links</span>
       ),
     },
     {
@@ -99,9 +97,9 @@ export function ActivityRunsTemplate({
         </div>
         <p className="mt-3 text-[12.5px] text-text-subtle">
           Each run is itself a{" "}
-          <span className="font-mono text-[11.5px]">prov:Activity</span> in the ledger
-          — it used a published version and generated inferred links you can review on
-          the Insights page.
+          <span className="font-mono text-[11.5px]">prov:Activity</span> in the ledger —
+          it used a published version and generated inferred links you can review on the
+          Insights page.
         </p>
       </div>
     </main>

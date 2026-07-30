@@ -17,7 +17,6 @@ import type { QueryResponse } from "@/lib/schemas/query";
 
 import { IRI_PREFIXES, MAIN_GRAPH, type AskExample } from "./askExamples";
 
-
 /* Re-exported so route containers can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
@@ -180,12 +179,14 @@ function TriplesResult({
 }>) {
   const triples = result.triples ?? [];
   if (triples.length === 0)
-    return <EmptyState icon="graph">No triples — the query described nothing.</EmptyState>;
+    return (
+      <EmptyState icon="graph">No triples — the query described nothing.</EmptyState>
+    );
   return (
     <>
       <p className="m-0 mb-2.5 text-md text-text">
-        <b className="text-accent">{triples.length} triples</b> — the neighbourhood as
-        the store holds it.
+        <b className="text-accent">{triples.length} triples</b> — the neighbourhood as the
+        store holds it.
       </p>
       <ul className="m-0 max-h-[280px] list-none overflow-y-auto rounded-lg border border-border-soft p-0">
         {triples.map((triple, index) => (
@@ -341,9 +342,9 @@ export function AskTemplate({
           title="Ask"
           tooltip={
             <Tooltip title="Query the published model">
-              SPARQL you write here runs against the published graph on a read-only
-              path — it can never write. Every answer comes from what is actually
-              stored, so an empty result means the model doesn&rsquo;t say.
+              SPARQL you write here runs against the published graph on a read-only path —
+              it can never write. Every answer comes from what is actually stored, so an
+              empty result means the model doesn&rsquo;t say.
             </Tooltip>
           }
           sub="Write SPARQL against the published model and get the real answer, rendered to fit its shape: table, boolean or graph."

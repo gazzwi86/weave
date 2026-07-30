@@ -6,6 +6,7 @@ inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.laddering
 ---
+
 # Technique: Laddering (tuned tier)
 
 Elicit WHY things are done — the rationale edges the ontology is thinnest on — by

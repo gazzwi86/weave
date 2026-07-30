@@ -8,9 +8,9 @@
  * they cannot be separated, cannot be reordered, and cannot straddle a transaction
  * boundary; there is no caller discipline to forget.
  */
-import { queryPage, type Page, type PageResult } from "./page";
+import { queryPage, type Page, type PageResult } from "./page.ts";
 import type { Executor } from "./pool";
-import { internTerm, internTerms, lookupTermIds, toTerm, type Term } from "./terms";
+import { internTerm, internTerms, lookupTermIds, toTerm, type Term } from "./terms.ts";
 
 export interface Triple {
   s: Term;
@@ -89,7 +89,10 @@ async function applyQuads(
   // nonexistent quad can leave orphan dictionary rows. Harmless (the dictionary is
   // append-only by design and shared across branches) and it keeps one code path.
   // Upgrade path if dictionary growth ever matters: lookupTermIds + bail on null.
-  const tripleIds = await internTerms(x, triples.flatMap((t) => [t.s, t.p, t.o]));
+  const tripleIds = await internTerms(
+    x,
+    triples.flatMap((t) => [t.s, t.p, t.o]),
+  );
   const result = await x.query(sql, quadColumns(graphId, tripleIds));
   return result.rowCount ?? 0;
 }
@@ -186,7 +189,10 @@ export async function matchQuads(
   page: Page,
 ): Promise<PageResult<Quad>> {
   const bound = QUAD_COLUMNS.map((c) => pattern[c]);
-  const ids = await lookupTermIds(x, bound.filter((t) => t !== undefined));
+  const ids = await lookupTermIds(
+    x,
+    bound.filter((t) => t !== undefined),
+  );
   // Re-spread the looked-up ids back over the four positions.
   let next = 0;
   const byPosition = bound.map((t) => (t === undefined ? undefined : ids[next++]));

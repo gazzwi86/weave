@@ -27,7 +27,10 @@ describe("missingGraphScope", () => {
 
   it("stays quiet when the query already scopes to a graph", () => {
     expect(
-      missingGraphScope("SELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s ?p ?o } }", empty),
+      missingGraphScope(
+        "SELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s ?p ?o } }",
+        empty,
+      ),
     ).toBe(false);
     expect(missingGraphScope("DESCRIBE <a:b> FROM <urn:weave:graph:main>", empty)).toBe(
       false,

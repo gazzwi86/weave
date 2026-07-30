@@ -78,7 +78,9 @@ export const Default: Story = {
     await expect(inspector).toHaveTextContent("Serving");
     await expect(inspector).toHaveTextContent("Wiki page:");
     // Relationship click-through re-targets the inspector.
-    await userEvent.click(within(inspector).getByRole("button", { name: "Payments API" }));
+    await userEvent.click(
+      within(inspector).getByRole("button", { name: "Payments API" }),
+    );
     await expect(
       await canvas.findByRole("complementary", { name: "Payments API inspector" }),
     ).toBeInTheDocument();
@@ -89,20 +91,20 @@ export const LegendFilterGreysOut: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Component\b/ }));
     await waitFor(() => {
-      expect(
-        canvasElement.querySelector('[data-node-id="cmp-square"]'),
-      ).toHaveClass("gc-dim");
+      expect(canvasElement.querySelector('[data-node-id="cmp-square"]')).toHaveClass(
+        "gc-dim",
+      );
     });
     // Grey-out, not hide — and other kinds stay lit.
-    await expect(
-      canvasElement.querySelector('[data-node-id="dom-foh"]'),
-    ).not.toHaveClass("gc-dim");
+    await expect(canvasElement.querySelector('[data-node-id="dom-foh"]')).not.toHaveClass(
+      "gc-dim",
+    );
     // Reset clears the filter.
     await userEvent.click(canvas.getByRole("button", { name: "reset" }));
     await waitFor(() => {
-      expect(
-        canvasElement.querySelector('[data-node-id="cmp-square"]'),
-      ).not.toHaveClass("gc-dim");
+      expect(canvasElement.querySelector('[data-node-id="cmp-square"]')).not.toHaveClass(
+        "gc-dim",
+      );
     });
   },
 };
@@ -243,7 +245,9 @@ export const SearchAroundPivot: Story = {
     const inspector = await canvas.findByRole("complementary", {
       name: "Square POS inspector",
     });
-    await userEvent.click(within(inspector).getByRole("button", { name: "Order placed" }));
+    await userEvent.click(
+      within(inspector).getByRole("button", { name: "Order placed" }),
+    );
     const group2 = await canvas.findByRole("group", {
       name: "Expand neighbours by link type",
     });

@@ -6,6 +6,7 @@ inputs: [candidate_fact, ontology_summary]
 outputs: classification
 eval: ingest.classify
 ---
+
 Given one candidate fact and the ontology summary, name the kind (for the subject)
 and connector (for the relationship) it belongs to, or `none` if nothing fits.
 Return JSON: `{"kind": "...", "connector": "...", "fits": true|false, "reason": "..."}`.

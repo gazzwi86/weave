@@ -4,7 +4,7 @@
  *
  *   DATABASE_URL=postgres://weave:weave@localhost:5432/weave pnpm schema:test
  *
- * These four are here because each one is a place the schema could silently stop
+ * These five are here because each one is a place the schema could silently stop
  * doing its job while every query still succeeded — a dictionary that stops
  * deduplicating, or an "append-only" ledger the app can quietly rewrite.
  * Everything runs in a transaction that is always rolled back.

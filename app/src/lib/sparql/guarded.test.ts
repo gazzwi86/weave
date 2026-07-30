@@ -31,12 +31,8 @@ describe("checkQuery", () => {
   });
 
   it("does not trip on the word SERVICE inside a literal or IRI", () => {
-    expect(
-      checkQuery('SELECT * WHERE { ?s ?p "the SERVICE desk" }').ok,
-    ).toBe(true);
-    expect(
-      checkQuery("SELECT * WHERE { ?s ?p <http://x/SERVICE/desk> }").ok,
-    ).toBe(true);
+    expect(checkQuery('SELECT * WHERE { ?s ?p "the SERVICE desk" }').ok).toBe(true);
+    expect(checkQuery("SELECT * WHERE { ?s ?p <http://x/SERVICE/desk> }").ok).toBe(true);
   });
 });
 

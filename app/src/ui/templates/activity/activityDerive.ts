@@ -34,7 +34,9 @@ export function deriveActivityStats(
   items: readonly LedgerEntry[],
   agents: Readonly<Record<string, ProvAgent>>,
 ): ActivityStats {
-  const kinds = items.map((e) => agentKind(agents[e.agent] ?? { initials: "?", type: "Person" }));
+  const kinds = items.map((e) =>
+    agentKind(agents[e.agent] ?? { initials: "?", type: "Person" }),
+  );
   const entities = new Set(items.flatMap((e) => [...e.used, ...e.generated]));
   return {
     total: items.length,

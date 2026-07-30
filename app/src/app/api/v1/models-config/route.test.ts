@@ -23,6 +23,10 @@ describe("GET /api/v1/models-config", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => GET(req("/api/v1/models-config")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a latency fault, which delays the REAL response and annotates it with the
+    // exact delay. Asserting the value is what makes this fail if injection breaks.
+    expect(res.headers.get("x-chaos")).toBe("latency;ms=3071");
+    expect(res.status).toBe(200);
   });
 });

@@ -29,7 +29,9 @@ describe("ontologySummary", () => {
     );
     const text = await ontologySummary(x);
     expect(text).toContain('- <w:Actor> "Actor" — A person or team.');
-    expect(text).toContain('- <b:serving> "Serving" [Component → Task] — Provides a service.');
+    expect(text).toContain(
+      '- <b:serving> "Serving" [Component → Task] — Provides a service.',
+    );
   });
 
   it("copes with missing labels, notes and domain/range", async () => {

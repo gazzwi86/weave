@@ -12,16 +12,17 @@ directory under `cases/<suite>/` holding one `.json` file per case:
 ```jsonc
 // cases/ingest.extract/menu-doc.json  (example shape — not a real case)
 {
-  "vars": {                       // rendered into the prompt via renderPrompt
+  "vars": {
+    // rendered into the prompt via renderPrompt
     "document_text": "…",
     "ontology_summary": "…",
-    "rejected_claims": "[]"
+    "rejected_claims": "[]",
   },
   "checks": {
-    "must_quote": ["Bellbird sources beans from"],   // substrings the output must contain
-    "must_not": ["MenuItem"],                        // substrings it must not
-    "json_path_equals": { "candidates.0.kind": "system" }  // parsed-output assertions
-  }
+    "must_quote": ["Bellbird sources beans from"], // substrings the output must contain
+    "must_not": ["MenuItem"], // substrings it must not
+    "json_path_equals": { "candidates.0.kind": "system" }, // parsed-output assertions
+  },
 }
 ```
 

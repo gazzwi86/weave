@@ -16,7 +16,6 @@ import { SettingsBillingTemplate } from "@ui/templates/settings/SettingsBillingT
 import { api, toProblem } from "@/lib/api/client";
 import type { ModelsConfig } from "@/lib/schemas/models";
 
-
 export default function SettingsBillingRoute() {
   const query = useQuery({
     queryKey: ["models-config"],

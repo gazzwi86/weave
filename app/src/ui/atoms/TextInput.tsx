@@ -21,7 +21,13 @@ export function TextInput({
   const autoId = useId();
   const inputId = id ?? autoId;
   return (
-    <Field id={inputId} label={label} error={error} helper={helperText} className={className}>
+    <Field
+      id={inputId}
+      label={label}
+      error={error}
+      helper={helperText}
+      className={className}
+    >
       <input
         id={inputId}
         aria-invalid={error === undefined ? undefined : true}

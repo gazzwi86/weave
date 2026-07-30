@@ -17,10 +17,10 @@
 -- 1.6.25 expects. Re-run that check after any better-auth upgrade.
 --
 -- The DDL below is upstream's output, VERBATIM — quoted camelCase and lowercase
--- keywords included. It does not match 0001_init.sql's snake_case house style and
+-- keywords included. It does not match 0003_baseline.sql's snake_case house style and
 -- must not be reformatted: Better Auth's own migrator introspects these exact
 -- column names, and editing them forks us from upstream on every version bump.
--- 0001_init.sql states the same rule. Regenerate rather than patch; the CLI emits
+-- 0003_baseline.sql states the same rule. Regenerate rather than patch; the CLI emits
 -- only the delta against the live database, so re-running it here yields nothing.
 --
 -- Tables: user, session, account, verification (core) + organization, member,

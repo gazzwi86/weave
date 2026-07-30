@@ -5,6 +5,9 @@ import { useState } from "react";
 import { Avatar } from "@ui/atoms/Avatar";
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { Pill } from "@ui/atoms/Pill";
 import { DataTable } from "@ui/molecules/data-table/DataTable";
 import type { DataTableColumn } from "@ui/molecules/data-table/DataTable";
@@ -21,7 +24,6 @@ import { SessionView } from "./SessionView";
 import { StatusPill } from "./StatusPill";
 import { GOALS } from "./interviewsData";
 import type { InterviewGoal } from "./interviewsData";
-
 
 /* Re-exported so route containers can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
@@ -53,7 +55,12 @@ export interface InterviewsTemplateProps {
    */
   aiDisabled?: boolean;
   onConnectKey?: () => void;
+  /** Reasons the signed-in role may not run interviews; `{}` = it may. */
+  gates?: Gates;
 }
+
+/** Literal id — this template renders once per page, so it cannot collide. */
+const INTERVIEW_NOTE = "gate-interview-run";
 
 type View = "list" | "session" | "results";
 
@@ -127,6 +134,7 @@ export function InterviewsTemplate({
   onOpenWikiDraft,
   aiDisabled = false,
   onConnectKey,
+  gates = {},
 }: Readonly<InterviewsTemplateProps>) {
   const { toast } = useToast();
   const [view, setView] = useState<View>("list");
@@ -238,21 +246,32 @@ export function InterviewsTemplate({
   };
 
   return (
-    <div className="mx-auto max-w-[1000px] px-8 py-7">
+    /*
+     * <main>, not <div> — this template had NO landmark at all, which axe reports
+     * four ways at once (measured /interviews 2026-07-30): landmark-one-main ×1,
+     * region ×2 for the table and the PROV note sitting outside every landmark,
+     * and landmark-no-duplicate-banner + landmark-unique because PageHeader's
+     * <header> outside any landmark is a second `banner` beside the Topbar's.
+     */
+    <main className="mx-auto max-w-[1000px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Interviews"
         sub="The AI interviews your experts. Pick the people and the goal — it matches the elicitation technique, runs a ~15-minute chat session, and turns what it hears into staged model changes and wiki drafts. Every claim keeps a link to the words it came from."
         actions={
-          <Button
-            size="md"
-            onClick={() => {
-              setDrawerOpen(true);
-            }}
-          >
-            <Icon name="msg" size={13} />
-            New interview
-          </Button>
+          <div className="flex max-w-[260px] flex-col items-end gap-1.5">
+            <Button
+              size="md"
+              {...gated(gates.interview, INTERVIEW_NOTE)}
+              onClick={() => {
+                setDrawerOpen(true);
+              }}
+            >
+              <Icon name="msg" size={13} />
+              New interview
+            </Button>
+            <PermissionNote id={INTERVIEW_NOTE} reason={gates.interview} />
+          </div>
         }
       />
       {aiDisabled && (
@@ -271,6 +290,6 @@ export function InterviewsTemplate({
         }}
         onSend={sendRequest}
       />
-    </div>
+    </main>
   );
 }

@@ -37,7 +37,14 @@ describe("GoalCard", () => {
   });
 
   it("omits measure and chip row when empty", () => {
-    render(<GoalCard name="Open the second site" links={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <GoalCard
+        name="Open the second site"
+        links={[]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
     expect(screen.getByText("Open the second site")).not.toBeNull();
     expect(screen.queryByText(/≥/)).toBeNull();
   });
@@ -58,7 +65,9 @@ describe("DriverCard", () => {
           },
           {
             connector: "realized by",
-            entities: [{ name: "Accrue loyalty points", color: "var(--color-stratum-triggers)" }],
+            entities: [
+              { name: "Accrue loyalty points", color: "var(--color-stratum-triggers)" },
+            ],
           },
         ]}
         iri="bellbird:constraint/pci-dss-compliance"

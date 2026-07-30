@@ -12,7 +12,13 @@ interface Row {
 
 const COLUMNS: DataTableColumn<Row>[] = [
   { id: "name", header: "Name", render: (row) => row.name },
-  { id: "count", header: "Entities", width: "90px", align: "right", render: (row) => row.count },
+  {
+    id: "count",
+    header: "Entities",
+    width: "90px",
+    align: "right",
+    render: (row) => row.count,
+  },
 ];
 
 const ROWS: Row[] = [
@@ -22,7 +28,9 @@ const ROWS: Row[] = [
 
 describe("DataTable", () => {
   it("renders headers and cells", () => {
-    render(<DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} label="Types" />);
+    render(
+      <DataTable columns={COLUMNS} rows={ROWS} rowKey={(r) => r.id} label="Types" />,
+    );
     const table = screen.getByRole("table", { name: "Types" });
     expect(table).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Entities" }).className).toContain(
@@ -30,7 +38,9 @@ describe("DataTable", () => {
     );
     expect(screen.getByText("Process")).toBeTruthy();
     // no onRowClick → rows are not focusable
-    expect(screen.getByText("Process").closest("tr")?.hasAttribute("tabindex")).toBe(false);
+    expect(screen.getByText("Process").closest("tr")?.hasAttribute("tabindex")).toBe(
+      false,
+    );
   });
 
   it("rowlink: click and Enter both activate, selected row is highlighted", () => {
@@ -51,7 +61,9 @@ describe("DataTable", () => {
     fireEvent.keyDown(processRow, { key: "Enter" });
     expect(onRowClick).toHaveBeenCalledTimes(2);
     expect(onRowClick).toHaveBeenCalledWith(ROWS[0]);
-    expect(screen.getByText("System").closest("tr")?.className).toContain("bg-accent-soft");
+    expect(screen.getByText("System").closest("tr")?.className).toContain(
+      "bg-accent-soft",
+    );
   });
 
   it("renders the expanded panel only for expandedKey", () => {
@@ -67,9 +79,9 @@ describe("DataTable", () => {
     );
     expect(screen.getByText("System detail")).toBeTruthy();
     expect(screen.queryByText("Process detail")).toBeNull();
-    expect(
-      screen.getByText("System").closest("tr")?.getAttribute("aria-expanded"),
-    ).toBe("true");
+    expect(screen.getByText("System").closest("tr")?.getAttribute("aria-expanded")).toBe(
+      "true",
+    );
   });
 
   it("shows the empty slot and footer when there are no rows", () => {

@@ -54,9 +54,9 @@ describe("renderPrompt", () => {
   });
 
   it("throws on a missing declared input", async () => {
-    await expect(
-      renderPrompt("nl2sparql.generate", { question: "q" }),
-    ).rejects.toThrow(/missing inputs: ontology_summary, prefixes/);
+    await expect(renderPrompt("nl2sparql.generate", { question: "q" })).rejects.toThrow(
+      /missing inputs: ontology_summary, prefixes/,
+    );
   });
 
   it("caches in production and re-reads in development", async () => {

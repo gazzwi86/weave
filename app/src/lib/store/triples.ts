@@ -20,8 +20,17 @@ export const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 export const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 export const SKOS = "http://www.w3.org/2004/02/skos/core#";
 
-export const iri = (value: string): Term => ({ kind: "iri", value });
-export const lit = (value: string): Term => ({ kind: "literal", value });
+// Narrowed deliberately: these always construct one member of the union, and typing
+// them as the whole `Term` threw that away at every call site — which is what made
+// `probe = iri(...)` in roundtrip.test.ts a type error against a correct annotation.
+export const iri = (value: string): Extract<Term, { kind: "iri" }> => ({
+  kind: "iri",
+  value,
+});
+export const lit = (value: string): Extract<Term, { kind: "literal" }> => ({
+  kind: "literal",
+  value,
+});
 
 /** Lowercase, punctuation-free, stable: "86'd" -> "86-d". Mirrors seed.mjs. */
 export function slug(text: string): string {

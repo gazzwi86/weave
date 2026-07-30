@@ -24,12 +24,14 @@ const CHIP_REFS: Partial<Record<string, EntityRef>> = Object.fromEntries(
   GRAPH.nodes.map((n) => [n.id, { name: n.name, color: GRAPH.kinds[n.kind].color }]),
 );
 
-const LINK_GROUPS: GoalOptionGroup[] = Object.entries(GRAPH.strata).map(([stratumId, stratum]) => ({
-  label: stratum.label,
-  options: GRAPH.nodes
-    .filter((n) => n.kind !== "constraint" && GRAPH.kinds[n.kind].stratum === stratumId)
-    .map((n) => ({ id: n.id, name: n.name })),
-}));
+const LINK_GROUPS: GoalOptionGroup[] = Object.entries(GRAPH.strata).map(
+  ([stratumId, stratum]) => ({
+    label: stratum.label,
+    options: GRAPH.nodes
+      .filter((n) => n.kind !== "constraint" && GRAPH.kinds[n.kind].stratum === stratumId)
+      .map((n) => ({ id: n.id, name: n.name })),
+  }),
+);
 
 /** Entrance keyframes (drawers, modals, toasts) start at opacity 0 —
  * visibility assertions must waitFor or they race the animation. */
@@ -98,7 +100,9 @@ export const AddGoal: Story = {
     await expect(drawer.getByText("Give the goal a name.")).toBeVisible();
     await userEvent.type(drawer.getByLabelText("Goal"), "Open the second site by 2027");
     await userEvent.click(drawer.getByRole("button", { name: "Add goal" }));
-    await untilVisible(() => canvas.getByText(/Goal “Open the second site by 2027” added/));
+    await untilVisible(() =>
+      canvas.getByText(/Goal “Open the second site by 2027” added/),
+    );
     await expect(canvas.getByText("Open the second site by 2027")).toBeVisible();
   },
 };
@@ -117,7 +121,9 @@ export const EditGoal: Story = {
     await userEvent.clear(nameInput);
     await userEvent.type(nameInput, "6,000 loyalty members by Q4");
     await userEvent.click(drawer.getByRole("button", { name: "Save goal" }));
-    await untilVisible(() => canvas.getByText(/Goal “6,000 loyalty members by Q4” updated/));
+    await untilVisible(() =>
+      canvas.getByText(/Goal “6,000 loyalty members by Q4” updated/),
+    );
     await expect(canvas.getByText("6,000 loyalty members by Q4")).toBeVisible();
   },
 };
@@ -131,9 +137,13 @@ export const DeleteGoal: Story = {
     );
     await untilVisible(() => body.getByRole("dialog"));
     const modal = within(body.getByRole("dialog"));
-    await expect(modal.getByText(/Delete goal “Wastage under 4% of food cost”/)).toBeVisible();
+    await expect(
+      modal.getByText(/Delete goal “Wastage under 4% of food cost”/),
+    ).toBeVisible();
     await userEvent.click(modal.getByRole("button", { name: "Delete" }));
-    await untilVisible(() => canvas.getByText(/Goal “Wastage under 4% of food cost” deleted/));
+    await untilVisible(() =>
+      canvas.getByText(/Goal “Wastage under 4% of food cost” deleted/),
+    );
     await expect(canvas.queryByText("Wastage under 4% of food cost")).toBeNull();
   },
 };

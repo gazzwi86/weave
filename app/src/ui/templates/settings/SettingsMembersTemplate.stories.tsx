@@ -5,6 +5,7 @@ import membersJson from "@seed/data/members.json";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import { SettingsMembersTemplate, type MemberRow } from "./SettingsMembersTemplate";
+import { GATE_REASONS } from "../permissions";
 
 const MEMBERS = membersJson as unknown as readonly MemberRow[];
 
@@ -23,7 +24,7 @@ const meta = {
   ],
   args: {
     members: MEMBERS,
-    roleOptions: ["Workspace admin", "Modeller", "Reviewer"],
+    roleOptions: ["owner", "steward", "contributor", "reader"],
     onRoleChange: fn(),
   },
 } satisfies Meta<typeof SettingsMembersTemplate>;
@@ -35,18 +36,15 @@ type Story = StoryObj<typeof meta>;
 export const RoleChangeWithUndo: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(
-      canvas.getByLabelText("Role of Matty Young"),
-      "Reviewer",
-    );
-    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "Reviewer");
+    await userEvent.selectOptions(canvas.getByLabelText("Role of Matty Young"), "reader");
+    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "reader");
     await waitFor(async () => {
-      await expect(canvas.getByText("Matty Young is now a Reviewer")).toBeVisible();
+      await expect(canvas.getByText("Matty Young is now a reader")).toBeVisible();
     });
     await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
-    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "Modeller");
+    await expect(args.onRoleChange).toHaveBeenCalledWith("matty", "contributor");
     await waitFor(async () => {
-      await expect(canvas.getByText("Matty Young is back to Modeller.")).toBeVisible();
+      await expect(canvas.getByText("Matty Young is back to contributor.")).toBeVisible();
     });
   },
 };
@@ -109,4 +107,9 @@ export const Filters: Story = {
     await expect(canvas.getByText("Jordan Barnard")).toBeVisible();
     expect(canvas.queryByText("Liam Chapman")).toBeNull();
   },
+};
+
+/** Anyone but the OWNER: role selects, invite and remove are visibly off. */
+export const GatedForNonOwner: Story = {
+  args: { gates: { members: GATE_REASONS.members } },
 };

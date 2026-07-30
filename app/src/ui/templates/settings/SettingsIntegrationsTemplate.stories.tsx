@@ -9,7 +9,8 @@ import {
   type IntegrationRow,
 } from "./SettingsIntegrationsTemplate";
 
-const INTEGRATIONS = integrationsJson.integrations as unknown as readonly IntegrationRow[];
+const INTEGRATIONS =
+  integrationsJson.integrations as unknown as readonly IntegrationRow[];
 
 const meta = {
   title: "Templates/Settings/SettingsIntegrationsTemplate",
@@ -36,7 +37,9 @@ export const Default: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Square POS")).toBeVisible();
     await expect(canvas.getByText("Auth expired")).toBeVisible();
-    await expect(canvas.getAllByRole("button", { name: "Connect" }).length).toBeGreaterThan(0);
+    await expect(
+      canvas.getAllByRole("button", { name: "Connect" }).length,
+    ).toBeGreaterThan(0);
   },
 };
 

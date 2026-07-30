@@ -6,6 +6,7 @@ inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.critical-incident
 ---
+
 # Technique: Critical incident (experimental)
 
 Elicit exceptions, edge-case rules and unwritten policy from real failures —

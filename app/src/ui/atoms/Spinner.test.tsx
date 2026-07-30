@@ -12,6 +12,8 @@ describe("Spinner", () => {
 
   it("accepts size and label", () => {
     render(<Spinner size={28} label="Running checks" />);
-    expect(screen.getByRole("status", { name: "Running checks" }).style.width).toBe("28px");
+    expect(screen.getByRole("status", { name: "Running checks" }).style.width).toBe(
+      "28px",
+    );
   });
 });

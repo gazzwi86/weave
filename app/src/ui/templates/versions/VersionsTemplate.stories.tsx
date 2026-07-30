@@ -9,6 +9,7 @@ import proposalsJson from "@seed/data/proposals.json";
 import type { ProposalsResponse } from "@/lib/schemas/proposals";
 
 import { VersionsTemplate } from "./VersionsTemplate";
+import { GATE_REASONS } from "../permissions";
 
 /* Bellbird fixtures — the same JSON the BFF serves; numbers below are derived. */
 const SLICE = proposalsJson as unknown as Omit<
@@ -97,7 +98,9 @@ export const ReviewChanges: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent(
       /Viewing proposal: Menu refresh Q3/,
     );
-    await expect(canvas.getByText(/Winter menu changes, allergen matrix v3/)).toBeVisible();
+    await expect(
+      canvas.getByText(/Winter menu changes, allergen matrix v3/),
+    ).toBeVisible();
     // 4 of 12 reviewed in the data; ticking one advances the derived meter.
     expect(canvas.getAllByText("4/12 reviewed").length).toBeGreaterThan(0);
     await userEvent.click(
@@ -206,7 +209,9 @@ export const AdvancedDiff: Story = {
         name: "Explain the change to bellbird:subprocess/order-handling",
       }),
     );
-    await expect(drawer.getByText(/kept Front of House and dropped Shelley/)).toBeVisible();
+    await expect(
+      drawer.getByText(/kept Front of House and dropped Shelley/),
+    ).toBeVisible();
     // Per-entity fallback derives its sentence from the group's own counts.
     await userEvent.click(
       drawer.getByRole("button", {
@@ -214,7 +219,9 @@ export const AdvancedDiff: Story = {
       }),
     );
     await expect(
-      drawer.getByText(/0 facts added and 2 removed on bellbird:artefact\/menu-photos-v2/),
+      drawer.getByText(
+        /0 facts added and 2 removed on bellbird:artefact\/menu-photos-v2/,
+      ),
     ).toBeVisible();
   },
 };
@@ -239,7 +246,9 @@ export const VersionDiff: Story = {
 export const StartProposal: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: "Start a change proposal" }));
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Start a change proposal" }),
+    );
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await userEvent.click(drawer.getByRole("button", { name: "Create proposal" }));
@@ -251,7 +260,9 @@ export const StartProposal: Story = {
     await expect(canvas.getByRole("status")).toHaveTextContent(
       /Viewing proposal: Summer menu 2027/,
     );
-    await expect(canvas.getByText(/No changes yet — edits made while viewing/)).toBeVisible();
+    await expect(
+      canvas.getByText(/No changes yet — edits made while viewing/),
+    ).toBeVisible();
   },
 };
 
@@ -298,11 +309,16 @@ export const StageModifyPicksRealEntity: Story = {
     const drawer = within(body.getByRole("dialog"));
     await userEvent.click(drawer.getByRole("button", { name: /Modify an entity/ }));
     // No free-text "Entity" box for Modify — a select of the real 43 nodes instead.
-    await expect(drawer.queryByLabelText("Entity *")).not.toBeInstanceOf(HTMLInputElement);
+    await expect(drawer.queryByLabelText("Entity *")).not.toBeInstanceOf(
+      HTMLInputElement,
+    );
     await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
     await expect(drawer.getByText(/Pick the entity this change touches/)).toBeVisible();
     await userEvent.selectOptions(drawer.getByLabelText("Entity *"), ENTITIES[0].id);
-    await userEvent.type(drawer.getByLabelText("What changed *"), "PCI scope note updated");
+    await userEvent.type(
+      drawer.getByLabelText("What changed *"),
+      "PCI scope note updated",
+    );
     await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
     await waitFor(() => {
       expect(args.onStageChange).toHaveBeenCalledWith("menu", {
@@ -367,7 +383,9 @@ export const RequestChanges: Story = {
         undefined,
       );
     });
-    await untilVisible(() => canvas.getByText(/Changes requested — .* notified with your note/));
+    await untilVisible(() =>
+      canvas.getByText(/Changes requested — .* notified with your note/),
+    );
   },
 };
 
@@ -388,5 +406,25 @@ export const StageChangeError: Story = {
     await userEvent.type(drawer.getByLabelText("What changed *"), "new menu item");
     await userEvent.click(drawer.getByRole("button", { name: "Stage change" }));
     await untilVisible(() => drawer.getByText(/its change set is frozen/));
+  },
+};
+
+/**
+ * A CONTRIBUTOR on the proposals surface — the .SPEC.md §2 decision of
+ * 2026-07-29: merge and publish are visible, disabled and say who can. Staging
+ * stays live, because a Contributor stages.
+ */
+export const GatedForContributor: Story = {
+  args: { gates: { merge: GATE_REASONS.merge, publish: GATE_REASONS.publish } },
+};
+
+/** A READER — every write on the surface is gated, nothing is hidden. */
+export const GatedForReader: Story = {
+  args: {
+    gates: {
+      stage: GATE_REASONS.stage,
+      merge: GATE_REASONS.merge,
+      publish: GATE_REASONS.publish,
+    },
   },
 };

@@ -20,8 +20,10 @@ import { SettingsMembersTemplate } from "@ui/templates/settings/SettingsMembersT
 import { api, toProblem } from "@/lib/api/client";
 import type { Member } from "@/lib/schemas/members";
 
+import { useGates } from "../../useGates";
 
 export default function SettingsMembersRoute() {
+  const gates = useGates();
   // Idempotency demo: one key per intent, remembered so a retry replays.
   const keys = useRef(new Map<string, string>());
 
@@ -51,8 +53,11 @@ export default function SettingsMembersRoute() {
 
   return (
     <SettingsMembersTemplate
+      gates={gates}
       members={query.data.data}
-      roleOptions={["Workspace admin", "Modeller", "Reviewer"]}
+      // MemberRoleSchema's four assignable roles — "owner,steward" is the
+      // bootstrap grant, readable on a member but never handed out.
+      roleOptions={["owner", "steward", "contributor", "reader"]}
       onRoleChange={(id, role) => {
         roleMutation.mutate({ id, role });
       }}

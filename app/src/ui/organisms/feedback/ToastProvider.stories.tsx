@@ -77,9 +77,7 @@ export const Success: Story = {
 export const ErrorToast: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Show error" }));
-    await waitFor(() =>
-      expect(canvas.getByText(/Couldn’t save/)).toBeVisible(),
-    );
+    await waitFor(() => expect(canvas.getByText(/Couldn’t save/)).toBeVisible());
   },
 };
 
@@ -89,9 +87,7 @@ export const WithAction: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Show action" }));
     await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
     await expect(args.onUndo).toHaveBeenCalledOnce();
-    await waitFor(() =>
-      expect(canvas.queryByText("Marked as read.")).toBeNull(),
-    );
+    await waitFor(() => expect(canvas.queryByText("Marked as read.")).toBeNull());
   },
 };
 
@@ -112,8 +108,6 @@ export const Dismiss: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Show error" }));
     await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
-    await waitFor(() =>
-      expect(canvas.queryByText(/Couldn’t save/)).toBeNull(),
-    );
+    await waitFor(() => expect(canvas.queryByText(/Couldn’t save/)).toBeNull());
   },
 };

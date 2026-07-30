@@ -12,13 +12,20 @@ export interface StatusDotProps {
   className?: string;
 }
 
-export function StatusDot({ color, size = 8, label, className }: Readonly<StatusDotProps>) {
+export function StatusDot({
+  color,
+  size = 8,
+  label,
+  className,
+}: Readonly<StatusDotProps>) {
   return (
     <span
       role={label === undefined ? undefined : "img"}
       aria-label={label}
       aria-hidden={label === undefined ? true : undefined}
-      className={["inline-block rounded-full shrink-0", className].filter(Boolean).join(" ")}
+      className={["inline-block rounded-full shrink-0", className]
+        .filter(Boolean)
+        .join(" ")}
       style={{ width: size, height: size, background: color }}
     />
   );

@@ -6,11 +6,13 @@ inputs: [question, ontology_summary, prefixes]
 outputs: sparql
 eval: nl2sparql.generate
 ---
+
 Translate a plain-language question about the company model into ONE SPARQL 1.1
 query. The query runs on a read-only path and is shown to the user for inspection —
 clarity beats cleverness.
 
 Rules:
+
 - SELECT, ASK, CONSTRUCT or DESCRIBE only. Never INSERT/DELETE/LOAD/SERVICE —
   the executor rejects them.
 - Use only classes and predicates from the ontology summary. Do not invent IRIs.

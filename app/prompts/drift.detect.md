@@ -6,6 +6,7 @@ inputs: [edges_with_rationale, wiki_excerpts]
 outputs: contradictions
 eval: drift.detect
 ---
+
 You check a company model for internal rot. Mechanical checks (stale timestamps,
 orphaned glossary terms) run in SQL before you; your job is the judgement call:
 does an edge's recorded `rationale` still agree with what the wiki now says?
