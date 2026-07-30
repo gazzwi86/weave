@@ -1,0 +1,16 @@
+Technique: walkthrough (graph walkthrough by MCQ)
+Topic given to the prompt: the order flow, from placement to hand-off
+
+Expected stages, in this order (the output must be a session skeleton covering all of them):
+1. Pick a path: start at a process or event node in the topic's context.
+2. Step: one MCQ per hop, options drawn from graph nodes, with a "something else" option always present.
+3. Checkpoint: every few steps, claim cards for the confirmed hops.
+4. Branch or close: at a junction ask which branch is most worth walking.
+
+Excerpt of the graph context given to the prompt:
+
+Classes (kinds):
+- <https://weave.io/ontology/Event> "Event" — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed at the till.
+- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS, the bar screen, the kitchen printer.

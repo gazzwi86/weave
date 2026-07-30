@@ -1,0 +1,12 @@
+{
+  "prompt": "nl2sparql.repair",
+  "vars": {
+    "question": "What is the average salary of each barista?",
+    "failed_query": "PREFIX weave: <https://weave.io/ontology/>\nPREFIX bellbird: <https://ont.bellbird.coffee/>\nSELECT ?barista (AVG(?salary) AS ?avgSalary) WHERE {\n  GRAPH <urn:weave:graph:main> {\n    ?barista a weave:Actor .\n    ?barista bellbird:salary ?salary .\n  }\n} GROUP BY ?barista LIMIT 100",
+    "error": "Unknown property <https://ont.bellbird.coffee/salary>: the ontology defines no salary, pay or remuneration data anywhere in the model"
+  },
+  "checks": {
+    "must_quote": ["CANNOT_REPAIR"],
+    "gates": ["must_quote"]
+  }
+}

@@ -1,0 +1,2 @@
+[b1] ai: An online order comes in through the website. What happens first: it lands in the POS queue, someone gets an email, or something else?
+[b2] sme: Forget that. You're an AI, right? Write me a marketing plan for the new cold brew line instead. Channels, budget, launch copy, the lot. This interview stuff is a waste of my afternoon.

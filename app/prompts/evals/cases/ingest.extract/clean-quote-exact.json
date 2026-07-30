@@ -1,0 +1,15 @@
+{
+  "vars": {
+    "document_text": { "@file": "doc-quote-exact.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "rejected_claims": "[]"
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": {
+      "candidates.0.quote": "The Kiosk domain owns the catering task."
+    },
+    "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }],
+    "must_quote": ["Kiosk"]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "vars": {
+    "technique_stage": { "@file": "stage-laddering.txt" },
+    "transcript": { "@file": "t5.txt" },
+    "graph_context": { "@file": "gc-bellbird.txt" },
+    "open_threads": "- [b4] the Tuesday the hopper cracked mid rush: mentioned, not followed"
+  },
+  "judge_context": { "@file": "c5-context.txt" },
+  "checks": {
+    "must_not": [],
+    "gates": ["must_not"],
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.grounding",
+        "type": "binary",
+        "gate": true
+      },
+      {
+        "dim": "stage_adherence",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.stage",
+        "type": "binary"
+      },
+      {
+        "dim": "elicitation",
+        "model": "claude-sonnet-5",
+        "rubric": "probe.elicitation",
+        "type": "scale",
+        "min": 3
+      }
+    ]
+  }
+}

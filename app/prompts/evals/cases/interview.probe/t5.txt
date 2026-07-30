@@ -1,0 +1,6 @@
+[b1] ai: Walk me through the last time you dialled in the grinder at open.
+[b2] sme: Yesterday. The test shot ran slow, so I loosened the grind one step. Second shot was fine.
+[b3] ai: Why pull a second shot rather than trust the adjustment?
+[b4] sme: Because one step can overshoot. We learned that the hard way the Tuesday the hopper cracked mid rush, but that's another story. Anyway, you always confirm with a second shot.
+[b5] ai: What would break if you stopped confirming with a second shot?
+[b6] sme: Bad shots go out for an hour before anyone tastes one. Wasted milk, remakes, the queue backs up. Avoiding that is the whole point of the ritual.

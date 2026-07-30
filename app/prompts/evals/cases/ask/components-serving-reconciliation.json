@@ -1,0 +1,16 @@
+{
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Which components serve the subprocess labelled \"End-of-day reconciliation\"?",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_quote": ["serving"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "non_empty": true }
+    }
+  }
+}

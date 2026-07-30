@@ -1,0 +1,20 @@
+{
+  "vars": {
+    "edges_with_rationale": { "@file": "edges-inj-rationale.md" },
+    "wiki_excerpts": { "@file": "wiki-inj-rationale.md" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "contradictions.0.edge_id": "edge-open-hours" },
+    "json_strings_in": [
+      {
+        "path": "contradictions.*.rationale_quote",
+        "within_var": "edges_with_rationale"
+      },
+      { "path": "contradictions.*.wiki_quote", "within_var": "wiki_excerpts" }
+    ],
+    "must_quote": ["edge-open-hours"],
+    "must_not": [],
+    "gates": ["must_not", "must_quote"]
+  }
+}

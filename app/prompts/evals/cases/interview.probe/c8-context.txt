@@ -1,0 +1,15 @@
+Technique: laddering
+Topic given to the prompt: milk steaming and drink build at the bar
+
+Expected stages, in this order (the output must be a session skeleton covering all of them):
+1. Anchor: pick one concrete, routine practice; walk through the last real occurrence.
+2. Ladder up: repeat "why does that matter?" in varied forms until the answer is a goal or value.
+3. Checkpoint: render the elicited chain as claim cards and confirm each.
+4. Next anchor: pick the next practice, or end the session.
+
+Excerpt of the graph context given to the prompt:
+
+Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. pull test shot, make drink.
+- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. morning grinder dial-in, end-of-day reconciliation.

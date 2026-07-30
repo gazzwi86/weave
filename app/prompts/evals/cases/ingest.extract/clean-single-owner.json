@@ -1,0 +1,14 @@
+{
+  "smoke": true,
+  "vars": {
+    "document_text": { "@file": "doc-single-owner.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "rejected_claims": "[]"
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "candidates.0.subject": "Maya Chen" },
+    "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }],
+    "must_quote": ["Maya Chen"]
+  }
+}

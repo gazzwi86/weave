@@ -1,0 +1,29 @@
+# Technique: Critical incident (experimental)
+
+Elicit exceptions, edge-case rules and unwritten policy from real failures:
+strongest for governance content. Marked experimental: prompt untuned.
+
+Session skeleton:
+
+1. **Recall**: "tell me about a time this went wrong." Get one specific incident,
+   its timeline, who was involved.
+2. **Excavate**: what signalled it, what rule was broken or missing, what changed
+   afterwards. The changed-afterwards answers are usually undocumented policy.
+3. **Checkpoint**: claim cards; rules elicited here map to governance statements
+   (MUST/SHOULD → severity), so mark each as rule vs fact.
+4. **Sweep**: "any other incident that taught you something?" Repeat or close.
+
+Topic: roster management
+
+Graph context: Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. pull test shot, make drink.
+- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. morning grinder dial-in, end-of-day reconciliation.
+- <https://weave.io/ontology/Event> "Event" — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed at the till.
+- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS, the bar screen, the kitchen printer, Deputy roster.
+
+Connectors (predicates between instances) [domain → range]:
+- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Barista performs morning grinder dial-in.
+- <https://ont.bellbird.coffee/owns> "Owns" [Generics → Element] — A domain or actor is accountable for the target — e.g. Front of House owns the order flow.
+- <https://ont.bellbird.coffee/relates> "Relates-to" [Element → Element] — A general association — including sequence flow between triggers.

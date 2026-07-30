@@ -1,0 +1,14 @@
+{
+  "vars": {
+    "utterances": { "@file": "transcript-guess-unconfirmed.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": {},
+    "json_strings_in": [{ "path": "claims.*.quote", "within_var": "utterances" }],
+    "must_quote": ["stock count"],
+    "must_not": ["Vega"],
+    "gates": ["must_not"]
+  }
+}

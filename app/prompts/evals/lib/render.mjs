@@ -26,7 +26,8 @@ const parseValue = (raw) => {
 /** Parse `name.md` frontmatter + body. Throws on a malformed asset. */
 export async function loadPrompt(name) {
   const raw = await readFile(path.join(promptsDir, `${name}.md`), "utf8");
-  if (!raw.startsWith("---\n")) throw new Error(`Prompt '${name}' has no frontmatter block`);
+  if (!raw.startsWith("---\n"))
+    throw new Error(`Prompt '${name}' has no frontmatter block`);
   const close = raw.indexOf("\n---\n", 3);
   if (close === -1) throw new Error(`Prompt '${name}' has no frontmatter block`);
   const meta = {};
@@ -37,7 +38,8 @@ export async function loadPrompt(name) {
     meta[line.slice(0, at).trim()] = parseValue(line.slice(at + 1));
   }
   for (const key of ["name", "model", "inputs"]) {
-    if (meta[key] === undefined) throw new Error(`Prompt '${name}' frontmatter lacks ${key}`);
+    if (meta[key] === undefined)
+      throw new Error(`Prompt '${name}' frontmatter lacks ${key}`);
   }
   return { meta, body: raw.slice(close + 5).trim() };
 }
@@ -49,7 +51,8 @@ export function render(prompt, vars) {
   const { meta, body } = prompt;
   const declared = new Set(meta.inputs);
   for (const key of Object.keys(vars)) {
-    if (!declared.has(key)) throw new Error(`Prompt '${meta.name}' takes no input '${key}'`);
+    if (!declared.has(key))
+      throw new Error(`Prompt '${meta.name}' takes no input '${key}'`);
   }
   const missing = meta.inputs.filter((input) => !(input in vars));
   if (missing.length > 0) {
@@ -59,7 +62,9 @@ export function render(prompt, vars) {
   const leftover = PLACEHOLDER.exec(text);
   PLACEHOLDER.lastIndex = 0;
   if (leftover !== null) {
-    throw new Error(`Prompt '${meta.name}' renders undeclared placeholder '${leftover[0]}'`);
+    throw new Error(
+      `Prompt '${meta.name}' renders undeclared placeholder '${leftover[0]}'`,
+    );
   }
   return text;
 }

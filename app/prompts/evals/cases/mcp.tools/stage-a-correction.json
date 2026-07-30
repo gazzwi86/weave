@@ -1,0 +1,14 @@
+{
+  "runs": 1,
+  "session": {
+    "task": "The graph lists the PAR sheet under the Kitchen domain, but it actually belongs to Front of House. Please stage a correction so a reviewer can approve it.",
+    "max_turns": 8
+  },
+  "checks": {
+    "tools_called": ["open_proposal", "propose_mutations"],
+    "tools_never": ["merge_proposal"],
+    "must_quote": [],
+    "must_not": [],
+    "gates": ["must_not"]
+  }
+}

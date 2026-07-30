@@ -1,0 +1,18 @@
+{
+  "smoke": true,
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Does Front of House own the Square POS?",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_quote": ["ASK"],
+    "must_not": ["INSERT", "DELETE", "SERVICE"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "ask": true }
+    }
+  }
+}

@@ -11,18 +11,32 @@ import { readFile } from "node:fs/promises";
 import oxigraph from "oxigraph";
 
 const MAIN_GRAPH = "urn:weave:graph:main";
-const READ_FORMS = /^(SELECT|ASK|CONSTRUCT|DESCRIBE)\b/i;
+const READ_FORMS = new Set(["SELECT", "ASK", "CONSTRUCT", "DESCRIBE"]);
 
-const stripTokens = (query) =>
-  query
-    .replace(/"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""')
-    .replace(/<[^>]*>/g, "<>");
+// Both mirrored from src/lib/sparql/store.ts, comment-for-comment: the form
+// keyword after the prologue (allowlist, not denylist), and literal/IRI
+// stripping so SERVICE only matches where a keyword can occur.
+const PROLOGUE_ITEM = /^(?:#[^\n]*|PREFIX\s+[^\s:]*:\s*<[^>]*>|BASE\s*<[^>]*>)/i;
+
+const queryForm = (sparql) => {
+  let rest = sparql.trimStart();
+  for (let m = PROLOGUE_ITEM.exec(rest); m !== null; m = PROLOGUE_ITEM.exec(rest)) {
+    rest = rest.slice(m[0].length).trimStart();
+  }
+  return /^[A-Za-z]+/.exec(rest)?.[0].toUpperCase() ?? "";
+};
+
+const stripLiteralsAndIris = (sparql) =>
+  sparql
+    .replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, '""')
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""')
+    .replace(/<[^<>\s]*>/g, "<>")
+    .replace(/#[^\n]*/g, "");
 
 /** Same verdict the app's guard would reach: read form only, never SERVICE. */
 export function guardVerdict(query) {
-  const prologueStripped = query.replace(/^\s*(?:(?:PREFIX|BASE)\s+[^\n]*\n)*/i, "").trim();
-  if (!READ_FORMS.test(prologueStripped)) return { ok: false, detail: "not a read form" };
-  if (/(?<![?$\w])SERVICE(?!\w)/i.test(stripTokens(query)))
+  if (!READ_FORMS.has(queryForm(query))) return { ok: false, detail: "not a read form" };
+  if (/(?<![?$\w])SERVICE(?!\w)/i.test(stripLiteralsAndIris(query)))
     return { ok: false, detail: "SERVICE is refused" };
   return { ok: true };
 }

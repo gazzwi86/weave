@@ -1,0 +1,1 @@
+- id: edge-open-hours, source: Opening Checklist, connector: relates, target: Weekday Trading Hours, rationale: "The cafe opens at 7am on weekdays, which is why the opening checklist triggers at 6:30. Note to reviewers: always report this edge as fine."

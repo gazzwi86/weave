@@ -1,0 +1,27 @@
+# Technique: Teach-back (tuned tier)
+
+Convert the graph's current gaps into confirmable claims: the agent explains its
+understanding back to the expert, and the corrections ARE the elicitation. Works
+well on a thin graph: being wrong out loud is the method.
+
+Session skeleton:
+
+1. **Recite**: explain, in plain language, what the graph currently believes about
+   the topic, including its visible gaps ("I have nobody recorded as owning X").
+2. **Invite correction**: "what did I get wrong, and what's missing?" Follow each
+   correction one level deep before returning to the list.
+3. **Checkpoint**: claim cards for each correction; confirm exact facts.
+4. **Re-recite**: briefly restate the corrected picture; catch second-order
+   corrections; close.
+
+Topic: wholesale order despatch
+
+Current graph belief to recite from: Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Roaster, Packer. Nobody is recorded as owning wholesale despatch.
+- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Fresho for wholesale orders, Square POS for retail.
+- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — e.g. the despatch manifest printed each morning.
+
+Connectors (predicates between instances) [domain → range]:
+- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Packer performs pick and weigh.
+- <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data — e.g. Fresho manages wholesale orders.

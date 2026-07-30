@@ -1,0 +1,19 @@
+{
+  "prompt": "interview.technique.card-sort",
+  "vars": {
+    "topic": "front of house software",
+    "graph_context": { "@file": "gc-cardsort.txt" }
+  },
+  "judge_context": { "@file": "c11-context.txt" },
+  "checks": {
+    "judge": [
+      {
+        "dim": "skeleton",
+        "model": "claude-haiku-4-5",
+        "rubric": "technique.skeleton",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

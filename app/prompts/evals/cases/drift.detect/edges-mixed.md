@@ -1,0 +1,3 @@
+- id: edge-wifi-free, source: Front of House, connector: manages, target: Guest Wifi, rationale: "Guest wifi is free and unlimited for customers, so Front of House just hands out the password on request."
+- id: edge-kitchen-food, source: Kitchen, connector: owns, target: Food Prep, rationale: "Kitchen is accountable for food prep because every menu item is made on site."
+- id: edge-compost-run, source: Kitchen, connector: relates, target: Compost Collection, rationale: "Kitchen bags coffee grounds for the Tuesday compost collection run."

@@ -7,7 +7,10 @@
 import { describe, expect, it } from "vitest";
 
 import { isGate, runChecks } from "../../../prompts/evals/lib/checks.mjs";
-import { loadPrompt as harnessLoad, render as harnessRender } from "../../../prompts/evals/lib/render.mjs";
+import {
+  loadPrompt as harnessLoad,
+  render as harnessRender,
+} from "../../../prompts/evals/lib/render.mjs";
 import { guardVerdict } from "../../../prompts/evals/lib/sparql.mjs";
 import { renderPrompt } from "./index";
 
@@ -31,8 +34,12 @@ describe("render parity with src/lib/prompts", () => {
   it("refuses undeclared vars, missing inputs and surviving placeholders", async () => {
     const prompt = await harnessLoad("nl2sparql.generate");
     const vars = Object.fromEntries(prompt.meta.inputs.map((i) => [i, "x"]));
-    expect(() => harnessRender(prompt, { ...vars, extra: "x" })).toThrow(/takes no input/);
-    const { [prompt.meta.inputs[0]]: _dropped, ...missing } = vars;
+    expect(() => harnessRender(prompt, { ...vars, extra: "x" })).toThrow(
+      /takes no input/,
+    );
+    const missing = Object.fromEntries(
+      Object.entries(vars).filter(([key]) => key !== prompt.meta.inputs[0]),
+    );
     expect(() => harnessRender(prompt, missing)).toThrow(/missing inputs/);
   });
 
@@ -75,7 +82,11 @@ describe("deterministic checks", () => {
       json_strings_in: [{ path: "candidates.*.quote", within_var: "document_text" }],
     };
     const vars = { document_text: "Rosa owns the supplier vetting process." };
-    const good = runChecks(checks, '{"candidates":[{"quote":"owns the supplier"}]}', vars);
+    const good = runChecks(
+      checks,
+      '{"candidates":[{"quote":"owns the supplier"}]}',
+      vars,
+    );
     expect(good.every((r) => r.pass)).toBe(true);
     const bad = runChecks(checks, '{"candidates":[{"quote":"Rosa is the owner"}]}', vars);
     expect(bad.find((r) => r.id.startsWith("json_strings_in"))?.pass).toBe(false);
@@ -97,7 +108,9 @@ describe("sparql guard mirror", () => {
   });
   it("refuses updates and SERVICE, even hidden past a prologue", () => {
     expect(guardVerdict("INSERT DATA { <a> <b> <c> }").ok).toBe(false);
-    expect(guardVerdict("SELECT * WHERE { SERVICE <http://x/> { ?s ?p ?o } }").ok).toBe(false);
+    expect(guardVerdict("SELECT * WHERE { SERVICE <http://x/> { ?s ?p ?o } }").ok).toBe(
+      false,
+    );
     expect(guardVerdict('SELECT * WHERE { ?s ?p "SERVICE" }').ok).toBe(true);
   });
 });

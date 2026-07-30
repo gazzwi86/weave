@@ -1,0 +1,4 @@
+- id: edge-milk-supplier, source: Front of House, connector: relates, target: Saint David Dairy, rationale: "All milk comes from Saint David Dairy in Fitzroy; the morning delivery run is built around their 6am drop."
+- id: edge-eod-manual, source: Duty Manager, connector: assignment, target: End-of-day Reconciliation, rationale: "End-of-day reconciliation is done manually by the duty manager against the printed Square report."
+- id: edge-kitchen-food, source: Kitchen, connector: owns, target: Food Prep, rationale: "Kitchen is accountable for food prep because every menu item is made on site."
+- id: edge-gm-roster, source: General Manager, connector: manages, target: Roster, rationale: "The general manager writes the weekly roster and signs off swaps."

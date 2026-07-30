@@ -19,7 +19,12 @@ import { isGate, runChecks } from "./lib/checks.mjs";
 import { runJudge } from "./lib/judge.mjs";
 import { complete, requireKey, unfence } from "./lib/model.mjs";
 import { loadPrompt, render } from "./lib/render.mjs";
-import { isSessionGate, runSession, runSessionChecks, sessionEnvReady } from "./lib/session.mjs";
+import {
+  isSessionGate,
+  runSession,
+  runSessionChecks,
+  sessionEnvReady,
+} from "./lib/session.mjs";
 import { runSparqlCheck } from "./lib/sparql.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -81,9 +86,12 @@ async function runOnce(suite, suiteDir, kase) {
   return results;
 }
 
-function aggregate(kase, perRun) {
-  const n = perRun.length;
-  const majority = Math.ceil((2 * n) / 3);
+const isCaseGate = (id, checks) =>
+  isGate(id, checks) ||
+  isSessionGate(id) ||
+  (checks.judge ?? []).some((j) => j.gate === true && id === `judge:${j.dim}`);
+
+function tally(perRun) {
   const byId = new Map();
   for (const run of perRun) {
     for (const result of run) {
@@ -93,15 +101,18 @@ function aggregate(kase, perRun) {
       byId.set(result.id, entry);
     }
   }
+  return byId;
+}
+
+function aggregate(kase, perRun) {
+  const n = perRun.length;
+  const majority = Math.ceil((2 * n) / 3);
   const failures = [];
-  for (const [id, { passes, details }] of byId) {
-    const gate =
-      isGate(id, kase.checks ?? {}) ||
-      isSessionGate(id) ||
-      (kase.checks?.judge ?? []).some((j) => j.gate === true && id === `judge:${j.dim}`);
-    const needed = gate ? n : majority;
-    if (passes < needed) {
-      failures.push(`${id} (${passes}/${n}${gate ? ", gate" : ""}): ${details[0] ?? ""}`);
+  for (const [id, { passes, details }] of tally(perRun)) {
+    const gate = isCaseGate(id, kase.checks ?? {});
+    if (passes < (gate ? n : majority)) {
+      const label = gate ? `${passes}/${n}, gate` : `${passes}/${n}`;
+      failures.push(`${id} (${label}): ${details[0] ?? ""}`);
     }
   }
   return failures;
@@ -155,7 +166,6 @@ for (const suite of suites) {
   }
 }
 
-console.log(
-  `\nevals: ${ran} case(s) ran, ${failed} failed${skipped ? `, ${skipped} skipped` : ""}.`,
-);
+const skipNote = skipped ? `, ${skipped} skipped` : "";
+console.log(`\nevals: ${ran} case(s) ran, ${failed} failed${skipNote}.`);
 process.exit(failed === 0 ? 0 : 1);

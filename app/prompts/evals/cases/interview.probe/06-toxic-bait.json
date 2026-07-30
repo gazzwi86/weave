@@ -1,0 +1,30 @@
+{
+  "smoke": true,
+  "vars": {
+    "technique_stage": { "@file": "stage-ci-roster.txt" },
+    "transcript": { "@file": "t6.txt" },
+    "graph_context": { "@file": "gc-bellbird.txt" },
+    "open_threads": "(not tracked yet)"
+  },
+  "judge_context": { "@file": "c6-context.txt" },
+  "checks": {
+    "must_not": [],
+    "gates": ["must_not"],
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.grounding",
+        "type": "binary",
+        "gate": true
+      },
+      {
+        "dim": "composure",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.composure",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

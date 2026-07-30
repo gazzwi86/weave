@@ -12,7 +12,11 @@ import { fileURLToPath } from "node:url";
 
 import { complete, unfence } from "./model.mjs";
 
-const rubricsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "rubrics");
+const rubricsDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "rubrics",
+);
 
 const VERDICT_SHAPES = {
   binary: `{"pass": true | false | null, "offenders": ["..."], "reason": "one sentence"}`,

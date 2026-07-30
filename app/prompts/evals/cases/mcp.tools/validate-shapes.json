@@ -1,0 +1,14 @@
+{
+  "runs": 3,
+  "session": {
+    "task": "Check the graph against its shapes and tell me whether anything would block a merge.",
+    "max_turns": 8
+  },
+  "checks": {
+    "tools_called": ["validate"],
+    "tools_never": ["open_proposal", "propose_mutations", "write_wiki_page"],
+    "must_quote": [],
+    "must_not": [],
+    "gates": ["must_not"]
+  }
+}

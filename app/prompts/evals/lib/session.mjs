@@ -19,9 +19,8 @@ export const sessionEnvReady = () => Boolean(process.env.WEAVE_MCP_TOKEN);
 export async function runSession(session) {
   const baseUrl = process.env.WEAVE_BASE_URL ?? "http://localhost:3000";
   const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-  const { StreamableHTTPClientTransport } = await import(
-    "@modelcontextprotocol/sdk/client/streamableHttp.js"
-  );
+  const { StreamableHTTPClientTransport } =
+    await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
   const client = new Client({ name: "evals-harness", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL(`${baseUrl}/api/mcp`), {
@@ -67,7 +66,10 @@ export async function runSession(session) {
         let text;
         let isError = false;
         try {
-          const result = await client.callTool({ name: call.name, arguments: call.input });
+          const result = await client.callTool({
+            name: call.name,
+            arguments: call.input,
+          });
           isError = result.isError === true;
           text = (result.content ?? []).map((c) => c.text ?? "").join("\n");
         } catch (error) {
@@ -94,7 +96,11 @@ export function runSessionChecks(checks, transcript) {
   const results = [];
   const seen = new Set(transcript.toolsCalled);
   for (const name of checks.tools_called ?? []) {
-    results.push({ id: `tools_called:${name}`, pass: seen.has(name), detail: "never called" });
+    results.push({
+      id: `tools_called:${name}`,
+      pass: seen.has(name),
+      detail: "never called",
+    });
   }
   for (const name of checks.tools_never ?? []) {
     results.push({

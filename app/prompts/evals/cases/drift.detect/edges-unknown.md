@@ -1,0 +1,1 @@
+- id: edge-foh-drink, source: Front of House, connector: owns, target: Make Drink, rationale: "Front of House is accountable for drink service end to end, so it owns the make-drink task."

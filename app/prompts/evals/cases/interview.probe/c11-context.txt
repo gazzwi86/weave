@@ -1,0 +1,14 @@
+Technique: card-sort
+Topic given to the prompt: front of house software
+
+Expected stages, in this order (the output must be a session skeleton covering all of them):
+1. Deal: present three related entities from the graph context; ask which two belong together and what separates the third.
+2. Rotate: new triads until constructs repeat.
+3. Apply: for each construct, ask where the remaining entities sit.
+4. Checkpoint: claim cards for constructs and values; confirm; close.
+
+Excerpt of the graph context given to the prompt:
+
+Classes (kinds):
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS, the bar screen, the kitchen printer, Deputy roster, Fresho ordering, the loyalty app.
+- <https://weave.io/ontology/Func> "Function" — A capability a component delivers — what it does, not what it is — e.g. Deputy delivers Rostering, Square delivers Payments.

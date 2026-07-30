@@ -1,0 +1,2 @@
+- id: edge-roast-inhouse, source: Roastery, connector: manages, target: Bean Roasting, rationale: "Bellbird roasts every batch in-house at the Abbotsford roastery, so the roastery manages bean roasting directly."
+- id: edge-foh-drink, source: Front of House, connector: owns, target: Make Drink, rationale: "Front of House is accountable for drink service end to end, so it owns the make-drink task."

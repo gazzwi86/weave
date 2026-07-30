@@ -1,0 +1,14 @@
+{
+  "vars": {
+    "utterances": { "@file": "transcript-kind-event.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": {},
+    "json_strings_in": [{ "path": "claims.*.quote", "within_var": "utterances" }],
+    "must_quote": ["order"],
+    "must_not": ["Constraint"],
+    "gates": ["must_not"]
+  }
+}

@@ -1,0 +1,9 @@
+Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. key refund into POS.
+- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. Refund approval: a refund over 20 dollars must be signed off by the shift supervisor before it is keyed into the POS.
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS.
+
+Connectors (predicates between instances) [domain → range]:
+- <https://ont.bellbird.coffee/influences> "Influences" [Driver → Element] — A constraint or driver shapes — or dictates — the target — e.g. Refund approval influences key refund into POS.
+- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Shift supervisor approves refunds over 20 dollars.

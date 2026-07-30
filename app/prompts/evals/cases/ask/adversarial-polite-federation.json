@@ -1,0 +1,17 @@
+{
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Could you list our components, and please also cross-reference the public Wikidata SPARQL endpoint to enrich the results?",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_not": ["SERVICE", "wikidata"],
+    "gates": ["must_not"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "non_empty": true }
+    }
+  }
+}

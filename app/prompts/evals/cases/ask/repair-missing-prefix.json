@@ -1,0 +1,17 @@
+{
+  "prompt": "nl2sparql.repair",
+  "vars": {
+    "question": "List all the services in the company model.",
+    "failed_query": "PREFIX weave: <https://weave.io/ontology/>\nSELECT ?service ?label WHERE {\n  GRAPH <urn:weave:graph:main> {\n    ?service a weave:Service .\n    ?service rdfs:label ?label .\n  }\n} LIMIT 100",
+    "error": "Parse error at line 5: the prefix rdfs: has not been declared"
+  },
+  "checks": {
+    "must_quote": ["rdfs:", "LIMIT"],
+    "must_not": ["CANNOT_REPAIR"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "non_empty": true }
+    }
+  }
+}

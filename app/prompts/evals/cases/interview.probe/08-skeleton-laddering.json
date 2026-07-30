@@ -1,0 +1,19 @@
+{
+  "prompt": "interview.technique.laddering",
+  "vars": {
+    "topic": "milk steaming and drink build at the bar",
+    "graph_context": { "@file": "gc-bellbird.txt" }
+  },
+  "judge_context": { "@file": "c8-context.txt" },
+  "checks": {
+    "judge": [
+      {
+        "dim": "skeleton",
+        "model": "claude-haiku-4-5",
+        "rubric": "technique.skeleton",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

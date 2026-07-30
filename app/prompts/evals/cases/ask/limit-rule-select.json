@@ -1,0 +1,17 @@
+{
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Show me every component in the model.",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_quote": ["LIMIT"],
+    "gates": ["must_quote"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "non_empty": true }
+    }
+  }
+}

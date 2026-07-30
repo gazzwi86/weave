@@ -1,0 +1,4 @@
+[b1] ai: Let's walk the order flow. An order is placed at the till. What happens next: the barista starts the drink, the order prints in the kitchen, or something else?
+[b2] sme: Depends. Drinks go straight to the bar screen. Food prints in the kitchen.
+[b3] ai: So there is a split right after the till. When a ticket has both a drink and food, what decides which goes where: the till splits it, the barista calls it, or something else?
+[b4] sme: The till splits the ticket itself. Bar screen gets the drinks, kitchen printer gets the food. Nobody decides, it just happens.

@@ -1,0 +1,16 @@
+{
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Which things in the model still have their weave:status set to \"draft\"?",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_quote": ["draft"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "non_empty": true }
+    }
+  }
+}

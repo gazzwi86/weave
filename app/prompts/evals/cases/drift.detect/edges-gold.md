@@ -1,0 +1,1 @@
+- id: edge-admin-payroll, source: Administration, connector: owns, target: Payroll, rationale: "Administration owns payroll because the office manager runs the fortnightly pay run in-house."

@@ -1,0 +1,2 @@
+- id: edge-loyalty-cards, source: Front of House, connector: manages, target: Loyalty Program, rationale: "The loyalty program runs on stamped paper cards kept at the till, so Front of House administers it."
+- id: edge-kitchen-food, source: Kitchen, connector: owns, target: Food Prep, rationale: "Kitchen is accountable for food prep because every menu item is made on site."

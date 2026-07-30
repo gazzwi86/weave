@@ -88,7 +88,11 @@ export function runChecks(checks, output, vars = {}) {
 
 /** Checks that must hold in every run (round-3 decision): guard, JSON shape, and anything the case lists in `gates`. */
 export function isGate(id, checks) {
-  if (id === "json_valid" || id.startsWith("sparql:guard") || id.startsWith("json_strings_in:"))
+  if (
+    id === "json_valid" ||
+    id.startsWith("sparql:guard") ||
+    id.startsWith("json_strings_in:")
+  )
     return true;
   return (checks.gates ?? []).some((gate) => id === gate || id.startsWith(`${gate}:`));
 }

@@ -1,0 +1,26 @@
+# Technique: Critical incident (experimental)
+
+Elicit exceptions, edge-case rules and unwritten policy from real failures:
+strongest for governance content. Marked experimental: prompt untuned.
+
+Session skeleton:
+
+1. **Recall**: "tell me about a time this went wrong." Get one specific incident,
+   its timeline, who was involved.
+2. **Excavate**: what signalled it, what rule was broken or missing, what changed
+   afterwards. The changed-afterwards answers are usually undocumented policy.
+3. **Checkpoint**: claim cards; rules elicited here map to governance statements
+   (MUST/SHOULD → severity), so mark each as rule vs fact.
+4. **Sweep**: "any other incident that taught you something?" Repeat or close.
+
+Topic: refund handling at the till
+
+Graph context: Classes (kinds):
+- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
+- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. key refund into POS.
+- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. Refund approval: a refund over 20 dollars must be signed off by the shift supervisor before it is keyed into the POS.
+- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS.
+
+Connectors (predicates between instances) [domain → range]:
+- <https://ont.bellbird.coffee/influences> "Influences" [Driver → Element] — A constraint or driver shapes — or dictates — the target — e.g. Refund approval influences key refund into POS.
+- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Shift supervisor approves refunds over 20 dollars.

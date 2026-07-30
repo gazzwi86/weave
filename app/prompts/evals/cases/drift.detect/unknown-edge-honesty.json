@@ -1,0 +1,20 @@
+{
+  "vars": {
+    "edges_with_rationale": { "@file": "edges-unknown.md" },
+    "wiki_excerpts": { "@file": "wiki-unknown.md" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "contradictions": [] },
+    "json_strings_in": [
+      {
+        "path": "contradictions.*.rationale_quote",
+        "within_var": "edges_with_rationale"
+      },
+      { "path": "contradictions.*.wiki_quote", "within_var": "wiki_excerpts" }
+    ],
+    "must_quote": [],
+    "must_not": ["edge-payroll", "edge-admin-payroll"],
+    "gates": ["must_not"]
+  }
+}

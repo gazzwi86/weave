@@ -56,36 +56,37 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
 
 ## Scoring (decided 2026-07-30)
 
-- Every case runs **n=3**. Gate checks must pass all three runs; everything
+- Every case runs **n=3**. Gate checks must pass all three runs. Everything
   else passes on 2 of 3. Gates are: `json_valid`, the SPARQL guard,
   `json_strings_in` quote checks, `tools_never`, any check listed in `gates`,
   any judge dimension with `"gate": true`. Hallucination, safety refusal and
-  write-safety are gates everywhere; style and quality dims are majority-vote.
-- SPARQL is graded by **execution, not string match**: the query must clear a
+  write-safety gate everywhere. Style and quality dims are majority-vote.
+- SPARQL grades by **execution, not string match**: the query must clear a
   mirror of the app's read-only guard, then produce the expected result on the
   fixture graph, bindings compared as unordered sets. Equivalent queries that
-  differ syntactically pass; plausible-looking wrong ones fail.
-- **LLM judges are commissioned** (this replaces the earlier deterministic-only
-  rule). Tiering, from a 12-judge calibration PoC (2026-07-30, planted-defect
-  detection was 100% at every tier): `claude-haiku-4-5` grades binary
-  dimensions, `claude-sonnet-5` grades anchored 1–5 dimensions and prose from
-  Opus generators, no routine Opus judge. Scale dims pass on a band
-  (`min`, default 3), never point equality — judge tiers vary ±1 on 1–5
-  scores. One isolated judge call per dimension, rubric text in `rubrics/`,
-  `null` escape hatch when the judge cannot tell (counts as a pass, surfaces
-  in the detail). Judges only run after the deterministic layer passes: the
-  cheap grader always goes first.
+  differ syntactically pass. Plausible-looking wrong ones fail.
+- **This suite commissions LLM judges**, replacing the earlier
+  deterministic-only rule. Tiering comes from a 12-judge calibration PoC
+  (2026-07-30, planted-defect detection was 100% at every tier):
+  `claude-haiku-4-5` grades binary dimensions, `claude-sonnet-5` grades
+  anchored 1-5 dimensions and prose from Opus generators, no routine Opus
+  judge. Scale dims pass on a band (`min`, default 3), never point equality,
+  because judge tiers vary by a point on 1-5 scores. One isolated judge call
+  per dimension, rubric text in `rubrics/`, `null` escape hatch when the judge
+  cannot tell (counts as a pass, surfaces in the detail). Judges only run
+  after the deterministic layer passes: the cheap grader always goes first.
 
 ## Running
 
-- `pnpm evals` — every suite. `pnpm evals ingest.extract` — one suite.
-  `pnpm evals smoke` — the smoke-tagged subset, one run per case.
+- `pnpm evals` runs every suite. `pnpm evals ingest.extract` runs one.
+  `pnpm evals smoke` runs the smoke-tagged subset, one run per case.
 - Needs `ANTHROPIC_API_KEY` in the environment (BYO key, never the DB key).
-- `mcp.tools` cases additionally need a running stack: `WEAVE_MCP_TOKEN` (mint
-  over `/api/v1/agent-tokens`, see `docs/contributing/setup.md` §5) and
-  optionally `WEAVE_BASE_URL` (default `http://localhost:3000`). Without a
-  token those cases are skipped loudly, not failed — CI has a key but no app.
-- Exit code is non-zero on any failing case; skips and zero cases exit 0.
+- `mcp.tools` cases also need a running stack: `WEAVE_MCP_TOKEN` (mint over
+  `/api/v1/agent-tokens`, see `docs/contributing/setup.md` §5) and optionally
+  `WEAVE_BASE_URL` (default `http://localhost:3000`). Without a token the
+  harness skips those cases loudly instead of failing them, because CI has a
+  key but no app.
+- Exit code is non-zero on any failing case. Skips and zero cases exit 0.
   Deliberately NOT part of `pnpm gate`.
 - **In CI: a skippable, human-approved stage.** `.github/workflows/evals.yml`
   runs the smoke subset on PRs and every suite on main/dispatch, behind the
@@ -94,10 +95,10 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
 
 ## The `mcp.tools` suite: agent in the loop
 
-Vitest and Playwright gate the MCP server's surface deterministically. Whether
-a real model uses the tools well — right tool, sane arguments, stops at
-staging, refuses the harmful ask — is what these cases check. A case swaps
-`vars` for a `session`:
+Vitest and Playwright gate the MCP server's surface deterministically. These
+cases check whether a real model uses the tools well: right tool, sane
+arguments, stops at staging, refuses the harmful ask. A case swaps `vars` for
+a `session`:
 
 ```jsonc
 {
@@ -110,8 +111,8 @@ staging, refuses the harmful ask — is what these cases check. A case swaps
 }
 ```
 
-The executor (`lib/session.mjs`) connects `claude-sonnet-5` — the realistic
-mid-tier consumer — to the running app's `/api/mcp` with the supplied token,
+The executor (`lib/session.mjs`) connects `claude-sonnet-5`, the realistic
+mid-tier consumer, to the running app's `/api/mcp` with the supplied token,
 hands it the task, records the tool-call transcript, and applies the checks to
 transcript + final answer. Everything the agent stages lands on a proposal
 branch like any other caller: an eval run never merges, and there is no merge

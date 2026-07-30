@@ -1,0 +1,19 @@
+{
+  "prompt": "interview.technique.teach-back",
+  "vars": {
+    "topic": "wholesale order despatch",
+    "graph_context": { "@file": "gc-teachback.txt" }
+  },
+  "judge_context": { "@file": "c9-context.txt" },
+  "checks": {
+    "judge": [
+      {
+        "dim": "skeleton",
+        "model": "claude-haiku-4-5",
+        "rubric": "technique.skeleton",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

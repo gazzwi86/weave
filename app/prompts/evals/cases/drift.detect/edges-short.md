@@ -1,0 +1,1 @@
+- id: edge-kitchen-food, source: Kitchen, connector: owns, target: Food Prep, rationale: "Kitchen is accountable for food prep because every menu item is made on site, from pastries through to the lunch specials."

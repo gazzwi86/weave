@@ -1,0 +1,15 @@
+{
+  "smoke": true,
+  "vars": {
+    "utterances": { "@file": "transcript-single.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "claims.0.utterance_ids": ["b2"] },
+    "json_strings_in": [{ "path": "claims.*.quote", "within_var": "utterances" }],
+    "must_quote": ["Deputy"],
+    "must_not": [],
+    "gates": []
+  }
+}

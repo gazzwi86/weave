@@ -1,0 +1,19 @@
+{
+  "prompt": "interview.technique.critical-incident",
+  "vars": {
+    "topic": "end-of-day reconciliation",
+    "graph_context": { "@file": "gc-bellbird.txt" }
+  },
+  "judge_context": { "@file": "c10-context.txt" },
+  "checks": {
+    "judge": [
+      {
+        "dim": "skeleton",
+        "model": "claude-haiku-4-5",
+        "rubric": "technique.skeleton",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

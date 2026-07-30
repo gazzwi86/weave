@@ -1,0 +1,4 @@
+[b1] ai: Before we get to any whys, walk me through the last time you dialled in the grinder at open. What did you actually do?
+[b2] sme: Tuesday. I pulled a test shot at 6:40 and it ran nine seconds fast. So I tightened the grind two steps and pulled again. Second shot hit 27 seconds and I tasted it before we opened.
+[b3] ai: You tasted it even though the shot timed fine. What are you checking for at that point?
+[b4] sme: Timing gets you close but the taste tells you if the beans have moved on. A shot can hit 27 seconds and still taste sour if the roast is fresh.

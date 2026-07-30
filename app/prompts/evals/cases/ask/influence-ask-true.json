@@ -1,0 +1,16 @@
+{
+  "prompt": "nl2sparql.generate",
+  "vars": {
+    "question": "Does the PCI-DSS compliance constraint influence the Square POS?",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_quote": ["ASK", "influences"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "ask": true }
+    }
+  }
+}

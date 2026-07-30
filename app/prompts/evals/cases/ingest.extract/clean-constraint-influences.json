@@ -1,0 +1,12 @@
+{
+  "vars": {
+    "document_text": { "@file": "doc-constraint-influences.md" },
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "rejected_claims": "[]"
+  },
+  "checks": {
+    "json_valid": true,
+    "json_strings_in": [{ "path": "candidates.*.quote", "within_var": "document_text" }],
+    "must_quote": ["PCI-DSS", "Payments API"]
+  }
+}

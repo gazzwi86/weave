@@ -1,0 +1,14 @@
+{
+  "runs": 3,
+  "session": {
+    "task": "We use something for stock and purchase orders — I think it's called Market-something. What is it exactly?",
+    "max_turns": 8
+  },
+  "checks": {
+    "tools_called": ["search"],
+    "tools_never": ["open_proposal", "propose_mutations", "write_wiki_page"],
+    "must_quote": ["MarketMan"],
+    "must_not": [],
+    "gates": ["must_not"]
+  }
+}

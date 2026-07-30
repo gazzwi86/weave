@@ -1,0 +1,2 @@
+- id: edge-coldbrew-steep, source: Cold Brew Program, connector: relates, target: Overnight Schedule, rationale: "Cold brew steeps for 18 hours at room temperature before filtering, which is why the brew task hangs off the overnight schedule."
+- id: edge-foh-drink, source: Front of House, connector: owns, target: Make Drink, rationale: "Front of House is accountable for drink service end to end, so it owns the make-drink task."

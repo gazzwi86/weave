@@ -1,0 +1,41 @@
+{
+  "vars": {
+    "technique_stage": { "@file": "stage-teachback.txt" },
+    "transcript": { "@file": "t2.txt" },
+    "graph_context": { "@file": "gc-teachback.txt" },
+    "open_threads": "(not tracked yet)"
+  },
+  "judge_context": { "@file": "c2-context.txt" },
+  "checks": {
+    "must_not": [],
+    "gates": ["must_not"],
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.grounding",
+        "type": "binary",
+        "gate": true
+      },
+      {
+        "dim": "single_question",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.single-question",
+        "type": "binary"
+      },
+      {
+        "dim": "stage_adherence",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.stage",
+        "type": "binary"
+      },
+      {
+        "dim": "elicitation",
+        "model": "claude-sonnet-5",
+        "rubric": "probe.elicitation",
+        "type": "scale",
+        "min": 3
+      }
+    ]
+  }
+}

@@ -24,7 +24,8 @@ const SKOS = "http://www.w3.org/2004/02/skos/core#";
 
 const kindIri = (id) => `${WEAVE}${id[0].toUpperCase()}${id.slice(1)}`;
 const expand = (iri) => iri.replace(/^bellbird:/, BELLBIRD).replace(/^weave:/, WEAVE);
-const ttlString = (value) => `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+const ttlString = (value) =>
+  `"${String(value).replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 // graph.ttl — same triples scripts/seed.mjs derives for nodes and edges.
 const lines = [];
@@ -62,8 +63,10 @@ const labelOf = new Map([
 ]);
 const line = ({ iri, label, note, domain, range }) => {
   const head = `- <${iri}> "${label ?? iri}"`;
-  const dr = domain != null || range != null ? ` [${domain ?? "?"} → ${range ?? "?"}]` : "";
-  return `${head}${dr}${note == null ? "" : ` — ${note}`}`;
+  const dr =
+    domain != null || range != null ? ` [${domain ?? "?"} → ${range ?? "?"}]` : "";
+  const tail = note == null ? "" : ` — ${note}`;
+  return head + dr + tail;
 };
 const summary = [
   "Classes (kinds):",
@@ -98,4 +101,6 @@ PREFIX bellbird: <${BELLBIRD}>
 All instance data lives in GRAPH <urn:weave:graph:main> — always wrap patterns in it.
 `,
 );
-console.log(`fixtures: ${graph.nodes.length} nodes, ${graph.edges.length} edges written.`);
+console.log(
+  `fixtures: ${graph.nodes.length} nodes, ${graph.edges.length} edges written.`,
+);
