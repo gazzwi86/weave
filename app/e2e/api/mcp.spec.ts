@@ -1,0 +1,111 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { expect, test } from "@playwright/test";
+
+import { ACCOUNTS, sessionCookies } from "../personas";
+import { BASE_URL } from "../env";
+
+/*
+ * The MCP surface, end to end against the live stack: mint a real agent token
+ * over the session-authenticated REST API, speak real MCP (Streamable HTTP,
+ * official SDK client) through /api/mcp's bearer gate, and watch a write tool
+ * land on a proposal branch visible over the same REST API. The vitest layers
+ * (src/lib/mcp/*, src/app/api/mcp/*) prove the protocol against fakes; this
+ * file proves the wiring those fakes hide — token row in Postgres, route auth,
+ * store SQL, one round trip.
+ */
+test.use({
+  storageState: { cookies: [...sessionCookies(ACCOUNTS.architect.email)], origins: [] },
+});
+
+const mcpClient = async (token: string) => {
+  const client = new Client({ name: "e2e-smoke", version: "1.0.0" });
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(`${BASE_URL}/api/mcp`), {
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    }),
+  );
+  return client;
+};
+
+const contentText = (result: unknown): string =>
+  (result as { content: { type: string; text: string }[] }).content
+    .map((c) => c.text)
+    .join("\n");
+
+test("a minted token speaks MCP: read, stage a write, never merge", async ({
+  request,
+}) => {
+  const minted = await request.post("/api/v1/agent-tokens", {
+    data: { label: "e2e smoke" },
+  });
+  expect(minted.status()).toBe(201);
+  const { id, token } = (await minted.json()) as { id: string; token: string };
+  expect(token).toMatch(/^wvat_/);
+
+  const client = await mcpClient(token);
+  try {
+    // The published tool set — and proof there is no merge tool (decided 2026-07-30).
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name);
+    expect(names).toContain("search");
+    expect(names).toContain("propose_mutations");
+    expect(names).not.toContain("merge_proposal");
+
+    // A read tool answers from the seeded graph.
+    const found = await client.callTool({
+      name: "search",
+      arguments: { query: "espresso" },
+    });
+    expect(found.isError).not.toBe(true);
+
+    // A write tool stages — onto a branch, visible over REST, merged by nobody.
+    const opened = await client.callTool({
+      name: "open_proposal",
+      arguments: { title: "E2E smoke proposal", intent: "Prove the wiring" },
+    });
+    expect(opened.isError).not.toBe(true);
+    const { id: proposalId } = JSON.parse(contentText(opened)) as { id: string };
+
+    const staged = await client.callTool({
+      name: "propose_mutations",
+      arguments: {
+        proposalId,
+        changes: [
+          {
+            entity: "E2E smoke",
+            kind: "system",
+            note: "e2e: one staged triple, review-gated",
+            triples: [
+              {
+                op: "add",
+                s: "https://ont.bellbird.coffee/system/e2e-smoke",
+                p: "http://www.w3.org/2000/01/rdf-schema#comment",
+                o: { type: "literal", value: "staged by the MCP e2e smoke" },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(staged.isError).not.toBe(true);
+
+    const proposal = await request.get(`/api/v1/proposals/${proposalId}`);
+    expect(proposal.status()).toBe(200);
+    const body = (await proposal.json()) as {
+      status: string;
+      changes: { note: string }[];
+    };
+    expect(body.status).not.toBe("merged");
+    expect(body.changes.some((c) => c.note.includes("e2e"))).toBe(true);
+  } finally {
+    await client.close();
+    // Revoke, and prove revocation is real: the next MCP call must 401.
+    expect((await request.delete(`/api/v1/agent-tokens/${id}`)).status()).toBe(204);
+  }
+  await expect(mcpClient(token)).rejects.toThrow(/401/);
+});
+
+test("no token, no MCP", async () => {
+  await expect(mcpClient("wvat_not_a_real_token")).rejects.toThrow(/401/);
+});

@@ -30,6 +30,6 @@ tool ever changes the published graph.
   effect until then. Provide a clear note per change: a human reads it.
 - **write_wiki_page** — Stage a wiki page create/update on a proposal branch.
   Same review rule.
-- **merge_proposal** — Request merge of a proposal. Refused unless the caller's
-  human principal holds merge rights AND SHACL passes; agents typically leave
-  merging to humans.
+
+There is no merge tool. Merging is a human's own act, done in the app — you stage,
+a person reviews and merges.

@@ -1,0 +1,462 @@
+// @vitest-environment node
+/**
+ * Protocol-level tests: a real SDK `Client` talking to `buildMcpServer` over
+ * `InMemoryTransport.createLinkedPair()` (no HTTP, no DB) — the coordinator's
+ * binding decision. Store-touching modules are mocked the way route unit tests
+ * mock `@/lib/ai/keys` &c.; the `Executor` passed to `buildMcpServer` is never
+ * actually queried because every mocked function ignores it.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+
+import type { Executor } from "../db/pool";
+
+const addProposalChange = vi.hoisted(() => vi.fn());
+const findProposal = vi.hoisted(() => vi.fn());
+const mergeProposal = vi.hoisted(() => vi.fn());
+const wikiPage = vi.hoisted(() => vi.fn());
+vi.mock("../store", () => ({ addProposalChange, findProposal, mergeProposal, wikiPage }));
+
+const search = vi.hoisted(() => vi.fn());
+const getEntityByIri = vi.hoisted(() => vi.fn());
+const neighborhood = vi.hoisted(() => vi.fn());
+vi.mock("./store", () => ({ search, getEntityByIri, neighborhood }));
+
+const openProposal = vi.hoisted(() => vi.fn());
+vi.mock("./open-proposal", () => ({ openProposal }));
+
+const getUserName = vi.hoisted(() => vi.fn((id: string) => `Name for ${id}`));
+vi.mock("./tokens", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./tokens")>();
+  return { ...actual, getUserName };
+});
+
+const checkQuery = vi.hoisted(() => vi.fn());
+const guardedQuery = vi.hoisted(() => vi.fn());
+vi.mock("../sparql/guarded", () => ({ checkQuery, guardedQuery }));
+
+const getReport = vi.hoisted(() => vi.fn());
+const invalidate = vi.hoisted(() => vi.fn());
+const validateGraph = vi.hoisted(() => vi.fn());
+vi.mock("../shacl", () => ({ getReport, invalidate, validateGraph }));
+
+vi.mock("../sparql/store", () => ({ getStore: () => ({}) }));
+
+const { buildMcpServer } = await import("./tools");
+
+const fakeExecutor = {} as Executor;
+
+const READER = { userId: "u-reader", role: "reader", tokenId: "t1", label: "l" };
+const CONTRIBUTOR = {
+  userId: "u-contrib",
+  role: "contributor",
+  tokenId: "t2",
+  label: "l",
+};
+const STEWARD = { userId: "u-steward", role: "steward", tokenId: "t3", label: "l" };
+
+async function connectedClient(principal: typeof READER) {
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = buildMcpServer(principal, fakeExecutor);
+  const client = new Client({ name: "test-client", version: "1.0.0" });
+  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  return client;
+}
+
+describe("MCP protocol surface (InMemoryTransport)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUserName.mockImplementation((id: string) => `Name for ${id}`);
+  });
+
+  it("initializes and lists exactly the published tool set", async () => {
+    const client = await connectedClient(READER);
+    const { tools } = await client.listTools();
+    expect(tools.map((t) => t.name).sort((a, b) => a.localeCompare(b))).toEqual(
+      [
+        "search",
+        "get_entity",
+        "get_wiki_page",
+        "neighborhood",
+        "sparql",
+        "validate",
+        "open_proposal",
+        "propose_mutations",
+        "write_wiki_page",
+      ].sort((a, b) => a.localeCompare(b)),
+    );
+  });
+
+  it("happy path: a read tool (search)", async () => {
+    search.mockResolvedValueOnce([
+      { kind: "entity", iri: "bellbird:system/x", text: "hit", rank: 0.5 },
+    ]);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "search",
+      arguments: { query: "espresso" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("bellbird:system/x");
+    expect(search).toHaveBeenCalledWith("espresso", fakeExecutor);
+  });
+
+  it("happy path: a write tool (open_proposal) as a contributor", async () => {
+    openProposal.mockResolvedValueOnce({ id: "p1", name: "Title", status: "open" });
+    const client = await connectedClient(CONTRIBUTOR);
+    const result = await client.callTool({
+      name: "open_proposal",
+      arguments: { title: "Title", intent: "Because" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(openProposal).toHaveBeenCalledWith(
+      "Title",
+      "Because",
+      "Name for u-contrib",
+      fakeExecutor,
+    );
+  });
+
+  it("a reader is refused open_proposal (graph:stage needs contributor+) and nothing is written", async () => {
+    openProposal.mockClear();
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "open_proposal",
+      arguments: { title: "Title", intent: "Because" },
+    });
+    expect(result.isError).toBe(true);
+    expect(openProposal).not.toHaveBeenCalled();
+  });
+
+  it("unknown tool name errors (JSON-RPC method-not-found style)", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({ name: "delete_everything", arguments: {} });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("not found");
+  });
+
+  it("schema-invalid arguments name the offending field", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "neighborhood",
+      arguments: { iri: "bellbird:x/y", hops: 99 },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("hops");
+  });
+
+  it("a guarded SPARQL refusal (SERVICE) surfaces as a clean tool error, not a crash", async () => {
+    checkQuery.mockReturnValueOnce({ ok: false, detail: "SERVICE is blocked" });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "sparql",
+      arguments: { query: "SELECT * WHERE { SERVICE <x> { ?s ?p ?o } }" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("SERVICE is blocked");
+    expect(guardedQuery).not.toHaveBeenCalled();
+  });
+
+  it("there is no merge tool: agents stage, humans merge (decided 2026-07-30)", async () => {
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "merge_proposal",
+      arguments: { proposalId: "p1" },
+    });
+    expect(result.isError).toBe(true);
+    expect(mergeProposal).not.toHaveBeenCalled();
+  });
+
+  it("happy path: get_entity", async () => {
+    getEntityByIri.mockResolvedValueOnce({ iri: "bellbird:system/x", label: "X" });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "get_entity",
+      arguments: { iri: "bellbird:system/x" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(getEntityByIri).toHaveBeenCalledWith("bellbird:system/x", fakeExecutor);
+  });
+
+  it("get_entity refuses when the IRI resolves to nothing", async () => {
+    getEntityByIri.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "get_entity",
+      arguments: { iri: "bellbird:system/nope" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No entity at");
+  });
+
+  it("happy path: get_wiki_page", async () => {
+    wikiPage.mockResolvedValueOnce({ path: "brewing", markdown: "# Brewing" });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "get_wiki_page",
+      arguments: { path: "brewing" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(wikiPage).toHaveBeenCalledWith("brewing", fakeExecutor);
+  });
+
+  it("get_wiki_page refuses when the page does not exist", async () => {
+    wikiPage.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "get_wiki_page",
+      arguments: { path: "nope" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No wiki page at");
+  });
+
+  it("happy path: neighborhood", async () => {
+    neighborhood.mockResolvedValueOnce({ nodes: [], edges: [] });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "neighborhood",
+      arguments: { iri: "bellbird:system/x", hops: 1, connector: "owns" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(neighborhood).toHaveBeenCalledWith(
+      "bellbird:system/x",
+      1,
+      "owns",
+      fakeExecutor,
+    );
+  });
+
+  it("neighborhood refuses when the origin IRI does not resolve", async () => {
+    neighborhood.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "neighborhood",
+      arguments: { iri: "bellbird:system/nope", hops: 1 },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No entity at");
+  });
+
+  it("happy path: sparql", async () => {
+    checkQuery.mockReturnValueOnce({ ok: true, form: "SELECT" });
+    guardedQuery.mockResolvedValueOnce({ rows: [] });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "sparql",
+      arguments: { query: "SELECT * WHERE { ?s ?p ?o }" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(guardedQuery).toHaveBeenCalledWith("SELECT * WHERE { ?s ?p ?o }", "SELECT");
+  });
+
+  it("sparql surfaces a thrown query error as a clean refusal", async () => {
+    checkQuery.mockReturnValueOnce({ ok: true, form: "SELECT" });
+    guardedQuery.mockRejectedValueOnce(new Error("row cap exceeded"));
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "sparql",
+      arguments: { query: "SELECT * WHERE { ?s ?p ?o }" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("row cap exceeded");
+  });
+
+  it("validate on the main graph reads the cached report", async () => {
+    getReport.mockResolvedValueOnce({ violations: [], warnings: [] });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({ name: "validate", arguments: {} });
+    expect(result.isError).not.toBe(true);
+    expect(getReport).toHaveBeenCalled();
+    expect(validateGraph).not.toHaveBeenCalled();
+  });
+
+  it("validate on a branch graph validates directly, uncached", async () => {
+    validateGraph.mockResolvedValueOnce({ violations: [], warnings: [] });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "validate",
+      arguments: { graph: "urn:weave:branch:p1" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(validateGraph).toHaveBeenCalledWith(fakeExecutor, {}, "urn:weave:branch:p1");
+  });
+
+  it("validate on a branch graph refuses cleanly when validation throws", async () => {
+    validateGraph.mockRejectedValueOnce(new Error("no such branch"));
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "validate",
+      arguments: { graph: "urn:weave:branch:gone" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("no such branch");
+  });
+
+  it("happy path: write_wiki_page as a contributor with wiki:edit", async () => {
+    findProposal.mockResolvedValueOnce({ id: "p1", status: "open" });
+    addProposalChange.mockResolvedValueOnce({
+      entity: "brewing",
+      kind: "Wiki page",
+      tag: "PAGE",
+      note: "<!-- because -->\n\n# Brewing",
+      reviewed: false,
+    });
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "write_wiki_page",
+      arguments: {
+        proposalId: "p1",
+        path: "brewing",
+        markdown: "# Brewing",
+        note: "because",
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(addProposalChange).toHaveBeenCalledWith(
+      "p1",
+      {
+        entity: "brewing",
+        kind: "Wiki page",
+        tag: "PAGE",
+        note: "<!-- because -->\n\n# Brewing",
+      },
+      fakeExecutor,
+    );
+  });
+
+  it("write_wiki_page is refused for a role without wiki:edit", async () => {
+    addProposalChange.mockClear();
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "write_wiki_page",
+      arguments: { proposalId: "p1", path: "brewing", markdown: "# Brewing", note: "n" },
+    });
+    expect(result.isError).toBe(true);
+    expect(addProposalChange).not.toHaveBeenCalled();
+  });
+
+  it("write_wiki_page refuses when the proposal does not exist", async () => {
+    findProposal.mockResolvedValueOnce(null);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "write_wiki_page",
+      arguments: {
+        proposalId: "nope",
+        path: "brewing",
+        markdown: "# Brewing",
+        note: "n",
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(addProposalChange).not.toHaveBeenCalled();
+  });
+
+  it("write_wiki_page refuses when the proposal vanishes between lookup and stage", async () => {
+    findProposal.mockResolvedValueOnce({ id: "p1", status: "open" });
+    addProposalChange.mockResolvedValueOnce(null);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "write_wiki_page",
+      arguments: { proposalId: "p1", path: "brewing", markdown: "# Brewing", note: "n" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No proposal");
+  });
+
+  it("propose_mutations without a valid proposal refuses and never stages", async () => {
+    findProposal.mockResolvedValueOnce(null);
+    const client = await connectedClient(CONTRIBUTOR);
+    const result = await client.callTool({
+      name: "propose_mutations",
+      arguments: {
+        proposalId: "nope",
+        changes: [
+          {
+            entity: "x",
+            kind: "system",
+            note: "n",
+            triples: [
+              {
+                op: "add",
+                s: "https://a/s",
+                p: "https://a/p",
+                o: { type: "iri", value: "https://a/o" },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(addProposalChange).not.toHaveBeenCalled();
+  });
+
+  const oneTriple = [
+    {
+      op: "add" as const,
+      s: "https://a/s",
+      p: "https://a/p",
+      o: { type: "iri" as const, value: "https://a/o" },
+    },
+  ];
+
+  it("propose_mutations is refused for a role without graph:stage", async () => {
+    addProposalChange.mockClear();
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "propose_mutations",
+      arguments: {
+        proposalId: "p1",
+        changes: [{ entity: "x", kind: "system", note: "n", triples: oneTriple }],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(addProposalChange).not.toHaveBeenCalled();
+  });
+
+  it("happy path: propose_mutations stages every change in order", async () => {
+    findProposal.mockResolvedValueOnce({ id: "p1", status: "open" });
+    addProposalChange
+      .mockResolvedValueOnce({
+        entity: "x",
+        kind: "system",
+        tag: "ADD",
+        note: "first",
+        reviewed: false,
+      })
+      .mockResolvedValueOnce({
+        entity: "y",
+        kind: "system",
+        tag: "ADD",
+        note: "second",
+        reviewed: false,
+      });
+    const client = await connectedClient(CONTRIBUTOR);
+    const result = await client.callTool({
+      name: "propose_mutations",
+      arguments: {
+        proposalId: "p1",
+        changes: [
+          { entity: "x", kind: "system", note: "first", triples: oneTriple },
+          { entity: "y", kind: "system", note: "second", triples: oneTriple },
+        ],
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(addProposalChange).toHaveBeenCalledTimes(2);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain('"proposalId": "p1"');
+  });
+});
