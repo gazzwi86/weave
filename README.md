@@ -68,6 +68,7 @@ Weave with an agent token a human mints, full story in
 | --- | --- |
 | [docs/](docs/index.md) | The knowledge bundle: what Weave is, architecture, semantic foundation, UX rationale, risks. |
 | [docs/contributing/](docs/contributing/setup.md) | Setup, workflow, and how the AI-assisted development harness works. |
+| [Manual testing scenarios](docs/contributing/manual-testing-scenarios.md) | A one-hour click-through that verifies the app and teaches how it works. |
 | [.SPEC.md](.SPEC.md) | The binding product and technical specification. When docs and spec disagree, the spec wins. |
 | [app/README.md](app/README.md) | Stack, commands, and how to run the app itself. |
 

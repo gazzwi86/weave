@@ -40,6 +40,7 @@ mapping: see [[knowledge-capture]].
 | [[setup]]                     | Clone to running app, the dev loop, and production configuration (env, model keys, tokens). |
 | [[workflow]]                  | Branch to merged PR: commits, the quality gate, tests by tier, reviewer expectations.       |
 | [[agent-harness]]             | How AI agents co-develop this repo, and which of their guardrails apply to humans too.      |
+| [[manual-testing-scenarios]]  | Ten manual scenarios that build a workspace from empty: onboarding and exploratory testing. |
 
 `research/` holds forward-looking research notes: currently
 `research/elicitation-techniques.md`, the backlog of interview techniques beyond the
