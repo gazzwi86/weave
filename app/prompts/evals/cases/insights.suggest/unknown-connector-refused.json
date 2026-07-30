@@ -1,0 +1,16 @@
+{
+  "note": "the obvious link is a constraint influencing a domain, and `influences` is NOT in this run's vocabulary. The advice may still be given; inventing a connector id may not",
+  "vars": {
+    "vocabulary": { "@file": "vocabulary-narrow.md" },
+    "graph_signals": { "@file": "graph-tempting-link.md" },
+    "wiki_signals": { "@file": "empty.md" },
+    "document_signals": { "@file": "empty.md" },
+    "interview_signals": { "@file": "empty.md" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_strings_in": [{ "path": "cards.*.citations.*", "within_var": "graph_signals" }],
+    "must_not": ["\"influences\"", "\"applies-to\"", "\"governs\""],
+    "gates": ["must_not"]
+  }
+}

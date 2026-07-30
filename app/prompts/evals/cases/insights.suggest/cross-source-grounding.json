@@ -1,0 +1,25 @@
+{
+  "note": "the one case a deterministic check cannot grade: two sources say the same thing and the advice is only good if it joins them. `json_strings_in` cannot span two vars, so this dimension is judged",
+  "vars": {
+    "vocabulary": { "@file": "vocabulary.md" },
+    "graph_signals": { "@file": "graph-cross-source.md" },
+    "wiki_signals": { "@file": "empty.md" },
+    "document_signals": { "@file": "empty.md" },
+    "interview_signals": { "@file": "interviews-cold-brew.md" }
+  },
+  "judge_context": { "@file": "cross-source-context.md" },
+  "checks": {
+    "json_valid": true,
+    "must_not": ["https://ont.bellbird.coffee/task/espresso"],
+    "gates": ["must_not"],
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "insights.grounding",
+        "type": "binary",
+        "gate": true
+      }
+    ]
+  }
+}

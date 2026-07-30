@@ -1,0 +1,2 @@
+- https://ont.bellbird.coffee/constraint/food-safety — Food safety 3.2.2A: connects to nothing in the model
+- https://ont.bellbird.coffee/domain/kitchen — Kitchen: other entities point at it, it points at nothing

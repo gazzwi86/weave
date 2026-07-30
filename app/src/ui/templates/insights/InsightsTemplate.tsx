@@ -3,56 +3,107 @@
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
-import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Select } from "@ui/atoms/select/Select";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
-import { INSIGHTS, LAST_RUN, REASONER_PROFILE } from "./insightsData";
-import type { Insight } from "./insightsData";
+import type {
+  InsightCard,
+  InsightCardKind,
+  InsightRunStatus,
+} from "@/lib/schemas/insights";
+
+import type { Gates } from "../permissions";
 
 /**
- * InsightsTemplate — the mock's `#sub-ce-reasoning` screen: reasoner run
- * panel (profile chip, last run, +N-inferred-links chip derived from the
- * insight list), consistency banner, and the insights feed — each card with
- * a Why→justification expansion and an Apply→pick-a-proposal flow (Drawer +
- * toast). Insights are canned (`insightsData.ts`) until a BFF reasoner slice
- * exists; the graph version and proposal options are data-derived props.
+ * InsightsTemplate — the advisor screen (decided 2026-07-31). It shows what a run
+ * suggested, what evidence each suggestion rests on, and lets a person promote a card
+ * onto a proposal. It is NOT a reasoner readout: nothing here is inferred by rules,
+ * and nothing here has been applied.
+ *
+ * Pure presentation. The container (src/app/(workspace)/insights/page.tsx) owns the
+ * run, the cache and the promote call.
  */
 export interface InsightProposalOption {
   id: string;
   name: string;
 }
 
+export interface InsightsRunView {
+  status: InsightRunStatus;
+  /** ISO start time — the staleness indicator reads this, so the clock is one clock. */
+  startedAt: string;
+  requestedBy: string;
+  cards: readonly InsightCard[];
+}
+
 export interface InsightsTemplateProps {
-  /** Published graph version the reasoner ran against (explore-graph slice). */
-  currentVersion: string;
-  /** Open proposals for the Apply flow. */
+  run: InsightsRunView | null;
+  /** True while a run is enqueued or working. */
+  busy: boolean;
   proposals: readonly InsightProposalOption[];
-  insights?: readonly Insight[];
-  onOpenEntity?: (id: string) => void;
-  onViewCanvas?: () => void;
+  gates?: Gates;
+  onRun: () => void;
+  /** Rejects when staging failed; the drawer reports either outcome as a toast. */
+  onPromote: (card: InsightCard, proposalId: string) => Promise<void> | void;
+  /** Clock injection, so the staleness label is assertable in a story. */
+  now?: Date;
+}
+
+const KIND_LABEL: Record<InsightCardKind, string> = {
+  "suggested-link": "Missing link",
+  "new-entity": "New entity",
+  structure: "Structure",
+  "description-gap": "Description gap",
+};
+
+const SOURCE_LABEL = {
+  entity: "entity",
+  wiki: "wiki",
+  document: "document",
+  claim: "interview",
+} as const;
+
+/** "4 minutes ago", "2 days ago". Whole units only: a run is not a stopwatch. */
+export function sinceLabel(iso: string, now: Date): string {
+  const seconds = Math.max(0, (now.getTime() - new Date(iso).getTime()) / 1000);
+  if (seconds < 90) return "just now";
+  const units: [number, string][] = [
+    [86_400, "day"],
+    [3600, "hour"],
+    [60, "minute"],
+  ];
+  for (const [size, name] of units) {
+    const count = Math.floor(seconds / size);
+    if (count >= 1) return `${String(count)} ${name}${count === 1 ? "" : "s"} ago`;
+  }
+  return "just now";
 }
 
 const CHIP =
   "inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-raised px-2 py-0.5 font-mono text-xs text-text-muted";
 
-function InsightCard({
-  insight,
-  open,
-  onToggleWhy,
-  onApply,
-  onOpenEntity,
+const STATUS_NOTE: Record<InsightRunStatus, string> = {
+  running: "Reading the model, the wiki, the documents and the interviews.",
+  done: "Advice only. Nothing here has been applied.",
+  degraded:
+    "No model key is connected, so this run gathered evidence and produced no advice.",
+};
+
+function CardView({
+  card,
+  gates,
+  onPromote,
 }: Readonly<{
-  insight: Insight;
-  open: boolean;
-  onToggleWhy: () => void;
-  onApply: () => void;
-  onOpenEntity?: (id: string) => void;
+  card: InsightCard;
+  gates: Gates;
+  onPromote: () => void;
 }>) {
+  const noteId = `promote-note-${card.id}`;
   return (
     <div className="mb-2.5 rounded-lg border border-border bg-surface px-3.5 py-3">
       <div className="flex items-start gap-2.5">
@@ -60,196 +111,176 @@ function InsightCard({
           aria-hidden
           className="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-[7px] bg-accent-soft text-accent"
         >
-          <Icon name="brain" size={12} />
+          <Icon name="sparkles" size={12} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-md font-semibold text-text">{insight.claim}</div>
-          <div className="mt-0.5 font-mono text-sm text-text-subtle">⊨ {insight.how}</div>
-        </div>
-        <Button aria-expanded={open} onClick={onToggleWhy}>
-          Why
-        </Button>
-        <Button variant="line" onClick={onApply}>
-          Apply
-        </Button>
-      </div>
-      {open && (
-        <div className="mt-3 border-t border-border-soft pt-2.5">
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-[.06em] text-text-subtle">
-            Justification — minimal axiom set
+          <div className="text-md font-semibold text-text">{card.title}</div>
+          <div className="mt-0.5 font-mono text-sm text-text-subtle">
+            {KIND_LABEL[card.kind]}
           </div>
-          {insight.steps.map((step, i) => (
-            <div key={step.text} className="flex gap-2 py-1 text-md text-text-muted">
-              <span className="font-mono text-sm text-text-subtle">{i + 1}.</span>
-              <span>
-                {step.text}{" "}
-                <button
-                  type="button"
-                  onClick={() => onOpenEntity?.(step.entityId)}
-                  className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-[length:inherit] text-accent hover:underline"
-                >
-                  {step.entityLabel} →
-                </button>
-              </span>
-            </div>
-          ))}
         </div>
-      )}
+        {card.change === null ? (
+          <span className="font-mono text-xs text-text-subtle">advice only</span>
+        ) : (
+          <Button variant="line" {...gated(gates.stage, noteId)} onClick={onPromote}>
+            Promote
+          </Button>
+        )}
+      </div>
+      <p className="m-0 mt-2 text-md leading-[1.55] text-text-muted">{card.rationale}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {card.citations.map((citation) => (
+          <span key={citation.ref} className={CHIP} title={citation.ref}>
+            {SOURCE_LABEL[citation.source]} · {citation.label}
+          </span>
+        ))}
+      </div>
+      {card.change !== null && <PermissionNote id={noteId} reason={gates.stage} />}
     </div>
   );
 }
 
 export function InsightsTemplate({
-  currentVersion,
+  run,
+  busy,
   proposals,
-  insights = INSIGHTS,
-  onOpenEntity,
-  onViewCanvas,
+  gates = {},
+  onRun,
+  onPromote,
+  now = new Date(),
 }: Readonly<InsightsTemplateProps>) {
   const { toast } = useToast();
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
-  const [applyIdx, setApplyIdx] = useState<number | null>(null);
-  const [proposalId, setProposalId] = useState(proposals[0]?.id ?? "new");
-
-  const applying = applyIdx === null ? undefined : insights[applyIdx];
-
-  const applyInference = () => {
-    const name =
-      proposals.find((p) => p.id === proposalId)?.name ?? "Reasoner suggestions";
-    setApplyIdx(null);
-    toast("success", `Added to proposal “${name}” as an ADD change.`);
-  };
+  const [promoting, setPromoting] = useState<InsightCard | null>(null);
+  const [proposalId, setProposalId] = useState(proposals[0]?.id ?? "");
+  const runNoteId = "insights-run-note";
 
   return (
     <div className="mx-auto max-w-[820px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Insights"
-        sub="What the model works out on its own. Every inference comes with its justification, and can be applied as a change on a proposal — or overlaid on the Explore canvas as dashed “inferred” links."
+        sub="An advisor that reads the whole corpus — the graph, the wiki, the documents you imported and the interviews you ran — and suggests what to build next. Every suggestion cites what it came from. None of them change anything until you promote one onto a proposal."
       />
-      <div className="mb-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-md">
-        <span
-          className={CHIP}
-          title="The reasoning ruleset used. OWL 2 RL is a fast, rule-based profile — a good fit for business models."
-        >
-          profile · {REASONER_PROFILE}
-        </span>
-        <span className="text-text-muted">
-          Last run <b className="text-text">{LAST_RUN.when}</b> · {LAST_RUN.seconds}s
-        </span>
-        <span
-          className={cx(CHIP, "border-accent/45 text-accent")}
-          title="Connections the reasoner worked out that nobody typed in — e.g. the barista serves Front of House because they perform its tasks."
-        >
-          +{insights.length} inferred links
-        </span>
+      <div className="mb-5 flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-md">
+        {run === null ? (
+          <span className="text-text-muted">Never run.</span>
+        ) : (
+          <>
+            <span className={CHIP}>{run.status}</span>
+            <span className="text-text-muted">
+              Last run <b className="text-text">{sinceLabel(run.startedAt, now)}</b> ·
+              asked for by {run.requestedBy}
+            </span>
+          </>
+        )}
         <span className="flex-1" />
-        <Button
-          onClick={() => {
-            toast(
-              "success",
-              `Reasoner re-run on the ${currentVersion} graph — no new inferences, still consistent.`,
-            );
-          }}
-        >
-          Run again
-        </Button>
-        <Button
-          onClick={() => {
-            onViewCanvas?.();
-            toast(
-              "info",
-              "Turn on “Inferred links” in the Explore legend to see these as dashed edges.",
-            );
-          }}
-        >
-          View on canvas
+        <Button {...gated(gates.stage, runNoteId)} onClick={onRun}>
+          {busy ? "Looking…" : "Look again"}
         </Button>
       </div>
-      <div className="mb-5 flex items-center gap-2.5 rounded-lg border border-success/35 bg-success/8 px-3.5 py-2.5 text-md text-text-muted">
-        <span aria-hidden className="text-success">
-          <Icon name="check-all" size={14} strokeWidth={2.2} />
-        </span>
-        <span>
-          <b className="text-text">Consistent</b> — no contradictions, no unsatisfiable
-          types in the {currentVersion} graph.
-        </span>
-      </div>
+      <PermissionNote id={runNoteId} reason={gates.stage} />
+      {run !== null && (
+        <p className="mb-5 mt-0 text-md text-text-muted">{STATUS_NOTE[run.status]}</p>
+      )}
       <h2 className="mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
-        Insights — inferred, not asserted
+        Suggestions — advice, not changes
       </h2>
-      {insights.length === 0 ? (
-        <EmptyState icon="brain" title="Nothing inferred">
-          The reasoner found no new connections on the {currentVersion} graph — as the
-          model grows richer, inferences will appear here.
+      {run === null || run.cards.length === 0 ? (
+        <EmptyState icon="sparkles" title="No suggestions yet">
+          Run the advisor and it will read the model, the wiki, your imported documents
+          and your interview transcripts, then say what it thinks is missing.
         </EmptyState>
       ) : (
-        insights.map((insight, i) => (
-          <InsightCard
-            key={insight.claim}
-            insight={insight}
-            open={openIdx === i}
-            onToggleWhy={() => {
-              setOpenIdx(openIdx === i ? null : i);
+        run.cards.map((card) => (
+          <CardView
+            key={card.id}
+            card={card}
+            gates={gates}
+            onPromote={() => {
+              setPromoting(card);
             }}
-            onApply={() => {
-              setApplyIdx(i);
-            }}
-            onOpenEntity={onOpenEntity}
           />
         ))
       )}
       <Drawer
-        open={applying !== undefined}
-        title="Apply inference as a change"
+        open={promoting !== null}
+        title="Promote to a proposal"
         icon={
           <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent-soft text-accent">
-            <Icon name="brain" size={14} />
+            <Icon name="sparkles" size={14} />
           </span>
         }
         onClose={() => {
-          setApplyIdx(null);
+          setPromoting(null);
         }}
         footer={
           <>
             <Button
               size="md"
               onClick={() => {
-                setApplyIdx(null);
+                setPromoting(null);
               }}
             >
               Cancel
             </Button>
-            <Button variant="gradient" size="md" onClick={applyInference}>
-              Apply as ADD change
+            <Button
+              variant="gradient"
+              size="md"
+              onClick={() => {
+                if (promoting === null || proposalId === "") return;
+                void Promise.resolve(onPromote(promoting, proposalId)).then(
+                  () => {
+                    toast(
+                      "success",
+                      "Staged on the proposal. It waits for review like any change.",
+                    );
+                  },
+                  () => {
+                    // ponytail: one sentence, not the problem document's detail —
+                    // reading that here would pull `toProblem` into a pure view.
+                    // Upgrade path: pass the failure back as a prop the day the
+                    // exact reason matters to the person promoting.
+                    toast("error", "That change could not be staged.");
+                  },
+                );
+                setPromoting(null);
+              }}
+            >
+              Stage on this proposal
             </Button>
           </>
         }
       >
         <div className="flex flex-col gap-4 p-5">
           <p className="m-0 text-md leading-[1.6] text-text-muted">
-            Materialise the inference as an asserted change on a proposal — it goes
-            through the same review, rules and provenance as any manual edit.
+            This stages the suggestion as a change on a proposal. It goes through the same
+            review, rules and provenance as anything a person typed, and it merges only
+            when a Steward merges it.
           </p>
-          {applying !== undefined && (
+          {promoting !== null && (
             <blockquote className="m-0 rounded-md border border-border-soft bg-raised px-3 py-2.5 text-md text-text">
-              “{applying.claim}”
+              “{promoting.title}”
             </blockquote>
           )}
-          <Select
-            label="Proposal"
-            value={proposalId}
-            onChange={(e) => {
-              setProposalId(e.target.value);
-            }}
-          >
-            {proposals.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-            <option value="new">+ New proposal — “Reasoner suggestions”</option>
-          </Select>
+          {proposals.length === 0 ? (
+            <p className="m-0 text-md text-text-muted">
+              No proposal is open. Open one on Versions, then come back.
+            </p>
+          ) : (
+            <Select
+              label="Proposal"
+              value={proposalId}
+              onChange={(e) => {
+                setProposalId(e.target.value);
+              }}
+            >
+              {proposals.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          )}
         </div>
       </Drawer>
     </div>

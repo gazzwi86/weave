@@ -3,7 +3,56 @@ import { expect, fn, waitFor, within } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
+import type { InsightCard } from "@/lib/schemas/insights";
+
 import { InsightsTemplate } from "./InsightsTemplate";
+
+const CARDS: InsightCard[] = [
+  {
+    id: "card-1",
+    kind: "suggested-link",
+    title: "Cold brew batch probably serves the Loyalty growth initiative",
+    rationale:
+      "Two interview claims describe cold brew driving repeat visits, and the entity connects to nothing in the model.",
+    citations: [
+      {
+        source: "entity",
+        ref: "https://ont.bellbird.coffee/task/cold-brew-batch",
+        label: "Cold brew batch",
+      },
+      { source: "claim", ref: "412", label: "Regulars come back for the cold brew" },
+    ],
+    change: {
+      entity: "Cold brew batch",
+      kind: "task",
+      tag: "ADD",
+      note: "Cold brew batch probably serves the Loyalty growth initiative",
+      triples: [
+        {
+          op: "add",
+          s: "https://ont.bellbird.coffee/task/cold-brew-batch",
+          p: "https://ont.bellbird.coffee/serving",
+          o: { type: "iri", value: "https://ont.bellbird.coffee/goal/loyalty-growth" },
+        },
+      ],
+    },
+  },
+  {
+    id: "card-2",
+    kind: "structure",
+    title: "Cash-up and End-of-day reconciliation look like one concept, named twice",
+    rationale:
+      "The labels are one edit apart after normalising, and the same wiki page describes both.",
+    citations: [
+      {
+        source: "wiki",
+        ref: "operations/close-of-day",
+        label: "operations/close-of-day",
+      },
+    ],
+    change: null,
+  },
+];
 
 const meta = {
   title: "Templates/InsightsTemplate",
@@ -17,13 +66,20 @@ const meta = {
     ),
   ],
   args: {
-    currentVersion: "v14",
+    run: {
+      status: "done",
+      startedAt: "2026-07-31T09:00:00Z",
+      requestedBy: "Jordan Ellis",
+      cards: CARDS,
+    },
+    busy: false,
     proposals: [
       { id: "menu", name: "Menu refresh Q3" },
       { id: "loyalty", name: "Loyalty tier rework" },
     ],
-    onOpenEntity: fn(),
-    onViewCanvas: fn(),
+    now: new Date("2026-07-31T11:00:00Z"),
+    onRun: fn(),
+    onPromote: fn(),
   },
 } satisfies Meta<typeof InsightsTemplate>;
 
@@ -31,56 +87,59 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  play: async ({ args, canvas, userEvent }) => {
-    // The inferred-links chip is derived from the insight list.
-    await expect(canvas.getByText("+5 inferred links")).toBeInTheDocument();
-    await expect(
-      canvas.getByText(/no unsatisfiable\s+types in the v14 graph/),
-    ).toBeInTheDocument();
-    // Why expands the justification; step links jump to Explore.
-    await userEvent.click(canvas.getAllByRole("button", { name: "Why" })[0]);
-    await expect(
-      canvas.getByText(/Justification — minimal axiom set/),
-    ).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: "Food safety 3.2.2A →" }));
-    await expect(args.onOpenEntity).toHaveBeenCalledWith("con-food");
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("2 hours ago")).toBeInTheDocument();
+    // A card with no promotable change says so rather than offering a dead button.
+    await expect(canvas.getByText("advice only")).toBeInTheDocument();
+    await expect(canvas.getAllByRole("button", { name: "Promote" })).toHaveLength(1);
+    await expect(canvas.getByTitle("operations/close-of-day")).toBeInTheDocument();
   },
 };
 
-export const ApplyFlow: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getAllByRole("button", { name: "Apply" })[3]);
+export const PromoteFlow: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Promote" }));
     const dialog = await waitFor(() => {
       const el = document.querySelector("dialog[open]");
       if (!el) throw new Error("drawer not open");
       return within(el as HTMLElement);
     });
-    await expect(
-      dialog.getByText(/“Sales transactions contains PCI data”/),
-    ).toBeInTheDocument();
     await expect(dialog.getByLabelText("Proposal")).toBeInTheDocument();
-    await userEvent.click(dialog.getByRole("button", { name: "Apply as ADD change" }));
-    await waitFor(() =>
-      expect(
-        canvas.getByText(/Added to proposal “Menu refresh Q3” as an ADD change./),
-      ).toBeInTheDocument(),
-    );
+    await userEvent.click(dialog.getByRole("button", { name: "Stage on this proposal" }));
+    await waitFor(() => {
+      expect(args.onPromote).toHaveBeenCalledWith(CARDS[0], "menu");
+    });
   },
 };
 
-export const RunAgain: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Run again" }));
-    await waitFor(() =>
-      expect(canvas.getByText(/Reasoner re-run on the v14 graph/)).toBeInTheDocument(),
-    );
-  },
-};
-
-export const NothingInferred: Story = {
-  args: { insights: [] },
+export const NeverRun: Story = {
+  args: { run: null },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("Nothing inferred")).toBeInTheDocument();
-    await expect(canvas.getByText("+0 inferred links")).toBeInTheDocument();
+    await expect(canvas.getByText("Never run.")).toBeInTheDocument();
+    await expect(canvas.getByText("No suggestions yet")).toBeInTheDocument();
+  },
+};
+
+export const NoModelKey: Story = {
+  args: {
+    run: {
+      status: "degraded",
+      startedAt: "2026-07-31T10:55:00Z",
+      requestedBy: "Jordan Ellis",
+      cards: [],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/No model key is connected/)).toBeInTheDocument();
+  },
+};
+
+export const ReaderCannotPromote: Story = {
+  args: { gates: { stage: "A Contributor stages changes on a proposal." } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "Promote" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   },
 };

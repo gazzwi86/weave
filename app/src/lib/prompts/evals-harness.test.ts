@@ -17,21 +17,24 @@ import { query } from "../sparql/store";
 import { renderPrompt } from "./index";
 
 describe("render parity with src/lib/prompts", () => {
-  it.each(["ingest.extract", "interview.probe", "nl2sparql.generate", "drift.detect"])(
-    "renders %s exactly as renderPrompt does",
-    async (name) => {
-      const real = await renderPrompt(
-        name,
-        Object.fromEntries(
-          (await harnessLoad(name)).meta.inputs.map((input) => [input, `<${input}>`]),
-        ),
-      );
-      const prompt = await harnessLoad(name);
-      const vars = Object.fromEntries(prompt.meta.inputs.map((i) => [i, `<${i}>`]));
-      expect(harnessRender(prompt, vars)).toBe(real.text);
-      expect(prompt.meta.model).toBe(real.meta.model);
-    },
-  );
+  it.each([
+    "ingest.extract",
+    "interview.probe",
+    "nl2sparql.generate",
+    "drift.detect",
+    "insights.suggest",
+  ])("renders %s exactly as renderPrompt does", async (name) => {
+    const real = await renderPrompt(
+      name,
+      Object.fromEntries(
+        (await harnessLoad(name)).meta.inputs.map((input) => [input, `<${input}>`]),
+      ),
+    );
+    const prompt = await harnessLoad(name);
+    const vars = Object.fromEntries(prompt.meta.inputs.map((i) => [i, `<${i}>`]));
+    expect(harnessRender(prompt, vars)).toBe(real.text);
+    expect(prompt.meta.model).toBe(real.meta.model);
+  });
 
   it("refuses undeclared vars, missing inputs and surviving placeholders", async () => {
     const prompt = await harnessLoad("nl2sparql.generate");

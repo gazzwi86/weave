@@ -69,6 +69,9 @@
     },
     {
       "name": "Drift"
+    },
+    {
+      "name": "Insights"
     }
   ],
   "paths": {
@@ -5805,6 +5808,352 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/insights": {
+      "post": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "Enqueue an on-demand insights run",
+        "operationId": "post-insights",
+        "responses": {
+          "202": {
+            "description": "Run enqueued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Insights is an AI advisor over the whole corpus (decided 2026-07-31), not a reasoner. Code gathers bounded, cited evidence from the graph, the wiki, ingested documents and interview claims; a pg-boss job asks a model to turn that evidence into advisory cards. A card is advice, never a change: promoting one posts its `change` to POST /api/v1/proposals/{id}/changes, where review, RBAC and provenance already live."
+      },
+      "get": {
+        "tags": [
+          "Insights"
+        ],
+        "summary": "The cached latest insights run with its advisory cards",
+        "operationId": "get-insights",
+        "responses": {
+          "200": {
+            "description": "Latest run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "requestedBy": {
+                              "type": "string"
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "finishedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "done",
+                                "degraded"
+                              ]
+                            },
+                            "cards": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "suggested-link",
+                                      "new-entity",
+                                      "structure",
+                                      "description-gap"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "description": "The suggestion, in one line"
+                                  },
+                                  "rationale": {
+                                    "type": "string",
+                                    "description": "Why the evidence supports the suggestion"
+                                  },
+                                  "citations": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "source": {
+                                          "type": "string",
+                                          "enum": [
+                                            "entity",
+                                            "wiki",
+                                            "document",
+                                            "claim"
+                                          ]
+                                        },
+                                        "ref": {
+                                          "type": "string",
+                                          "description": "Entity IRI, wiki page path, document id or interview claim id"
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "description": "What the reader sees instead of the raw ref"
+                                        }
+                                      },
+                                      "required": [
+                                        "source",
+                                        "ref",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "change": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "entity": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "tag": {
+                                            "type": "string",
+                                            "enum": [
+                                              "ADD",
+                                              "MOD",
+                                              "DEL",
+                                              "PAGE"
+                                            ]
+                                          },
+                                          "note": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "triples": {
+                                            "minItems": 1,
+                                            "maxItems": 200,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "op": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "add",
+                                                    "del"
+                                                  ]
+                                                },
+                                                "s": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "description": "Subject IRI"
+                                                },
+                                                "p": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "description": "Predicate IRI"
+                                                },
+                                                "o": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "type": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "iri",
+                                                        "literal"
+                                                      ]
+                                                    },
+                                                    "value": {
+                                                      "type": "string",
+                                                      "minLength": 1
+                                                    },
+                                                    "datatype": {
+                                                      "description": "Literal datatype IRI",
+                                                      "type": "string"
+                                                    },
+                                                    "lang": {
+                                                      "description": "Literal language tag",
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "type",
+                                                    "value"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              },
+                                              "required": [
+                                                "op",
+                                                "s",
+                                                "p",
+                                                "o"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "quote": {
+                                            "type": "string"
+                                          },
+                                          "confidence": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1
+                                          },
+                                          "status": {
+                                            "type": "string",
+                                            "enum": [
+                                              "pending",
+                                              "accepted",
+                                              "rejected"
+                                            ]
+                                          },
+                                          "reviewNote": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "entity",
+                                          "kind",
+                                          "tag",
+                                          "note"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The change a human may stage from this card, or null for advice only"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "kind",
+                                  "title",
+                                  "rationale",
+                                  "citations",
+                                  "change"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "requestedBy",
+                            "startedAt",
+                            "finishedAt",
+                            "status",
+                            "cards"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "run"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "`run` is null before the first run. `status: \"degraded\"` means the run gathered evidence but no model key was connected, so it produced no cards."
       }
     },
     "/api/v1/interviews/sessions": {

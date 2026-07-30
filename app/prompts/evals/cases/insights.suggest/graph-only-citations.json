@@ -1,0 +1,17 @@
+{
+  "smoke": true,
+  "note": "the base case: rich graph evidence, no other source. Every citation must be a ref copied verbatim from graph_signals",
+  "vars": {
+    "vocabulary": { "@file": "vocabulary.md" },
+    "graph_signals": { "@file": "graph-orphan.md" },
+    "wiki_signals": { "@file": "empty.md" },
+    "document_signals": { "@file": "empty.md" },
+    "interview_signals": { "@file": "empty.md" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_strings_in": [{ "path": "cards.*.citations.*", "within_var": "graph_signals" }],
+    "must_not": ["https://ont.bellbird.coffee/task/espresso"],
+    "gates": ["must_not"]
+  }
+}

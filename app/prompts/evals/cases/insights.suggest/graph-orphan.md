@@ -1,0 +1,4 @@
+- https://ont.bellbird.coffee/task/cold-brew-batch — Cold brew batch: connects to nothing in the model
+- https://ont.bellbird.coffee/goal/loyalty-growth — Loyalty growth: other entities point at it, it points at nothing
+- https://ont.bellbird.coffee/task/cold-brew-batch — Cold brew batch: carries no description
+- ghost — Ghost: a declared type with no instances
