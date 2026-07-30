@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Icon } from "@ui/atoms/Icon";
 import { TextInput } from "@ui/atoms/TextInput";
 
 import { AuthScreen, emailLooksValid } from "./AuthScreen";
@@ -78,6 +79,16 @@ export function SignUpTemplate({
 
   return (
     <AuthScreen>
+      {/* A way back that reads as one. The footer "Sign in" link below covers the
+          same route, but someone who opened sign-up by mistake looks top-left. */}
+      <button
+        type="button"
+        className="mt-4 -ml-1 flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-text-muted hover:text-text"
+        onClick={onSignIn}
+      >
+        <Icon name="chevron-left" size={15} />
+        Back to sign in
+      </button>
       <h2 className="mt-[18px] mb-1 text-center text-[22px] font-bold tracking-[-0.01em]">
         Create your account
       </h2>

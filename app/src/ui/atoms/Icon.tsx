@@ -11,6 +11,7 @@ export type IconName =
   | "brain"
   | "check-all"
   | "chevron-down"
+  | "chevron-left"
   | "folder"
   | "gauge"
   | "gear"
@@ -59,6 +60,7 @@ const PATHS: Record<IconName, JSX.Element> = {
     </>
   ),
   "chevron-down": <path d="m6 9 6 6 6-6" />,
+  "chevron-left": <path d="m15 18-6-6 6-6" />,
   folder: (
     <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.9A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
   ),
