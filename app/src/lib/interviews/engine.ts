@@ -21,6 +21,7 @@
 import { complete, unfence } from "@/lib/ai/anthropic";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
+import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
 import type {
   ClaimAction,
   InterviewClaim,
@@ -382,8 +383,9 @@ export async function finishSession(
     `Write a short wiki page (markdown) summarising what was learned in an interview ` +
     `about "${session.topic}" with ${session.subject}, using the technique ${session.technique}. ` +
     `Confirmed facts:\n${confirmedText}\n\n` +
-    `Transcript:\n${transcriptText(utterances)}\n\nReturn markdown only, no commentary.`;
-  const draft = await complete("claude-sonnet-5", prompt);
+    `Transcript:\n${transcriptText(utterances)}\n\n${STYLE_BLOCK}\n\n` +
+    `Return markdown only, no commentary.`;
+  const { text: draft } = await completeProse("claude-sonnet-5", prompt);
 
   if (session.proposalId !== null) {
     await addProposalChange(

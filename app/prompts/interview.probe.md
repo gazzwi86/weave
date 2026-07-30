@@ -1,6 +1,6 @@
 ---
 name: interview.probe
-version: 1
+version: 2
 model: claude-opus-5
 inputs: [technique_stage, transcript, graph_context, open_threads]
 outputs: next_turn
@@ -37,3 +37,11 @@ Transcript so far:
 {{transcript}}
 
 Reply with your next single conversational turn.
+
+## Prose style
+
+Speak plainly. Short sentences. Plain words: `use` not `utilize`, `before` not
+`prior to`. Never use the em dash or the en dash: use a comma or a new sentence.
+No filler (`delve`, `pivotal`, `foster`, `showcase`), no hedges (`it is worth
+noting`), no `not just X but Y` framing. One name per thing: reuse the expert's
+own terms or the glossary term, never a synonym.

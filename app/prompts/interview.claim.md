@@ -1,6 +1,6 @@
 ---
 name: interview.claim
-version: 1
+version: 2
 model: claude-sonnet-5
 inputs: [utterances, ontology_summary]
 outputs: candidate_claims
@@ -31,3 +31,15 @@ Utterances (id: speaker: text):
 
 Return JSON: `{"claims": [{"subject", "predicate", "object", "kind", "quote",
 "utterance_ids", "confidence", "unknown_type"?}]}`.
+
+## Prose style
+
+Any prose you write inside output fields follows the house style. Quoted source
+text stays verbatim, always.
+
+- Short sentences, one idea each. Active voice. Plain words: `use` not `utilize`,
+  `before` not `prior to`.
+- Never use the em dash or the en dash: use a colon, a comma or a new sentence.
+- No marketing adjectives (`seamless`, `robust`), no hedges (`it is worth noting`),
+  no LLM filler (`delve`, `tapestry`, `pivotal`, `foster`, `showcase`).
+- One name per thing: reuse the glossary term, never a synonym.

@@ -28,6 +28,8 @@ import { getStore } from "../sparql/store";
 import { MAIN_GRAPH } from "../store/triples";
 import { StagedTripleSchema, type NewChange } from "../schemas/proposals";
 
+import { formatViolations, lintProse } from "../prose/validate";
+
 import type { AgentPrincipal } from "./tokens";
 import { getUserName } from "./tokens";
 import { openProposal } from "./open-proposal";
@@ -238,7 +240,16 @@ export function buildMcpServer(
         },
         x,
       );
-      return staged === null ? refused(`No proposal '${proposalId}'.`) : text(staged);
+      if (staged === null) return refused(`No proposal '${proposalId}'.`);
+      // Advisory, not a gate: the page is staged either way (humans review the
+      // merge), but the caller gets the prose-style report so it can restage a
+      // cleaner draft — docs/standards/prose-style.md.
+      const prose = lintProse(markdown, path);
+      return text(
+        prose.length === 0
+          ? staged
+          : { ...staged, proseAdvisory: formatViolations(prose) },
+      );
     },
   );
 
