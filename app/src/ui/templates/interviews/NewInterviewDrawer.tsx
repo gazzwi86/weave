@@ -4,51 +4,37 @@ import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Select } from "@ui/atoms/select/Select";
-import { TextArea } from "@ui/atoms/TextArea";
 import { TextInput } from "@ui/atoms/TextInput";
-import { Tooltip } from "@ui/atoms/Tooltip";
-import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 
-import { GOALS, TECHNIQUES } from "./interviewsData";
-import type { InterviewGoal } from "./interviewsData";
+import {
+  EXPERIMENTAL_TECHNIQUES,
+  TECHNIQUES,
+  type Technique,
+} from "@/lib/schemas/interviews";
+
+/** Display label for each technique enum value (schema stays kebab-case). */
+const TECHNIQUE_LABEL: Record<Technique, string> = {
+  laddering: "Laddering",
+  "teach-back": "Teach-back",
+  "critical-incident": "Critical incident",
+  "card-sort": "Card sort",
+  walkthrough: "Walkthrough",
+};
 
 /**
- * NewInterviewDrawer — the mock's new-interview modal as a Drawer: topic,
- * elicitation goal (auto-suggesting technique chips with explainer tooltips),
- * SME multi-select and validation. The technique matching is the point: the
- * requester picks the *goal*, the system picks the method.
+ * NewInterviewDrawer — collects the `NewSessionSchema` body {topic, technique,
+ * subject} and hands it to the container, which POSTs
+ * `/api/v1/interviews/sessions` directly (.notes-interviews.md §6: no
+ * `interview_request` row involved). Experimental techniques (untuned prompts)
+ * are labelled as such, not hidden.
  */
 export interface NewInterviewDrawerProps {
   open: boolean;
   smeOptions: readonly string[];
   onClose: () => void;
-  onSend: (topic: string, goal: InterviewGoal, smes: readonly string[]) => void;
-}
-
-const CHIP =
-  "inline-flex items-center gap-1 rounded-full border border-border-strong bg-raised px-2.5 py-1 text-sm text-text-muted";
-
-function TechniqueChips({ goal }: Readonly<{ goal: InterviewGoal }>) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {GOALS[goal].tech.map((t) => (
-        <span key={t} className={CHIP}>
-          {t}
-          <Tooltip title={t} how={TECHNIQUES[t].how}>
-            {TECHNIQUES[t].summary}
-          </Tooltip>
-        </span>
-      ))}
-      <span className={cx(CHIP, "text-text-subtle")}>
-        + Teach-back close · always on
-        <Tooltip title="Teach-back" how={TECHNIQUES["Teach-back"].how}>
-          {TECHNIQUES["Teach-back"].summary}
-        </Tooltip>
-      </span>
-    </div>
-  );
+  onSend: (topic: string, technique: Technique, subject: string) => void;
 }
 
 export function NewInterviewDrawer({
@@ -58,40 +44,31 @@ export function NewInterviewDrawer({
   onSend,
 }: Readonly<NewInterviewDrawerProps>) {
   const [topic, setTopic] = useState("");
-  const [goal, setGoal] = useState<InterviewGoal>("process");
-  const [smes, setSmes] = useState<ReadonlySet<string>>(new Set());
+  const [technique, setTechnique] = useState<Technique>(TECHNIQUES[0]);
+  const [subject, setSubject] = useState(smeOptions[0] ?? "");
   const [showErrors, setShowErrors] = useState(false);
 
   const topicError =
     showErrors && topic.trim() === ""
-      ? "A topic is required — it anchors the session and names the request."
+      ? "A topic is required — it anchors the session."
       : undefined;
-  const smesError = showErrors && smes.size === 0;
-
-  const toggleSme = (name: string) => {
-    setSmes((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  };
+  const subjectError =
+    showErrors && subject.trim() === "" ? "Pick who is being interviewed." : undefined;
 
   const send = () => {
-    if (topic.trim() === "" || smes.size === 0) {
+    if (topic.trim() === "" || subject.trim() === "") {
       setShowErrors(true);
       return;
     }
-    onSend(topic.trim(), goal, [...smes]);
+    onSend(topic.trim(), technique, subject.trim());
     setTopic("");
-    setSmes(new Set());
     setShowErrors(false);
   };
 
   return (
     <Drawer
       open={open}
-      title="New interview request"
+      title="New interview"
       size="lg"
       icon={
         <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-accent-soft text-accent">
@@ -105,7 +82,7 @@ export function NewInterviewDrawer({
             Cancel
           </Button>
           <Button variant="gradient" size="md" onClick={send}>
-            Send request
+            Start interview
           </Button>
         </>
       }
@@ -121,60 +98,55 @@ export function NewInterviewDrawer({
           }}
         />
         <Select
-          label="Goal"
-          helperText="What you want out of the session — it picks the technique."
-          value={goal}
+          label="Technique"
+          helperText="The elicitation method the AI interviewer follows."
+          value={technique}
           onChange={(e) => {
-            setGoal(e.target.value as InterviewGoal);
+            setTechnique(e.target.value as Technique);
           }}
         >
-          {Object.entries(GOALS).map(([id, g]) => (
-            <option key={id} value={id}>
-              {g.label}
+          {TECHNIQUES.map((t) => (
+            <option key={t} value={t}>
+              {TECHNIQUE_LABEL[t]}
+              {EXPERIMENTAL_TECHNIQUES.has(t) ? " (experimental)" : ""}
             </option>
           ))}
         </Select>
-        <div>
-          <div className="mb-1.5 text-sm font-medium text-text-muted">
-            Suggested techniques
-          </div>
-          <TechniqueChips goal={goal} />
-        </div>
-        <fieldset className="m-0 border-none p-0">
-          <legend className="mb-1.5 text-sm font-medium text-text-muted">
-            Subject-matter experts
-          </legend>
-          <div className="flex flex-col gap-1 rounded-md border border-border-strong bg-raised p-2">
+        {EXPERIMENTAL_TECHNIQUES.has(technique) && (
+          <p className="m-0 text-sm text-warn">
+            Experimental: this technique&apos;s prompts are untuned — expect rougher
+            probes.
+          </p>
+        )}
+        {smeOptions.length > 0 ? (
+          <Select
+            label="Subject"
+            helperText="Who is being interviewed."
+            value={subject}
+            error={subjectError}
+            onChange={(e) => {
+              setSubject(e.target.value);
+            }}
+          >
             {smeOptions.map((name) => (
-              <label
-                key={name}
-                className="flex cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-md text-text hover:bg-hover"
-              >
-                <input
-                  type="checkbox"
-                  checked={smes.has(name)}
-                  onChange={() => {
-                    toggleSme(name);
-                  }}
-                  className="accent-[var(--color-accent)]"
-                />
+              <option key={name} value={name}>
                 {name}
-              </label>
+              </option>
             ))}
-          </div>
-          {smesError && (
-            <p className="mt-1.5 text-sm text-danger">
-              Pick at least one SME — someone has to be interviewed.
-            </p>
-          )}
-        </fieldset>
-        <TextArea
-          label="Note to the SMEs (optional)"
-          placeholder="Anything they should know before starting…"
-          rows={3}
-        />
+          </Select>
+        ) : (
+          <TextInput
+            label="Subject"
+            placeholder="Who is being interviewed"
+            value={subject}
+            error={subjectError}
+            onChange={(e) => {
+              setSubject(e.target.value);
+            }}
+          />
+        )}
         <p className="m-0 text-sm leading-[1.55] text-text-subtle">
-          The SMEs get a notification; the ~15-minute session opens when they start. Every
+          You chat with the AI interviewer directly — a text session, right here. Every
           claim keeps a link to the words it came from.
         </p>
       </div>
