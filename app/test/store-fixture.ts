@@ -23,6 +23,7 @@ import notificationsJson from "@seed/data/notifications.json";
 import proposalsJson from "@seed/data/proposals.json";
 import termsJson from "@seed/data/terms.json";
 import wikiJson from "@seed/data/wiki.json";
+import workspaceJson from "@seed/data/workspace.json";
 import { z } from "zod";
 
 import { applyFilter, type FilterClause } from "@/lib/api/filter";
@@ -52,7 +53,9 @@ import type { ActivityResponse } from "@/lib/schemas/activity";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
 import type { ModelsConfig } from "@/lib/schemas/models";
+import type { NotificationPreferences } from "@/lib/schemas/notification-preferences";
 import type { NotificationsResponse } from "@/lib/schemas/notifications";
+import { WorkspaceSchema, type Workspace } from "@/lib/schemas/workspace";
 
 const graph = GraphSchema.parse(graphJson);
 const terms = z.array(TermSchema).parse(termsJson);
@@ -89,6 +92,8 @@ const integrations = z
   })
   .parse(integrationsJson);
 const models = ModelsConfigSchema.parse(modelsJson);
+let workspace = WorkspaceSchema.parse(workspaceJson);
+let notificationPrefs: NotificationPreferences = {};
 const interviews = InterviewsResponseSchema.parse(interviewsJson);
 
 const slice = <T>(rows: T[], page: Page): { rows: T[]; total: number } => ({
@@ -381,6 +386,35 @@ export const modelsSlice = (): Promise<ModelsConfig> => Promise.resolve(models);
 
 export const interviewsSlice = (): Promise<InterviewsResponse> =>
   Promise.resolve(interviews);
+
+export const workspaceSlice = (): Promise<Workspace> => Promise.resolve(workspace);
+
+export const updateWorkspace = (next: Workspace): Promise<Workspace> => {
+  workspace = next;
+  return Promise.resolve(workspace);
+};
+
+/** `updateWorkspace` mutates in place, so a suite that edits it must undo it. */
+export function resetWorkspace(): void {
+  workspace = WorkspaceSchema.parse(workspaceJson);
+}
+
+export const notificationPreferencesSlice = (): Promise<NotificationPreferences> =>
+  Promise.resolve(notificationPrefs);
+
+export const setNotificationPreference = (
+  _userId: string,
+  prefId: string,
+  enabled: boolean,
+): Promise<NotificationPreferences> => {
+  notificationPrefs = { ...notificationPrefs, [prefId]: enabled };
+  return Promise.resolve(notificationPrefs);
+};
+
+/** `setNotificationPreference` mutates in place, so a suite that sets one must undo it. */
+export function resetNotificationPreferences(): void {
+  notificationPrefs = {};
+}
 
 // ── wiki ───────────────────────────────────────────────────────────────────
 

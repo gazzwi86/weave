@@ -833,6 +833,25 @@ async function seedAccounts(x, members) {
   return pending.length;
 }
 
+/**
+ * Names the Bellbird deployment's one organization row (auth/bootstrap.ts's
+ * `ensureOrganization` creates it with the generic name "Workspace" — this is
+ * what turns it into the persona's own workspace). Must run AFTER seedAccounts:
+ * that is what guarantees the row already exists. `description`/`region` land in
+ * `metadata`, the same free-form column src/lib/store/settings.ts reads them
+ * back from.
+ */
+async function seedWorkspace(x, workspace) {
+  await x.query(
+    `UPDATE organization SET name = $1, metadata = $2
+     WHERE id = (SELECT id FROM organization ORDER BY "createdAt" LIMIT 1)`,
+    [
+      workspace.name,
+      JSON.stringify({ description: workspace.description, region: workspace.region }),
+    ],
+  );
+}
+
 async function seedNotifications(x, notifications) {
   await upsert(
     x,
@@ -872,6 +891,7 @@ const run = async () => {
     const members = read("members");
     await seedMembers(tx, members, read("activity").agents);
     const accounts = await seedAccounts(tx, members);
+    await seedWorkspace(tx, read("workspace"));
     await seedNotifications(tx, read("notifications"));
     await seedIntegrations(tx, read("integrations"));
     await seedModels(tx, read("models"));
