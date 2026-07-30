@@ -2,14 +2,15 @@
 
 /*
  * ── CONTAINER ───────────────────────────────────────────────────────────────
- * Import route container: fetches the integrations slice (scan-source chips)
- * and open proposals (add-to-proposal select); the staged queue itself is
- * canned in the template until a BFF import slice exists.
+ * Import route container: fetches the integrations slice (scan-source chips),
+ * the import review queue and the document history, and posts
+ * PATCH /api/v1/proposals/{id}/changes/{seq} for accept/reject — the same
+ * review mutation the Versions & changes container uses.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useCallback, useState } from "react";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
@@ -20,8 +21,8 @@ import type { IngestUploadState } from "@ui/templates/import/ImportTemplate";
 import { api, toProblem } from "@/lib/api/client";
 import type { ModelsConfig } from "@/lib/schemas/models";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
-import type { IngestDocument } from "@/lib/schemas/ingest";
-import type { ProposalsResponse } from "@/lib/schemas/proposals";
+import type { ImportResponse } from "@/lib/schemas/import";
+import type { IngestDocument, IngestDocumentsResponse } from "@/lib/schemas/ingest";
 
 const TERMINAL = new Set(["done", "failed", "unsupported-format-yet"]);
 
@@ -91,6 +92,7 @@ async function uploadAndTrack(file: File, setUploads: SetUploads): Promise<void>
 
 export default function ImportPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [uploads, setUploads] = useState<readonly IngestUploadState[]>([]);
 
   const onUploadFile = useCallback((file: File) => {
@@ -108,12 +110,42 @@ export default function ImportPage() {
     queryKey: ["integrations"],
     queryFn: () => api<IntegrationsResponse>("/api/v1/integrations"),
   });
-  const proposalsQuery = useQuery({
-    queryKey: ["proposals"],
-    queryFn: () => api<ProposalsResponse>("/api/v1/proposals"),
+  const importQueueQuery = useQuery({
+    queryKey: ["import-queue"],
+    queryFn: () => api<ImportResponse>("/api/v1/import"),
+  });
+  const documentsQuery = useQuery({
+    queryKey: ["ingest-documents"],
+    queryFn: () => api<IngestDocumentsResponse>("/api/v1/ingest/documents"),
   });
 
-  if (integrationsQuery.isPending || proposalsQuery.isPending)
+  const reviewChange = useMutation({
+    mutationFn: ({
+      proposalId,
+      seq,
+      status,
+      reviewNote,
+    }: {
+      proposalId: string;
+      seq: number;
+      status: "accepted" | "rejected";
+      reviewNote?: string;
+    }) =>
+      api(`/api/v1/proposals/${proposalId}/changes/${String(seq)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reviewNote }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["import-queue"] });
+      void queryClient.invalidateQueries({ queryKey: ["ingest-documents"] });
+    },
+  });
+
+  if (
+    integrationsQuery.isPending ||
+    importQueueQuery.isPending ||
+    documentsQuery.isPending
+  )
     return <LoadingPane label="Loading import sources" />;
   if (integrationsQuery.isError)
     return (
@@ -122,16 +154,23 @@ export default function ImportPage() {
         onRetry={() => void integrationsQuery.refetch()}
       />
     );
-  if (proposalsQuery.isError)
+  if (importQueueQuery.isError)
     return (
       <ErrorPane
-        problem={toProblem(proposalsQuery.error)}
-        onRetry={() => void proposalsQuery.refetch()}
+        problem={toProblem(importQueueQuery.error)}
+        onRetry={() => void importQueueQuery.refetch()}
+      />
+    );
+  if (documentsQuery.isError)
+    return (
+      <ErrorPane
+        problem={toProblem(documentsQuery.error)}
+        onRetry={() => void documentsQuery.refetch()}
       />
     );
 
   // Derived: the scan chips come from the slice's ingestSources, styled with
-  // each integration's brand monogram/color; the select from open proposals.
+  // each integration's brand monogram/color.
   const { integrations, ingestSources } = integrationsQuery.data.data;
   const sources = ingestSources.map((name) => {
     const intg = integrations.find((i) => i.name === name);
@@ -141,14 +180,15 @@ export default function ImportPage() {
       color: intg?.color ?? "var(--color-text-subtle)",
     };
   });
-  const proposals = proposalsQuery.data.data.proposals
-    .filter((p) => p.status !== "merged")
-    .map((p) => ({ id: p.id, name: p.name }));
 
   return (
     <ImportTemplate
       sources={sources}
-      proposals={proposals}
+      items={importQueueQuery.data.data.items}
+      onReviewChange={(proposalId, seq, status, reviewNote) => {
+        reviewChange.mutate({ proposalId, seq, status, reviewNote });
+      }}
+      documents={documentsQuery.data.data.documents}
       aiDisabled={aiDisabled}
       onConnectKey={() => {
         router.push("/settings/models");

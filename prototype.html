@@ -2156,20 +2156,23 @@
                   <div id="mut-src"></div>
                 </div>
               </div>
+              <!-- impl-sync 2026-07-31: ChangeRow (src/ui/molecules/change-row/ChangeRow.tsx) —
+                   Import now reuses the same accept/reject row Versions & changes uses. Each
+                   decision PATCHes /api/v1/proposals/{id}/changes/{seq} immediately (the change is
+                   already staged onto its proposal at extraction time), so there is no separate
+                   "add approved to proposal" step or proposal picker any more — deleted with
+                   importData.ts's fake StagedMutation/MutationCard shape. -->
               <div style="display:flex; align-items:center; gap:10px; padding:12px 16px; border-top:1px solid var(--border-soft); flex-wrap:wrap;">
                 <span style="font-size:13.5px; color:var(--text-muted);" id="ing-approved-label"></span>
-                <div class="spacer"></div>
-                <select id="ing-proposal" style="height:32px; background:var(--raised); border:1px solid var(--border-strong); color:var(--text); border-radius:var(--radius-base); font-size:13px; font-family:inherit; padding:0 8px;">
-                  <option value="menu">Proposal: Menu refresh Q3</option>
-                  <option value="loyalty">Proposal: Loyalty tier rework</option>
-                  <option value="new">+ New proposal…</option>
-                </select>
-                <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" id="ing-add-btn" onclick="ingestAddToProposal()">Add approved to proposal</button>
               </div>
             </div>
-            <!-- impl-sync 2026-07-30: per-upload status rows (ImportTemplate IngestUploadState).
+            <!-- impl-sync 2026-07-31: per-upload status rows (ImportTemplate IngestUploadState,
+                 src/ui/templates/import/ImportTemplate.tsx) plus DocumentRow (same file) once a
+                 document is persisted — GET /api/v1/ingest/documents backs the list, no more
+                 hardcoded kitchen-roster.pdf/menu-photos.zip fixture rows.
                  Statuses: Queued… / Extracting… / Done / Failed / Not supported yet.
-                 A Done upload links to the ONE proposal its source produced. -->
+                 A Done document shows pending/accepted/rejected counts and links to its proposal
+                 only once one exists (doc.proposalId !== null). -->
             <div class="file-row" style="margin-top:10px;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>
               <b>kitchen-runbook.md</b><span class="cell-desc" style="color:var(--success);">Done</span><span class="cell-desc">· 4 staged changes on its proposal</span>
@@ -5922,32 +5925,32 @@
 
   /* ---------- ingest: staged-mutation queue (Q6=A) ---------- */
   const MUTS = [
-    { t:'ADD entity', title:'Add Component: Bidfood supplier portal', conf:92,
+    { t:'ADD', title:'Add Component: Bidfood supplier portal', conf:92,
       src:'Sheet “Suppliers” · row 2', snip:'Supplier          Portal\n<mark>Bidfood           portal.bidfood.com.au</mark>\nAccount BB-20441  Rep: Danielle M.' },
-    { t:'ADD entity', title:'Add Dataset: Supplier price list', conf:96,
+    { t:'ADD', title:'Add Dataset: Supplier price list', conf:96,
       src:'Workbook structure', snip:'Sheet “<mark>Price list — weekly</mark>”\n<mark>214 rows × 14 columns</mark>, updated every Monday\nMatches no existing dataset in the model.' },
-    { t:'ADD link', title:'Link: Supplier price list —Composed-of→ 14 fields', conf:91,
+    { t:'ADD', title:'Link: Supplier price list —Composed-of→ 14 fields', conf:91,
       src:'Sheet “Price list” · header row', snip:'<mark>sku · supplier_sku · description · unit · unit_cost ·\npack_size · gst · lead_days · min_order · category ·\nbrand · origin · allergens · updated_at</mark>' },
-    { t:'UPDATE', title:'Update: Par level definition', conf:61,
+    { t:'MOD', title:'Update: Par level definition', conf:61,
       src:'Sheet “Notes” · cell A3', snip:'“<mark>par = 1.5x average weekly usage, not fixed counts</mark>”\n— conflicts with the current glossary definition\n(fixed count per storage location).' },
-    { t:'ADD entity', title:'Add Field: unit_cost', conf:94,
+    { t:'ADD', title:'Add Field: unit_cost', conf:94,
       src:'Sheet “Price list” · col E', snip:'unit_cost\n<mark>4.85  ·  12.40  ·  3.10  ·  22.00</mark>\ndecimal(8,2) · AUD · never blank' },
-    { t:'ADD entity', title:'Add Field: supplier_sku', conf:93,
+    { t:'ADD', title:'Add Field: supplier_sku', conf:93,
       src:'Sheet “Price list” · col B', snip:'supplier_sku\n<mark>BF-20441-EGGS12  ·  BF-20441-MILK2L</mark>\npattern BF-\\d{5}-[A-Z0-9]+' },
-    { t:'ADD link', title:'Link: Bidfood portal —Manages→ Supplier price list', conf:90,
+    { t:'ADD', title:'Link: Bidfood portal —Manages→ Supplier price list', conf:90,
       src:'Sheet “Notes” · cell A1', snip:'“<mark>Export from the Bidfood portal each Monday</mark>,\ndo not edit by hand.”' },
-    { t:'ADD link', title:'Link: MarketMan —Relates-to→ Supplier price list', conf:90,
+    { t:'ADD', title:'Link: MarketMan —Relates-to→ Supplier price list', conf:90,
       src:'Sheet “Notes” · cell A2', snip:'“<mark>Upload into MarketMan for costing</mark> after checking\nthe GST column.”' },
-    { t:'ADD entity', title:'Add Actor: Purchasing contact (Bidfood)', conf:72,
+    { t:'ADD', title:'Add Actor: Purchasing contact (Bidfood)', conf:72,
       src:'Sheet “Suppliers” · row 2', snip:'Rep: <mark>Danielle M.</mark> — unclear if this is a role\nin our model or an external contact.' },
-    { t:'UPDATE', title:'Update: Raise purchase order — add price-check step', conf:78,
+    { t:'MOD', title:'Update: Raise purchase order — add price-check step', conf:78,
       src:'Sheet “Notes” · cell A4', snip:'“<mark>Check price variance &gt; 5% before ordering</mark>” —\nlooks like a missing step in Raise purchase order.' },
-    { t:'ADD link', title:'Link: Supplier price list —Relates-to→ Inventory levels', conf:90,
+    { t:'ADD', title:'Link: Supplier price list —Relates-to→ Inventory levels', conf:90,
       src:'Sheet “Price list” · col A', snip:'sku values match <mark>Inventory levels.sku</mark>\n(211 of 214 rows join cleanly).' },
   ];
   const mutState = MUTS.map(() => null);   // null | 'ok' | 'no'
   let mutSel = 0;
-  const mutTagCls = t => t === 'UPDATE' ? 'chg-mod' : 'chg-add';
+  const mutTagCls = t => t === 'MOD' ? 'chg-mod' : 'chg-add';
   function renderMuts(){
     const pending = mutState.filter(s => s === null).length;
     const ok = mutState.filter(s => s === 'ok').length;
@@ -5985,25 +5988,12 @@
     renderMuts();
     toast(n ? 'success' : 'info', n ? `${n} changes ≥90% confidence approved — ${mutState.filter(s => s === null).length} lower-confidence items still need you.` : 'Everything ≥90% is already approved.');
   }
-  function ingestAddToProposal(){
-    const ok = mutState.filter(s => s === 'ok').length;
-    if (!ok){ toast('error', 'Nothing approved yet — approve at least one staged change first.'); return; }
-    const sel = document.getElementById('ing-proposal').value;
-    let p = propById(sel);
-    if (!p){
-      p = { id:'p' + Date.now(), name:'Supplier price list intake', status:'open', owner:'Gareth Williams', opened:'Just now',
-        intent:'Changes staged from supplier-price-list.xlsx.', approvals:0, changes:[] };
-      PROPOSALS.unshift(p);
-    }
-    MUTS.forEach((m, i) => { if (mutState[i] === 'ok') p.changes.push({ e:m.title.replace(/^(Add|Link|Update):? /,'' ).split(' —')[0], k:'—', tag:m.t === 'UPDATE' ? 'MOD' : 'ADD', note:'from supplier-price-list.xlsx · ' + m.conf + '%', rev:false }); });
-    /* clear the approved ones out of the queue */
-    for (let i = MUTS.length - 1; i >= 0; i--) if (mutState[i] === 'ok'){ MUTS.splice(i, 1); mutState.splice(i, 1); }
-    mutSel = 0;
-    renderMuts(); buildProposals();
-    toast('success', `${ok} approved changes added to “${p.name}”.`, 'View proposal', () => {
-      switchSub('versions'); showSub('versions','Versions & changes'); viewingProp = p.id; buildProposals();
-    });
-  }
+  // impl-sync 2026-07-31: ingestAddToProposal() deleted — the "Add approved to
+  // proposal" button/select it drove is gone (see the ChangeRow impl-sync note
+  // above). decideMut()/renderMuts() stay as a local-only ok/no toggle;
+  // ponytail: the real screen removes a row from the queue the moment its
+  // PATCH resolves, this demo leaves it in place with a colored border —
+  // upgrade if this prototype needs to double as a PATCH-timing demo.
 
   /* wave2b: escape closes this wave's modals & drawers */
   document.addEventListener('keydown', e => {
@@ -6385,38 +6375,18 @@
   }
   /* ---- wave3: connected systems are ingest sources (item 13) ---- */
   const ING_SYSTEMS = ['Vanta','Square POS','Workday','Xero','Deputy','MarketMan'];
-  let ingSysSel = 'Vanta', vantaScanned = false;
+  let ingSysSel = 'Vanta';
   function buildIngestSources(){
     document.getElementById('ing-sys-chips').innerHTML = ING_SYSTEMS.map(n => {
       const g = INTG.find(x => x.n === n) || {};
       return `<button class="src-sys${ingSysSel===n ? ' on' : ''}" onclick="ingSysSel='${n}';buildIngestSources()"><span class="sm" style="background:${g.c || 'var(--text-subtle)'};">${g.mono || n.slice(0,2)}</span>${n}</button>`;
     }).join('');
   }
-  const VANTA_MUTS = [
-    { t:'ADD entity', title:'Add Driver: SOC 2 access-control policy', conf:95, via:'Vanta connector (MCP)',
-      src:'Vanta · control AC-02', snip:'Control <mark>AC-02 — Access provisioning</mark>\n“Access to systems holding employee records MUST be\nrole-based and revoked within 24 hours of departure.”' },
-    { t:'ADD link', title:'Link: SOC 2 access-control policy —Dictates→ Staff records', conf:92, via:'Vanta connector (MCP)',
-      src:'Vanta · policy scope mapping', snip:'Mapped scope: <mark>HRIS / employee records</mark>\nWorkday → <mark>Staff records</mark> dataset sits inside AC-02 scope.' },
-    { t:'UPDATE', title:'Update: PCI-DSS compliance — description from Vanta controls', conf:88, via:'Vanta connector (MCP)',
-      src:'Vanta · control CC6.6', snip:'“<mark>Cardholder data is processed exclusively inside Square’s\ncertified environment (SAQ-A)</mark> — quarterly evidence attached.”\nRicher than the model’s current description.' },
-  ];
+  // impl-sync 2026-07-31: connector scan is an honest no-op (ImportTemplate.tsx scan()) —
+  // real connector execution is backlog (.SPEC.md §10), so scanning never fabricates staged
+  // changes any more. Deleted with importData.ts's VANTA_SCAN fixture.
   function ingScanSystem(){
-    const btn = document.getElementById('ing-scan-btn');
-    if (ingSysSel !== 'Vanta'){
-      toast('info', `Scanned ${ingSysSel} — no model changes since its last sync.`);
-      return;
-    }
-    if (vantaScanned){ toast('info', 'Scanned Vanta — no new changes since the last scan.'); return; }
-    btn.disabled = true;
-    toast('info', 'Scanning Vanta via the MCP connector — reading controls & policies…');
-    setTimeout(() => {
-      btn.disabled = false;
-      vantaScanned = true;
-      VANTA_MUTS.slice().reverse().forEach(m => { MUTS.unshift(m); mutState.unshift(null); });
-      mutSel = 0;
-      renderMuts();
-      toast('success', 'Vanta scan complete — 3 changes staged for review below.');
-    }, 900);
+    toast('info', `Weave can’t scan ${ingSysSel} for changes yet — connector execution is on the backlog (.SPEC.md §10). Upload a document instead, or check Settings → Integrations for its connection status.`);
   }
 
   let intgIdx = null;

@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, waitFor } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
+import type { ImportQueueItem } from "@/lib/schemas/import";
 
 import { ImportTemplate } from "./ImportTemplate";
 
@@ -15,9 +17,33 @@ const SOURCES = [
   { name: "MarketMan", monogram: "MM", color: "#16A34A" },
 ];
 
-const PROPOSALS = [
-  { id: "menu", name: "Menu refresh Q3" },
-  { id: "loyalty", name: "Loyalty tier rework" },
+const ITEMS: ImportQueueItem[] = [
+  {
+    proposalId: "menu",
+    seq: 0,
+    filename: "supplier-price-list.xlsx",
+    entity: "Bidfood supplier portal",
+    kind: "Component",
+    tag: "ADD",
+    note: "New supplier portal referenced by the price-list workbook.",
+    reviewed: false,
+    quote: "Bidfood           portal.bidfood.com.au",
+    confidence: 0.92,
+    status: "pending",
+  },
+  {
+    proposalId: "menu",
+    seq: 1,
+    filename: "supplier-price-list.xlsx",
+    entity: "Par level",
+    kind: "Term",
+    tag: "MOD",
+    note: "Definition conflicts with the current glossary entry.",
+    reviewed: false,
+    quote: "par = 1.5x average weekly usage, not fixed counts",
+    confidence: 0.61,
+    status: "pending",
+  },
 ];
 
 const meta = {
@@ -31,56 +57,45 @@ const meta = {
       </ToastProvider>
     ),
   ],
-  args: { sources: SOURCES, proposals: PROPOSALS },
+  args: { sources: SOURCES, items: ITEMS, onReviewChange: fn() },
 } satisfies Meta<typeof ImportTemplate>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
-  play: async ({ canvas, userEvent }) => {
-    // The staged-count pill is derived from the queue.
-    await expect(canvas.getByText("11 staged changes")).toBeInTheDocument();
-    // Selecting a card swaps the evidence pane to its source passage.
-    await userEvent.click(
-      canvas.getByRole("button", { name: /Update: Par level definition/ }),
-    );
-    await expect(canvas.getByText(/Sheet “Notes” · cell A3/)).toBeInTheDocument();
-    // Approve-all-≥90% approves the eight green-bar items.
-    await userEvent.click(canvas.getByRole("button", { name: /Approve all ≥90%/ }));
-    await expect(canvas.getByText("8 approved")).toBeInTheDocument();
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("2 staged changes")).toBeInTheDocument();
+    await expect(canvas.getByText("Bidfood supplier portal")).toBeInTheDocument();
+    await expect(
+      canvas.getByText(/par = 1\.5x average weekly usage/),
+    ).toBeInTheDocument();
   },
 };
 
-export const AddApprovedToProposal: Story = {
-  play: async ({ canvas, userEvent }) => {
+export const ApproveHighConfidence: Story = {
+  play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Approve all ≥90%/ }));
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Add approved to proposal" }),
-    );
-    // Approved cards leave the queue; the counts re-derive.
-    await expect(canvas.getByText("3 staged changes")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        canvas.getByText(/8 approved changes added to “Menu refresh Q3”/),
-      ).toBeInTheDocument(),
+    await waitFor(() => {
+      expect(args.onReviewChange).toHaveBeenCalledWith("menu", 0, "accepted");
+    });
+    // The 61%-confidence item is below the bulk threshold — untouched.
+    expect(args.onReviewChange).not.toHaveBeenCalledWith(
+      "menu",
+      1,
+      "accepted",
+      undefined,
     );
   },
 };
 
-export const ConnectorScan: Story = {
+export const ConnectorScanIsHonest: Story = {
   play: async ({ canvas, userEvent }) => {
-    // Vanta is preselected and has pending changes — scanning stages them.
-    await userEvent.click(canvas.getByRole("button", { name: /Scan for changes/ }));
-    await expect(canvas.getByText("14 staged changes")).toBeInTheDocument();
-    await expect(canvas.getAllByText(/via Vanta connector/)).toHaveLength(3);
-    // Other systems scan clean.
-    await userEvent.click(canvas.getByRole("button", { name: /Square POS/ }));
+    // Vanta is preselected, but connector scan execution is backlog (.SPEC.md §10) —
+    // scanning says so plainly rather than fabricating staged changes.
     await userEvent.click(canvas.getByRole("button", { name: /Scan for changes/ }));
     await waitFor(() =>
-      expect(
-        canvas.getByText(/Scanned Square POS — no model changes/),
-      ).toBeInTheDocument(),
+      expect(canvas.getByText(/can’t scan Vanta for changes yet/)).toBeInTheDocument(),
     );
   },
 };
@@ -117,26 +132,12 @@ export const RealUploads: Story = {
     await expect(canvas.getAllByText("Done")).toHaveLength(2);
     await expect(canvas.getByText(/Failed.*unsupported encoding/)).toBeInTheDocument();
     await expect(canvas.getByText("Not supported yet")).toBeInTheDocument();
-    // Only the done-with-proposalId row links out.
-    await expect(canvas.getAllByRole("link", { name: "Review proposal" })).toHaveLength(
-      1,
-    );
   },
 };
 
 export const EmptyQueue: Story = {
-  args: { queue: [] },
-  play: async ({ canvas, userEvent }) => {
-    await expect(canvas.getByText("All reviewed")).toBeInTheDocument();
-    // The unsupported-format file row can be dismissed.
-    await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
-    await expect(canvas.queryByText("menu-photos.zip")).not.toBeInTheDocument();
-    // Add-to-proposal with nothing approved is a friendly error, not a crash.
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Add approved to proposal" }),
-    );
-    await waitFor(() =>
-      expect(canvas.getByText(/Nothing approved yet/)).toBeInTheDocument(),
-    );
+  args: { items: [] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Nothing awaiting review")).toBeInTheDocument();
   },
 };

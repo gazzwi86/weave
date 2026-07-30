@@ -50,6 +50,9 @@
       "name": "Members"
     },
     {
+      "name": "Import"
+    },
+    {
       "name": "Integrations"
     },
     {
@@ -3920,6 +3923,121 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/import": {
+      "get": {
+        "tags": [
+          "Import"
+        ],
+        "summary": "Import screen's review queue — pending AI-derived changes",
+        "operationId": "get-import",
+        "responses": {
+          "200": {
+            "description": "Review queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "proposalId": {
+                            "type": "string"
+                          },
+                          "seq": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "filename": {
+                            "type": "string"
+                          },
+                          "entity": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "tag": {
+                            "type": "string",
+                            "enum": [
+                              "ADD",
+                              "MOD",
+                              "DEL",
+                              "PAGE"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "reviewed": {
+                            "type": "boolean"
+                          },
+                          "quote": {
+                            "type": "string"
+                          },
+                          "confidence": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "rejected"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "proposalId",
+                          "seq",
+                          "filename",
+                          "entity",
+                          "kind",
+                          "tag",
+                          "note",
+                          "reviewed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every proposal_change staged with a quote/confidence (Ingest today, a connector scan once one exists) and still 'pending'. Accept/reject rides the existing PATCH /api/v1/proposals/{id}/changes/{seq}."
       }
     },
     "/api/v1/integrations": {

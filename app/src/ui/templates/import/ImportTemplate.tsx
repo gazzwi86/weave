@@ -6,23 +6,21 @@ import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { Pill } from "@ui/atoms/Pill";
+import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
-import { MutationCard } from "@ui/molecules/mutation-card/MutationCard";
-import type { MutationDecision } from "@ui/molecules/mutation-card/MutationCard";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import type { ToastType } from "@ui/organisms/feedback/ToastProvider";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
-import type { IngestStatus } from "@/lib/schemas/ingest";
-
-import { IMPORT_FILE, IMPORT_QUEUE, SCAN_SYSTEM, VANTA_SCAN } from "./importData";
-import type { StagedMutation } from "./importData";
+import type { IngestDocument, IngestStatus } from "@/lib/schemas/ingest";
+import type { ImportQueueItem } from "@/lib/schemas/import";
 
 /**
  * One real (non-demo) upload's progress, as tracked by the container via
  * `POST /api/v1/ingest/documents` + the SSE progress endpoint. Distinct from the
- * canned `StagedMutation` queue above — this is the actual md/txt extract path.
+ * persisted `IngestDocument` history below — this is the current session's live
+ * status before the next `/api/v1/ingest/documents` refetch would show it.
  */
 export interface IngestUploadState {
   id: string;
@@ -45,12 +43,15 @@ const UPLOAD_STATUS_LABEL: Record<IngestStatus, string> = {
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 /**
- * ImportTemplate — the mock's `#sub-ce-ingest` screen: connected-system scan
- * chips + file dropzone feeding one staged-mutation review queue
- * (`MutationCard`s + the selected card's source-evidence pane), bulk
- * approve-≥90%, and an add-approved-to-proposal footer. Queue content is
- * canned (`importData.ts`) until a BFF import slice exists; sources and
- * proposal options are data-derived props.
+ * ImportTemplate — connected-system scan chips + file dropzone feeding one
+ * "In review" queue of AI-derived staged changes (ChangeRows — the same
+ * accept/reject review Versions & changes uses, PATCH
+ * /api/v1/proposals/(id)/changes/(seq)) and a document history list.
+ *
+ * ponytail: connector scan execution is backlog (.SPEC.md §10 — "Managed
+ * connectors... Real connector execution is backlog"), so "Scan for changes"
+ * is an honest no-op explaining that, not a fabricated result. Upgrade path is
+ * a real connector-scan job once one exists.
  */
 export interface ImportSource {
   name: string;
@@ -59,21 +60,18 @@ export interface ImportSource {
   color: string;
 }
 
-export interface ImportProposalOption {
-  id: string;
-  name: string;
-}
-
 export interface ImportTemplateProps {
   /** Connected systems that can be scanned (integrations slice). */
   sources: readonly ImportSource[];
-  /** Open proposals for the add-to-proposal select. */
-  proposals: readonly ImportProposalOption[];
-  fileName?: string;
-  queue?: readonly StagedMutation[];
-  /** What a scan of `scanSystem` stages. */
-  scanResults?: readonly StagedMutation[];
-  scanSystem?: string;
+  /** AI-derived staged changes awaiting accept/reject (the import queue slice). */
+  items?: readonly ImportQueueItem[];
+  /** Human review of one queued item — `undefined` renders no Accept/Reject buttons. */
+  onReviewChange?: (
+    proposalId: string,
+    seq: number,
+    status: "accepted" | "rejected",
+    reviewNote?: string,
+  ) => void;
   /**
    * True when no model key is connected — the AI half of this surface is paused
    * and says so (.SPEC.md §7's connect-key state), the rest keeps working.
@@ -84,153 +82,27 @@ export interface ImportTemplateProps {
   uploads?: readonly IngestUploadState[];
   /** Container reads the file and posts it; the template only hands back the File. */
   onUploadFile?: (file: File) => void;
+  /** Every uploaded document, persisted — `GET /api/v1/ingest/documents`. */
+  documents?: readonly IngestDocument[];
   /** Where an upload's finished proposal can be reviewed — usually "/versions". */
   proposalHref?: (proposalId: string) => string;
-}
-
-interface QueueItem {
-  mut: StagedMutation;
-  decision?: MutationDecision;
 }
 
 const SECTION_H =
   "mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle";
 
-/** Snippet text with `<mark>…</mark>` regions rendered as highlight marks. */
-function Snippet({ text }: Readonly<{ text: string }>) {
-  const clean = text.replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  return (
-    <>
-      {clean.split(/<mark>|<\/mark>/).map((seg, i) =>
-        i % 2 === 1 ? (
-          <mark key={i} className="rounded-[3px] bg-accent-soft px-0.5 text-accent">
-            {seg}
-          </mark>
-        ) : (
-          <span key={i}>{seg}</span>
-        ),
-      )}
-    </>
-  );
-}
+const rowKey = (item: Pick<ImportQueueItem, "proposalId" | "seq">) =>
+  `${item.proposalId}:${String(item.seq)}`;
 
-function EvidencePane({ item }: Readonly<{ item?: QueueItem }>) {
-  return (
-    <div className="min-w-0">
-      <h2 className={cx(SECTION_H, "mb-2")}>Source evidence</h2>
-      {item === undefined ? (
-        <p className="mt-2 text-md text-text-subtle">Nothing selected.</p>
-      ) : (
-        <>
-          <pre className="overflow-x-auto whitespace-pre-wrap rounded-md border border-border-soft bg-raised p-3 font-mono text-sm leading-[1.6] text-text-muted">
-            <b className="text-text">{item.mut.source}</b>
-            {"\n\n"}
-            <Snippet text={item.mut.snippet} />
-          </pre>
-          <p className="mt-2 text-sm text-text-subtle">
-            The highlighted region is what justified “{item.mut.title}” — evidence travels
-            with the change (prov:wasDerivedFrom).
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function FileRows({ onDismissed }: Readonly<{ onDismissed: () => void }>) {
-  const { toast } = useToast();
-  const [errVisible, setErrVisible] = useState(true);
-  const row = "mt-2.5 flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-md";
-  return (
-    <>
-      <div className={cx(row, "border-border bg-surface")}>
-        <span className="text-text-subtle">
-          <Icon name="scroll" size={14} />
-        </span>
-        <b>kitchen-roster.pdf</b>
-        <span className="text-sm text-text-subtle">
-          4 staged changes · awaiting review
-        </span>
-        <Button
-          className="ml-auto"
-          onClick={() => {
-            toast("info", "Opening kitchen-roster.pdf — 4 staged changes to review.");
-          }}
-        >
-          Review
-        </Button>
-      </div>
-      {errVisible && (
-        <div className={cx(row, "border-danger/40 bg-danger/5")}>
-          <span className="text-danger">
-            <Icon name="x" size={14} strokeWidth={2.2} />
-          </span>
-          <b>menu-photos.zip</b>
-          <span className="text-sm text-danger">
-            Unsupported format — Weave can’t extract model changes from image archives.
-          </span>
-          <Button
-            className="ml-auto"
-            onClick={() => {
-              setErrVisible(false);
-              onDismissed();
-            }}
-          >
-            Dismiss
-          </Button>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** One upload's row: filename, live status, and a link once its proposal exists. */
-function UploadRow({
-  upload,
-  proposalHref,
-}: Readonly<{
-  upload: IngestUploadState;
-  proposalHref: (proposalId: string) => string;
-}>) {
-  return (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border-soft bg-surface px-3.5 py-2.5 text-md">
-      <b>{upload.filename}</b>
-      <span
-        className={cx(
-          "text-sm",
-          upload.status === "failed" && "text-danger",
-          upload.status === "done" && "text-success",
-          (upload.status === "pending" || upload.status === "extracting") &&
-            "text-text-subtle",
-        )}
-      >
-        {UPLOAD_STATUS_LABEL[upload.status]}
-        {upload.error !== undefined ? ` — ${upload.error}` : ""}
-      </span>
-      {upload.status === "done" && upload.proposalId !== undefined && (
-        <a
-          href={proposalHref(upload.proposalId)}
-          className="ml-auto text-sm text-accent underline-offset-2 hover:underline"
-        >
-          Review proposal
-        </a>
-      )}
-    </div>
-  );
-}
-
-/** The real (non-demo) md/txt upload section — file picker + live per-upload status. */
 function UploadSection({
   uploadInputId,
   uploads,
   onUploadFile,
-  proposalHref,
   toast,
 }: Readonly<{
   uploadInputId: string;
   uploads: readonly IngestUploadState[];
   onUploadFile?: (file: File) => void;
-  proposalHref: (proposalId: string) => string;
   toast: (type: ToastType, message: string) => void;
 }>) {
   return (
@@ -270,7 +142,24 @@ function UploadSection({
       {uploads.length > 0 && (
         <div className="mb-5 flex flex-col gap-2">
           {uploads.map((u) => (
-            <UploadRow key={u.id} upload={u} proposalHref={proposalHref} />
+            <div
+              key={u.id}
+              className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border-soft bg-surface px-3.5 py-2.5 text-md"
+            >
+              <b>{u.filename}</b>
+              <span
+                className={cx(
+                  "text-sm",
+                  u.status === "failed" && "text-danger",
+                  u.status === "done" && "text-success",
+                  (u.status === "pending" || u.status === "extracting") &&
+                    "text-text-subtle",
+                )}
+              >
+                {UPLOAD_STATUS_LABEL[u.status]}
+                {u.error !== undefined ? ` — ${u.error}` : ""}
+              </span>
+            </div>
           ))}
         </div>
       )}
@@ -278,90 +167,86 @@ function UploadSection({
   );
 }
 
+/** One persisted document's row: filename, status, review-budget counts and a link
+ * once its proposal has something to review. `GET /api/v1/ingest/documents`. */
+function DocumentRow({
+  doc,
+  proposalHref,
+}: Readonly<{ doc: IngestDocument; proposalHref: (proposalId: string) => string }>) {
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-surface px-3.5 py-2.5 text-md">
+      <span className="text-text-subtle">
+        <Icon name="scroll" size={14} />
+      </span>
+      <b>{doc.filename}</b>
+      <span
+        className={cx(
+          "text-sm",
+          doc.status === "failed" && "text-danger",
+          doc.status === "done" && "text-success",
+          (doc.status === "pending" || doc.status === "extracting") && "text-text-subtle",
+          doc.status === "unsupported-format-yet" && "text-text-subtle",
+        )}
+      >
+        {UPLOAD_STATUS_LABEL[doc.status]}
+        {doc.error !== null ? ` — ${doc.error}` : ""}
+      </span>
+      {doc.status === "done" && (
+        <span className="text-sm text-text-subtle">
+          {doc.counts.pending} pending · {doc.counts.accepted} accepted ·{" "}
+          {doc.counts.rejected} rejected
+        </span>
+      )}
+      {doc.proposalId !== null && (
+        <a
+          href={proposalHref(doc.proposalId)}
+          className="ml-auto text-sm text-accent underline-offset-2 hover:underline"
+        >
+          Review proposal
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function ImportTemplate({
   sources,
-  proposals,
-  fileName = IMPORT_FILE,
-  queue = IMPORT_QUEUE,
-  scanResults = VANTA_SCAN,
-  scanSystem = SCAN_SYSTEM,
+  items = [],
+  onReviewChange,
   aiDisabled = false,
   onConnectKey,
   uploads = [],
   onUploadFile,
+  documents = [],
   proposalHref = (proposalId) => `/versions?proposal=${proposalId}`,
 }: Readonly<ImportTemplateProps>) {
   const { toast } = useToast();
   const uploadInputId = useId();
-  const [items, setItems] = useState<readonly QueueItem[]>(() =>
-    queue.map((mut) => ({ mut })),
-  );
-  const [sel, setSel] = useState(0);
   const [source, setSource] = useState(sources[0]?.name ?? "");
-  const [scanned, setScanned] = useState(false);
-  const [proposalId, setProposalId] = useState(proposals[0]?.id ?? "new");
-
-  const approved = items.filter((i) => i.decision === "approved").length;
-  const rejected = items.filter((i) => i.decision === "rejected").length;
-  const pending = items.length - approved - rejected;
-
-  const decide = (index: number, decision: MutationDecision) => {
-    setItems((prev) =>
-      prev.map((item, i) =>
-        i === index
-          ? { ...item, decision: item.decision === decision ? undefined : decision }
-          : item,
-      ),
-    );
-  };
+  // Local only, mirroring Versions & changes' own reviewed checkbox (VersionsTemplate
+  // `toggleReviewed`): a per-session read/unread mark, never persisted.
+  const [reviewedRows, setReviewedRows] = useState<ReadonlySet<string>>(new Set());
 
   const scan = () => {
-    if (source !== scanSystem) {
-      toast("info", `Scanned ${source} — no model changes since its last sync.`);
-      return;
-    }
-    if (scanned) {
-      toast("info", `Scanned ${scanSystem} — no new changes since the last scan.`);
-      return;
-    }
-    setScanned(true);
-    setItems((prev) => [...scanResults.map((mut) => ({ mut })), ...prev]);
-    setSel(0);
     toast(
-      "success",
-      `${scanSystem} scan complete — ${String(scanResults.length)} changes staged for review below.`,
+      "info",
+      `Weave can’t scan ${source} for changes yet — connector execution is on the ` +
+        `backlog (.SPEC.md §10). Upload a document instead, or check ` +
+        `Settings → Integrations for its connection status.`,
     );
   };
 
   const approveHigh = () => {
-    const n = items.filter(
-      (i) => i.mut.confidence >= 90 && i.decision !== "approved",
-    ).length;
-    if (n === 0) {
-      toast("info", "Everything ≥90% is already approved.");
+    if (onReviewChange === undefined) return;
+    const eligible = items.filter((i) => (i.confidence ?? 0) >= 0.9);
+    if (eligible.length === 0) {
+      toast("info", "Everything ≥90% confidence is already approved.");
       return;
     }
-    setItems((prev) =>
-      prev.map((item) =>
-        item.mut.confidence >= 90 ? { ...item, decision: "approved" } : item,
-      ),
-    );
-    toast(
-      "success",
-      `${String(n)} changes ≥90% confidence approved — the lower-confidence items still need you.`,
-    );
-  };
-
-  const addToProposal = () => {
-    if (approved === 0) {
-      toast("error", "Nothing approved yet — approve at least one staged change first.");
-      return;
-    }
-    const name =
-      proposals.find((p) => p.id === proposalId)?.name ?? "Supplier price list intake";
-    setItems((prev) => prev.filter((i) => i.decision !== "approved"));
-    setSel(0);
-    toast("success", `${String(approved)} approved changes added to “${name}”.`);
+    eligible.forEach((i) => {
+      onReviewChange(i.proposalId, i.seq, "accepted");
+    });
+    toast("success", `${String(eligible.length)} changes ≥90% confidence approved.`);
   };
 
   return (
@@ -379,7 +264,7 @@ export function ImportTemplate({
         />
       )}
       <h2 className={SECTION_H}>Import from a connected system</h2>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap gap-2">
           {sources.map((s) => (
             <button
@@ -412,6 +297,10 @@ export function ImportTemplate({
           Scan for changes
         </Button>
       </div>
+      <p className="mb-5 text-sm text-text-subtle">
+        Connector scanning is not wired to real extraction yet — connecting a system
+        (Settings → Integrations) does not by itself stage anything here.
+      </p>
       <button
         type="button"
         className="mb-5 block w-full cursor-pointer rounded-lg border border-dashed border-border-strong bg-surface px-6 py-7 text-center transition-colors hover:border-accent"
@@ -437,7 +326,6 @@ export function ImportTemplate({
         uploadInputId={uploadInputId}
         uploads={uploads}
         onUploadFile={onUploadFile}
-        proposalHref={proposalHref}
         toast={toast}
       />
       <h2 className={SECTION_H}>In review</h2>
@@ -446,86 +334,93 @@ export function ImportTemplate({
           <span className="text-accent">
             <Icon name="table" size={14} />
           </span>
-          <b className="text-md">Review queue — {fileName} &amp; connector scans</b>
+          <b className="text-md">Review queue — AI-derived changes awaiting a decision</b>
           <Pill>{items.length} staged changes</Pill>
           <span className="flex-1" />
           <Button
-            title="Bulk-approve everything the AI is at least 90% sure about — the green-bar items."
+            title="Bulk-approve everything the AI is at least 90% sure about."
             onClick={approveHigh}
           >
             <Icon name="check-all" size={12} strokeWidth={2.4} />
             Approve all ≥90%
           </Button>
         </div>
-        <div className="grid gap-4 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex flex-col gap-2">
-            {items.length === 0 ? (
-              <EmptyState icon="check-all" title="All reviewed">
-                Every staged change from this file has been decided and moved to its
-                proposal. Drop another file to keep going.
-              </EmptyState>
-            ) : (
-              items.map((item, i) => (
-                <MutationCard
-                  key={item.mut.title}
-                  type={item.mut.type}
-                  title={item.mut.title}
-                  confidence={item.mut.confidence}
-                  via={item.mut.via}
-                  decision={item.decision}
-                  selected={i === sel}
-                  onSelect={() => {
-                    setSel(i);
-                  }}
-                  onApprove={() => {
-                    decide(i, "approved");
-                  }}
-                  onReject={() => {
-                    decide(i, "rejected");
-                  }}
-                  onEdit={() => {
-                    toast("info", `Edit staged change — “${item.mut.title}”.`);
-                  }}
-                />
-              ))
-            )}
-          </div>
-          <EvidencePane item={items[sel]} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 border-t border-border-soft px-4 py-3">
-          <span className="text-md text-text-muted">
-            <b className="text-text">{approved} approved</b> · {rejected} rejected ·{" "}
-            {pending} waiting on you
-          </span>
-          <span className="flex-1" />
-          <select
-            aria-label="Target proposal"
-            value={proposalId}
-            onChange={(e) => {
-              setProposalId(e.target.value);
-            }}
-            className="h-8 cursor-pointer rounded-md border border-border-strong bg-raised px-2 font-[inherit] text-md text-text"
-          >
-            {proposals.map((p) => (
-              <option key={p.id} value={p.id}>
-                Proposal: {p.name}
-              </option>
-            ))}
-            <option value="new">+ New proposal…</option>
-          </select>
-          <Button variant="gradient" size="md" onClick={addToProposal}>
-            Add approved to proposal
-          </Button>
+        <div className="px-4 py-3.5">
+          {items.length === 0 ? (
+            <EmptyState icon="check-all" title="Nothing awaiting review">
+              Upload a document above — candidate changes with a confidence score and
+              source quote land here for you to accept or reject.
+            </EmptyState>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {items.map((item) => (
+                <div
+                  key={rowKey(item)}
+                  className="overflow-hidden rounded-md border border-border-soft"
+                >
+                  <div className="flex items-center gap-1.5 border-b border-border-soft bg-raised px-2.5 py-1 text-2xs text-text-subtle">
+                    <Icon name="scroll" size={10} />
+                    {item.filename}
+                  </div>
+                  <ChangeRow
+                    entity={item.entity}
+                    kind={item.kind}
+                    tag={item.tag}
+                    note={item.note}
+                    reviewed={reviewedRows.has(rowKey(item))}
+                    onReviewedChange={(next) => {
+                      setReviewedRows((cur) => {
+                        const nextSet = new Set(cur);
+                        if (next) nextSet.add(rowKey(item));
+                        else nextSet.delete(rowKey(item));
+                        return nextSet;
+                      });
+                    }}
+                    quote={item.quote}
+                    confidence={item.confidence}
+                    status={item.status}
+                    onAccept={
+                      onReviewChange === undefined
+                        ? undefined
+                        : () => {
+                            onReviewChange(item.proposalId, item.seq, "accepted");
+                          }
+                    }
+                    onReject={
+                      onReviewChange === undefined
+                        ? undefined
+                        : () => {
+                            const reason = window.prompt(
+                              `Why is "${item.entity} — ${item.note}" rejected? (required)`,
+                            );
+                            if (reason !== null && reason.trim() !== "") {
+                              onReviewChange(
+                                item.proposalId,
+                                item.seq,
+                                "rejected",
+                                reason.trim(),
+                              );
+                            }
+                          }
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
-      <FileRows
-        onDismissed={() => {
-          toast("info", "Dismissed — menu-photos.zip removed from the queue.");
-        }}
-      />
+      {documents.length > 0 && (
+        <>
+          <h2 className={cx(SECTION_H, "mt-5")}>Documents</h2>
+          {documents.map((doc) => (
+            <DocumentRow key={doc.id} doc={doc} proposalHref={proposalHref} />
+          ))}
+        </>
+      )}
       <p className="mt-2.5 text-sm text-text-subtle">
-        Approved changes land on a proposal — the same reviewed, validated write path as
-        manual edits. Rules run before merge, provenance recorded.
+        Accepted changes stay on their proposal — the same reviewed, validated write path
+        as manual edits. Rules run before merge, provenance recorded.
       </p>
     </div>
   );
