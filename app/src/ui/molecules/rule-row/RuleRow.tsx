@@ -1,7 +1,5 @@
 "use client";
 
-import type { KeyboardEvent, MouseEvent } from "react";
-
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
@@ -138,65 +136,83 @@ export function RuleRow({
 }: Readonly<RuleRowProps>) {
   const failing = fails.length > 0;
   const failColor = severity === "violation" ? "text-danger" : "text-warn";
-  const stop = (fn: () => void) => (event: MouseEvent) => {
-    event.stopPropagation();
-    fn();
-  };
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onToggle();
-    }
-  };
   return (
     <div className={cx("border-b border-border-soft last:border-b-0", className)}>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={expanded}
-        onClick={onToggle}
-        onKeyDown={handleKeyDown}
-        className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-hover"
-      >
-        <span
-          aria-hidden
-          className={cx(
-            "flex-none text-text-subtle transition-transform duration-150",
-            expanded && "rotate-90",
-          )}
+      {/*
+       * THE DISCLOSURE IS A REAL <button>, AND THE ROW ACTIONS ARE ITS SIBLINGS.
+       * This was one `role="button"` div wrapping the whole row — Edit and Retire
+       * included — which is axe `nested-interactive` (serious, ×5 on /governance,
+       * measured 2026-07-30) and broken in fact, not only on paper: a screen
+       * reader announces the row as a single button and the two controls inside
+       * it are unreachable by its own semantics. Splitting it also DELETED the
+       * hand-rolled `Enter`/`Space` keydown handler and the `stopPropagation`
+       * wrapper the nested clicks needed — a real button brings both for free.
+       * The clickable area is unchanged in practice: the button is the whole row
+       * minus the two action icons, which were never meant to toggle it.
+       */}
+      <div className="flex items-center hover:bg-hover">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={onToggle}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-none bg-transparent px-3 py-2.5 text-left text-md text-text"
         >
-          <Icon name="chevron-down" size={13} strokeWidth={2} />
-        </span>
-        <div className="w-[220px] flex-none">
-          <b className="font-mono text-sm">{id}</b>
-        </div>
-        <div className="min-w-0 flex-1">
-          <span className="text-md text-text-muted">“{message}”</span>
-          <div className="mt-[3px] font-mono text-2xs text-text-subtle">{constraint}</div>
-        </div>
-        <span
-          className="flex-none rounded-full bg-overlay px-2 py-[2px] text-xs font-semibold"
-          style={targetColor === undefined ? undefined : { color: targetColor }}
-        >
-          {target}
-        </span>
-        <SeverityBadge severity={severity} className="flex-none" />
-        <span
-          className={cx(
-            "w-10 flex-none text-right font-mono text-sm",
-            failing ? `font-semibold ${failColor}` : "text-success",
-          )}
-        >
-          {failing ? fails.length : "pass"}
-        </span>
+          <span
+            aria-hidden
+            className={cx(
+              "flex-none text-text-subtle transition-transform duration-150",
+              expanded && "rotate-90",
+            )}
+          >
+            <Icon name="chevron-down" size={13} strokeWidth={2} />
+          </span>
+          <span className="w-[220px] flex-none">
+            <b className="font-mono text-sm">{id}</b>
+          </span>
+          <span className="block min-w-0 flex-1">
+            <span className="text-md text-text-muted">“{message}”</span>
+            <span className="mt-[3px] block font-mono text-2xs text-text-subtle">
+              {constraint}
+            </span>
+          </span>
+          {/*
+           * The kind hue is a DOT, not the label colour. As text on `bg-overlay`
+           * the tuned kind hues do not clear 4.5:1 — measured 3.72:1 for
+           * `component` #3272FB (axe, serious, /governance 2026-07-30) — and
+           * docs/standards/design/color.md only guarantees ≥4.5:1 for them on the
+           * base navy, which is not the chip's background. As a ≥3:1 non-text
+           * signal beside a `text-text-muted` label (5.24:1 on overlay) the hue
+           * survives and the meaning is carried by the word. Same treatment as
+           * atoms/KChip's `dotColor`, which already exists for this reason.
+           */}
+          <span className="flex flex-none items-center gap-1.5 rounded-full bg-overlay px-2 py-[2px] text-xs font-semibold text-text-muted">
+            {targetColor !== undefined && (
+              <span
+                aria-hidden
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ background: targetColor }}
+              />
+            )}
+            {target}
+          </span>
+          <SeverityBadge severity={severity} className="flex-none" />
+          <span
+            className={cx(
+              "w-10 flex-none text-right font-mono text-sm",
+              failing ? `font-semibold ${failColor}` : "text-success",
+            )}
+          >
+            {failing ? fails.length : "pass"}
+          </span>
+        </button>
         {(onEdit ?? onDelete) && (
-          <span className="flex flex-none gap-1">
+          <span className="flex flex-none gap-1 pr-3">
             {onEdit && (
               <IconButton
                 size="sm"
                 aria-label={`Edit ${id}`}
                 {...editGate}
-                onClick={stop(onEdit)}
+                onClick={onEdit}
               >
                 <PencilIcon />
               </IconButton>
@@ -206,7 +222,7 @@ export function RuleRow({
                 size="sm"
                 aria-label={`Retire ${id}`}
                 {...editGate}
-                onClick={stop(onDelete)}
+                onClick={onDelete}
               >
                 <TrashIcon />
               </IconButton>

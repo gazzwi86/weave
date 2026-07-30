@@ -73,6 +73,41 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
     const violations = await gatedViolations(page);
     expect(violations.map(describe_), "axe violations on /sign-in").toEqual([]);
   });
+
+  /*
+   * THE FOUR SURFACES THE 2026-07-29 MEASUREMENT LEFT OUT, now fixed and gated
+   * (2026-07-30). They failed for the OWNER, so nothing about them was a
+   * permission finding; the causes were a `role="button"` row containing
+   * buttons (RuleRow), two templates rooted in a `<div>` instead of a `<main>`,
+   * and three contrast treatments (`opacity-[.38]` chips, a 12% danger tint, a
+   * kind hue used as small text on `bg-overlay`). The measured before-numbers,
+   * and the two that had already closed on their own, are recorded below.
+   *
+   * Routes rather than `Surface` keys: none of the four is in e2e/personas.ts
+   * `SURFACES`, and /governance needs its query string to land on the Rules tab
+   * — the tab RuleRow lives on, and the only one where nested-interactive could
+   * ever have been found.
+   */
+  const OWNER_AXE_ROUTES = [
+    "/wiki",
+    "/governance?tab=rules",
+    "/interviews",
+    "/settings/members",
+  ] as const;
+
+  for (const route of OWNER_AXE_ROUTES) {
+    test(`${route} has no serious/critical/moderate axe violations`, async ({
+      page,
+      context,
+    }) => {
+      await restoreSession(context, ACCOUNTS.architect.email);
+      await page.goto(route);
+      await expect(page.getByRole("main")).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      const violations = await gatedViolations(page);
+      expect(violations.map(describe_), `axe violations on ${route}`).toEqual([]);
+    });
+  }
 });
 
 /*
@@ -82,26 +117,32 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
  * unexamined. Everything below runs as a READER, the role for which every write
  * control on every surface is gated. The six tests above are untouched.
  *
- * WHY THE AXE SWEEP COVERS TWO SURFACES AND THE CONTROL CHECK COVERS SIX.
- * /versions and /glossary are the two gated surfaces this file already asserts
- * at zero, so a Reader pass over them is a like-for-like comparison and stays at
- * zero. /wiki, /governance, /interviews and /settings/members have NEVER been in
- * this gate, and measuring them found violations that are already there for the
- * OWNER, i.e. nothing to do with permissions — measured 2026-07-29:
+ * WHY THE READER AXE SWEEP COVERS TWO SURFACES AND THE CONTROL CHECK COVERS SIX.
+ * /versions and /glossary are gated surfaces the Owner sweep already asserts at
+ * zero, so a Reader pass over them is a like-for-like comparison — it isolates
+ * the *disabled treatment* as the only variable. The control check below covers
+ * all six gated surfaces because that property is cheap and per-control.
  *
- *   /wiki              color-contrast ×1, landmark-no-duplicate-banner ×1, landmark-unique ×2
- *   /governance        color-contrast ×4, nested-interactive ×5   (RuleRow: buttons inside role="button")
- *   /interviews        color-contrast ×1, landmark-one-main ×1, landmark-no-duplicate-banner ×1,
- *                      landmark-unique ×1, region ×2              (the template has no <main>)
- *   /settings/members  color-contrast ×6                          (FilterBar `opacity-[.38]` chips at 1.81,
- *                                                                  text-subtle on --color-hover at 3.97)
+ * The other four surfaces are now in the OWNER sweep above (2026-07-30). They
+ * used to be excluded because measuring them found real violations that had
+ * nothing to do with permissions — this is the record of what those were, kept so
+ * the reason for each fix outlives the fix. Measured 2026-07-30, Owner, against an
+ * image built from HEAD before any of it was touched:
  *
- * Turning those four on would fail this gate for reasons no permission change
- * can fix, so what runs there instead is the property THIS change owns, on every
- * gated control: focusable, not `disabled`, and carrying its reason as an
- * accessible description. The four surfaces are a real finding, reported, not
- * silently dropped — they belong to whoever owns those templates' landmarks and
- * the `opacity-[.38]` chip treatment.
+ *   /wiki              landmark-no-duplicate-banner ×1, landmark-unique ×2
+ *   /governance        color-contrast ×4 — SeverityBadge `bg-danger/12` at 4.4:1 ×3,
+ *                      kind hue #3272FB on `bg-overlay` at 3.72:1 ×1 —
+ *                      nested-interactive ×5 (RuleRow: buttons inside role="button")
+ *   /interviews        landmark-one-main ×1, landmark-no-duplicate-banner ×1,
+ *                      landmark-unique ×1, region ×2   (the template had no <main>)
+ *   /settings/members  color-contrast ×5 (KChip `opacity-[.38]` at 1.81:1)
+ *
+ * TWO DELTAS AGAINST THE 2026-07-29 NUMBERS, stated rather than quietly absorbed:
+ * the `color-contrast ×1` logged then for /wiki and for /interviews, and the 6th
+ * /settings/members node ("text-subtle on --color-hover at 3.97"), were already
+ * gone before this change began. Those were measured against a container ~18h
+ * stale; the `--color-text-subtle` lift recorded in tokens.css had closed them in
+ * source. Nothing here suppressed them — this gate's scope only grew.
  */
 const READER_AXE_SURFACES = ["/versions", "/glossary"] as const;
 
@@ -207,5 +248,63 @@ test.describe("Accessibility gate — permission-gated controls (Contributor)", 
     ).not.toHaveAttribute("aria-disabled", "true");
     const violations = await gatedViolations(page);
     expect(violations.map(describe_), "axe violations on /versions").toEqual([]);
+  });
+});
+
+/*
+ * THE KEYBOARD PROOF FOR THE ONE INTERACTION CHANGE THIS GATE CAUSED.
+ * `nested-interactive` on /governance was not cosmetic: the rule row was itself a
+ * `role="button"` with the Edit and Retire buttons INSIDE it, which is exactly the
+ * shape assistive tech cannot resolve — the row announces as one button and its
+ * two controls are unreachable through its own semantics. The fix makes the
+ * disclosure a real <button> and the two actions its siblings, so this test drives
+ * the row the way a keyboard user does and asserts all three things still hold:
+ * the row toggles from the keyboard, its detail panel opens, and Edit and Retire
+ * are the very next two tab stops. An axe rule going quiet is not proof of that;
+ * only tabbing is.
+ */
+test.describe("Accessibility — governance rule rows work from the keyboard", () => {
+  test("a rule row toggles on Enter and its Edit/Retire actions are the next tab stops", async ({
+    page,
+    context,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await restoreSession(context, ACCOUNTS.architect.email);
+    await page.goto("/governance?tab=rules");
+    await page.waitForLoadState("networkidle");
+
+    /*
+     * ComponentOwnerShape rather than the first row: it is the one shape in the
+     * Bellbird seed with real sh:ValidationResults (6), so its expanded panel
+     * carries the per-result actions and there is something to prove opened. The
+     * name is anchored with `^` because "Edit ComponentOwnerShape" and "Retire
+     * ComponentOwnerShape" are now BUTTONS IN THEIR OWN RIGHT — which is the whole
+     * point of the change, and would make an unanchored match ambiguous.
+     */
+    const row = page.getByRole("button", { name: /^ComponentOwnerShape/ });
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+
+    await row.focus();
+    await expect(row).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    // The row action itself: expanded state announced, panel actually rendered.
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "Fix with AI" }).first()).toBeVisible();
+
+    // …and the nested controls are still reachable, in reading order, from the row.
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Edit ComponentOwnerShape" }),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: "Retire ComponentOwnerShape" }),
+    ).toBeFocused();
+
+    // Space closes it again, which a `role="button"` div only ever had by hand.
+    await row.focus();
+    await page.keyboard.press(" ");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
   });
 });

@@ -14,8 +14,12 @@
  * not have, so in practice `you` is now the CALLER. That is what makes the caller's own
  * role readable in the browser: the entry with `you: true` carries it.
  */
-import { getPool, type Executor } from "../db/pool";
+import { getPool, withTransaction, type Executor } from "../db/pool";
 import type { Member } from "../schemas/members";
+import { projectWrite } from "../sparql/sync";
+
+import { recordActivity } from "./provenance";
+import { slug } from "./triples";
 
 /**
  * The permission role for a principal. An agent has no membership and holds no
@@ -48,7 +52,11 @@ const MEMBERS_SQL = `SELECT ${MEMBER_JSON} AS member ${FROM} ORDER BY p.is_perso
 
 const MEMBER_SQL = `SELECT p.type, ${MEMBER_JSON} AS member ${FROM} WHERE p.id = $2`;
 
-/** The `member` row a principal id resolves to, or no rows. */
+/**
+ * The `member` row a principal id resolves to, or no rows. `role` is the OLD role, read
+ * before the UPDATE because the ledger records what changed and not merely what it is
+ * now — no extra round trip, this query already had to run.
+ */
 const MEMBER_OF_SQL = `
   SELECT m.id, m.role FROM principal p
   JOIN "user" u ON lower(u.email) = lower(p.email)
@@ -109,27 +117,96 @@ export type SetRoleResult =
   { ok: true; member: Member } | { ok: false; reason: "no-member" | "last-owner" };
 
 /**
- * Role change — writes `member.role`, the permission. The caller has already refused
+ * The role change itself, in the caller's transaction. The caller has already refused
  * agents and validated the role against `PatchMemberSchema`.
  *
- * ponytail: three round trips on the happy path — resolve, update, re-read — because
- * the row updated is in `member` and the row returned is a join over `principal`, so
- * `RETURNING` cannot produce it. Ceiling: two extra queries on a rare mutation. Upgrade
- * path: a CTE that re-joins around the RETURNING, which is longer and harder to read
- * than the guard it would be wrapping.
+ * IT RECORDS A PROVENANCE ACTIVITY (item 15, 2026-07-30). Staging, merging and glossary
+ * terms all did; a role change — the one act a compliance reviewer asks about, because
+ * it is how merge rights were granted and by whom — wrote nothing at all. §4 makes
+ * provenance a core principle and §5 sells the ledger as compliance evidence, so the
+ * gap was a defect and not a scope decision. The choices, all three of which the
+ * decision left open:
+ *
+ *   activity — `member`, which `ActivityTypeSchema` already has and the seeded
+ *              `act-012` ("Member role changed: Liam Chapman → Reviewer") already uses.
+ *              A new enum member would have changed openapi.json for nothing.
+ *   label    — `act-012`'s format verbatim, with today's role vocabulary, so the
+ *              Activity feed renders a live row and a seeded row identically.
+ *   target   — `urn:weave:principal:{id}`, the person CHANGED. Deliberately not
+ *              `urn:weave:agent:{slug(name)}`: `provTriples` types and labels an agent
+ *              IRI only when that agent has acted, so pointing at the agent namespace
+ *              would mint a bare `prov:used` IRI that looks like a `prov:Agent` and
+ *              carries neither rdf:type nor rdfs:label — the exact defect the
+ *              `onBehalfOf` block in provenance.ts exists to avoid.
+ *
+ * `used` / `generated` carry the before and after as literals, which is what makes "who
+ * granted merge rights, and when" answerable from the ledger row alone.
+ *
+ * NO `onBehalfOf`: granting a role is a person's own act, never delegated — the same
+ * reason `mergeProposal` omits it.
+ *
+ * ponytail: four round trips on the happy path — resolve, update, re-read, record —
+ * because the row updated is in `member` and the row returned is a join over
+ * `principal`, so `RETURNING` cannot produce it. Ceiling: three extra queries on a rare
+ * mutation. Upgrade path: a CTE that re-joins around the RETURNING, which is longer and
+ * harder to read than the guard it would be wrapping.
  */
-export async function setMemberRole(
+async function runSetRole(
+  x: Executor,
   id: string,
   role: string,
-  callerEmail: string | null = null,
-  x: Executor = getPool(),
+  actor: string,
+  callerEmail: string | null,
 ): Promise<SetRoleResult> {
-  const target = await x.query<{ id: string }>(MEMBER_OF_SQL, [id]);
+  const target = await x.query<{ id: string; role: string }>(MEMBER_OF_SQL, [id]);
   if (target.rowCount === 0) return { ok: false, reason: "no-member" };
+  const previous = target.rows[0].role;
 
   const updated = await x.query(UPDATE_ROLE_SQL, [target.rows[0].id, role]);
   if (updated.rowCount === 0) return { ok: false, reason: "last-owner" };
 
   const member = await findMember(id, callerEmail, x);
-  return member === null ? { ok: false, reason: "no-member" } : { ok: true, member };
+  if (member === null) return { ok: false, reason: "no-member" };
+
+  await recordActivity(x, {
+    actorId: actor,
+    activity: "member",
+    // slug() so a principal id can never mint a syntactically invalid IRI, which the
+    // oxigraph projection would throw on. Seeded ids are already slugs, so this is the
+    // identity function today.
+    target: `urn:weave:principal:${slug(id)}`,
+    label: `Member role changed: ${member.name} → ${role}`,
+    used: [`member: ${member.name} (${previous})`],
+    generated: [`member: ${member.name} (${role})`],
+  });
+  return { ok: true, member };
+}
+
+/**
+ * Role change — writes `member.role`, the permission, and appends the activity.
+ *
+ * `actor` is the Owner DOING the change, not the member being changed, and is required
+ * for the same reason `mergeProposal`'s is: no caller may fall back to a plausible
+ * default and quietly attribute the grant to someone else.
+ *
+ * Given an `x` this runs in the caller's transaction and neither commits nor projects;
+ * without one it opens its own, then refreshes the SPARQL read cache so the new activity
+ * is queryable in `urn:weave:graph:prov` immediately. The ledger row and its PROV-O
+ * projection share the transaction with the UPDATE — a granted role with no audit
+ * record, or an audit record for a grant that rolled back, are both worse than no
+ * feature.
+ */
+export async function setMemberRole(
+  id: string,
+  role: string,
+  actor: string,
+  callerEmail: string | null = null,
+  x?: Executor,
+): Promise<SetRoleResult> {
+  if (x !== undefined) return runSetRole(x, id, role, actor, callerEmail);
+  const result = await withTransaction((tx) =>
+    runSetRole(tx, id, role, actor, callerEmail),
+  );
+  if (result.ok) await projectWrite();
+  return result;
 }

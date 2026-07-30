@@ -11,16 +11,20 @@
  * Whether a cookie is *valid* is Better Auth's job and is covered by `pnpm e2e` against
  * the live stack.
  *
- * THE ROLE comes off a second cookie, `weave-test-role`, and defaults to the founder's
- * `"owner,steward"` — so a test that says nothing about roles keeps the permissions it
- * had before the matrix existed. Only the `member.role` LOOKUP is faked here: the matrix
- * itself (`@/lib/auth/access`, which is NOT aliased) is the shipped one, so a route test
- * asserting a 403 is asserting against the real table.
+ * THE ROLE comes off a second cookie, `weave-test-role`, and defaults to the LEAST
+ * privileged role, `"reader"`. Deliberate, and the reverse of what this fixture used to
+ * do: with an Owner default, every test asserting a 200 for a permitted action passed
+ * whether or not the matrix granted it — open the matrix wide and only the 403
+ * assertions would have noticed. A success case now has to name the role it needs
+ * (`asRole("contributor")`, src/lib/api/test-utils.ts), so the 200 is evidence.
+ * Only the `member.role` LOOKUP is faked here: the matrix itself (`@/lib/auth/access`,
+ * which is NOT aliased) is the shipped one, so a route test asserting either a 200 or a
+ * 403 is asserting against the real table.
  */
 export const TEST_SESSION_COOKIE = "better-auth.session_token=test-session";
 
-/** The role a request carries when it says nothing — the founder, Owner + Steward. */
-export const TEST_DEFAULT_ROLE = "owner,steward";
+/** The role a request carries when it says nothing — the least privileged one. */
+export const TEST_DEFAULT_ROLE = "reader";
 
 const SESSION = {
   session: { id: "test-session", userId: "gareth" },

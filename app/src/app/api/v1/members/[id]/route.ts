@@ -1,3 +1,4 @@
+import { sessionActor } from "@/lib/api/handler";
 import { idempotencyLookup, idempotencyStore } from "@/lib/api/idempotency";
 import { sessionEmail } from "@/lib/auth";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
@@ -21,6 +22,10 @@ type Ctx = { params: Promise<{ id: string }> };
  * THE LAST-OWNER GUARD lives in the UPDATE's WHERE clause (src/lib/store/members.ts) so
  * two concurrent demotions cannot both pass; this turns it into a 409, because the
  * request is well-formed and authorised and conflicts with the deployment's state.
+ *
+ * A SUCCESSFUL CHANGE APPENDS A PROVENANCE ACTIVITY, in the same transaction as the
+ * UPDATE (item 15) — who granted what, to whom, when. A refused change writes nothing:
+ * the guard fires before the ledger insert.
  */
 export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const instance = new URL(req.url).pathname;
@@ -50,7 +55,14 @@ export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response>
       errors: zodIssuesToErrors(parsed.error.issues),
     });
   }
-  const result = await setMemberRole(id, parsed.data.role, caller);
+  // The ACTING Owner, not the member being changed — `sessionActor` is the session
+  // user's name, which is the ledger's own actor key (src/lib/store/provenance.ts).
+  const result = await setMemberRole(
+    id,
+    parsed.data.role,
+    await sessionActor(req),
+    caller,
+  );
   if (!result.ok) {
     return result.reason === "last-owner"
       ? problem("conflict", {

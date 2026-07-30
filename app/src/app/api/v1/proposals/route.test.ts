@@ -26,7 +26,11 @@ describe("GET /api/v1/proposals", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => getAll(req("/api/v1/proposals")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a latency fault, which delays the REAL response and annotates it with the
+    // exact delay. Asserting the value is what makes this fail if injection breaks.
+    expect(res.headers.get("x-chaos")).toBe("latency;ms=1342");
+    expect(res.status).toBe(200);
   });
 });
 
@@ -50,15 +54,29 @@ describe("GET /api/v1/proposals/{id}", () => {
   });
 });
 
+/**
+ * The roles these two routes need, granted explicitly: a request that names no role is a
+ * Reader (test/auth-fixture.ts), so a 201 here is evidence `graph:stage` reaches
+ * Contributor and a 200 below is evidence `graph:merge` reaches Steward — which is what
+ * an Owner-by-default fixture could never show.
+ */
+const AS_CONTRIBUTOR = asRole("contributor");
+const AS_STEWARD = asRole("steward");
+
 describe("POST /api/v1/proposals/{id}/changes", () => {
   it("stages a change on an open proposal (201)", async () => {
     const res = await postChange(
-      jsonReq("/api/v1/proposals/menu/changes", "POST", {
-        entity: "Oat milk supplier",
-        kind: "Component",
-        tag: "ADD",
-        note: "new supplier portal",
-      }),
+      jsonReq(
+        "/api/v1/proposals/menu/changes",
+        "POST",
+        {
+          entity: "Oat milk supplier",
+          kind: "Component",
+          tag: "ADD",
+          note: "new supplier portal",
+        },
+        AS_CONTRIBUTOR,
+      ),
       ctx({ id: "menu" }),
     );
     expect(res.status).toBe(201);
@@ -67,12 +85,17 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
 
   it("409 problem+json when the proposal is merged", async () => {
     const res = await postChange(
-      jsonReq("/api/v1/proposals/supplier/changes", "POST", {
-        entity: "X",
-        kind: "Task",
-        tag: "MOD",
-        note: "n",
-      }),
+      jsonReq(
+        "/api/v1/proposals/supplier/changes",
+        "POST",
+        {
+          entity: "X",
+          kind: "Task",
+          tag: "MOD",
+          note: "n",
+        },
+        AS_CONTRIBUTOR,
+      ),
       ctx({ id: "supplier" }),
     );
     const problemBody = await expectProblem(
@@ -85,7 +108,7 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
 
   it("400 problem+json on an invalid change body", async () => {
     const res = await postChange(
-      jsonReq("/api/v1/proposals/menu/changes", "POST", { tag: "NOPE" }),
+      jsonReq("/api/v1/proposals/menu/changes", "POST", { tag: "NOPE" }, AS_CONTRIBUTOR),
       ctx({ id: "menu" }),
     );
     const body = await expectProblem(
@@ -104,7 +127,10 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
  */
 describe("POST /api/v1/proposals/{id}/merge", () => {
   const mergeReq = async (id: string): Promise<Response> =>
-    postMerge(req(`/api/v1/proposals/${id}/merge`, { method: "POST" }), ctx({ id }));
+    postMerge(
+      req(`/api/v1/proposals/${id}/merge`, { method: "POST", headers: AS_STEWARD }),
+      ctx({ id }),
+    );
 
   it("200 with merged:false and the blocking violations when the gate refuses", async () => {
     const res = await mergeReq("menu");
@@ -143,7 +169,11 @@ describe("POST /api/v1/proposals/{id}/merge", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => mergeReq("menu"));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a latency fault, which delays the REAL response and annotates it with the
+    // exact delay. Asserting the value is what makes this fail if injection breaks.
+    expect(res.headers.get("x-chaos")).toBe("latency;ms=1507");
+    expect(res.status).toBe(200);
   });
 });
 

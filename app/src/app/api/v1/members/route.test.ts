@@ -34,7 +34,7 @@ describe("GET /api/v1/members", () => {
     // will answer. Not a display label — one vocabulary.
     const body = await jsonOf<Member[]>(await GET(req("/api/v1/members")));
     const me = body.find((m) => m.you);
-    expect(me?.role).toBe("owner,steward");
+    expect(me?.role).toBe("owner");
     expect(can(me?.role ?? null, "member:update")).toBe(true);
     expect(can(body.find((m) => m.id === "matty")?.role ?? null, "member:update")).toBe(
       false,
@@ -43,14 +43,26 @@ describe("GET /api/v1/members", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => GET(req("/api/v1/members")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a latency fault, which delays the REAL response and annotates it with the
+    // exact delay. Asserting the value is what makes this fail if injection breaks.
+    expect(res.headers.get("x-chaos")).toBe("latency;ms=1912");
+    expect(res.status).toBe(200);
   });
 });
+
+/**
+ * `member:update` is Owner-only, and a request that says nothing about roles is a Reader
+ * (test/auth-fixture.ts) — so every PATCH below has to grant it explicitly. That is the
+ * point of the least-privileged default: the 200s in this block now prove the matrix
+ * permits an Owner, rather than passing whatever the matrix said.
+ */
+const AS_OWNER = asRole("owner");
 
 describe("PATCH /api/v1/members/{id}", () => {
   it("changes a member's role", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/liam", "PATCH", { role: "contributor" }),
+      jsonReq("/api/v1/members/liam", "PATCH", { role: "contributor" }, AS_OWNER),
       ctx({ id: "liam" }),
     );
     expect(res.status).toBe(200);
@@ -66,7 +78,7 @@ describe("PATCH /api/v1/members/{id}", () => {
             "/api/v1/members/jordan",
             "PATCH",
             { role },
-            { "Idempotency-Key": "abc-1" },
+            { ...AS_OWNER, "Idempotency-Key": "abc-1" },
           ),
           ctx({ id: "jordan" }),
         ),
@@ -80,7 +92,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("400 problem+json on an unknown role", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/liam", "PATCH", { role: "Emperor" }),
+      jsonReq("/api/v1/members/liam", "PATCH", { role: "Emperor" }, AS_OWNER),
       ctx({ id: "liam" }),
     );
     const body = await expectProblem(
@@ -93,7 +105,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("404 problem+json for an unknown member", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/nope", "PATCH", { role: "contributor" }),
+      jsonReq("/api/v1/members/nope", "PATCH", { role: "contributor" }, AS_OWNER),
       ctx({ id: "nope" }),
     );
     const problemBody = await expectProblem(
@@ -106,7 +118,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("409 problem+json for agent principals", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/weave-agent", "PATCH", { role: "contributor" }),
+      jsonReq("/api/v1/members/weave-agent", "PATCH", { role: "contributor" }, AS_OWNER),
       ctx({ id: "weave-agent" }),
     );
     const problemBody = await expectProblem(
@@ -118,9 +130,9 @@ describe("PATCH /api/v1/members/{id}", () => {
   });
 
   it("409 problem+json rather than demote the deployment's last Owner", async () => {
-    // Gareth holds "owner,steward" and is the only Owner in the fixture.
+    // Gareth holds `owner` and is the only Owner in the fixture.
     const res = await PATCH(
-      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }),
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }, AS_OWNER),
       ctx({ id: "gareth" }),
     );
     const body = await expectProblem(res, 409, "https://weave.dev/problems/conflict");
@@ -129,12 +141,12 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("allows the demotion once a second Owner exists", async () => {
     const promote = await PATCH(
-      jsonReq("/api/v1/members/shelley", "PATCH", { role: "owner" }),
+      jsonReq("/api/v1/members/shelley", "PATCH", { role: "owner" }, AS_OWNER),
       ctx({ id: "shelley" }),
     );
     expect(promote.status).toBe(200);
     const res = await PATCH(
-      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }),
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "steward" }, AS_OWNER),
       ctx({ id: "gareth" }),
     );
     expect(res.status).toBe(200);
@@ -143,7 +155,7 @@ describe("PATCH /api/v1/members/{id}", () => {
 
   it("lets the last Owner change role as long as they stay an Owner", async () => {
     const res = await PATCH(
-      jsonReq("/api/v1/members/gareth", "PATCH", { role: "owner" }),
+      jsonReq("/api/v1/members/gareth", "PATCH", { role: "owner" }, AS_OWNER),
       ctx({ id: "gareth" }),
     );
     expect(res.status).toBe(200);

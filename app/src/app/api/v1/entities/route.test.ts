@@ -56,7 +56,17 @@ describe("GET /api/v1/entities", () => {
 
   it("chaos-seeded: injects an annotated fault", async () => {
     const res = await firstChaosFault(() => list(req("/api/v1/entities")));
-    expect(res.headers.get("x-chaos")).toBeTruthy();
+    // THE FAULT, not merely "a header": the seeded sequence's first injection on this
+    // path is a validation fault, so the 400 problem document and its `chaos: true`
+    // marker are the assertion. `toBeTruthy()` here could not fail — the helper only
+    // returns when the header is set.
+    expect(res.headers.get("x-chaos")).toBe("validation");
+    const body = await expectProblem(
+      res,
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.chaos).toBe(true);
   });
 });
 

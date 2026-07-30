@@ -8,9 +8,9 @@
  * they cannot be separated, cannot be reordered, and cannot straddle a transaction
  * boundary; there is no caller discipline to forget.
  */
-import { queryPage, type Page, type PageResult } from "./page";
+import { queryPage, type Page, type PageResult } from "./page.ts";
 import type { Executor } from "./pool";
-import { internTerm, internTerms, lookupTermIds, toTerm, type Term } from "./terms";
+import { internTerm, internTerms, lookupTermIds, toTerm, type Term } from "./terms.ts";
 
 export interface Triple {
   s: Term;

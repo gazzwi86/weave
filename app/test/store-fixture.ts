@@ -230,7 +230,14 @@ const holdsOwner = (role: string): boolean =>
 /**
  * Mirrors src/lib/store/members.ts — including the LAST-OWNER GUARD, which is a WHERE
  * clause there and so unreachable from a test with no database. Re-stating it here is
- * the price of the fixture; `pnpm e2e` runs the SQL one against the live stack.
+ * the price of the fixture.
+ *
+ * THIS COPY IS NOT COVERAGE OF THAT GUARD. Delete the `EXISTS` from the real
+ * UPDATE_ROLE_SQL and every unit test asserting the 409 stays green, because they assert
+ * against the re-implementation below. The test that fails is
+ * `e2e/api/contracts.spec.ts` → "The last Owner cannot be demoted", which PATCHes the
+ * live API over HTTP; verified by deleting the clause and watching only that one break.
+ * Keep the two rules in step, and change nothing here expecting the e2e test to notice.
  */
 // Extra args (the caller's email) are ignored — the fixture has no session.
 export function setMemberRole(

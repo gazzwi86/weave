@@ -246,7 +246,14 @@ export function InterviewsTemplate({
   };
 
   return (
-    <div className="mx-auto max-w-[1000px] px-8 py-7">
+    /*
+     * <main>, not <div> — this template had NO landmark at all, which axe reports
+     * four ways at once (measured /interviews 2026-07-30): landmark-one-main ×1,
+     * region ×2 for the table and the PROV note sitting outside every landmark,
+     * and landmark-no-duplicate-banner + landmark-unique because PageHeader's
+     * <header> outside any landmark is a second `banner` beside the Topbar's.
+     */
+    <main className="mx-auto max-w-[1000px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Interviews"
@@ -283,6 +290,6 @@ export function InterviewsTemplate({
         }}
         onSend={sendRequest}
       />
-    </div>
+    </main>
   );
 }

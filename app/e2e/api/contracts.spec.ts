@@ -249,6 +249,51 @@ interface Member {
   role: string;
 }
 
+/** The live `member.role` for a principal, read the way a client reads it. */
+const roleOf = async (
+  request: { get: (url: string) => Promise<APIResponse> },
+  id: string,
+): Promise<string> => {
+  const res = await request.get("/api/v1/members");
+  const members = (await res.json()) as Member[];
+  return members.find((m) => m.id === id)?.role ?? "";
+};
+
+/**
+ * THE LAST-OWNER GUARD, against the real SQL (src/lib/store/members.ts
+ * UPDATE_ROLE_SQL's `EXISTS`). The unit test in src/app/api/v1/members/route.test.ts
+ * asserts this rule against test/store-fixture.ts's re-implementation of it, so it stays
+ * green with the `EXISTS` deleted — a workspace-lockout guard verified only by test code.
+ * This is the check: one HTTP PATCH, one Postgres UPDATE, no fixture in the path.
+ *
+ * Serial, and no Idempotency-Key: a stored 409 replayed on a later run would pass
+ * without the guard ever firing.
+ */
+test.describe("The last Owner cannot be demoted", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("409 problem+json, and the role is unchanged", async ({ request }) => {
+    const res = await request.get("/api/v1/members");
+    expect(res.status()).toBe(200);
+    const owners = ((await res.json()) as Member[]).filter((m) =>
+      m.role.split(",").includes("owner"),
+    );
+    // A PRECONDITION, not diagnostics: with a second Owner present the PATCH below
+    // would legitimately succeed and demote the caller — `member:update` is Owner-only,
+    // so the API could not then restore itself. Fail here instead.
+    expect(owners.map((m) => m.id)).toHaveLength(1);
+    const only = owners[0];
+
+    const demote = await request.patch(`/api/v1/members/${only.id}`, {
+      data: { role: "steward" },
+    });
+    const body = await problemOf(demote, 409, "conflict");
+    expect(body.detail).toContain("last Owner");
+    expect(body.instance).toBe(`/api/v1/members/${only.id}`);
+    expect(await roleOf(request, only.id)).toBe(only.role);
+  });
+});
+
 test.describe("Idempotency-Key replay", () => {
   /*
    * This scenario mutates seeded state: it changes matty's role and puts it
@@ -257,15 +302,6 @@ test.describe("Idempotency-Key replay", () => {
    * run's stored response and pass without proving anything.
    */
   test.describe.configure({ mode: "serial" });
-
-  const roleOf = async (
-    request: { get: (url: string) => Promise<APIResponse> },
-    id: string,
-  ): Promise<string> => {
-    const res = await request.get("/api/v1/members");
-    const members = (await res.json()) as Member[];
-    return members.find((m) => m.id === id)?.role ?? "";
-  };
 
   test("a replayed key returns the stored response and does not re-apply", async ({
     request,

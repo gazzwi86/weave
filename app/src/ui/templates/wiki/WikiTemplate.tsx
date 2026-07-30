@@ -714,14 +714,29 @@ export function WikiTemplate({
   };
 
   return (
-    <div className="mx-auto max-w-[1400px] px-8 py-7">
+    /*
+     * ONE <main>, AND IT STARTS AT THE PAGE HEADER. This was a <div> with the
+     * centre column marked <main>, which left PageHeader's <header> outside every
+     * landmark — and a <header> that is not inside main/aside/section/article is a
+     * `banner`, so it collided with the Topbar's. Measured on /wiki 2026-07-30:
+     * landmark-no-duplicate-banner ×1 + landmark-unique ×2. Every other template
+     * already roots itself in <main> (settings, glossary, entities, governance…);
+     * this one and InterviewsTemplate were the two that did not.
+     */
+    <main className="mx-auto max-w-[1400px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Wiki"
         sub="The long-form layer of the model — why things are the way they are. Every page is typed markdown whose frontmatter links it to the entities it explains; page edits ride the same proposals as model changes."
       />
       <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)_280px]">
-        <aside>
+        {/*
+         * Both asides carry a name: an <aside> is a `complementary` landmark
+         * whether or not it sits inside <main>, and two unnamed complementary
+         * landmarks are indistinguishable in a landmark list (axe
+         * landmark-unique). The names are what a screen-reader user picks between.
+         */}
+        <aside aria-label="Pages">
           <SearchInput
             aria-label="Filter pages"
             placeholder="Filter pages…"
@@ -777,7 +792,7 @@ export function WikiTemplate({
             concept ID = file path.
           </p>
         </aside>
-        <main className="min-w-0">
+        <div className="min-w-0">
           <MainPane
             activeId={activeId}
             current={current}
@@ -803,8 +818,8 @@ export function WikiTemplate({
             }}
             onSave={save}
           />
-        </main>
-        <aside>
+        </div>
+        <aside aria-label="Page details">
           <AsidePane
             current={current}
             visiblePages={visiblePages}
@@ -849,6 +864,6 @@ export function WikiTemplate({
           setConfirmingDelete(false);
         }}
       />
-    </div>
+    </main>
   );
 }

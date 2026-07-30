@@ -1,11 +1,21 @@
 /**
  * Membership bootstrap — "a deployment must never be ownerless" (.SPEC.md §2 "RBAC").
  *
- * THE RULE: the first user to sign up becomes Owner AND Steward, in one `member.role`
- * value (`"owner,steward"` — see ./access.ts on why that column is a list). Everyone
- * after them lands `reader`, the least-privileged row of the matrix; an Owner promotes
- * them. The Steward can be handed on later precisely because Owner keeps `graph:merge`,
- * so a deployment whose steward leaves is not locked out of its own review queue.
+ * THE RULE: the first user to sign up becomes `owner`, and nothing else. Everyone after
+ * them lands `reader`, the least-privileged row of the matrix; an Owner promotes them.
+ *
+ * WHY NOT `"owner,steward"`, which this granted until 2026-07-30. The matrix is a RANK
+ * (./access.ts), so `max(owner, steward) = owner` — the pair granted not one capability
+ * more than `owner` alone, and ./access.ts already called it vestigial. What it DID do
+ * is put a value in `member.role` that `MemberRoleSchema` does not accept: editing the
+ * founder through /settings/members offers the four assignable roles, so any change
+ * dropped the steward half and no request could ever put it back. A grant the product's
+ * own API cannot express is not a grant, it is a trap. Owner keeps `graph:merge`
+ * regardless, so nothing about the review queue changes.
+ *
+ * The comma split in `can()` and in the SQL below STAYS: `member.role` is Better Auth's
+ * column and the plugin reads it as a list, so the parsing must keep working whatever
+ * this function writes.
  *
  * Written in SQL against Better Auth's own tables rather than through `auth.api`
  * because both callers are places where there is no session to act as: a
@@ -20,8 +30,8 @@ import { randomUUID } from "node:crypto";
 
 import type { Executor } from "../db/pool";
 
-/** The bootstrap grant. Both roles, one column — `can()` splits it on the comma. */
-export const FOUNDER_ROLE = "owner,steward";
+/** The bootstrap grant — the top of the rank, and a value the role select round-trips. */
+export const FOUNDER_ROLE = "owner";
 /** Everyone who signs up after the founder. */
 export const DEFAULT_ROLE = "reader";
 
@@ -57,7 +67,9 @@ async function ensureOrganization(x: Executor): Promise<string> {
  * `role` given — the seeded personas, who have assigned roles — is authoritative: an
  * existing membership is corrected to it. That matters because migrations/0008 backfills
  * a database that already had accounts and cannot know which persona is which; the seed
- * runs after it and says.
+ * runs after it and says. It is also what NORMALISES a database bootstrapped before
+ * 2026-07-30 — `seed/data/members.json` now says `owner` for the founder, so the next
+ * `pnpm seed` corrects a stored `"owner,steward"` with no migration.
  *
  * `role` omitted — the sign-up hook, which has no opinion — never touches an existing
  * membership, so a hook that fires twice cannot demote anyone. A new row then gets
@@ -83,8 +95,9 @@ export async function ensureMembership(
 
   const organizationId = await ensureOrganization(x);
   const owners = await x.query(
-    // The column is a comma-separated list, so "is there an owner" is a membership
-    // test on the split, not `role = 'owner'` — the founder's value is "owner,steward".
+    // The column is a comma-separated list (Better Auth's own reading of it), so "is
+    // there an owner" is a membership test on the split and not `role = 'owner'`: a
+    // database bootstrapped before 2026-07-30 still holds "owner,steward".
     `SELECT 1 FROM member WHERE $1 = ANY (string_to_array(role, ',')) LIMIT 1`,
     ["owner"],
   );
