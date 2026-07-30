@@ -1,8 +1,26 @@
-import { Group, Line } from "three";
-import { describe, expect, it } from "vitest";
+import { Group, Line, Sprite } from "three";
+import { describe, expect, it, vi } from "vitest";
 
 import type { KindMeta, StratumMeta } from "./model";
-import { buildShelfOverlay, solidFor, solidNodeObject } from "./solids3d";
+import {
+  buildShelfOverlay,
+  disposeShelfOverlay,
+  disposeSolidCaches,
+  solidFor,
+  solidNodeObject,
+} from "./solids3d";
+
+// SpriteText needs a 2D canvas jsdom doesn't have; a Sprite stand-in with a
+// `text` property keeps the label branches (attach, reuse, dispose) coverable.
+vi.mock("three-spritetext", () => ({
+  default: class FakeSpriteText extends Sprite {
+    text: string;
+    constructor(text: string) {
+      super();
+      this.text = text;
+    }
+  },
+}));
 
 const kind = (stratum: string, solid?: string): KindMeta => ({
   label: "Kind",
@@ -96,5 +114,54 @@ describe("buildShelfOverlay", () => {
     });
     expect(seen).toContain("var(--color-stratum-generics)");
     expect(seen).toContain("#a78bfa");
+  });
+
+  it("disposeShelfOverlay detaches the overlay and disposes rail resources", () => {
+    const overlay = buildShelfOverlay({ kinds, strata });
+    const parent = new Group();
+    parent.add(overlay);
+    const line = overlay.children
+      .filter((c) => c instanceof Group)
+      .flatMap((g) => g.children)
+      .find((c) => c instanceof Line) as Line;
+    const disposed = vi.fn();
+    (line.material as { dispose: () => void }).dispose = disposed;
+    disposeShelfOverlay(overlay);
+    expect(parent.children).toHaveLength(0);
+    expect(disposed).toHaveBeenCalled();
+  });
+});
+
+describe("selection label + shared caches", () => {
+  const args = (name: string, selected = true) =>
+    ({
+      kind: "actor",
+      name,
+      meta: kind("generics", "sphere"),
+      dimmed: false,
+      selected,
+    }) as const;
+
+  it("the selected node carries one reused label sprite, moved not disposed", () => {
+    const first = solidNodeObject(args("Barista"));
+    const label = first.children.find((c) => c instanceof Sprite);
+    expect(label).toBeDefined();
+    expect((label as Sprite & { text: string }).text).toBe("Barista");
+    // Selection moves: the same sprite is reparented with new text, never disposed.
+    const second = solidNodeObject(args("Chef"));
+    const moved = second.children.find((c) => c instanceof Sprite);
+    expect(moved).toBe(label);
+    expect((moved as Sprite & { text: string }).text).toBe("Chef");
+    expect(first.children).not.toContain(label);
+  });
+
+  it("meshes of the same colour share one material until caches are disposed", () => {
+    const a = solidNodeObject(args("A", false));
+    const b = solidNodeObject(args("B", false));
+    expect(a.material).toBe(b.material);
+    disposeSolidCaches();
+    const c = solidNodeObject(args("C", false));
+    expect(c.material).not.toBe(a.material);
+    disposeSolidCaches(); // idempotent — nothing left to free
   });
 });
