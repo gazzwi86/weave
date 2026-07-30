@@ -15,6 +15,8 @@ Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
 
 ## Commit format — Conventional Commits
 
+**MACHINE-ENFORCED** (`git commit`) — via `.githooks/commit-msg` (requires `git config core.hooksPath .githooks`, set once per clone). The subject-format rule is checked; body/LOC/commit-splitting rules below are **ADVISORY**.
+
 ```
 <type>(<scope>)?: <description>
 
@@ -50,6 +52,8 @@ Language tooling is covered in [`tooling-ts.md`](tooling-ts.md).
   (test-first TDD keeps this natural).
 
 ## Stacked PRs by construction
+
+**ADVISORY** — no command enforces stacking. Note: `.claude/scripts/restack.sh`, cited below, does not exist in this repo (spec F3); restack manually with `git rebase --onto`.
 
 Every run produces **stacked PRs** — multiple small commits inside
 each PR, and PR N+1 branches off PR N (not `main`). This gives reviewers a
@@ -99,6 +103,8 @@ main
 
 ## PR description template
 
+**ADVISORY**
+
 ```markdown
 ## Scope
 
@@ -134,6 +140,8 @@ main
 
 ## Code review
 
+**ADVISORY** — the CI review bot (`.github/workflows/claude-review.yml`) and the `claude-review` label flow do not exist in this repo; see the note atop `code-review.md` (spec F3).
+
 Reviews follow the single rubric in [`code-review.md`](code-review.md) — priority-ordered
 checklist, blocker/major/minor/nit severity, comment discipline, security checklist, and the
 new-user→feature flow check. Review is a human act here; no review bot is configured.
@@ -143,6 +151,8 @@ new-user→feature flow check. Review is a human act here; no review bot is conf
 Plain shell scripts in `.githooks/`, wired once per clone with
 `git config core.hooksPath .githooks`. Never install a second hook manager
 ([`tooling-ts.md`](tooling-ts.md)).
+
+**MACHINE-ENFORCED** (`git push`) — via `.githooks/` once `core.hooksPath` is set (`git config core.hooksPath .githooks`, once per clone; plain shell, no husky).
 
 | Hook         | Runs                                                                    |
 | ------------ | ----------------------------------------------------------------------- |
@@ -166,6 +176,8 @@ cannot assume.
 `git commit --no-verify` — it takes the secret scan with it.
 
 ## Worktree isolation
+
+**ADVISORY** — worktree isolation is orchestrator configuration; no command asserts it after the fact.
 
 **Every parallel agent fan-out uses `isolation: worktree`.** One agent, one worktree, so a
 collision is structurally impossible rather than discouraged — five agents on one working

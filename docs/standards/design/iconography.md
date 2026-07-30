@@ -19,6 +19,8 @@ resource: docs/standards/design/iconography.md
 
 # Iconography
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Icons in Weave do two jobs: they are the everyday UI glyph set (toolbar actions, nav, status),
 and they are the **non-colour carrier of meaning** for the 14 BPMO kinds — the silhouette + glyph
 that lets a kind be read in greyscale or by a colour-blind user (WCAG 1.4.1). This file owns the

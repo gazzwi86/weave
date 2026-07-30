@@ -9,6 +9,8 @@ resource: docs/standards/design/tokens.md
 
 # Design Tokens
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This is the **token hub** of the Weave design system. It defines the one token taxonomy, the
 naming convention, the dark-first ↔ light theming model, and the **compile pipeline** that turns
 this human-authored spec into the machine artefacts everything else consumes.

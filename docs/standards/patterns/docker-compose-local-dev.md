@@ -12,6 +12,8 @@ verification: "Matches the working docker-compose.yml at the repo root, read dir
 
 # Infra — local-dev stack: Postgres + MinIO + Mailpit (compose)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Intent.** Stand up the app's inner-loop dependencies with a single `docker compose up`:
 **`pgvector/pgvector`** as the one datastore — quads (loaded into the in-process `oxigraph`
 store at app boot via the watermarked projection, see [[architecture]] §4), `pgvector`

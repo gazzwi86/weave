@@ -9,6 +9,8 @@ resource: docs/standards/design/data-viz.md
 
 # Data Visualisation
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave is a graph product, so data visualisation is a first-class surface, not a decoration. This file
 owns the **visual aesthetic** of two things: the **BPMO living graph** (the force/C4 canvas) and the
 **charts** on data surfaces. It is dark-first and graph-native — glowing nodes on deep

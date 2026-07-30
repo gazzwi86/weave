@@ -9,6 +9,8 @@ resource: docs/standards/design/color.md
 
 # Colour
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave is **dark-first**. The canvas is a deep navy, text is off-white, and the brand is a
 full-spectrum gradient (cyan → teal → magenta → purple → amber → lime → blue) lifted directly from
 the Weave mark — where the "W" is literally a node-graph rendered in that spectrum. This file owns

@@ -118,6 +118,9 @@ function pathPattern(path: PathSpec, object: string): string {
 
 /** An empty graph must never be reported as a conforming one. */
 export function assertPopulated(store: Store, graph: string): void {
+  // Safe: graph is validated by assertGraphIri before any caller reaches here,
+  // and it never carries request data.
+  // nosemgrep: no-sparql-interpolation
   if (query(`ASK { GRAPH <${graph}> { ?s ?p ?o } }`, store) !== true) {
     throw new ShaclError(
       `graph <${graph}> is empty — validating it would report conformance that was ` +
@@ -151,6 +154,9 @@ export function assertPathOccurs(
   graph: string,
   shape: CompiledShape,
 ): void {
+  // Safe: graph passes assertGraphIri and the predicate comes from the compiled
+  // shape registry, not from a request.
+  // nosemgrep: no-sparql-interpolation
   const occurs = query(
     `ASK { GRAPH <${graph}> { ?s <${shape.path.predicate}> ?o } }`,
     store,

@@ -11,6 +11,8 @@ stack: github-actions
 
 # CI — OpenTofu (github-actions)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Why OpenTofu, not Terraform:** HashiCorp relicensed Terraform under the Business Source
 License (BSL) in 2023. OpenTofu is the Linux Foundation's open-source (MPL-2.0) fork and drop-in
 CLI-compatible replacement. This project uses OpenTofu (`tofu`) throughout; the HCL, state

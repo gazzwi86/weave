@@ -11,6 +11,8 @@ stack: typescript
 
 # Frontend — Next.js 15 Server Page + shadcn/ui Client Form (typescript)
 
+**ADVISORY** — reference pattern; no command enforces this document.
+
 **Deployment model:** the app ships as a **single Next.js 15 App Router container** (deployed to
 AWS Fargate), running a normal per-request server — there is no static export and no separate
 backend. The Next.js **route handlers are the API** (see

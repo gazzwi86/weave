@@ -34,6 +34,8 @@ global scope).
 
 ## Authorization model
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) in part — `src/lib/auth/access.test.ts` walks every exported non-GET handler under `src/app/api/v1` and fails if it is unmapped in `ROUTE_PERMISSIONS` (fail-closed), and role-expectation tests pin the rank table. The prose decisions here are **ADVISORY**. Accuracy note: the live mechanism is `withChaos` + `routePermission` (`src/lib/auth/access.ts`), not the `requireCapability` sketch shown below.
+
 ### The rank (decided 2026-07-29, collapses the 2026-07-28 matrix)
 
 The four roles are a **strict ladder** — `Owner ⊇ Steward ⊇ Contributor ⊇ Reader` — so
@@ -213,6 +215,8 @@ endpoint in production. A test walks the route directory to catch an unmapped ro
 
 ### Revocation
 
+**ADVISORY** — the "mandatory" stale-session test below is not implemented as a named command.
+
 Member removal or a role change is enforced by short session TTL plus Better Auth's session
 invalidation on membership change. The next request bearing a stale session is rejected within
 the bounded latency. Do not implement a second "immediate" path — there is one mechanism and
@@ -222,6 +226,8 @@ one latency.
 session is rejected within the bounded latency.
 
 ## Tenant-scoping enforcement (intra-deployment: organizations/workspaces)
+
+**ADVISORY** — deliberately: this section records what is NOT built.
 
 **Nothing scopes data by organization today, and that is deliberate.** Verified 2026-07-28:
 no migration defines an `organization_id` column, and no query in `app/src/lib/store/`
@@ -246,6 +252,8 @@ single global scope, so scoping can be introduced without rewriting every call s
 
 ### What IS enforced on the SPARQL surface
 
+**MACHINE-ENFORCED** (`pnpm test:unit`) — `src/lib/sparql/store.test.ts` pins the read-only allowlist; `semgrep` (`.semgrep/weave.yml`, rule `no-sparql-interpolation`) catches interpolated query strings.
+
 Read-only execution is real and structural — `app/src/lib/sparql/store.ts` runs generated
 and caller-supplied queries through an allowlist on the query form, and the module never
 references the update API. `.SPEC.md` §7 makes this binding: a generated NL→SPARQL query or
@@ -263,6 +271,8 @@ shared, multi-customer database.
 
 ## Service-principal identity
 
+**ADVISORY**
+
 Background jobs (pg-boss) and any automation act under a named, least-privilege service
 principal, distinct from any human session:
 
@@ -278,6 +288,8 @@ principal, distinct from any human session:
   logged.
 
 ## Checklist (generated code must satisfy)
+
+**ADVISORY** — except the route-permission sweep and read-only SPARQL items, covered by `pnpm test:unit` as labelled above.
 
 - [ ] Every API route declares a required capability, checked as `member.rank >=
     requiredRank`; no implicit allow.

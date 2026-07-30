@@ -7,6 +7,8 @@ tags: [standards, code-review, process]
 
 # Code Review Standard
 
+**ADVISORY** — whole document. Review is human judgement by definition; no review bot is configured.
+
 The single source of truth for how a change is reviewed, whether the reviewer is a person
 or an agent. No review bot is configured; this rubric is what a reviewer is held to.
 

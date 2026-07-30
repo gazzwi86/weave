@@ -9,6 +9,8 @@ resource: docs/standards/design/typography.md
 
 # Typography
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave's type system is built for restraint and density: a small, absolute set of decisions in the
 Vercel/Geist tradition, where each type style bundles size + line-height + weight + tracking and is
 consumed as a single token/class — not assembled ad hoc. This file owns the type scale;

@@ -9,6 +9,8 @@ resource: docs/standards/design/motion.md
 
 # Motion
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave's motion is **rich but disciplined**. The product is alive — nodes settle, panels glide,
 the graph breathes — but every animation is GPU-cheap, durations are drawn from a tiny fixed
 scale, and the whole system collapses to a calm, instant baseline the moment a user asks for

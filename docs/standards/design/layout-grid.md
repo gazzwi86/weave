@@ -9,6 +9,8 @@ resource: docs/standards/design/layout-grid.md
 
 # Layout & Grid
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 Weave's layout is **calm, dense, and graph-native**: a persistent app shell wrapping a large
 canvas, whitespace on an 8pt rhythm, a docked inspector that slides in, and a bento grid for the
 generative dashboard. The structure stays still while content moves (see

@@ -9,6 +9,8 @@ resource: docs/standards/semantic-web.md
 
 # Semantic Web Standards
 
+**ADVISORY** — whole document. Semantic-web modelling guidance; no reasoner or ontology check runs in CI today. The CI-reasoning steps described below are design intent, not wired gates.
+
 The ontology layer is built on the full W3C semantic web stack: RDF/OWL 2 DL,
 SHACL, SPARQL 1.1, SKOS, and PROV-O, held as quads in Postgres and queried through the
 in-process `oxigraph` library. These conventions ensure the graph stays

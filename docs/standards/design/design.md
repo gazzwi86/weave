@@ -9,6 +9,8 @@ resource: docs/standards/design/design.md
 
 # Design
 
+**ADVISORY** — design guidance; no command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
+
 This is the **north-star** of the Weave design system and the parent of every child standard. It
 is authored in the **x.ai / Google-Stitch 9-section `DESIGN.md` format** so that it _is_ the
 agent-consumable design document — compiled, with resolved token values from

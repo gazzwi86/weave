@@ -9,6 +9,8 @@ resource: docs/standards/code-style.md
 
 # Code Style Standards
 
+**ADVISORY** — whole document, except the sections labelled below. Formatting itself is **MACHINE-ENFORCED** (`pnpm format:check`) and much of the TypeScript hygiene (no `any`, const-correctness) is **MACHINE-ENFORCED** (`pnpm lint`) via typescript-eslint strict-type-checked.
+
 ## General Principles
 
 - Write code for humans first, machines second
@@ -32,6 +34,8 @@ resource: docs/standards/code-style.md
 | CSS classes        | kebab-case             | `entity-card`         |
 
 ## TypeScript
+
+**MACHINE-ENFORCED** (`pnpm typecheck`) for strict mode; the `any` ban is **MACHINE-ENFORCED** (`pnpm lint`). The interface-vs-type and export conventions are **ADVISORY**.
 
 - Strict mode enabled (`"strict": true`)
 - Prefer `interface` over `type` for object shapes
@@ -100,6 +104,8 @@ There is no ORM, deliberately: the store is per-slice queries, one per page need
   holds for SPARQL, where a query built from request text is the injection surface.
 
 ## Migrations
+
+**ADVISORY** — the migration runner is forward-only; nothing runs a migrate-down cycle.
 
 Every schema change ships as a migration. No schema drift; the database is whatever the
 migrations produce, and `pnpm migrate` applies files in name order.

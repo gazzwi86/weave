@@ -9,10 +9,14 @@ resource: docs/standards/tooling-ts.md
 
 # TypeScript / JavaScript — tooling overlay
 
+**ADVISORY** — whole document, except as labelled below. Stale in places: this repo uses **pnpm** (pinned in `app/package.json`), and hooks are plain shell under `.githooks/` — `git-workflow.md` explicitly bans installing husky/lint-staged, so the husky section below is superseded (spec F3).
+
 Package manager: **npm** (default). pnpm / yarn permitted per brief.
 Node target: **Node 22 LTS** (Active LTS since October 2024).
 
 ## tsconfig (strict)
+
+**MACHINE-ENFORCED** (`pnpm typecheck`) for `"strict": true`; the extra flags shown (`noUncheckedIndexedAccess`, `noImplicitReturns`, …) are **not** in `app/tsconfig.json` and are **ADVISORY**.
 
 ```json
 {
@@ -34,6 +38,8 @@ Node target: **Node 22 LTS** (Active LTS since October 2024).
 
 ## Formatter
 
+**MACHINE-ENFORCED** (`pnpm format:check`) — but the live config is `app/.prettierrc.json`, not the options shown below.
+
 Prettier with `.prettierrc`:
 
 ```json
@@ -41,6 +47,8 @@ Prettier with `.prettierrc`:
 ```
 
 ## Pre-commit (husky + lint-staged)
+
+**ADVISORY** — superseded: this repo's hooks live in `.githooks/` (see `git-workflow.md`), and installing husky is forbidden there. Do not follow this section in this repo.
 
 ```bash
 npx husky init
