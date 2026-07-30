@@ -116,6 +116,26 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
   `evals` environment: configure a required reviewer there and every run waits
   for a human before it sees the key. An unapproved run never blocks anything.
 
+## The `insights.suggest` suite: advice with citations
+
+The advisor never sees the corpus, only a bounded evidence pack built in code
+(`src/lib/insights/evidence.ts`), so every case's `vars` are that pack. Each
+evidence line starts with the ref a card must cite it by, which makes
+`json_strings_in` on `cards.*.citations.*` the hallucination gate: a cited ref
+the pack never held fails the run.
+
+Two limits are deliberate and worth knowing before reading a red result.
+`json_strings_in` matches inside ONE var, so a case whose right answer cites two
+sources at once cannot use it. That case (`cross-source-grounding.json`) is the
+only one here carrying a judge, and the judge grades grounding, not style. And
+the app drops a card with an unknown ref before anyone sees it, so a failure
+here is a prompt weakness, not a leak: the suite grades the prompt, the parser
+holds the line.
+
+The same warning as every other suite applies. No case here has met a live
+model. Expect gold and threshold corrections on first contact, and read a first
+run as a grader finding until proven otherwise.
+
 ## The `mcp.tools` suite: agent in the loop
 
 Vitest and Playwright gate the MCP server's surface deterministically. These

@@ -875,13 +875,7 @@
   .insight-card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:13px 15px; margin-bottom:10px;}
   .insight-card .ic-top{display:flex; align-items:flex-start; gap:9px;}
   .insight-card .ic-claim{font-size:14px; font-weight:600; flex:1; line-height:1.45;}
-  .insight-card .ic-how{font-family:var(--font-mono); font-size:11px; color:var(--accent); margin-top:3px; font-weight:400;}
-  .insight-card .why-panel{display:none; margin-top:10px; border-top:1px solid var(--border-soft); padding-top:10px;}
-  .insight-card.open .why-panel{display:block; animation:screenIn .2s var(--ease-out);}
-  .why-panel .wp-step{display:flex; gap:8px; align-items:baseline; font-size:13px; color:var(--text-muted); padding:3px 0;}
-  .why-panel .wp-step .n{font-family:var(--font-mono); font-size:11px; color:var(--text-subtle); flex:none;}
-  .why-panel .lnk{color:var(--accent); cursor:pointer;}
-  .why-panel .lnk:hover{text-decoration:underline;}
+  .insight-card .ic-how{font-family:var(--font-mono); font-size:11px; color:var(--text-subtle); margin-top:3px; font-weight:400;}
   .mut-card{display:flex; gap:10px; align-items:flex-start; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:10px 12px; margin-bottom:8px; cursor:pointer; transition:border-color .13s, opacity .2s;}
   .mut-card:hover{border-color:var(--border-strong);}
   .mut-card.sel{border-color:var(--accent);}
@@ -2213,26 +2207,31 @@
           </div>
         </div>
 
-        <!-- REASONING -->
+        <!-- INSIGHTS (advisor) -->
+        <!-- impl-sync 2026-07-31: mirrors InsightsTemplate (app/src/ui/templates/insights/InsightsTemplate.tsx)
+             and its container app/src/app/(workspace)/insights/page.tsx. Insights is an AI ADVISOR over the
+             whole corpus, not a reasoner readout: app/src/lib/insights/evidence.ts gathers bounded, cited
+             evidence from the graph (SPARQL), the wiki, ingested documents and interview claims, and
+             prompts/insights.suggest.md turns it into advisory cards. GET/POST /api/v1/insights, cached, on
+             demand, mirroring the drift detector's job plumbing. A card is advice; "Promote" stages
+             card.change through POST /api/v1/proposals/{id}/changes, the same review path as any edit.
+             The old canned INFERENCES feed and its "profile · OWL 2 RL" chip were deleted with it: the
+             product never ran a reasoner. The dashed inferred-link canvas overlay below is a SEPARATE
+             Explore feature and is unchanged. -->
         <div class="subscreen content-page" id="sub-ce-reasoning">
           <div class="content-inner" style="max-width:820px;">
             <div class="page-eyebrow">Constitution</div>
             <h1 class="page-title">Insights<span data-qt="reasoning"></span></h1>
-            <p class="page-sub">What the model works out on its own. Every inference comes with its justification, and can be applied as a change on a proposal — or overlaid on the Explore canvas as dashed “inferred” links.</p>
+            <p class="page-sub">An advisor that reads the whole corpus — the graph, the wiki, the documents you imported and the interviews you ran — and suggests what to build next. Every suggestion cites what it came from. None of them change anything until you promote one onto a proposal.</p>
             <div class="run-panel">
-              <span class="echip" style="font-family:var(--font-mono); font-size:11.5px;" title="The reasoning ruleset used. OWL 2 RL is a fast, rule-based profile — a good fit for business models.">profile · OWL 2 RL</span>
-              <span style="color:var(--text-muted);">Last run <b style="color:var(--text);">today 07:58</b> · 1.8s</span>
-              <span class="echip" style="color:var(--accent); border-color:color-mix(in srgb, var(--accent) 45%, transparent);" title="Connections the reasoner worked out that nobody typed in — e.g. the barista serves Front of House because they perform its tasks.">+<span id="inf-count">0</span> inferred links</span>
+              <span class="echip" style="font-family:var(--font-mono); font-size:11.5px;">done</span>
+              <span style="color:var(--text-muted);">Last run <b style="color:var(--text);">2 hours ago</b> · asked for by Gareth Williams</span>
               <div class="spacer"></div>
-              <button class="ghost-btn" style="height:28px;" onclick="toast('success','Reasoner re-run on the v14 graph — no new inferences, still consistent.')">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8 6 4-6 4Z"/></svg>Run again</button>
-              <button class="ghost-btn" style="height:28px;" onclick="switchSub('explore');toast('info','Turn on “Inferred links” in the Explore legend to see these as dashed edges.')">View on canvas</button>
+              <button class="ghost-btn" style="height:28px;" onclick="toast('success','Looking again — reading the graph, the wiki, 3 documents and 2 interview transcripts.')">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8 6 4-6 4Z"/></svg>Look again</button>
             </div>
-            <div class="consist-banner">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>
-              <b>Consistent</b> — no contradictions, no unsatisfiable types in the v14 graph.
-            </div>
-            <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:0 0 10px;">Insights — inferred, not asserted</h6>
+            <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 var(--sp-5);">Advice only. Nothing here has been applied.</p>
+            <h6 style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:0 0 10px;">Suggestions — advice, not changes</h6>
             <div id="insight-feed"></div>
           </div>
         </div>
@@ -2607,21 +2606,22 @@
         </div>
       </aside>
 
-      <!-- wave2b: APPLY-INFERENCE-TO-PROPOSAL MODAL -->
+      <!-- impl-sync 2026-07-31: the Promote drawer in InsightsTemplate
+           (app/src/ui/templates/insights/InsightsTemplate.tsx). No "+ New proposal" option, because the BFF
+           has no create-proposal route: the container lists open proposals from GET /api/v1/proposals. -->
       <div class="modal-wrap" id="apply-modal" onclick="if(event.target===this)closeApplyModal()">
         <div class="modal glass" style="width:440px;">
-          <h4><span class="kind-swatch" style="background:var(--accent-soft); color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>Apply inference as a change</h4>
+          <h4><span class="kind-swatch" style="background:var(--accent-soft); color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>Promote to a proposal</h4>
           <p id="apply-claim" style="font-weight:600; color:var(--text);"></p>
-          <p>Materialising an inference asserts it in the model — it lands as an ADD change on a proposal, reviewed like any other edit.</p>
-          <div class="field"><label>Add to proposal</label>
+          <p>This stages the suggestion as a change on a proposal. It goes through the same review, rules and provenance as anything a person typed, and it merges only when a Steward merges it.</p>
+          <div class="field"><label>Proposal</label>
             <select id="apply-proposal">
               <option value="menu">Menu refresh Q3 — open</option>
               <option value="loyalty">Loyalty tier rework — draft</option>
-              <option value="new">+ New proposal…</option>
             </select></div>
           <div class="m-actions">
             <button class="btn-line" style="padding:8px 14px; border-radius:7px; font-size:13.5px;" onclick="closeApplyModal()">Cancel</button>
-            <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" onclick="applyInference()">Add to proposal</button>
+            <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" onclick="applyInference()">Stage on this proposal</button>
           </div>
         </div>
       </div>
@@ -2766,7 +2766,7 @@
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
               <div><h1 class="page-title">Inference runs</h1>
               <p class="page-sub">Every reasoning run over the model — what profile ran, what it inferred, and whether the model stayed consistent.</p></div>
-              <button class="ghost-btn" style="height:32px;" onclick="switchSection('constitution');showSub('ce-reasoning','Insights')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-brain"/></svg>Open Reasoning</button>
+              <button class="ghost-btn" style="height:32px;" onclick="switchSection('constitution');showSub('ce-reasoning','Insights')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-brain"/></svg>Open Insights</button>
             </div>
             <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
               <div class="stat-card"><div class="sv" id="runs-kpi-count"></div><div class="sl">runs · 7d</div></div>
@@ -5839,33 +5839,37 @@
     buildRules();
   }
 
-  /* ---------- reasoning (Q10 = A insights feed + B x-ray) ---------- */
-  const INFERENCES = [
-    { claim:'Kitchen inherits the Food-safety constraint', how:'domain-level inheritance',
-      entity:'Kitchen', steps:[
-        ['Food safety 3.2.2A influences the Kitchen domain.', 'con-food'],
-        ['Kitchen owns Prep food.', 'dom-kitchen'],
-        ['A constraint on a domain applies to everything the domain owns (property chain: influences ∘ owns).', 'task-food'] ] },
-    { claim:'Make drink ultimately serves the Loyalty growth initiative', how:'serving ∘ influences chain',
-      entity:'Make drink', steps:[
-        ['Order placed flows to Accrue loyalty points.', 'ev-order'],
-        ['Accrue loyalty points realizes the Loyalty growth initiative.', 'task-loyalty'],
-        ['Make drink follows Order placed through the Drink or food? gateway — the chain closes transitively.', 'task-drink'] ] },
-    { claim:'Square POS and Web ordering both realize Take payment — possible duplicate capability', how:'realization overlap',
-      entity:'Square POS', steps:[
-        ['Square POS exposes the Payments API.', 'cmp-square'],
-        ['Web ordering serves Order placed, which requires payment.', 'cmp-web'],
-        ['Two components delivering the same function is flagged as a candidate duplicate — consider one owning Serving link.', 'svc-pay'] ] },
-    { claim:'Sales transactions contains PCI data', how:'classification propagation',
-      entity:'Sales transactions', steps:[
-        ['card_pan is classified restricted (PCI scope).', 'fld-pan'],
-        ['Sales transactions is composed of card_pan.', 'fact-sales'],
-        ['A dataset containing a restricted field is itself restricted (propagation over composed-of).', 'con-pci'] ] },
-    { claim:'End-of-day reconciliation depends transitively on 4 components', how:'transitive dependency closure',
-      entity:'End-of-day reconciliation', steps:[
-        ['Square POS, Xero and Snowflake serve End-of-day reconciliation directly.', 'sub-eod'],
-        ['Snowflake runs on AWS ap-southeast-2 — the dependency closes through it.', 'cmp-snow'],
-        ['If any of the 4 fails, the reconciliation stalls: worth an owner and a fallback.', 'node-aws'] ] },
+  /* ---------- insights: the corpus advisor (impl-sync 2026-07-31) ----------
+     Card shape mirrors InsightCardSchema (app/src/lib/schemas/insights.ts): kind, title,
+     rationale, citations (source + ref + label), and a change that is null when the card is
+     advice only. The app builds `change` in code after checking every IRI, connector and kind
+     against the evidence pack, so a card can never carry a term the graph does not define. */
+  const INSIGHT_CARDS = [
+    { kind:'suggested-link', label:'Missing link',
+      title:'Cold brew batch probably serves the Loyalty growth initiative',
+      rationale:'Cold brew batch connects to nothing in the model, and two interview claims describe it bringing regulars back.',
+      cites:[['entity','Cold brew batch'],['interview','Regulars come back for the cold brew'],['interview','We batch the cold brew overnight']],
+      change:true },
+    { kind:'structure', label:'Structure',
+      title:'Cash-up and End-of-day reconciliation look like one concept, named twice',
+      rationale:'The two labels are one edit apart after normalising, and the same wiki page describes both as the close of trading.',
+      cites:[['entity','Cash-up'],['entity','End-of-day reconciliation'],['wiki','operations/close-of-day']],
+      change:false },
+    { kind:'new-entity', label:'New entity',
+      title:'The corpus keeps naming a supplier the model does not hold',
+      rationale:'A rejected extraction from the price list and an unconfirmed interview claim both name Ovenbird Roasters as the bean supplier.',
+      cites:[['document','bellbird-price-list.md'],['interview','Beans come in from Ovenbird every Tuesday']],
+      change:true },
+    { kind:'description-gap', label:'Description gap',
+      title:'Nobody wrote down what Loyalty growth means',
+      rationale:'Three entities point at it and it carries no description, so a reviewer cannot tell what would count as achieving it.',
+      cites:[['entity','Loyalty growth']],
+      change:true },
+    { kind:'structure', label:'Structure',
+      title:'The Ghost type has no instances',
+      rationale:'A declared type nobody uses is either a modelling stub to finish or a type to retire.',
+      cites:[['entity','Ghost']],
+      change:false },
   ];
   /* x-ray edges — kept OUT of EDGES so asserted counts (60 relations, legend, conn table) stay honest */
   var INFERRED_EDGES = [
@@ -5897,43 +5901,36 @@
     buildLegend();
     toast('info', showInferred ? 'Inferred links shown — dashed edges are worked out by the reasoner, not asserted.' : 'Inferred links hidden.');
   }
-  let insightOpen = null, applyIdx = null;
+  let applyIdx = null;
   function buildInsights(){
-    document.getElementById('inf-count').textContent = INFERRED_EDGES.length; /* one truth: the x-ray edges */
-    document.getElementById('insight-feed').innerHTML = INFERENCES.map((f, i) =>
-      `<div class="insight-card${insightOpen === i ? ' open' : ''}">
+    document.getElementById('insight-feed').innerHTML = INSIGHT_CARDS.map((c, i) =>
+      `<div class="insight-card">
         <div class="ic-top">
-          <span class="kind-swatch" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-brain"/></svg></span>
-          <div style="flex:1;"><div class="ic-claim">${f.claim}</div><div class="ic-how">⊨ ${f.how}</div></div>
-          <button class="ghost-btn" style="height:28px;" onclick="toggleInsight(${i})">Why</button>
-          <button class="btn-line" style="padding:6px 12px; font-size:13px;" onclick="openApplyModal(${i})">Apply</button>
+          <span class="kind-swatch" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
+          <div style="flex:1;"><div class="ic-claim">${c.title}</div><div class="ic-how">${c.label}</div></div>
+          ${c.change
+            ? `<button class="btn-line" style="padding:6px 12px; font-size:13px;" onclick="openApplyModal(${i})">Promote</button>`
+            : `<span class="mono" style="font-size:11.5px; color:var(--text-subtle);">advice only</span>`}
         </div>
-        <div class="why-panel">
-          <div style="font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin-bottom:5px;">Justification — minimal axiom set</div>
-          ${f.steps.map(([s, id], si) => `<div class="wp-step"><span class="n">${si + 1}.</span><span>${s} <span class="lnk" onclick="switchSub('explore');selectNode('${id}')">${nmap[id].name} →</span></span></div>`).join('')}
+        <p style="font-size:13px; color:var(--text-muted); margin:8px 0 0; line-height:1.55;">${c.rationale}</p>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;">
+          ${c.cites.map(([source, label]) => `<span class="echip" style="font-family:var(--font-mono); font-size:11px;">${source} · ${label}</span>`).join('')}
         </div>
       </div>`).join('');
   }
-  function toggleInsight(i){ insightOpen = insightOpen === i ? null : i; buildInsights(); }
   function openApplyModal(i){
     applyIdx = i;
-    document.getElementById('apply-claim').textContent = '“' + INFERENCES[i].claim + '”';
+    document.getElementById('apply-claim').textContent = '“' + INSIGHT_CARDS[i].title + '”';
     document.getElementById('apply-modal').classList.add('show');
   }
   function closeApplyModal(){ document.getElementById('apply-modal').classList.remove('show'); }
   function applyInference(){
-    const sel = document.getElementById('apply-proposal').value;
-    const f = INFERENCES[applyIdx];
-    let p = propById(sel);
-    if (!p){
-      p = { id:'p' + Date.now(), name:'Reasoner suggestions', status:'open', owner:'Gareth Williams', opened:'Just now',
-        intent:'Inferences worth asserting, applied from the Insights feed.', approvals:0, changes:[] };
-      PROPOSALS.unshift(p);
-    }
-    p.changes.push({ e:f.entity, k:'—', tag:'ADD', note:'materialise inference: ' + f.claim, rev:false });
+    const p = propById(document.getElementById('apply-proposal').value);
+    const c = INSIGHT_CARDS[applyIdx];
+    p.changes.push({ e:c.title, k:'—', tag:'ADD', note:'promoted from Insights: ' + c.title, rev:false });
     closeApplyModal();
     buildProposals();
-    toast('success', `Added to proposal “${p.name}” as an ADD change.`, 'View proposal', () => {
+    toast('success', 'Staged on the proposal. It waits for review like any change.', 'View proposal', () => {
       switchSub('versions'); showSub('versions','Versions & changes'); viewingProp = p.id; buildProposals();
     });
   }
@@ -7069,7 +7066,7 @@
       glossary:     () => `Glossary — ${TERMS.length} terms, ${glossaryGapNodes().length} uncovered entities`,
       governance:   () => `Governance — ${{docs:'Documents', statements:'Statements', rules:'Rules'}[govTabState]} tab`,
       'ce-ingest':    () => `Import — ${MUTS.length} staged changes`,
-      'ce-reasoning': () => `Insights — ${INFERENCES.length} insights`,
+      'ce-reasoning': () => `Insights — ${INSIGHT_CARDS.length} suggestions`,
       'ce-strategy':  () => 'Goals & drivers — company-level constraints & goals',
     };
     return (L[cpActiveSub()] || (() => 'Constitution'))();

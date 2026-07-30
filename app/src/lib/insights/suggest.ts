@@ -1,0 +1,160 @@
+/**
+ * The model half of Insights: a bounded evidence pack in, advisory cards out.
+ *
+ * Everything the model says is checked against the pack before it becomes a card.
+ * A citation that names a ref the pack does not hold is a fabrication and takes its
+ * whole card with it; a `change` naming an unknown IRI, connector or kind is dropped
+ * and the advice survives without it. That check is deterministic on purpose: it is
+ * the same shape as the `json_strings_in` gate the eval suites use, so a card that
+ * reaches a person is one a person can follow back to a source.
+ */
+import { z } from "zod";
+
+import { complete, NoModelKeyError, unfence } from "../ai/anthropic";
+import { getPool, type Executor } from "../db/pool";
+import { renderPrompt } from "../prompts";
+import type { InsightCard, InsightCitation } from "../schemas/insights";
+import { InsightCardKindSchema } from "../schemas/insights";
+import type { NewChange } from "../schemas/proposals";
+import { B } from "../store/triples";
+
+import {
+  gatherEvidence,
+  renderEvidence,
+  type EvidenceLine,
+  type EvidencePack,
+} from "./evidence";
+
+const RawChangeSchema = z.union([
+  z.object({
+    subject: z.string().min(1),
+    connector: z.string().min(1),
+    object: z.string().min(1),
+  }),
+  z.object({
+    entity: z.string().min(1),
+    entityKind: z.string().min(1),
+    tag: z.enum(["ADD", "MOD"]),
+  }),
+]);
+
+const CardsSchema = z.object({
+  cards: z.array(
+    z.object({
+      kind: InsightCardKindSchema,
+      title: z.string().min(1),
+      rationale: z.string().min(1),
+      citations: z.array(z.string()),
+      change: RawChangeSchema.nullish(),
+    }),
+  ),
+});
+
+type RawChange = z.infer<typeof RawChangeSchema>;
+
+/** The card body, before the store gives it an id. */
+export type DraftCard = Omit<InsightCard, "id">;
+
+/**
+ * Turns the model's `change` into a real `NewChange`, or `null` when any part of it
+ * is not in the pack. Never guesses: an unresolvable change loses the change, not
+ * the advice.
+ */
+export function resolveChange(
+  pack: EvidencePack,
+  raw: RawChange | null | undefined,
+  note: string,
+): NewChange | null {
+  if (raw === null || raw === undefined) return null;
+  if ("connector" in raw) {
+    const subject = pack.entities.get(raw.subject);
+    const object = pack.entities.get(raw.object);
+    if (subject === undefined || object === undefined) return null;
+    if (subject.kindId === null) return null;
+    if (!pack.connectors.has(raw.connector)) return null;
+    return {
+      entity: subject.label,
+      kind: subject.kindId,
+      tag: "ADD",
+      note,
+      triples: [
+        {
+          op: "add",
+          s: raw.subject,
+          p: `${B}${raw.connector}`,
+          o: { type: "iri", value: raw.object },
+        },
+      ],
+    };
+  }
+  if (!pack.kinds.has(raw.entityKind)) return null;
+  return { entity: raw.entity, kind: raw.entityKind, tag: raw.tag, note };
+}
+
+function citationsOf(
+  byRef: Map<string, EvidenceLine>,
+  refs: readonly string[],
+): InsightCitation[] | null {
+  const seen = new Map<string, InsightCitation>();
+  for (const ref of refs) {
+    const line = byRef.get(ref);
+    if (line === undefined) return null;
+    seen.set(ref, { source: line.source, ref, label: line.label });
+  }
+  return seen.size === 0 ? null : [...seen.values()];
+}
+
+/** Parses one model answer against the pack. Exported for the parser's own tests. */
+export function cardsFromAnswer(pack: EvidencePack, raw: string): DraftCard[] {
+  const parsed = CardsSchema.parse(JSON.parse(unfence(raw)) as unknown);
+  const byRef = new Map(
+    [...pack.graph, ...pack.wiki, ...pack.documents, ...pack.claims].map((line) => [
+      line.ref,
+      line,
+    ]),
+  );
+  return parsed.cards.flatMap((card) => {
+    const citations = citationsOf(byRef, card.citations);
+    if (citations === null) return [];
+    return [
+      {
+        kind: card.kind,
+        title: card.title,
+        rationale: card.rationale,
+        citations,
+        change: resolveChange(pack, card.change, card.title),
+      },
+    ];
+  });
+}
+
+const vocabulary = (pack: EvidencePack): string => {
+  const connectors = [...pack.connectors]
+    .map(([id, label]) => `${id} (${label})`)
+    .join(", ");
+  return `connectors: ${connectors}\nkinds: ${[...pack.kinds].join(", ")}`;
+};
+
+/**
+ * Gathers the evidence and asks the model for cards. Returns `null` (not an empty
+ * array) when no model key is connected, the way `checkContradictions` does: the
+ * caller records that run as "degraded", which is not the same as finding nothing.
+ */
+export async function suggestCards(x: Executor = getPool()): Promise<DraftCard[] | null> {
+  const pack = await gatherEvidence(x);
+  const { meta, text } = await renderPrompt("insights.suggest", {
+    vocabulary: vocabulary(pack),
+    graph_signals: renderEvidence(pack.graph),
+    wiki_signals: renderEvidence(pack.wiki),
+    document_signals: renderEvidence(pack.documents),
+    interview_signals: renderEvidence(pack.claims),
+  });
+  let answer: string;
+  try {
+    answer = await complete(meta.model, text);
+  } catch (e) {
+    if (e instanceof NoModelKeyError) return null;
+    throw e;
+  }
+  return cardsFromAnswer(pack, answer);
+}

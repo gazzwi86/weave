@@ -18,6 +18,7 @@ import {
   PatchDriftFindingSchema,
 } from "./drift.ts";
 import { DriversResponseSchema } from "./drivers.ts";
+import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts";
 import { GovernanceResponseSchema } from "./governance.ts";
 import { IngestDocumentsResponseSchema, UploadDocumentSchema } from "./ingest.ts";
 import {
@@ -682,6 +683,35 @@ const ROUTES_RAW: RouteDef[] = [
       PROBLEM_400,
       PROBLEM_403,
       PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/insights",
+    tag: "Insights",
+    summary: "Enqueue an on-demand insights run",
+    description:
+      "Insights is an AI advisor over the whole corpus (decided 2026-07-31), not a " +
+      "reasoner. Code gathers bounded, cited evidence from the graph, the wiki, " +
+      "ingested documents and interview claims; a pg-boss job asks a model to turn " +
+      "that evidence into advisory cards. A card is advice, never a change: promoting " +
+      "one posts its `change` to POST /api/v1/proposals/{id}/changes, where review, " +
+      "RBAC and provenance already live.",
+    responses: [
+      { status: 202, description: "Run enqueued", schema: InsightRunEnqueuedSchema },
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/insights",
+    tag: "Insights",
+    summary: "The cached latest insights run with its advisory cards",
+    description:
+      '`run` is null before the first run. `status: "degraded"` means the run ' +
+      "gathered evidence but no model key was connected, so it produced no cards.",
+    responses: [
+      { status: 200, description: "Latest run", schema: InsightsResponseSchema },
     ],
   },
   {

@@ -399,7 +399,6 @@ list, for orientation:
 | `/settings/members`    | Invites send no mail and have no accept route                                         |
 | `/import`              | The `Review queue` section is a canned fixture, the upload path is real               |
 | `/governance`          | `Draft with AI` in the rule drawer is a canned heuristic                              |
-| `/insights`            | The feed is a canned fixture, no reasoner slice yet                                   |
 | `/explore` Ask panel   | The answer is canned                                                                  |
 | `/notifications`       | `Mark all read` and read-state are UI-local                                           |
 | MCP `search`           | Keyword-only over unpopulated chunks, returns no hits                                 |

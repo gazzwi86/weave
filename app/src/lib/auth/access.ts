@@ -226,6 +226,9 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/agent-tokens\/[^/]+$/,
     permission: "graph:read",
   },
+  // Insights advises what to change next, so it costs what changing costs: whoever may
+  // stage a proposal may ask for advice and promote a card into one.
+  { method: "POST", path: /^\/api\/v1\/insights$/, permission: "graph:stage" },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
   {

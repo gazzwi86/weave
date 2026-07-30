@@ -245,6 +245,11 @@ const EXEMPT = [
   /^\.IDEAS\.md$/,
   /^\.LOOPS\.md$/,
   /^docs\/log\.md$/, // history: rewriting the record is worse than its prose
+  // Eval case fixtures are captured DATA, not authored prose: an evidence pack
+  // reproduces what renderPack() emits (`- ref — label: note`, evidence.ts), so
+  // linting it would force the fixture to diverge from what the model really
+  // sees and the case would stop testing production. Rubrics stay linted.
+  /^app\/prompts\/evals\/cases\//,
   /^mockups\//,
   /^app\/docs-api\//,
   /^app\/storybook-static\//,
