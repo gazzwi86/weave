@@ -60,7 +60,7 @@ WORKDIR /app
 RUN addgroup -S weave && adduser -S weave -G weave
 COPY --from=prod-deps --chown=weave:weave /app/node_modules ./node_modules
 COPY --chown=weave:weave package.json ./
-COPY --chown=weave:weave scripts/seed.mjs ./scripts/
+COPY --chown=weave:weave scripts/seed.mjs scripts/graph-triples.mjs ./scripts/
 COPY --chown=weave:weave src/lib/db ./src/lib/db
 COPY --chown=weave:weave src/lib/auth/bootstrap.ts ./src/lib/auth/
 COPY --chown=weave:weave seed/data ./seed/data
