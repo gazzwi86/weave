@@ -93,15 +93,34 @@ function materialFor(color: string, dimmed: boolean): THREE.MeshLambertMaterial 
   return material;
 }
 
-// One selection label exists at a time — reuse it while the same node stays
-// selected, dispose its material + canvas texture when the selection moves.
-let selectionLabel: { key: string; sprite: SpriteText } | null = null;
+// One selection label exists at a time — one persistent SpriteText whose
+// `text` setter redraws its own canvas texture in place. Never disposed on
+// selection change: the old mesh it hangs off can still be in the scene until
+// the graphData re-push swaps it out, and rendering a disposed material
+// crashes. Detach-and-reparent instead; disposal happens in
+// disposeSolidCaches() on unmount.
+let selectionLabel: SpriteText | null = null;
 function selectionLabelFor(text: string): SpriteText | null {
-  if (selectionLabel?.key === text) return selectionLabel.sprite;
-  if (selectionLabel !== null) disposeSprite(selectionLabel.sprite);
-  const sprite = makeLabel(text, "#E6EAF2", 5);
-  selectionLabel = sprite === null ? null : { key: text, sprite };
-  return sprite;
+  selectionLabel ??= makeLabel(text, "#E6EAF2", 5);
+  if (selectionLabel === null) return null;
+  if (selectionLabel.text !== text) selectionLabel.text = text;
+  selectionLabel.parent?.remove(selectionLabel);
+  return selectionLabel;
+}
+
+/**
+ * Frees the module-level shared resources — the material cache and the
+ * selection label. Call when the (single) Graph3D instance unmounts; the
+ * geometry cache is tiny and rebuild-safe, so it stays.
+ */
+export function disposeSolidCaches(): void {
+  if (selectionLabel !== null) {
+    selectionLabel.parent?.remove(selectionLabel);
+    disposeSprite(selectionLabel);
+    selectionLabel = null;
+  }
+  for (const material of materialCache.values()) material.dispose();
+  materialCache.clear();
 }
 
 /** One node as a semiotic solid in the kind's colour; the selection keeps a label. */

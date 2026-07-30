@@ -4065,9 +4065,7 @@
     if (el) el.textContent = `bellbird:${(label || '').replace(/[^A-Za-z]/g, '') || 'New'}Shape`;
   }
   /* Per-type 3D shape picker — the six-solid semiotic palette. Built-ins are read-only. */
-  let drawerSolid = 'cube';
   function buildSolidRow(selected, readonly){
-    drawerSolid = selected;
     const row = document.getElementById('drawer-solid-row');
     row.innerHTML = Object.entries(SOLIDS).map(([id, s]) =>
       `<button type="button" title="${s.label} — ${s.hint}" onclick="${readonly ? '' : `pickSolid('${id}')`}"
@@ -6691,11 +6689,9 @@
   const w4cFocusDim = id => !!window.focusSet && !window.focusSet.includes(id);
   const w4cNodeDim = n => w4cFocusDim(n.id) || kindFilter.has(n.kind) || (strataSel !== 'all' && n.stratum !== strataSel);
   const w4cEndDim = o => { const id = o.id || o, n = nmap[id]; return w4cFocusDim(id) || kindFilter.has(n.kind) || (strataSel !== 'all' && KINDS[n.kind].stratum !== strataSel); };
-  const w4cNodeColor = n => w4cNodeDim(n) ? 'rgba(110,120,145,0.12)' : KINDS[n.kind].color;
   /* wave6c: the selected node reads as selected in 3D too — bigger, always-labelled */
   const w4cSelId = () => (typeof selectedNodeId !== 'undefined' && selectedNodeId
     && document.getElementById('exp-inspector').classList.contains('show')) ? selectedNodeId : null;
-  const w4cNodeVal = n => n.id === w4cSelId() ? 13 : (n.kind === 'domain' ? 9 : 3.5);
   /* Six-solid semiotic vocabulary — every node is a Mesh in its type's solid; dimming is
      baked into material opacity because custom objects ignore the nodeColor accessor. */
   function w4cSolidGeo(id){
@@ -6770,7 +6766,7 @@
   }
   function w4cRefresh3DStyles(){
     if (!graph3d) return;
-    graph3d.nodeColor(w4cNodeColor).linkColor(w4cLinkColor).nodeVal(w4cNodeVal).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
+    graph3d.linkColor(w4cLinkColor).nodeThreeObject(w4cNodeObj); /* re-setting the accessors forces a restyle */
     if (w4cRails) Object.entries(w4cRails).forEach(([kid, r]) => {
       const sel = (strataSel === 'all' || strataSel === KINDS[kid].stratum) && !kindFilter.has(kid);
       r.rail.material.opacity = sel ? .3 : .06;
@@ -6784,10 +6780,6 @@
       .showNavInfo(false)
       .warmupTicks(0).cooldownTicks(0)           /* positions are fixed — no simulation needed for 43 nodes */
       .enableNodeDrag(false)
-      .nodeRelSize(3)
-      .nodeVal(w4cNodeVal)
-      .nodeOpacity(.92)
-      .nodeColor(w4cNodeColor)
       .nodeLabel(n => `${nmap[n.id].name} — ${KINDS[n.kind].label} · ${STRATA[n.stratum].label}`)
       .nodeThreeObjectExtend(false)  /* solids replace the default sphere entirely */
       .nodeThreeObject(w4cNodeObj)

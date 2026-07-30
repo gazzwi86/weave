@@ -12,7 +12,7 @@ import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 
 import { graph3DAccessors } from "./graph3DStyles";
-import { buildShelfOverlay, disposeShelfOverlay } from "./solids3d";
+import { buildShelfOverlay, disposeShelfOverlay, disposeSolidCaches } from "./solids3d";
 import "./graph-canvas.css";
 import {
   strata3DLayout,
@@ -392,6 +392,7 @@ export function Graph3D({
         disposeShelfOverlay(overlayRef.current);
         overlayRef.current = null;
       }
+      disposeSolidCaches();
       graphRef.current?._destructor();
       graphRef.current = null;
     };
