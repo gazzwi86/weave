@@ -9,6 +9,17 @@ tags: [log]
 
 Newest first, ISO-dated. An OKF-reserved file.
 
+## 2026-07-30 — Explore: kind shelves + six-solid semiotics, 2D removed
+
+The 3D canvas is now the only Explore view. Each of the 17 types gets its own
+shelf (outline rails) grouped inside its stratum band; nodes render as a
+six-solid semiotic vocabulary (sphere, cube, cylinder, octahedron,
+icosahedron, tetrahedron) fixed per type — custom types pick theirs in the
+type drawer. `solid` joined the kind schema/seed/presentation plumbing. The
+2D whiteboard canvas and its geometry helpers were deleted per the
+forward-trajectory rule. Decisions recorded in `.SPEC.md` §5 and
+`docs/orientation/explore-and-ux-rationale.md`.
+
 ## 2026-07-25 — bundle created
 
 Replaced the previous `docs/` corpus, which documented a superseded, far broader

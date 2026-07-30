@@ -50,12 +50,15 @@ applied everywhere.
   is why "what did I just look at" is worth preserving rather than
   regenerating from scratch.
 
-- **3D strata by meta-level, with 2D fallback.** Fixed z-layers separate TBox
-  (types), glossary, instances, and shapes, echoing Vertex's
-  schema-above/instances-below template view. It's a genuinely honest
-  representation of the ontology's own structure, not a gimmick — but 3D
-  isn't always the right tool for a quick subgraph investigation, so it
-  flattens to a 2D whiteboard and selection persists across the switch.
+- **3D kind shelves inside strata bands.** Each type gets its own shelf,
+  grouped inside its stratum band (Generics / Triggers / Technology / Data,
+  top to bottom), drawn as outline rails — echoing Vertex's
+  schema-above/instances-below template view. Nodes wear a six-solid semiotic
+  vocabulary (sphere, cube, cylinder, octahedron, icosahedron, tetrahedron),
+  chosen once per type: shape signs the type's role, colour + shelf name it.
+  It's a genuinely honest representation of the ontology's own structure, not
+  a gimmick. The 2D whiteboard was removed 2026-07-29 — 3D is the only view;
+  no-WebGL clients get a flat stratum-chip fallback.
 
 - **Branch+PR proposal model.** Proposals branch only off main, a persistent
   banner marks you as off-main, each modified entity is a discrete reviewable
