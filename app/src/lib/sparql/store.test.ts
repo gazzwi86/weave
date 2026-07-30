@@ -3,7 +3,14 @@ import { Store } from "oxigraph";
 import type { Term } from "oxigraph";
 import { describe, expect, it } from "vitest";
 
-import { dropStore, getStore, isReadOnlyQuery, query, queryForm } from "./store";
+import {
+  dropStore,
+  getStore,
+  isReadOnlyQuery,
+  query,
+  queryForm,
+  QUERY_LIMITS,
+} from "./store";
 import { toOxiQuad } from "./terms";
 
 const loaded = (): Store => {
@@ -91,6 +98,74 @@ describe("query", () => {
     const store = loaded();
     expect(() => store.query("INSERT DATA { <urn:a> <urn:b> <urn:c> }")).toThrow();
     expect(store.size).toBe(1);
+  });
+});
+
+describe("query — SERVICE rejection (.AGENT_HARDENING_SPEC.md §8.2)", () => {
+  it("rejects a federated SERVICE clause before execution, in any case", () => {
+    const variants = [
+      "SELECT * WHERE { SERVICE <http://evil.example/sparql> { ?s ?p ?o } }",
+      "SELECT * WHERE { service <http://evil.example/sparql> { ?s ?p ?o } }",
+      "SELECT * WHERE { SeRvIcE SILENT <http://evil.example/sparql> { ?s ?p ?o } }",
+    ];
+    for (const v of variants) expect(() => query(v, loaded())).toThrow(/SERVICE/);
+  });
+
+  it('does not reject "service" inside a string literal', () => {
+    const result = query(
+      'SELECT * WHERE { GRAPH <urn:g> { ?s ?p "a SERVICE literal" } }',
+      loaded(),
+    );
+    expect(result).toEqual([]);
+  });
+
+  it('does not reject "service" inside an IRI', () => {
+    const result = query(
+      "SELECT * WHERE { GRAPH <urn:g> { ?s <http://x.example/service> ?o } }",
+      loaded(),
+    );
+    expect(result).toEqual([]);
+  });
+});
+
+describe("query — cost cap (.AGENT_HARDENING_SPEC.md §8.2)", () => {
+  it("rejects a query longer than the length cap", () => {
+    const long = `SELECT * WHERE { GRAPH <urn:g> { ?s ?p ?o } } #${"x".repeat(QUERY_LIMITS.maxLength)}`;
+    expect(() => query(long, loaded())).toThrow(/too long/i);
+  });
+
+  it("rejects a query with too many OPTIONAL/UNION branches", () => {
+    const optionals = Array.from(
+      { length: QUERY_LIMITS.maxOptionalUnion + 1 },
+      (_, i) => `OPTIONAL { ?s <urn:p${String(i)}> ?o${String(i)} } `,
+    ).join("");
+    const q = `SELECT * WHERE { GRAPH <urn:g> { ?s ?p ?o . ${optionals}} }`;
+    expect(() => query(q, loaded())).toThrow(/complex/i);
+  });
+
+  it("rejects a query with too many property-path * / + operators", () => {
+    const paths = Array.from(
+      { length: QUERY_LIMITS.maxPathOps + 1 },
+      (_, i) => `?s <urn:p${String(i)}>* ?o${String(i)} . `,
+    ).join("");
+    const q = `SELECT * WHERE { GRAPH <urn:g> { ${paths}} }`;
+    expect(() => query(q, loaded())).toThrow(/complex/i);
+  });
+
+  it("does not count SELECT * or COUNT(*) as path operators", () => {
+    const result = query(
+      "SELECT * WHERE { GRAPH <urn:g> { { SELECT (COUNT(*) AS ?n) WHERE { ?a ?b ?c } } } }",
+      loaded(),
+    );
+    expect(result).toHaveLength(1);
+  });
+
+  it("passes a normal query with a genuine property path", () => {
+    const result = query(
+      "SELECT ?o WHERE { GRAPH <urn:g> { <urn:s> <urn:p>+ ?o } }",
+      loaded(),
+    );
+    expect(result).toHaveLength(1);
   });
 });
 
