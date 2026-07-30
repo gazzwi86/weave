@@ -25,6 +25,7 @@ import {
   EntityListSchema,
   ExploreGraphResponseSchema,
 } from "./graph.ts";
+import { ImportResponseSchema } from "./import.ts";
 import { IntegrationsResponseSchema } from "./integrations.ts";
 import {
   ClaimActionSchema,
@@ -441,6 +442,19 @@ const ROUTES_RAW: RouteDef[] = [
         description: "Agent principal (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/import",
+    tag: "Import",
+    summary: "Import screen's review queue — pending AI-derived changes",
+    description:
+      "Every proposal_change staged with a quote/confidence (Ingest today, a " +
+      "connector scan once one exists) and still 'pending'. Accept/reject rides " +
+      "the existing PATCH /api/v1/proposals/{id}/changes/{seq}.",
+    responses: [
+      { status: 200, description: "Review queue", schema: ImportResponseSchema },
     ],
   },
   {
