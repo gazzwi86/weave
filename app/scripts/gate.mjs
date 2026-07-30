@@ -29,6 +29,7 @@ let exit = 0;
 for (const step of steps) {
   if (
     step === "sast" &&
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- dev tooling, semgrep comes from the dev's own PATH
     spawnSync("semgrep", ["--version"], { stdio: "ignore" }).error?.code === "ENOENT"
   ) {
     // ponytail: only a missing semgrep binary is tolerated — rule failures never are.

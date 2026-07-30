@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Recorded baselines — update deliberately, in the same diff as the change.
-const ESLINT_DISABLE_MAX = 7;
+const ESLINT_DISABLE_MAX = 8; // +1: gate.mjs semgrep-probe suppression, justified inline
 const TEST_FILE_MIN = 111;
 
 const ROOT = path.resolve(__dirname, "..");
