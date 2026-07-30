@@ -27,7 +27,9 @@ if [ "$SKIP_GATE_STOP" = "1" ]; then
   exit 0
 fi
 
-# Nothing changed under app/ → nothing to gate.
+# Nothing changed under app/ → nothing to gate. Refresh first: worktree adds and
+# pnpm touch mtimes without changing content, and a stale stat cache reads as dirty.
+git -C "$root" update-index --refresh -q >/dev/null 2>&1
 changed=$(git -C "$root" status --porcelain -- app 2>/dev/null)
 [ -z "$changed" ] && exit 0
 
