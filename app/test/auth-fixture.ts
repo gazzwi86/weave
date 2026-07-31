@@ -21,6 +21,8 @@
  * which is NOT aliased) is the shipped one, so a route test asserting either a 200 or a
  * 403 is asserting against the real table.
  */
+import { APIError } from "better-auth/api";
+
 export const TEST_SESSION_COOKIE = "better-auth.session_token=test-session";
 
 /** The role a request carries when it says nothing — the least privileged one. */
@@ -34,13 +36,114 @@ const SESSION = {
 const hasSession = (headers: Headers): boolean =>
   headers.get("cookie")?.includes("better-auth.session_token") === true;
 
+/*
+ * Stands in for `auth.api.createInvitation`/`cancelInvitation`
+ * (src/app/api/v1/members/invite, .../invitations/[id]) — a tiny in-memory invitation
+ * list, so a route test can assert what was sent AND drive the same `APIError`s the
+ * real organization plugin throws (USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION and
+ * friends), which `organizationProblem` (src/lib/api/organization-errors.ts) maps.
+ * `failNextInvitation{Create,Cancel}` sets the one error the NEXT call throws, so a
+ * test stays a one-liner instead of a second fake per error code.
+ */
+export interface FakeInvitation {
+  id: string;
+  email: string;
+  role: string;
+  organizationId: string;
+  status: "pending" | "canceled";
+  expiresAt: string;
+  createdAt: string;
+  inviterId: string;
+}
+
+let invitations: FakeInvitation[] = [];
+let nextCreateError: APIError | null = null;
+let nextCancelError: APIError | null = null;
+let invitationSeq = 0;
+
+/** Between tests: no invitations, no queued failure. */
+export function resetInvitations(): void {
+  invitations = [];
+  nextCreateError = null;
+  nextCancelError = null;
+  invitationSeq = 0;
+}
+
+/** The next `createInvitation` call throws this instead of succeeding. */
+export function failNextInvitationCreate(err: APIError): void {
+  nextCreateError = err;
+}
+
+/** The next `cancelInvitation` call throws this instead of succeeding. */
+export function failNextInvitationCancel(err: APIError): void {
+  nextCancelError = err;
+}
+
+/** What the fixture has recorded, for a test to assert against. */
+export function seededInvitations(): readonly FakeInvitation[] {
+  return invitations;
+}
+
 export const getAuth = (): {
-  api: { getSession: (opts: { headers: Headers }) => Promise<typeof SESSION | null> };
+  api: {
+    getSession: (opts: { headers: Headers }) => Promise<typeof SESSION | null>;
+    createInvitation: (opts: {
+      headers: Headers;
+      body: { email: string; role: string; organizationId: string };
+    }) => Promise<FakeInvitation>;
+    cancelInvitation: (opts: {
+      headers: Headers;
+      body: { invitationId: string };
+    }) => Promise<FakeInvitation>;
+  };
 } => ({
   api: {
     getSession: ({ headers }) => Promise.resolve(hasSession(headers) ? SESSION : null),
+    createInvitation: ({ body }) => {
+      if (nextCreateError) {
+        const err = nextCreateError;
+        nextCreateError = null;
+        return Promise.reject(err);
+      }
+      invitationSeq += 1;
+      const invitation: FakeInvitation = {
+        id: `inv-${String(invitationSeq)}`,
+        email: body.email,
+        role: body.role,
+        organizationId: body.organizationId,
+        status: "pending",
+        expiresAt: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+        inviterId: SESSION.user.id,
+      };
+      invitations.push(invitation);
+      return Promise.resolve(invitation);
+    },
+    cancelInvitation: ({ body }) => {
+      if (nextCancelError) {
+        const err = nextCancelError;
+        nextCancelError = null;
+        return Promise.reject(err);
+      }
+      const invitation = invitations.find((i) => i.id === body.invitationId);
+      if (!invitation) {
+        return Promise.reject(
+          new APIError("BAD_REQUEST", {
+            message: "Invitation not found",
+            code: "INVITATION_NOT_FOUND",
+          }),
+        );
+      }
+      invitation.status = "canceled";
+      return Promise.resolve(invitation);
+    },
   },
 });
+
+/** Stands in for the organization id read in src/lib/auth/index.ts. */
+export function organizationId(): Promise<string | null> {
+  return Promise.resolve("org-1");
+}
 
 /** Stands in for the session email read in src/lib/auth/index.ts. */
 export function sessionEmail(req: Request): Promise<string | null> {

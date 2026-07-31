@@ -48,6 +48,19 @@ const ORG_SLUG = "workspace";
 // some other part of the system takes.
 const LOCK_KEY = "weave:auth:bootstrap";
 
+/**
+ * The deployment's organization id, or `null` on a database with no organization row
+ * yet. Read-only — unlike `ensureOrganization` below, this never creates one, because
+ * every caller (the invite routes) is Owner-gated, and an Owner can only exist once
+ * `ensureMembership` has already created the organization for them.
+ */
+export async function organizationId(x: Executor): Promise<string | null> {
+  const { rows } = await x.query<{ id: string }>(
+    `SELECT id FROM organization ORDER BY "createdAt", id LIMIT 1`,
+  );
+  return rows[0]?.id ?? null;
+}
+
 /** The deployment's organization id, creating the row the first time it is needed. */
 async function ensureOrganization(x: Executor): Promise<string> {
   await x.query("SELECT pg_advisory_xact_lock(hashtext($1))", [LOCK_KEY]);

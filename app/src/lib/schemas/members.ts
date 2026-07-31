@@ -36,3 +36,24 @@ export const PatchMemberSchema = z.object({
   role: MemberRoleSchema,
 });
 export type PatchMember = z.infer<typeof PatchMemberSchema>;
+
+/**
+ * POST /members/invite body. `role` is one of the four assignable roles — the same
+ * restriction PatchMemberSchema puts on a role change, because an invite is a role
+ * grant that has not been accepted yet.
+ */
+export const InviteMemberSchema = z.object({
+  email: z.email(),
+  role: MemberRoleSchema,
+});
+export type InviteMember = z.infer<typeof InviteMemberSchema>;
+
+/** What POST /members/invite and DELETE /members/invitations/\{id\} return. */
+export const InvitationSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  role: z.string(),
+  status: z.string(),
+  expiresAt: z.string(),
+});
+export type Invitation = z.infer<typeof InvitationSchema>;

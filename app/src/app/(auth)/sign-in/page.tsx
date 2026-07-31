@@ -28,7 +28,11 @@ const PROVIDER_IDS: Record<SsoProvider, "google" | "microsoft" | undefined> = {
 
 function SignInContainer() {
   const router = useRouter();
-  const signedOut = useSearchParams().get("signed-out") !== null;
+  const params = useSearchParams();
+  const signedOut = params.get("signed-out") !== null;
+  // `next` — where an invite link (or anything else) sends a signed-out
+  // visitor back to once they're in. Falls back to the Explore landing.
+  const next = params.get("next");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -44,7 +48,7 @@ function SignInContainer() {
       // refresh() before push: the session cookie only arrived on this response,
       // and the router cache still holds the signed-out render of /explore.
       router.refresh();
-      router.push("/explore");
+      router.push(next ?? "/explore");
     });
   };
 
@@ -78,7 +82,9 @@ function SignInContainer() {
       onSignIn={signIn}
       onSSO={signInWithProvider}
       onCreateAccount={() => {
-        router.push("/sign-up");
+        router.push(
+          next === null ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`,
+        );
       }}
     />
   );

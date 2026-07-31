@@ -42,7 +42,13 @@ import {
   SessionCreatedSchema,
   SessionDetailSchema,
 } from "./interviews.ts";
-import { MemberSchema, MembersResponseSchema, PatchMemberSchema } from "./members.ts";
+import {
+  InvitationSchema,
+  InviteMemberSchema,
+  MemberSchema,
+  MembersResponseSchema,
+  PatchMemberSchema,
+} from "./members.ts";
 import { ModelsConfigSchema } from "./models.ts";
 import {
   NotificationPreferencesSchema,
@@ -549,6 +555,41 @@ const ROUTES_RAW: RouteDef[] = [
         description: "Agent principal (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/members/invite",
+    tag: "Members",
+    summary: "Invite someone to the workspace",
+    description:
+      "Owner only. Creates a real Better Auth `invitation` row and sends the invite " +
+      "mail — see /accept-invite for the other end of the link.",
+    body: InviteMemberSchema,
+    responses: [
+      { status: 201, description: "Invitation created", schema: InvitationSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      {
+        status: 409,
+        description:
+          "Already a member, already invited, or the invitation limit is reached " +
+          "(application/problem+json)",
+        problem: true,
+      },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/v1/members/invitations/{id}",
+    tag: "Members",
+    summary: "Revoke a pending invite",
+    description: "Owner only. Cancels the invitation — id is the invitation id.",
+    params: [{ name: "id", description: "Invitation id" }],
+    responses: [
+      { status: 204, description: "Invitation canceled" },
+      PROBLEM_403,
+      PROBLEM_404,
     ],
   },
   {

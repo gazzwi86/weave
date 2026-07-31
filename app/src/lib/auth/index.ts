@@ -35,7 +35,7 @@ import { getPool, withTransaction } from "@/lib/db/pool";
 import { type SendMailInput, sendMail } from "@/lib/mail";
 
 import { ac, roles } from "./access";
-import { ensureMembership } from "./bootstrap";
+import { ensureMembership, organizationId as resolveOrganizationId } from "./bootstrap";
 import { socialProvidersFromEnv } from "./providers";
 
 /*
@@ -117,10 +117,55 @@ const buildAuth = () =>
       },
     },
 
-    // No `sendInvitationEmail` yet — there is no accept-invitation route to link to.
     // `ac` + `roles` replace owner/admin/member with the four in ./access.ts, so the
     // plugin's own member endpoints and this app's routes read one matrix.
-    plugins: [organization({ ac, roles })],
+    plugins: [
+      organization({
+        ac,
+        roles,
+        // Mirrors sendResetPassword/sendVerificationEmail above — fire-and-forget,
+        // logged and dropped on failure. Links to /accept-invite, which calls
+        // `authClient.organization.acceptInvitation` once the invited person has a
+        // session (sign-in/up both honour `?next=` back to this same link).
+        sendInvitationEmail: ({ email, invitation, organization: org, inviter }) => {
+          const origin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+          const url = `${origin}/accept-invite?id=${invitation.id}`;
+          return deliver({
+            to: email,
+            subject: `${inviter.user.name} invited you to ${org.name} on Weave`,
+            text:
+              `${inviter.user.name} invited you to join ${org.name} on Weave, as a ` +
+              `${invitation.role}. Accept the invite: ${url}\n\n` +
+              "The link expires in 48 hours and works once.",
+          });
+        },
+        organizationHooks: {
+          /*
+           * RECONCILES THE DUPLICATE-MEMBER-ROW DEFECT. `acceptInvitation` (the
+           * plugin's own route) unconditionally inserts a new `member` row for the
+           * invited role — but an invited person who has never signed in before gets
+           * ANOTHER `member` row first, from `databaseHooks.user.create.after` below,
+           * at the bootstrap DEFAULT_ROLE (`reader`). Every role read in this file
+           * picks the OLDEST row (`ORDER BY "createdAt", id LIMIT 1`), so without this
+           * hook the bootstrap Reader row always wins and the invited role would
+           * silently never take effect.
+           *
+           * Deletes every OTHER membership the same user holds in this organization,
+           * keeping only the row `acceptInvitation` just created — the one carrying
+           * `invitation.role`, the role actually offered and accepted. Runs after the
+           * plugin's own insert has committed, so there is a brief window (this one
+           * follow-up query) where both rows exist; nothing reads `member` in that
+           * window except this hook.
+           */
+          afterAcceptInvitation: async ({ member, user, organization: org }) => {
+            await getPool().query(
+              `DELETE FROM member WHERE "userId" = $1 AND "organizationId" = $2 AND id <> $3`,
+              [user.id, org.id, member.id],
+            );
+          },
+        },
+      }),
+    ],
   });
 
 let cached: ReturnType<typeof buildAuth> | undefined;
@@ -189,4 +234,14 @@ export async function sessionMemberId(req: Request): Promise<string | null> {
     [session.user.id],
   );
   return rows[0]?.id ?? null;
+}
+
+/**
+ * The deployment's organization id, for the routes that call `auth.api.createInvitation`
+ * / `cancelInvitation` directly and so cannot rely on `session.activeOrganizationId`
+ * (§7 "Tenancy" — that field is never set; see `sessionRole` above). `null` only on a
+ * database with no organization row yet, which no Owner-gated route can ever observe.
+ */
+export async function organizationId(): Promise<string | null> {
+  return resolveOrganizationId(getPool());
 }

@@ -26,6 +26,8 @@ const meta = {
     members: MEMBERS,
     roleOptions: ["owner", "steward", "contributor", "reader"],
     onRoleChange: fn(),
+    onInvite: fn(() => Promise.resolve(undefined)),
+    onRevokeInvite: fn(),
   },
 } satisfies Meta<typeof SettingsMembersTemplate>;
 
@@ -68,9 +70,14 @@ export const DeleteWithConfirm: Story = {
   },
 };
 
-/** Invite drawer validates the email inline, then appends a pending row. */
+/**
+ * Invite drawer validates the email inline, then calls `onInvite` — the
+ * container's real POST /api/v1/members/invite. The pending row itself comes
+ * back on the next `["members"]` fetch, not from local state, so this story
+ * only asserts the call and the confirmation toast.
+ */
 export const InviteFlow: Story = {
-  play: async ({ canvasElement, userEvent }) => {
+  play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: /Invite member/ }));
     await waitFor(async () => {
@@ -85,13 +92,15 @@ export const InviteFlow: Story = {
     await userEvent.clear(email);
     await userEvent.type(email, "rod.sampera@bellbird.coffee");
     await userEvent.click(canvas.getByRole("button", { name: "Send invite" }));
+    await expect(args.onInvite).toHaveBeenCalledWith(
+      "rod.sampera@bellbird.coffee",
+      "contributor",
+    );
     await waitFor(async () => {
       await expect(
         canvas.getByText("Invite sent to rod.sampera@bellbird.coffee"),
       ).toBeVisible();
     });
-    await expect(canvas.getByText("invite sent just now")).toBeVisible();
-    await expect(canvas.getByText("invited")).toBeVisible();
   },
 };
 

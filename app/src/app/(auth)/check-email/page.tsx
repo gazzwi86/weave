@@ -16,13 +16,15 @@ import { CheckEmailTemplate } from "@ui/templates/auth/CheckEmailTemplate";
 
 function CheckEmailContainer() {
   const router = useRouter();
-  const email = useSearchParams().get("email") ?? "your work email";
+  const params = useSearchParams();
+  const email = params.get("email") ?? "your work email";
+  const next = params.get("next");
 
   return (
     <CheckEmailTemplate
       email={email}
       onComplete={() => {
-        router.push("/explore");
+        router.push(next ?? "/explore");
       }}
       onWrongAddress={() => {
         router.push("/sign-up");

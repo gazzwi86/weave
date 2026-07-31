@@ -9,17 +9,23 @@
  * @/lib/auth — an install with no SMTP_URL still has to get its first operator
  * in), so Better Auth's auto sign-in issues the session on this response and
  * the verification mail is a follow-up, not a gate.
+ *
+ * `next` (e.g. from an invite link, /accept-invite) round-trips through
+ * check-email so "Open the link" lands back where the visitor started instead
+ * of always the Explore landing.
+ * useSearchParams needs a Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 
 import { SignUpTemplate } from "@ui/templates/auth/SignUpTemplate";
 
 import { authClient, authErrorMessage } from "@/lib/auth/client";
 
-export default function SignUpRoute() {
+function SignUpContainer() {
   const router = useRouter();
+  const next = useSearchParams().get("next");
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
 
@@ -37,12 +43,24 @@ export default function SignUpRoute() {
             return;
           }
           router.refresh();
-          router.push(`/check-email?email=${encodeURIComponent(email)}`);
+          const params = new URLSearchParams({ email });
+          if (next !== null) params.set("next", next);
+          router.push(`/check-email?${params.toString()}`);
         });
       }}
       onSignIn={() => {
-        router.push("/sign-in");
+        router.push(
+          next === null ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`,
+        );
       }}
     />
+  );
+}
+
+export default function SignUpRoute() {
+  return (
+    <Suspense>
+      <SignUpContainer />
+    </Suspense>
   );
 }
