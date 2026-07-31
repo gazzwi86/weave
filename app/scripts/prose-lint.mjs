@@ -438,9 +438,19 @@ function lintSeedJson() {
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 function corpus() {
-  // eslint-disable-next-line sonarjs/no-os-command-from-path -- dev tooling, git comes from the dev's own PATH
-  const r = spawnSync("git", ["ls-files", "*.md"], { cwd: ROOT, encoding: "utf8" });
-  return r.stdout.split("\n").filter(Boolean);
+  /*
+   * `--others --exclude-standard` alongside the tracked list, because a file
+   * this misses is a file the gate silently blesses. A parallel agent writing
+   * new prose gets a green run for markdown nobody has linted, and the gate
+   * only goes red once someone else commits it. Ignored files stay ignored.
+   */
+  const r =
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- dev tooling, git comes from the dev's own PATH
+    spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.md"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+  return [...new Set(r.stdout.split("\n").filter(Boolean))];
 }
 
 function collectViolations(files, wantSeed) {
