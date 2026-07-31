@@ -163,11 +163,18 @@ export function CommandPalette({
         aria-label="Results"
         className="max-h-[360px] overflow-y-auto p-2"
       >
-        {filtered.length === 0 ? (
+        {/* A native <dialog> without `open` is display:none, so this markup is never
+         * seen — but it stays in the DOM, and its text (page/action names like "New
+         * relationship", "Settings — Models & AI") can still substring-match an
+         * unrelated `getByText().first()` elsewhere on the page. Render nothing while
+         * closed so the closed palette can't shadow real content. */}
+        {open && filtered.length === 0 && (
           <div className="flex items-center px-2.5 py-2 text-md text-text-subtle">
             Nothing matches — try a page, an action or an entity name.
           </div>
-        ) : (
+        )}
+        {open &&
+          filtered.length > 0 &&
           paletteGroups(filtered).map((group) => (
             <div key={group} role="group" aria-label={group}>
               <div
@@ -188,8 +195,7 @@ export function CommandPalette({
                   />
                 ))}
             </div>
-          ))
-        )}
+          ))}
       </div>
 
       <div className="flex gap-3.5 border-t border-border px-4 py-2.5 text-sm text-text-subtle">

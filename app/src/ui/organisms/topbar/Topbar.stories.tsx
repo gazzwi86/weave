@@ -3,7 +3,7 @@ import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
 import type { NotificationGroup } from "@ui/molecules/topbar-notifications/NotificationFlyout";
 
-import { Topbar } from "./Topbar";
+import { Topbar, type TopbarExploreControls } from "./Topbar";
 
 const notifications: readonly NotificationGroup[] = [
   {
@@ -91,6 +91,44 @@ export const Unread: Story = {
         name: `Notifications (${String(args.unreadCount)} unread)`,
       }),
     ).toBeVisible();
+  },
+};
+
+const exploreControls: TopbarExploreControls = {
+  counts: { entities: 42, relations: 87, violations: 3 },
+  onNewEntity: fn(),
+  onNewRelationship: fn(),
+};
+
+/** On the Explore route: live entity/relation/violation counts plus the
+ *  New-entity split button appear before the ⌘K search bar (impl-sync
+ *  2026-07-31: header refit — these moved here from ExploreTemplate's KPI
+ *  strip and CanvasDock respectively, see WorkspaceLayout's `exploreControls`). */
+export const ExploreCountsAndNewEntity: Story = {
+  args: { explore: exploreControls },
+  play: async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.getByRole("group", {
+        name: "Explore stats: 42 entities, 87 relations, 3 violations",
+      }),
+    ).toBeVisible();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New entity" }));
+    await expect(args.explore?.onNewEntity).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New — more options" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New relationship" }));
+    await expect(args.explore?.onNewRelationship).toHaveBeenCalledOnce();
+  },
+};
+
+/** Off the Explore route: no counts, no New-entity control — just search. */
+export const NoExploreControls: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole("group", { name: /Explore stats/ })).toBeNull();
+    await expect(
+      canvas.queryByRole("button", { name: "New entity" }),
+    ).not.toBeInTheDocument();
   },
 };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
 
 import { cx } from "@ui/atoms/cx";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
@@ -18,7 +18,6 @@ import type {
   ExploreAskAnswer,
   ExploreGraphData,
   ExploreNode,
-  ExploreStats,
   ExploreVersion,
   NewEntityInput,
   NewRelationshipInput,
@@ -47,7 +46,6 @@ export interface ExploreTemplateProps {
   graph: ExploreGraphData;
   versions: readonly ExploreVersion[];
   currentVersion: string;
-  stats: ExploreStats;
   termTips: Readonly<Record<string, string>>;
   wikiPages: Readonly<Record<string, WikiRef>>;
   inferredEdges: readonly CanvasEdge[];
@@ -57,11 +55,18 @@ export interface ExploreTemplateProps {
   ready: boolean;
   /** Node pre-selected on mount (the `?select=` deep link) — opens the inspector. */
   initialSelectedId?: string;
+  /** Bumped (new distinct value) each time the Topbar's New-entity/New-relationship
+   *  control fires — arrives as the `?newEntity=`/`?newRelationship=` query token, so
+   *  it also opens the right drawer on a fresh mount, not just while already here. */
+  openNewEntityToken?: string;
+  openNewRelationshipToken?: string;
   onCreateEntity: (input: NewEntityInput) => void;
   onCreateRelationship: (input: NewRelationshipInput) => void;
   /** Stages the AI draft term; resolves when the POST lands, rejects on failure. */
   onDraftTerm: (nodeId: string) => void | Promise<void>;
   onOpenVersions?: () => void;
+  /** Layers panel's "Open provenance trails" row — Activity's PROV-O ledger. */
+  onOpenActivityHistory?: () => void;
   onOpenWikiPage?: (pageId: string) => void;
 }
 
@@ -79,6 +84,22 @@ const FALLBACK_KIND: KindMeta = {
 
 const toggleIn = (list: readonly string[], id: string): readonly string[] =>
   list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+
+/**
+ * LegendPanel's per-row "only" button — toggles, it doesn't just set. Clicking
+ * `only` on an already-isolated row clears the hidden list instead of
+ * recomputing the identical one, so there's a way back that doesn't also
+ * reset stratum focus and property filters like the global reset does.
+ */
+export function isolateToggle(
+  currentHidden: readonly string[],
+  allIds: readonly string[],
+  id: string,
+): readonly string[] {
+  const others = allIds.filter((x) => x !== id);
+  const alreadyIsolated = others.every((x) => currentHidden.includes(x));
+  return alreadyIsolated ? [] : others;
+}
 
 /** One Search Around expansion: the lit node ids and the link types that lit them. */
 interface SearchAroundState {
@@ -197,11 +218,17 @@ function useCanvasFilters(graph: ExploreGraphData) {
       onToggleConnector: (id: string) => {
         setHiddenConnectors((list) => toggleIn(list, id));
       },
+      // Toggle, not a plain set: a second click on the same row's "only" button
+      // undoes the isolate instead of recomputing the identical hidden list, so
+      // there's a per-row way back that doesn't also clear stratum focus and
+      // property filters like the global reset does.
       onIsolateKind: (id: string) => {
-        setHiddenKinds(Object.keys(graph.kinds).filter((k) => k !== id));
+        setHiddenKinds((current) => isolateToggle(current, Object.keys(graph.kinds), id));
       },
       onIsolateConnector: (id: string) => {
-        setHiddenConnectors(Object.keys(graph.connectors).filter((c) => c !== id));
+        setHiddenConnectors((current) =>
+          isolateToggle(current, Object.keys(graph.connectors), id),
+        );
       },
       onToggleInferred: () => {
         setShowInferred((on) => !on);
@@ -241,54 +268,6 @@ function spotlightFor(args: {
     if (edge.target === id) spot.add(edge.source);
   }
   return [...spot];
-}
-
-function KpiStrip({
-  stats,
-  currentVersion,
-}: Readonly<{ stats: ExploreStats; currentVersion: string }>): JSX.Element {
-  const cells = [
-    {
-      value: String(stats.entities),
-      label: "entities",
-      title: "Everything modelled — one for each real thing in the business.",
-    },
-    {
-      value: String(stats.relations),
-      label: "relations",
-      title: "The typed links between entities — who owns what, what serves what.",
-    },
-    {
-      value: String(stats.violations),
-      label: "violations",
-      tone: "text-danger",
-      title: "Entities currently breaking a rule — see Governance for which and why.",
-    },
-    {
-      value: currentVersion,
-      label: "published",
-      title:
-        "The frozen version answers are grounded in — edits stay on a draft until published.",
-    },
-  ];
-  return (
-    <div className="glass absolute top-4 right-4 z-20 flex p-0.5">
-      {cells.map((cell) => (
-        <div
-          key={cell.label}
-          title={cell.title}
-          className="border-r border-border-soft px-3.5 py-2 text-center last:border-r-0"
-        >
-          <div className={cx("font-mono text-[15px] font-semibold", cell.tone)}>
-            {cell.value}
-          </div>
-          <div className="mt-px text-2xs tracking-[.04em] text-text-subtle uppercase">
-            {cell.label}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 const SEG_BUTTON =
@@ -422,7 +401,7 @@ function SelectedInspector({
 }
 
 export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
-  const { graph, askAnswer, stats, currentVersion } = props;
+  const { graph, askAnswer, currentVersion } = props;
   const { toast } = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(
     props.initialSelectedId ?? null,
@@ -431,7 +410,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const { hiddenKinds, hiddenConnectors, stratumFocus } = filters;
   const { showInferred, propertyFilters } = filters;
   const [openPanel, setOpenPanel] = useState<DockPanelId | null>(null);
-  const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [entityDrawerOpen, setEntityDrawerOpen] = useState(false);
   const [relDrawer, setRelDrawer] = useState<{ open: boolean; source: string }>({
     open: false,
@@ -495,13 +473,46 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     );
   };
   const openNewEntity = () => {
-    setNewMenuOpen(false);
     setEntityDrawerOpen(true);
   };
   const openNewRelationship = (source: string) => {
-    setNewMenuOpen(false);
     setRelDrawer({ open: true, source });
   };
+
+  // The Topbar's New-entity/New-relationship control lives outside this
+  // component's tree (it moved there in the header refit — see CanvasDock.tsx
+  // and Topbar.tsx), so it reaches these drawers via the `?newEntity=`/
+  // `?newRelationship=` query token, same convention as `?select=` above.
+  // `undefined` on first render seeds the ref, so a token already present on
+  // mount (arrived via a fresh navigation) still opens the drawer once.
+  const prevEntityToken = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (
+      props.openNewEntityToken !== undefined &&
+      props.openNewEntityToken !== prevEntityToken.current
+    ) {
+      prevEntityToken.current = props.openNewEntityToken;
+      openNewEntity();
+    }
+  }, [props.openNewEntityToken]);
+  const prevRelToken = useRef<string | undefined>(undefined);
+  // A ref, not a dependency: the effect only cares about `selectedId` at the
+  // moment the token changes (the row selected when the button was clicked),
+  // not on every selection change in between — a dep would re-fire the effect
+  // (and re-open the drawer) each time the canvas selection moves.
+  const selectedIdRef = useRef(selectedId);
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
+  useEffect(() => {
+    if (
+      props.openNewRelationshipToken !== undefined &&
+      props.openNewRelationshipToken !== prevRelToken.current
+    ) {
+      prevRelToken.current = props.openNewRelationshipToken;
+      openNewRelationship(selectedIdRef.current ?? "");
+    }
+  }, [props.openNewRelationshipToken]);
 
   return (
     <main className="relative h-full min-h-0 overflow-hidden">
@@ -531,25 +542,12 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         onTogglePanel={(panel) => {
           setOpenPanel((current) => (current === panel ? null : panel));
         }}
-        newMenuOpen={newMenuOpen}
-        onToggleNewMenu={() => {
-          setNewMenuOpen((open) => !open);
-        }}
-        onNewEntity={openNewEntity}
-        onNewRelationship={() => {
-          openNewRelationship(selectedId ?? "");
-        }}
         govOn={govOn}
         govCount={govCount}
         onToggleGov={setGovOn}
-        onProvenanceInfo={() => {
-          toast("info", "Provenance trails land with the Activity screen.");
-        }}
+        onOpenActivityHistory={props.onOpenActivityHistory}
         impactOn={impactOn}
         onToggleImpact={setImpactOn}
-        onDiffInfo={() => {
-          toast("info", "The version diff overlay lands with the Versions screen.");
-        }}
         versions={props.versions}
         onOpenVersions={props.onOpenVersions}
       />
@@ -558,7 +556,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         value={stratumFocus}
         onChange={filters.setStratumFocus}
       />
-      <KpiStrip stats={stats} currentVersion={currentVersion} />
       <LegendPanel
         className="absolute bottom-4 left-4 z-20"
         strata={graph.strata}

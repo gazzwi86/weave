@@ -10,7 +10,9 @@ import type { TopbarUser } from "@ui/molecules/topbar-user-menu/UserMenu";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import { Rail } from "@ui/organisms/rail/Rail";
 import { Sidebar } from "@ui/organisms/sidebar/Sidebar";
-import { Topbar } from "@ui/organisms/topbar/Topbar";
+import { Topbar, type TopbarExploreControls } from "@ui/organisms/topbar/Topbar";
+
+export type { TopbarExploreControls };
 import { AppShell } from "@ui/templates/app-shell/AppShell";
 
 import { RAIL_SECTIONS, type SidebarConfig } from "./workspaceNav";
@@ -41,6 +43,8 @@ export interface WorkspaceShellProps {
   onNavigateSection: (id: string) => void;
   onSelectItem: (id: string) => void;
   onPaletteOpen: () => void;
+  /** Explore's live counts + New-entity/New-relationship triggers — see Topbar.tsx. */
+  explore?: TopbarExploreControls;
   onNotificationNavigate: (id: string) => void;
   onViewAllNotifications: () => void;
   onMarkAllRead: () => void;
@@ -60,6 +64,7 @@ export function WorkspaceShell({
   onNavigateSection,
   onSelectItem,
   onPaletteOpen,
+  explore,
   onNotificationNavigate,
   onViewAllNotifications,
   onMarkAllRead,
@@ -107,6 +112,7 @@ export function WorkspaceShell({
             user={user}
             notifications={notifications}
             onPaletteOpen={onPaletteOpen}
+            explore={explore}
             onNotificationNavigate={onNotificationNavigate}
             onViewAllNotifications={onViewAllNotifications}
             onMarkAllRead={onMarkAllRead}
