@@ -427,6 +427,14 @@ export function updateTerm(
   return Promise.resolve(merged);
 }
 
+export function confirmTerm(name: string): Promise<Term | null> {
+  const index = terms.findIndex((t) => t.term === name);
+  if (index === -1) return Promise.resolve(null);
+  const merged: Term = { ...terms[index], status: "published" };
+  terms[index] = merged;
+  return Promise.resolve(merged);
+}
+
 export function deleteTerm(name: string): Promise<boolean> {
   const index = terms.findIndex((t) => t.term === name);
   if (index === -1) return Promise.resolve(false);

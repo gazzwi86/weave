@@ -16,7 +16,14 @@
  * covered by `pnpm e2e` against the live stack.
  */
 export { activityPage, type ActivityFilter } from "./activity";
-export { createTerm, deleteTerm, findTerm, glossarySlice, updateTerm } from "./glossary";
+export {
+  confirmTerm,
+  createTerm,
+  deleteTerm,
+  findTerm,
+  glossarySlice,
+  updateTerm,
+} from "./glossary";
 export {
   commitRule,
   createStatement,

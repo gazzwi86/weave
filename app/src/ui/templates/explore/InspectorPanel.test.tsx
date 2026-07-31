@@ -69,3 +69,32 @@ describe("InspectorPanel — link existing term", () => {
     expect(onLinkTerm).toHaveBeenCalledWith("Docket");
   });
 });
+
+describe("InspectorPanel — gates", () => {
+  it("with no addRelationshipGate, + Add relationship is live", () => {
+    const onAddRelationship = vi.fn();
+    render(<InspectorPanel {...BASE_PROPS} onAddRelationship={onAddRelationship} />);
+    const button = screen.getByRole("button", { name: "+ Add relationship" });
+    expect(button.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(button);
+    expect(onAddRelationship).toHaveBeenCalled();
+  });
+
+  it("addRelationshipGate disables + Add relationship, visible with a reason", () => {
+    const onAddRelationship = vi.fn();
+    render(
+      <InspectorPanel
+        {...BASE_PROPS}
+        onAddRelationship={onAddRelationship}
+        addRelationshipGate="A Contributor stages changes — ask an Owner for the role."
+      />,
+    );
+    const button = screen.getByRole("button", { name: "+ Add relationship" });
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button);
+    expect(onAddRelationship).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("A Contributor stages changes — ask an Owner for the role."),
+    ).not.toBeNull();
+  });
+});

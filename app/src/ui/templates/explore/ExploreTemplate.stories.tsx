@@ -7,7 +7,7 @@ import graph from "@seed/data/graph.json";
 import terms from "@seed/data/terms.json";
 import wiki from "@seed/data/wiki.json";
 
-import { NO_KEY_REASON } from "@ui/templates/permissions";
+import { GATE_REASONS, NO_KEY_REASON } from "@ui/templates/permissions";
 
 import {
   askAnswerFromResult,
@@ -210,6 +210,23 @@ export const AddRelationshipFromInspector: Story = {
       connector: "manages",
       target: "fact-loyal",
     });
+  },
+};
+
+/** A Reader holds no `stage` — the inspector's "+ Add relationship" stays
+ *  visible but disabled, with a reason (contrast the Topbar/palette New menu,
+ *  which hides its entries instead). */
+export const GatedForReader: Story = {
+  args: { gates: { stage: GATE_REASONS.stage } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: /^Square POS —/ }));
+    const addRelationship = await canvas.findByRole("button", {
+      name: "+ Add relationship",
+    });
+    await expect(addRelationship).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(addRelationship);
+    await expect(args.onCreateRelationship).not.toHaveBeenCalled();
+    await expect(canvas.getByText(GATE_REASONS.stage)).toBeInTheDocument();
   },
 };
 

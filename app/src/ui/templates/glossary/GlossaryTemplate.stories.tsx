@@ -57,6 +57,7 @@ const meta = {
     onOpenEntity: fn(),
     onViewGapsOnCanvas: fn(),
     onCreateTerm: fn(() => Promise.resolve()),
+    onConfirmTerm: fn(() => Promise.resolve()),
     activity: ACTIVITY,
     claims: CLAIMS,
     onOpenProvenance: fn(),
@@ -112,10 +113,38 @@ export const TermDrawer: Story = {
     // Entity chip jumps to the canvas with the node id.
     await userEvent.click(scoped.getByRole("button", { name: /Food safety 3\.2\.2A/ }));
     await expect(args.onOpenEntity).toHaveBeenCalledWith("con-food");
-    // Steward sign-off flips the status locally.
+    // Steward sign-off — PATCH .../confirm, then the toast + the query
+    // invalidation (owned by the container, not this template) is what flips
+    // the row's status; this template only proves the call and the toast.
     await userEvent.click(scoped.getByRole("button", { name: "Confirm term" }));
+    await expect(args.onConfirmTerm).toHaveBeenCalledWith("Allergen matrix");
     await waitFor(async () => {
-      await expect(scoped.getByText("published")).toBeVisible();
+      await expect(
+        canvas.getByText(/“Allergen matrix” confirmed — it's now part of the published/),
+      ).toBeVisible();
+    });
+  },
+};
+
+/** A CONTRIBUTOR: base gate is fine (stage), but Confirm is Steward-and-up —
+ * visible, disabled, names who to ask. */
+export const GatedConfirmForContributor: Story = {
+  args: { gates: { glossaryConfirm: GATE_REASONS.glossaryConfirm } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText("Allergen matrix"));
+    const drawer = canvasElement.querySelector<HTMLElement>("dialog[open]");
+    if (drawer === null) throw new Error("drawer did not open");
+    const scoped = within(drawer);
+    await waitFor(async () => {
+      const button = scoped.getByRole("button", { name: "Confirm term" });
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+    });
+    // Same entrance-keyframe race `TermDrawer` above waits out — the drawer
+    // starts at opacity 0, so the note isn't reliably visible the instant
+    // after the button's aria-disabled check resolves.
+    await waitFor(async () => {
+      await expect(scoped.getByText(GATE_REASONS.glossaryConfirm)).toBeVisible();
     });
   },
 };

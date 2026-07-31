@@ -17,8 +17,8 @@ export type Capability =
   | "merge"
   | "publish"
   | "shape"
-  | "wiki"
   | "glossary"
+  | "glossaryConfirm"
   | "interview"
   | "members"
   | "workspace"
@@ -47,10 +47,10 @@ export const GATE_REASONS: Record<Capability, string> = {
   merge: "A Steward merges proposals — ask an Owner for the role.",
   publish: "A Steward publishes a version — ask an Owner for the role.",
   shape: "A Steward edits SHACL shapes — ask an Owner for the role.",
-  wiki: "A Contributor edits the wiki — ask an Owner for the role.",
   glossary: "A Contributor creates glossary terms — ask an Owner for the role.",
+  glossaryConfirm: "A Steward confirms glossary terms — ask an Owner for the role.",
   interview: "A Contributor runs interviews — ask an Owner for the role.",
-  members: "An Owner manages members and their roles.",
+  members: "A Steward manages members below their own rank — ask an Owner for the role.",
   workspace: "An Owner edits workspace identity — ask an Owner for the role.",
   models: "An Owner manages provider keys — ask an Owner for the role.",
   types: "A Steward creates and extends types — ask an Owner for the role.",
@@ -86,4 +86,35 @@ export function withKeyGate(
 ): Gates {
   if (keyMissing !== true || gates[capability] !== undefined) return gates;
   return { ...gates, [capability]: NO_KEY_REASON };
+}
+
+/**
+ * The six global "New …" actions (Topbar's `+ New` menu and the command
+ * palette's Actions group), and the capability each one costs. Both surfaces
+ * are organisms (src/ui/organisms) that must not import `Gates`/`Capability`
+ * themselves (the architecture guardrail runs the other way: a route may
+ * import a template, a template may not be imported by an organism) — so the
+ * two templates that DO sit above them (WorkspaceShell, CommandPaletteHost)
+ * import this map, turn it into a plain `Record<key, string | undefined>`
+ * reasons object, and pass THAT down as data.
+ */
+export const NEW_ACTION_CAPABILITY = {
+  proposal: "stage",
+  entity: "stage",
+  relationship: "stage",
+  type: "shape",
+  rule: "shape",
+  term: "glossary",
+} as const satisfies Record<string, Capability>;
+
+export type NewActionKey = keyof typeof NEW_ACTION_CAPABILITY;
+
+/** `gates` → one reason string per New-menu action, `undefined` where allowed. */
+export function newActionReasons(gates: Gates): Record<NewActionKey, string | undefined> {
+  return Object.fromEntries(
+    (Object.keys(NEW_ACTION_CAPABILITY) as NewActionKey[]).map((key) => [
+      key,
+      gates[NEW_ACTION_CAPABILITY[key]],
+    ]),
+  ) as Record<NewActionKey, string | undefined>;
 }

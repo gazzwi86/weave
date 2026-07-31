@@ -303,7 +303,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(first.text).toContain("no such branch");
   });
 
-  it("happy path: write_wiki_page as a contributor with wiki:edit", async () => {
+  it("happy path: write_wiki_page as a contributor with graph:stage", async () => {
     findProposal.mockResolvedValueOnce({ id: "p1", status: "open" });
     addProposalChange.mockResolvedValueOnce({
       entity: "brewing",
@@ -334,7 +334,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     );
   });
 
-  it("write_wiki_page is refused for a role without wiki:edit", async () => {
+  it("write_wiki_page is refused for a role without graph:stage", async () => {
     addProposalChange.mockClear();
     const client = await connectedClient(READER);
     const result = await client.callTool({

@@ -6,6 +6,7 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import type { ImportQueueItem } from "@/lib/schemas/import";
 
 import { ImportTemplate } from "./ImportTemplate";
+import { GATE_REASONS } from "../permissions";
 
 // Bellbird ingest sources — mirrors integrations.json's ingestSources slice.
 const SOURCES = [
@@ -137,5 +138,34 @@ export const EmptyQueue: Story = {
   args: { items: [] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Nothing awaiting review")).toBeInTheDocument();
+  },
+};
+
+/** A READER: below `stage` — the dropzone and file upload are visible, disabled,
+ * and name who to ask. Accept/Reject stay live-shaped since this fixture has no
+ * `merge` gate; the Steward-only tier is covered separately below. */
+export const GatedForReader: Story = {
+  args: { gates: { stage: GATE_REASONS.stage } },
+  play: async ({ canvas }) => {
+    const dropzone = canvas.getByText(/Drop files/).closest("button");
+    await expect(dropzone).toHaveAttribute("aria-disabled", "true");
+    // The dropzone AND every pending/failed upload row each render their own
+    // PermissionNote off the same `stage` reason (per-row `stageGate`) — a
+    // Reader sees the sentence more than once, not zero times.
+    expect(canvas.getAllByText(GATE_REASONS.stage).length).toBeGreaterThan(0);
+  },
+};
+
+/** A CONTRIBUTOR: may stage via upload, but Accept/Reject and the bulk-approve
+ * are `graph:merge` — visible, disabled, Steward-and-up. */
+export const GatedForContributor: Story = {
+  args: { gates: { merge: GATE_REASONS.merge } },
+  play: async ({ canvas }) => {
+    const accept = canvas.getAllByRole("button", { name: "Accept" })[0];
+    await expect(accept).toHaveAttribute("aria-disabled", "true");
+    await expect(
+      canvas.getByRole("button", { name: /Approve all ≥90%/ }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await expect(canvas.getAllByText(GATE_REASONS.merge).length).toBeGreaterThan(0);
   },
 };

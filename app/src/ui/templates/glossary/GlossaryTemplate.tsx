@@ -64,6 +64,9 @@ export interface GlossaryTemplateProps {
   onUpdateTerm?: (name: string, input: UpdateTerm) => Promise<void>;
   /** DELETE /api/v1/glossary/terms/\{id\} — rejects (ApiError) on 404. */
   onDeleteTerm?: (name: string) => Promise<void>;
+  /** PATCH /api/v1/glossary/terms/\{id\}/confirm — rejects (ApiError) on 404. The
+   *  Steward sign-off moving `status` unconfirmed → published. */
+  onConfirmTerm?: (name: string) => Promise<void>;
   /** PROV ledger rows — the sign-off evidence. Absent degrades to "no record". */
   activity?: readonly Activity[];
   /** Interview claims — the only place a term-level confidence score exists today. */
@@ -76,6 +79,7 @@ export interface GlossaryTemplateProps {
 
 /** Literal id — this template renders once per page, so it cannot collide. */
 const GLOSSARY_NOTE = "gate-glossary-create";
+const CONFIRM_NOTE = "gate-glossary-confirm";
 
 const PAGE_SIZE = 20;
 
@@ -371,28 +375,28 @@ function EvidencePanel({
 function TermDrawer({
   term,
   entities,
-  confirmed,
   confidence,
   provenance,
   onOpenProvenance,
   onConfirm,
+  confirming,
+  confirmGate,
   onOpenEntity,
   onClose,
 }: Readonly<{
   term: Term | null;
   entities: GlossaryTemplateProps["entities"];
-  confirmed: boolean;
   confidence?: number;
   provenance?: TermProvenance;
   onOpenProvenance?: (activityId: string) => void;
   onConfirm: (name: string) => void;
+  confirming: boolean;
+  /** Reason a Steward-only "Confirm term" is blocked; `undefined` = may confirm. */
+  confirmGate?: string;
   onOpenEntity?: (id: string) => void;
   onClose: () => void;
 }>) {
-  const status: Term["status"] =
-    term !== null && term.status === "unconfirmed" && confirmed
-      ? "published"
-      : (term?.status ?? "published");
+  const status: Term["status"] = term?.status ?? "published";
   return (
     <Drawer
       open={term !== null}
@@ -405,14 +409,19 @@ function TermDrawer({
       onClose={onClose}
       footer={
         term !== null && status === "unconfirmed" ? (
-          <Button
-            variant="gradient"
-            onClick={() => {
-              onConfirm(term.term);
-            }}
-          >
-            Confirm term
-          </Button>
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              variant="gradient"
+              disabled={confirming}
+              {...gated(confirmGate, CONFIRM_NOTE)}
+              onClick={() => {
+                onConfirm(term.term);
+              }}
+            >
+              Confirm term
+            </Button>
+            <PermissionNote id={CONFIRM_NOTE} reason={confirmGate} />
+          </div>
         ) : undefined
       }
     >
@@ -448,6 +457,7 @@ export function GlossaryTemplate({
   onCreateTerm,
   onUpdateTerm,
   onDeleteTerm,
+  onConfirmTerm,
   activity = [],
   claims = [],
   onOpenProvenance,
@@ -458,8 +468,7 @@ export function GlossaryTemplate({
   const [alpha, setAlpha] = useState("all");
   const [page, setPage] = useState(1);
   const [openTerm, setOpenTerm] = useState<string | null>(null);
-  // Session-local sign-offs — the BFF has no confirm endpoint (read-only slice).
-  const [confirmedNames, setConfirmedNames] = useState<readonly string[]>([]);
+  const [confirmingTerm, setConfirmingTerm] = useState(false);
   // `token` bumps on every open so the keyed drawer remounts with fresh state
   // (GoalDrawer's reset-with-a-key pattern) whether creating or editing.
   const [drawer, setDrawer] = useState<{
@@ -527,6 +536,27 @@ export function GlossaryTemplate({
       });
   };
 
+  const handleConfirmTerm = (name: string) => {
+    if (onConfirmTerm === undefined) return;
+    setConfirmingTerm(true);
+    onConfirmTerm(name)
+      .then(() => {
+        toast(
+          "success",
+          `“${name}” confirmed — it's now part of the published glossary.`,
+        );
+      })
+      .catch((err: unknown) => {
+        toast(
+          "error",
+          err instanceof Error ? err.message : "Could not confirm the term.",
+        );
+      })
+      .finally(() => {
+        setConfirmingTerm(false);
+      });
+  };
+
   const confirmDeleteTerm = () => {
     const term = deleting;
     if (term === null || onDeleteTerm === undefined) return;
@@ -585,15 +615,7 @@ export function GlossaryTemplate({
       id: "status",
       header: "Status",
       width: "110px",
-      render: (t) => (
-        <StatusPill
-          status={
-            t.status === "unconfirmed" && confirmedNames.includes(t.term)
-              ? "published"
-              : t.status
-          }
-        />
-      ),
+      render: (t) => <StatusPill status={t.status} />,
     },
     {
       id: "actions",
@@ -718,17 +740,12 @@ export function GlossaryTemplate({
       <TermDrawer
         term={viewing}
         entities={entities}
-        confirmed={viewing !== null && confirmedNames.includes(viewing.term)}
         confidence={viewing === null ? undefined : confidenceFor(viewing.term, claims)}
         provenance={viewing === null ? undefined : provenanceFor(viewing, activity)}
         onOpenProvenance={onOpenProvenance}
-        onConfirm={(name) => {
-          setConfirmedNames((names) => [...names, name]);
-          toast(
-            "success",
-            `“${name}” confirmed — it's now part of the published glossary.`,
-          );
-        }}
+        onConfirm={handleConfirmTerm}
+        confirming={confirmingTerm}
+        confirmGate={gates.glossaryConfirm}
         onOpenEntity={onOpenEntity}
         onClose={() => {
           setOpenTerm(null);

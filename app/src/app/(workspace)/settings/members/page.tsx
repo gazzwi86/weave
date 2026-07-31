@@ -77,9 +77,15 @@ export default function SettingsMembersRoute() {
       <ErrorPane problem={toProblem(query.error)} onRetry={() => void query.refetch()} />
     );
 
+  // Same `you: true` row `useGates()` reads, off the same `["members"]` query —
+  // costs no extra request. Threaded through as the caller's own role so the
+  // template can apply `canManageMember`'s target-aware rule per row.
+  const actorRole = query.data.data.find((m) => m.you === true)?.role;
+
   return (
     <SettingsMembersTemplate
       gates={gates}
+      actorRole={actorRole}
       members={query.data.data}
       // MemberRoleSchema's four assignable roles — "owner,steward" is the
       // bootstrap grant, readable on a member but never handed out.

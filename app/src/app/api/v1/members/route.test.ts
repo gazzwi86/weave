@@ -179,28 +179,69 @@ describe("PATCH /api/v1/members/{id}", () => {
   });
 });
 
+/**
+ * `member:update` opens at Steward (base gate), but `canManageMember` (access.ts)
+ * makes a SECOND, target-aware check: a Steward may only touch a member whose
+ * current role AND newly-granted role both sit strictly below their own rank —
+ * never a peer Steward, never an Owner, never a grant at or above their own.
+ */
 describe("RBAC on PATCH /api/v1/members/{id}", () => {
-  const patch = (role: string): Promise<Response> =>
+  const patchAs = (id: string, role: string, callerRole: string): Promise<Response> =>
     Promise.resolve(
       PATCH(
-        jsonReq("/api/v1/members/liam", "PATCH", { role: "contributor" }, asRole(role)),
-        ctx({ id: "liam" }),
+        jsonReq(`/api/v1/members/${id}`, "PATCH", { role }, asRole(callerRole)),
+        ctx({ id }),
       ),
     );
 
   it("an Owner may change a member's role", async () => {
-    expect((await patch("owner")).status).toBe(200);
+    expect((await patchAs("liam", "contributor", "owner")).status).toBe(200);
   });
 
-  it.each(["steward", "contributor", "reader"])("%s may not", async (role) => {
+  it("a Steward may promote a Reader/Contributor below them to Contributor", async () => {
+    // liam is a reader in the fixture — strictly below steward on both ends.
+    expect((await patchAs("liam", "contributor", "steward")).status).toBe(200);
+  });
+
+  it("a Steward may not grant Steward — the granted role is not below their own", async () => {
     const body = await expectProblem(
-      await patch(role),
+      await patchAs("liam", "steward", "steward"),
       403,
       "https://weave.dev/problems/forbidden",
     );
-    expect(body.detail).toContain("member:update");
-    expect(body.status).toBe(403);
+    expect(body.detail).toContain("not below yours");
   });
+
+  it("a Steward may not touch a peer Steward — shelley's CURRENT role is not below theirs", async () => {
+    const body = await expectProblem(
+      await patchAs("shelley", "contributor", "steward"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("not below yours");
+  });
+
+  it("a Steward may not touch an Owner", async () => {
+    const body = await expectProblem(
+      await patchAs("gareth", "steward", "steward"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("not below yours");
+  });
+
+  it.each(["contributor", "reader"])(
+    "%s lacks the base member:update permission entirely",
+    async (role) => {
+      const body = await expectProblem(
+        await patchAs("liam", "contributor", role),
+        403,
+        "https://weave.dev/problems/forbidden",
+      );
+      expect(body.detail).toContain("member:update");
+      expect(body.status).toBe(403);
+    },
+  );
 
   it("a Reader may still READ the members list", async () => {
     const res = await GET(req("/api/v1/members", { headers: asRole("reader") }));

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
 import { Skeleton } from "@ui/atoms/Skeleton";
 import { Tooltip } from "@ui/atoms/Tooltip";
@@ -17,6 +18,8 @@ import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+
+import type { Gates } from "../permissions";
 
 /**
  * EntitiesTemplate — the mock's `#sub-instances`: faceted entity list
@@ -84,6 +87,12 @@ export interface EntitiesTemplateProps {
   inspector: EntitiesInspector;
   onViewOnCanvas: (id: string) => void;
   onOpenWiki: (pageId: string) => void;
+  /**
+   * Reasons the signed-in role may not act, per `useGates()`. New/Edit/Delete
+   * all cost `stage` — visible, `aria-disabled`, never hidden (contrast the
+   * Topbar "New" menu's hide-when-ungranted exception).
+   */
+  gates?: Gates;
   /** Opens the create drawer (aside) — omit to hide the New button. */
   onNewEntity?: () => void;
   /** Opens the edit drawer for the selected entity — omit to hide Edit. */
@@ -154,12 +163,16 @@ function InspectorBody({
   onViewOnCanvas,
   onOpenWiki,
   onEditEntity,
+  stageGate,
+  stageNoteId,
 }: Readonly<{
   detail: InspectorDetail;
   onSelectEntity: (id: string) => void;
   onViewOnCanvas: (id: string) => void;
   onOpenWiki: (pageId: string) => void;
   onEditEntity?: (id: string) => void;
+  stageGate?: string;
+  stageNoteId: string;
 }>) {
   return (
     <>
@@ -260,6 +273,7 @@ function InspectorBody({
           <Button
             variant="ghost"
             size="sm"
+            {...gated(stageGate, stageNoteId)}
             onClick={() => {
               onEditEntity(detail.id);
             }}
@@ -268,6 +282,7 @@ function InspectorBody({
           </Button>
         )}
       </div>
+      <PermissionNote id={stageNoteId} reason={stageGate} />
     </>
   );
 }
@@ -277,7 +292,7 @@ function InspectorPane(
     Pick<
       EntitiesTemplateProps,
       "inspector" | "onSelectEntity" | "onViewOnCanvas" | "onOpenWiki" | "onEditEntity"
-    >
+    > & { stageGate?: string; stageNoteId: string }
   >,
 ) {
   const { inspector } = props;
@@ -309,6 +324,8 @@ function InspectorPane(
       onViewOnCanvas={props.onViewOnCanvas}
       onOpenWiki={props.onOpenWiki}
       onEditEntity={props.onEditEntity}
+      stageGate={props.stageGate}
+      stageNoteId={props.stageNoteId}
     />
   );
 }
@@ -328,12 +345,16 @@ export function EntitiesTemplate({
   inspector,
   onViewOnCanvas,
   onOpenWiki,
+  gates = {},
   onNewEntity,
   onEditEntity,
   onDeleteEntity,
 }: Readonly<EntitiesTemplateProps>) {
   const { toast } = useToast();
   const [deleting, setDeleting] = useState<EntityRow | null>(null);
+  const newEntityNoteId = useId();
+  const inspectorStageNoteId = useId();
+  const rowStageNoteId = useId();
 
   const confirmDelete = () => {
     if (deleting === null || onDeleteEntity === undefined) return;
@@ -374,6 +395,7 @@ export function EntitiesTemplate({
                   <IconButton
                     size="xs"
                     aria-label={`Edit entity ${row.name}`}
+                    {...gated(gates.stage, rowStageNoteId)}
                     onClick={() => {
                       onEditEntity(row.id);
                     }}
@@ -385,6 +407,7 @@ export function EntitiesTemplate({
                   <IconButton
                     size="xs"
                     aria-label={`Delete entity ${row.name}`}
+                    {...gated(gates.stage, rowStageNoteId)}
                     onClick={() => {
                       setDeleting(row);
                     }}
@@ -413,9 +436,17 @@ export function EntitiesTemplate({
           sub="Every entity in the model — filter by stratum and type, inspect, and jump to the canvas."
           actions={
             onNewEntity !== undefined && (
-              <Button variant="gradient" size="sm" onClick={onNewEntity}>
-                New entity
-              </Button>
+              <div className="flex flex-col items-end gap-1.5">
+                <Button
+                  variant="gradient"
+                  size="sm"
+                  {...gated(gates.stage, newEntityNoteId)}
+                  onClick={onNewEntity}
+                >
+                  New entity
+                </Button>
+                <PermissionNote id={newEntityNoteId} reason={gates.stage} />
+              </div>
             )
           }
         />
@@ -460,9 +491,14 @@ export function EntitiesTemplate({
               onViewOnCanvas={onViewOnCanvas}
               onOpenWiki={onOpenWiki}
               onEditEntity={onEditEntity}
+              stageGate={gates.stage}
+              stageNoteId={inspectorStageNoteId}
             />
           </SideCard>
         </div>
+        {(onEditEntity !== undefined || onDeleteEntity !== undefined) && (
+          <PermissionNote id={rowStageNoteId} reason={gates.stage} />
+        )}
       </div>
       <ConfirmModal
         open={deleting !== null}

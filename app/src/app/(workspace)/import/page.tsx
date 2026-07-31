@@ -23,7 +23,7 @@ import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { ImportResponse } from "@/lib/schemas/import";
 import type { IngestDocument, IngestDocumentsResponse } from "@/lib/schemas/ingest";
 
-import { useAiKeyMissing } from "../useGates";
+import { useAiKeyMissing, useGates } from "../useGates";
 
 const TERMINAL = new Set(["done", "failed", "unsupported-format-yet"]);
 
@@ -94,6 +94,7 @@ async function uploadAndTrack(file: File, setUploads: SetUploads): Promise<void>
 export default function ImportPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const gates = useGates();
   const [uploads, setUploads] = useState<readonly IngestUploadState[]>([]);
 
   const onUploadFile = useCallback((file: File) => {
@@ -189,6 +190,7 @@ export default function ImportPage() {
   return (
     <ImportTemplate
       sources={sources}
+      gates={gates}
       items={importQueueQuery.data.data.items}
       onReviewChange={(proposalId, seq, status, reviewNote) => {
         reviewChange.mutate({ proposalId, seq, status, reviewNote });

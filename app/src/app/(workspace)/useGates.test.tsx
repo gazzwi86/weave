@@ -76,7 +76,9 @@ describe("useGates", () => {
     expect(result.current.stage).toBe(
       "A Contributor stages changes on a proposal — ask an Owner for the role.",
     );
-    expect(result.current.members).toBe("An Owner manages members and their roles.");
+    expect(result.current.members).toBe(
+      "A Steward manages members below their own rank — ask an Owner for the role.",
+    );
   });
 
   it("leaves an Owner with no gates at all", async () => {

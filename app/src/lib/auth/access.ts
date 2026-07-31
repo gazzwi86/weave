@@ -5,9 +5,15 @@
  * | capability                                      | Owner | Steward | Contributor | Reader |
  * | ----------------------------------------------- | ----- | ------- | ----------- | ------ |
  * | read graph, wiki, governance, audit, activity    |  yes  |   yes   |     yes     |  yes   |
- * | stage changes, edit wiki, interviews, glossary   |  yes  |   yes   |     yes     |  no    |
- * | merge proposals, publish versions, edit shapes   |  yes  |   yes   |     no      |  no    |
- * | manage members and roles, model keys, integrations| yes  |   no    |     no      |  no    |
+ * | stage changes (incl. wiki), interviews, glossary |  yes  |   yes   |     yes     |  no    |
+ * | merge proposals, publish, edit shapes, confirm term|yes  |   yes   |     no      |  no    |
+ * | manage members/roles below own rank, model keys, integrations | yes (unrestricted) | yes (reader/contributor only) | no | no |
+ *
+ * Wiki edits are not a separate resource: a wiki page is a staged proposal change
+ * like any other (confirmed end-to-end via wiki/page.tsx → POST .../changes), so
+ * `wiki:edit` was deleted (THE LAW) and replaced by `graph:stage` everywhere it was
+ * used. Member management is the one row above that is NOT a single `rank >= N` line
+ * — see `canManageMember`, below, and CEILING.
  *
  * NO NEW DEPENDENCY. `createAccessControl` is Better Auth's own (it ships the same
  * primitive the admin and organization plugins use), and `defaultStatements` below is
@@ -49,8 +55,7 @@ import { defaultStatements } from "better-auth/plugins/organization/access";
 export const statement = {
   ...defaultStatements,
   graph: ["read", "stage", "merge", "publish"],
-  wiki: ["read", "edit"],
-  glossary: ["read", "create"],
+  glossary: ["read", "create", "confirm"],
   interview: ["read", "run"],
   governance: ["read", "shape"],
   audit: ["read"],
@@ -81,7 +86,6 @@ const RANK = { reader: 0, contributor: 1, steward: 2, owner: 3 } as const;
  */
 const MIN_RANK: Partial<Record<Permission, number>> = {
   "graph:read": RANK.reader,
-  "wiki:read": RANK.reader,
   "glossary:read": RANK.reader,
   "interview:read": RANK.reader,
   "governance:read": RANK.reader,
@@ -89,14 +93,20 @@ const MIN_RANK: Partial<Record<Permission, number>> = {
   "settings:read": RANK.reader,
 
   "graph:stage": RANK.contributor,
-  "wiki:edit": RANK.contributor,
   "glossary:create": RANK.contributor,
   "interview:run": RANK.contributor,
 
   "graph:merge": RANK.steward,
   "graph:publish": RANK.steward,
   "governance:shape": RANK.steward,
-  // settings:manage and every defaultStatement fall through to Owner.
+  "glossary:confirm": RANK.steward,
+  // A Steward may reach these routes at all (base gate) — WHICH targets/roles they
+  // may actually act on is a second, target-aware check `canManageMember` makes
+  // below, because "below my own rank" cannot be expressed as a single MIN_RANK
+  // integer (see CEILING, above).
+  "member:update": RANK.steward,
+  "invitation:create": RANK.steward,
+  // settings:manage and every remaining defaultStatement fall through to Owner.
 };
 
 /** Same table, indexable by an arbitrary stored string. */
@@ -104,6 +114,17 @@ const RANKS: Record<string, number | undefined> = RANK;
 
 /** Every role name, for the table-driven test and for validating a stored value. */
 export const ROLE_NAMES = Object.keys(RANK);
+
+/** `role` may be `null`, an unknown name, or the comma-separated list `member.role`
+ * really holds — the highest rank in the list wins. Shared by `can()` and
+ * `canManageMember()` so both parse a stored role string identically. */
+function rankOf(role: string | null): number {
+  if (role === null) return -1;
+  return role
+    .split(",")
+    .map((name) => RANKS[name.trim()] ?? -1)
+    .reduce((a, b) => Math.max(a, b), -1);
+}
 
 /**
  * PURE, AND CLIENT-SAFE — no database, no session, no Better Auth import on this path.
@@ -117,12 +138,26 @@ export const ROLE_NAMES = Object.keys(RANK);
  */
 export function can(role: string | null, permission: Permission): boolean {
   if (role === null) return false;
-  const held = role
-    .split(",")
-    // -1 for an unknown name: below Reader, so it carries nothing at all.
-    .map((name) => RANKS[name.trim()] ?? -1)
-    .reduce((a, b) => Math.max(a, b), -1);
-  return held >= (MIN_RANK[permission] ?? RANK.owner);
+  return rankOf(role) >= (MIN_RANK[permission] ?? RANK.owner);
+}
+
+/**
+ * TARGET-AWARE, where `can()` is not (see CEILING, above). `member:update` and
+ * `invitation:create` now open at Steward rank, but a Steward may only touch a
+ * member/invite who sits STRICTLY BELOW their own rank — never a peer Steward, never
+ * an Owner, and never grant a role at or above their own. An Owner is unrestricted.
+ *
+ * Pass every role this call would touch as `targetRoles`: the member's CURRENT role
+ * and the role being granted for a PATCH (both must clear the bar), or just the
+ * requested role alone for an invite (there is no current role yet).
+ */
+export function canManageMember(
+  actorRole: string | null,
+  ...targetRoles: (string | null)[]
+): boolean {
+  const actorRank = rankOf(actorRole);
+  if (actorRank >= RANK.owner) return true;
+  return targetRoles.every((role) => rankOf(role) < actorRank);
 }
 
 /**
@@ -177,6 +212,14 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     method: "DELETE",
     path: /^\/api\/v1\/glossary\/terms\/[^/]+$/,
     permission: "glossary:create",
+  },
+  // Confirming is the human sign-off on what a Contributor or the AI drafted — the
+  // same "sign-off costs more than the draft" shape as graph:merge sitting above
+  // graph:stage, so this is Steward-and-up, not the Contributor tier that drafts.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/glossary\/terms\/[^/]+\/confirm$/,
+    permission: "glossary:confirm",
   },
   {
     method: "POST",
@@ -301,21 +344,21 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     permission: "governance:shape",
   },
   // A statement is "an extraction hint", not a shape edit (GovernanceTemplate's own
-  // `onNew` comment) — Contributor-and-up, the same seat as staging a wiki change.
+  // `onNew` comment) — Contributor-and-up, the same seat as staging any other change.
   {
     method: "POST",
     path: /^\/api\/v1\/governance\/statement$/,
-    permission: "wiki:edit",
+    permission: "graph:stage",
   },
   {
     method: "PATCH",
     path: /^\/api\/v1\/governance\/statement\/[^/]+$/,
-    permission: "wiki:edit",
+    permission: "graph:stage",
   },
   {
     method: "DELETE",
     path: /^\/api\/v1\/governance\/statement\/[^/]+$/,
-    permission: "wiki:edit",
+    permission: "graph:stage",
   },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },

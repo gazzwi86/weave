@@ -7,8 +7,8 @@ import { createStatement } from "@/lib/store";
  * POST /api/v1/governance/statement — hand-author a governing sentence: writes
  * `gov_statement` (+ `gov_statement_dictates`). Not Steward-only — the Governance
  * template's own comment on `onNew` is explicit that a statement is "an extraction
- * hint", not a shape edit, so this costs `wiki:edit` (Contributor-and-up), same
- * seat as staging a wiki change.
+ * hint", not a shape edit, so this costs `graph:stage` (Contributor-and-up), the
+ * same seat as staging a wiki change.
  */
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;

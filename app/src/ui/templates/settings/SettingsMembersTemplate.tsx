@@ -6,7 +6,9 @@ import { Avatar } from "@ui/atoms/Avatar";
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
-import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
+import { PermissionNote, gated, type GatedProps } from "@ui/atoms/PermissionNote";
+
+import { canManageMember } from "@/lib/auth/access";
 
 import type { Gates } from "../permissions";
 import { Pill } from "@ui/atoms/Pill";
@@ -61,6 +63,15 @@ export interface SettingsMembersTemplateProps {
   onRevokeInvite: (id: string) => void;
   /** Reasons the signed-in role may not administer members; `{}` = it may. */
   gates?: Gates;
+  /**
+   * The caller's OWN `member.role` — `undefined` while it hasn't resolved yet
+   * (OPEN WHILE UNKNOWN, same rule `gates` follows). `member:update` and
+   * `invitation:create` open at Steward (base gate, above), but a Steward may
+   * only touch a member/grant a role STRICTLY BELOW their own rank —
+   * `canManageMember` (src/lib/auth/access.ts, pure and client-safe) makes
+   * that second, target-aware check per row and in the invite drawer.
+   */
+  actorRole?: string;
 }
 
 /** Literal id — this template renders once per page, so it cannot collide. */
@@ -122,6 +133,158 @@ const emailShapeOk = (value: string): boolean => {
 const without = (ids: readonly string[], id: string): readonly string[] =>
   ids.filter((x) => x !== id);
 
+/* Mirrors the BFF's last-owner guard (src/lib/store/members.ts's UPDATE_ROLE_SQL)
+ * client-side: if only one active member currently holds `owner`, that member
+ * can't pick a non-owner role — the server would refuse it anyway. */
+const isOwnerRole = (role: string): boolean => role.split(",").includes("owner");
+
+/**
+ * These three are hoisted OUT of the component (rather than closures capturing
+ * `roleOf`/`ownerCount`) purely to keep `SettingsMembersTemplate`'s own
+ * cyclomatic complexity under the CRAP gate — every branch inside a nested
+ * closure counts toward the enclosing function's score (scripts/crap.mjs),
+ * so a module-level function with explicit params scores separately instead.
+ */
+
+/** The role Select's `title` — "the only Owner" outranks "not below yours"
+ *  when both would otherwise apply, same precedence `roleOptionDisabled` uses. */
+function roleSelectTitle(
+  isYou: boolean,
+  currentRole: string,
+  ownerCount: number,
+  actorRole: string | undefined,
+): string | undefined {
+  if (isYou && ownerCount <= 1 && isOwnerRole(currentRole)) {
+    return "You're the only Owner — demote another Owner first.";
+  }
+  if (actorRole !== undefined && !canManageMember(actorRole, currentRole)) {
+    return "This member's role is not below yours — ask an Owner for a role change.";
+  }
+  return undefined;
+}
+
+/** Whether one `<option>` in a member's role Select should be disabled: the
+ *  sole-Owner guard, then (when target-aware) `canManageMember`'s check
+ *  against both the member's current role and the candidate role. */
+function roleOptionDisabled(
+  isYou: boolean,
+  currentRole: string,
+  candidate: string,
+  ownerCount: number,
+  actorRole: string | undefined,
+): boolean {
+  if (candidate === currentRole) return false;
+  if (isYou && ownerCount <= 1 && isOwnerRole(currentRole)) return true;
+  return actorRole !== undefined && !canManageMember(actorRole, currentRole, candidate);
+}
+
+interface RoleCellProps {
+  member: MemberRow;
+  currentRole: string;
+  roleOptions: readonly string[];
+  actorRole: string | undefined;
+  ownerCount: number;
+  memberGate: GatedProps;
+  onChangeRole: (role: string) => void;
+}
+
+/** The Role column's cell — a static Pill for agents/invitees, else the
+ *  role Select with per-option gating. Hoisted for the same CRAP reason
+ *  as the functions above. */
+function RoleCell({
+  member,
+  currentRole,
+  roleOptions,
+  actorRole,
+  ownerCount,
+  memberGate,
+  onChangeRole,
+}: Readonly<RoleCellProps>) {
+  if (member.type === "agent" || member.status === "invited") {
+    return (
+      <Pill className="text-xs">
+        {member.type === "agent" ? member.role : currentRole}
+      </Pill>
+    );
+  }
+  const isYou = member.you === true;
+  return (
+    <Select
+      aria-label={`Role of ${member.name}`}
+      title={roleSelectTitle(isYou, currentRole, ownerCount, actorRole)}
+      {...memberGate}
+      value={currentRole}
+      onChange={(e) => {
+        onChangeRole(e.target.value);
+      }}
+    >
+      {/* The member's CURRENT role first, so the bootstrap grant "owner,steward"
+          — real, but not assignable — still displays. */}
+      {[...new Set([currentRole, ...roleOptions])].map((r) => (
+        <option
+          key={r}
+          disabled={roleOptionDisabled(isYou, currentRole, r, ownerCount, actorRole)}
+        >
+          {r}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+interface ActionsCellProps {
+  member: MemberRow;
+  memberGate: GatedProps;
+  onRevoke: () => void;
+  onDelete: () => void;
+}
+
+/** The Actions column's cell — revoke for a pending invite, remove for an
+ *  active human member, nothing for "you" or an agent. Hoisted for the
+ *  same CRAP reason as the functions above. */
+function ActionsCell({
+  member,
+  memberGate,
+  onRevoke,
+  onDelete,
+}: Readonly<ActionsCellProps>) {
+  if (member.status === "invited") {
+    return (
+      <IconButton
+        size="sm"
+        aria-label={`Revoke invite for ${member.name}`}
+        {...memberGate}
+        onClick={onRevoke}
+      >
+        <Icon name="x" size={13} />
+      </IconButton>
+    );
+  }
+  if (member.you === true || member.type === "agent") return null;
+  return (
+    <IconButton
+      size="sm"
+      aria-label={`Remove ${member.name}`}
+      {...memberGate}
+      onClick={onDelete}
+    >
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+        <path d="M10 11v6M14 11v6" />
+      </svg>
+    </IconButton>
+  );
+}
+
 export function SettingsMembersTemplate({
   members,
   roleOptions,
@@ -129,6 +292,7 @@ export function SettingsMembersTemplate({
   onInvite,
   onRevokeInvite,
   gates = {},
+  actorRole,
 }: Readonly<SettingsMembersTemplateProps>) {
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -144,14 +308,8 @@ export function SettingsMembersTemplate({
 
   const roleOf = (m: MemberRow) => roleOverrides[m.id] ?? m.role;
 
-  /* Mirrors the BFF's last-owner guard (src/lib/store/members.ts's
-   * UPDATE_ROLE_SQL) client-side: if only one active member currently holds
-   * `owner`, that member can't pick a non-owner role — the server would
-   * refuse it anyway, so the select disables the options here instead of
-   * letting the request round-trip and fail. */
-  const isOwner = (role: string) => role.split(",").includes("owner");
   const ownerCount = members.filter(
-    (m) => m.status === "active" && isOwner(roleOf(m)),
+    (m) => m.status === "active" && isOwnerRole(roleOf(m)),
   ).length;
 
   const setRole = (id: string, role: string) => {
@@ -166,6 +324,7 @@ export function SettingsMembersTemplate({
     // by an attribute, so the write is refused here. The value is controlled by
     // `roleOf`, so the dropdown snaps straight back to where it was.
     if (gates.members !== undefined) return;
+    if (actorRole !== undefined && !canManageMember(actorRole, roleOf(m), next)) return;
     const prev = roleOf(m);
     setRole(m.id, next);
     toast("success", `${m.name} is now a ${next}`, {
@@ -198,6 +357,12 @@ export function SettingsMembersTemplate({
       setInviteError("That doesn’t look like an email — check for a missing “.coffee”.");
       return;
     }
+    if (actorRole !== undefined && !canManageMember(actorRole, inviteRole)) {
+      setInviteError(
+        "That role is not below yours — ask an Owner to invite at that role.",
+      );
+      return;
+    }
     const email = inviteEmail.trim();
     setInvitePending(true);
     void onInvite(email, inviteRole).then((error) => {
@@ -221,40 +386,19 @@ export function SettingsMembersTemplate({
       id: "role",
       header: "Role",
       width: "160px",
-      render: (m) =>
-        m.type === "agent" || m.status === "invited" ? (
-          <Pill className="text-xs">{m.type === "agent" ? m.role : roleOf(m)}</Pill>
-        ) : (
-          <Select
-            aria-label={`Role of ${m.name}`}
-            title={
-              m.you === true && ownerCount <= 1 && isOwner(roleOf(m))
-                ? "You're the only Owner — demote another Owner first."
-                : undefined
-            }
-            {...memberGate}
-            value={roleOf(m)}
-            onChange={(e) => {
-              changeRole(m, e.target.value);
-            }}
-          >
-            {/* The member's CURRENT role first, so the bootstrap grant
-                "owner,steward" — real, but not assignable — still displays. */}
-            {[...new Set([roleOf(m), ...roleOptions])].map((r) => (
-              <option
-                key={r}
-                disabled={
-                  m.you === true &&
-                  ownerCount <= 1 &&
-                  isOwner(roleOf(m)) &&
-                  r !== roleOf(m)
-                }
-              >
-                {r}
-              </option>
-            ))}
-          </Select>
-        ),
+      render: (m) => (
+        <RoleCell
+          member={m}
+          currentRole={roleOf(m)}
+          roleOptions={roleOptions}
+          actorRole={actorRole}
+          ownerCount={ownerCount}
+          memberGate={memberGate}
+          onChangeRole={(next) => {
+            changeRole(m, next);
+          }}
+        />
+      ),
     },
     {
       id: "status",
@@ -273,46 +417,18 @@ export function SettingsMembersTemplate({
     {
       id: "actions",
       width: "60px",
-      render: (m) => {
-        if (m.status === "invited")
-          return (
-            <IconButton
-              size="sm"
-              aria-label={`Revoke invite for ${m.name}`}
-              {...memberGate}
-              onClick={() => {
-                revokeInvite(m);
-              }}
-            >
-              <Icon name="x" size={13} />
-            </IconButton>
-          );
-        if (m.you === true || m.type === "agent") return null;
-        return (
-          <IconButton
-            size="sm"
-            aria-label={`Remove ${m.name}`}
-            {...memberGate}
-            onClick={() => {
-              setPendingDelete(m);
-            }}
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-              <path d="M10 11v6M14 11v6" />
-            </svg>
-          </IconButton>
-        );
-      },
+      render: (m) => (
+        <ActionsCell
+          member={m}
+          memberGate={memberGate}
+          onRevoke={() => {
+            revokeInvite(m);
+          }}
+          onDelete={() => {
+            setPendingDelete(m);
+          }}
+        />
+      ),
     },
   ];
 
@@ -438,7 +554,12 @@ export function SettingsMembersTemplate({
           }}
         >
           {roleOptions.map((r) => (
-            <option key={r}>{r}</option>
+            <option
+              key={r}
+              disabled={actorRole !== undefined && !canManageMember(actorRole, r)}
+            >
+              {r}
+            </option>
           ))}
         </Select>
       </Drawer>

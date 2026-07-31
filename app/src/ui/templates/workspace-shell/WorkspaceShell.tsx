@@ -19,7 +19,20 @@ import {
 export type { TopbarCounts, TopbarNewActions };
 import { AppShell } from "@ui/templates/app-shell/AppShell";
 
+import { newActionReasons, type Gates, type NewActionKey } from "../permissions";
 import { RAIL_SECTIONS, type SidebarConfig } from "./workspaceNav";
+
+/** `NewActionKey` (permissions.ts) → the `TopbarNewActions` key it gates. Lives
+ * here, not in `permissions.ts`, because it is Topbar-shaped, not gate-shaped —
+ * the template is the one layer allowed to know both vocabularies. */
+const NEW_ACTION_TO_TOPBAR_KEY: Record<NewActionKey, keyof TopbarNewActions> = {
+  proposal: "onNewProposal",
+  entity: "onNewEntity",
+  relationship: "onNewRelationship",
+  type: "onNewType",
+  rule: "onNewRule",
+  term: "onNewTerm",
+};
 
 /* Containers may not import molecules directly — the notification types are
    part of this template's public API. */
@@ -53,6 +66,13 @@ export interface WorkspaceShellProps {
   onViolationsClick: () => void;
   /** The global "New" menu's six create actions — see Topbar.tsx. */
   newActions: TopbarNewActions;
+  /**
+   * Reasons the signed-in role may not act, per `useGates()`. The New menu is
+   * the one surface that HIDES ungranted entries rather than disabling them
+   * (see `TopbarProps.hiddenNewActions`'s doc comment) — every other gated
+   * control in the app stays visible-and-disabled.
+   */
+  gates?: Gates;
   onNotificationNavigate: (id: string) => void;
   onViewAllNotifications: () => void;
   onMarkAllRead: () => void;
@@ -75,6 +95,7 @@ export function WorkspaceShell({
   counts,
   onViolationsClick,
   newActions,
+  gates = {},
   onNotificationNavigate,
   onViewAllNotifications,
   onMarkAllRead,
@@ -82,6 +103,14 @@ export function WorkspaceShell({
   onSignOut,
   children,
 }: Readonly<WorkspaceShellProps>) {
+  const reasons = newActionReasons(gates);
+  const hiddenNewActions: Partial<Record<keyof TopbarNewActions, boolean>> =
+    Object.fromEntries(
+      (Object.keys(NEW_ACTION_TO_TOPBAR_KEY) as NewActionKey[]).map((key) => [
+        NEW_ACTION_TO_TOPBAR_KEY[key],
+        reasons[key] !== undefined,
+      ]),
+    );
   return (
     <ToastProvider>
       <AppShell
@@ -125,6 +154,7 @@ export function WorkspaceShell({
             counts={counts}
             onViolationsClick={onViolationsClick}
             newActions={newActions}
+            hiddenNewActions={hiddenNewActions}
             onNotificationNavigate={onNotificationNavigate}
             onViewAllNotifications={onViewAllNotifications}
             onMarkAllRead={onMarkAllRead}

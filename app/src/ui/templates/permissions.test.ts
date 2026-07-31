@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NO_KEY_REASON, withKeyGate, type Gates } from "./permissions";
+import { newActionReasons, NO_KEY_REASON, withKeyGate, type Gates } from "./permissions";
 
 describe("withKeyGate — the connect-key precondition merged into a Gates object", () => {
   it("gates the capability when the key is missing", () => {
@@ -29,5 +29,37 @@ describe("withKeyGate — the connect-key precondition merged into a Gates objec
     const merged = withKeyGate(roleGates, "ask", true);
     expect(roleGates).toEqual({});
     expect(merged).not.toBe(roleGates);
+  });
+});
+
+describe("newActionReasons — the global New-menu's capability map, as data", () => {
+  it("carries every action live when nothing is gated", () => {
+    expect(newActionReasons({})).toEqual({
+      proposal: undefined,
+      entity: undefined,
+      relationship: undefined,
+      type: undefined,
+      rule: undefined,
+      term: undefined,
+    });
+  });
+
+  it("a Contributor's gates block only the Steward-tier actions (type, rule)", () => {
+    const reasons = newActionReasons({ shape: "A Steward edits SHACL shapes." });
+    expect(reasons.proposal).toBeUndefined();
+    expect(reasons.entity).toBeUndefined();
+    expect(reasons.relationship).toBeUndefined();
+    expect(reasons.term).toBeUndefined();
+    expect(reasons.type).toBe("A Steward edits SHACL shapes.");
+    expect(reasons.rule).toBe("A Steward edits SHACL shapes.");
+  });
+
+  it("a Reader's gates block every New action", () => {
+    const reasons = newActionReasons({
+      stage: "stage-reason",
+      shape: "shape-reason",
+      glossary: "glossary-reason",
+    });
+    expect(Object.values(reasons).every((r) => r !== undefined)).toBe(true);
   });
 });

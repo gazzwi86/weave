@@ -1,8 +1,11 @@
 "use client";
 
+import { useId } from "react";
+
 import { Button } from "@ui/atoms/Button";
 import { Pill } from "@ui/atoms/Pill";
 import { cx } from "@ui/atoms/cx";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { ChangeTag } from "@ui/molecules/mutation-card/ChangeTag";
 import type { ChangeTagVariant } from "@ui/molecules/mutation-card/ChangeTag";
 
@@ -57,6 +60,13 @@ export interface ChangeRowProps {
   onAccept?: () => void;
   /** Rejecting requires a reason; the caller owns collecting it. */
   onReject?: () => void;
+  /**
+   * Set when the caller lacks `graph:merge` — Accept/Reject render visible but
+   * `aria-disabled`, with this reason surfaced via `PermissionNote`, instead of
+   * being hidden. A contributor must see review is a Steward's call, not have
+   * the buttons vanish as if there were nothing to decide.
+   */
+  reviewGate?: string;
 }
 
 /** Confidence badge — only ever present on an AI-derived (Ingest) change. */
@@ -85,24 +95,38 @@ function ReviewStatus({ status }: Readonly<{ status: ChangeReviewStatus }>) {
   );
 }
 
-/** Accept/Reject buttons — rendered only while a change is pending review. */
+/**
+ * Accept/Reject — rendered while a change is pending review. `reviewGate` set
+ * means the caller lacks `graph:merge`: buttons stay visible but
+ * `aria-disabled`, with the reason surfaced beside them, rather than gone.
+ */
 function ReviewActions({
   onAccept,
   onReject,
-}: Readonly<{ onAccept?: () => void; onReject?: () => void }>) {
+  reviewGate,
+  noteId,
+}: Readonly<{
+  onAccept?: () => void;
+  onReject?: () => void;
+  reviewGate?: string;
+  noteId: string;
+}>) {
   if (onAccept === undefined && onReject === undefined) return null;
   return (
-    <span className="flex gap-1.5">
-      {onAccept !== undefined && (
-        <Button size="sm" onClick={onAccept}>
-          Accept
-        </Button>
-      )}
-      {onReject !== undefined && (
-        <Button size="sm" onClick={onReject}>
-          Reject
-        </Button>
-      )}
+    <span className="flex items-center gap-1.5">
+      <span className="flex gap-1.5">
+        {onAccept !== undefined && (
+          <Button size="sm" onClick={onAccept} {...gated(reviewGate, noteId)}>
+            Accept
+          </Button>
+        )}
+        {onReject !== undefined && (
+          <Button size="sm" onClick={onReject} {...gated(reviewGate, noteId)}>
+            Reject
+          </Button>
+        )}
+      </span>
+      <PermissionNote id={noteId} reason={reviewGate} />
     </span>
   );
 }
@@ -118,8 +142,10 @@ export function ChangeRow({
   status,
   onAccept,
   onReject,
+  reviewGate,
 }: Readonly<ChangeRowProps>) {
   const decided = status === "accepted" || status === "rejected";
+  const reviewGateNoteId = useId();
   return (
     <div
       className={cx(
@@ -149,7 +175,14 @@ export function ChangeRow({
       </span>
       {confidence !== undefined && <ConfidenceBadge confidence={confidence} />}
       {status !== undefined && <ReviewStatus status={status} />}
-      {status === "pending" && <ReviewActions onAccept={onAccept} onReject={onReject} />}
+      {status === "pending" && (
+        <ReviewActions
+          onAccept={onAccept}
+          onReject={onReject}
+          reviewGate={reviewGate}
+          noteId={reviewGateNoteId}
+        />
+      )}
       {quote !== undefined && (
         <blockquote className="w-full border-l-2 border-border-strong pl-2.5 text-xs italic text-text-subtle">
           “{quote}”

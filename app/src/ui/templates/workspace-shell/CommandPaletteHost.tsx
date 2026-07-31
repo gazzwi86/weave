@@ -14,6 +14,21 @@ import {
 import type { GraphNode, KindId } from "@/lib/schemas/graph";
 import type { WikiPageMeta } from "@/lib/schemas/wiki";
 
+import { newActionReasons, type Gates, type NewActionKey } from "../permissions";
+
+/** `action:<slug>` (paletteItems.ts's `STATIC_ACTION_ITEMS`) → the
+ * `NewActionKey` that gates it — same six create actions Topbar's New menu
+ * hides on, so the palette's Actions group and the header menu can never
+ * disagree about what a role may create. */
+const ACTION_ITEM_TO_NEW_ACTION_KEY: Partial<Readonly<Record<string, NewActionKey>>> = {
+  "action:new-proposal": "proposal",
+  "action:new-entity": "entity",
+  "action:new-relationship": "relationship",
+  "action:new-type": "type",
+  "action:new-rule": "rule",
+  "action:new-term": "term",
+};
+
 /**
  * CommandPaletteHost — the one place a route container is allowed to reach
  * the palette organism from: app routes may not import \@ui/organisms directly
@@ -28,6 +43,12 @@ export interface CommandPaletteHostProps {
   wikiPages: readonly WikiPageMeta[];
   onSelect: (id: string) => void;
   onClose: () => void;
+  /**
+   * Reasons the signed-in role may not act, per `useGates()`. Filters the
+   * Actions group the same way Topbar's New menu hides its own entries —
+   * ungranted create actions are dropped from the list, not shown disabled.
+   */
+  gates?: Gates;
 }
 
 export function CommandPaletteHost({
@@ -37,10 +58,16 @@ export function CommandPaletteHost({
   wikiPages,
   onSelect,
   onClose,
+  gates = {},
 }: Readonly<CommandPaletteHostProps>) {
+  const reasons = newActionReasons(gates);
+  const actionItems = STATIC_ACTION_ITEMS.filter((item) => {
+    const key = ACTION_ITEM_TO_NEW_ACTION_KEY[item.id];
+    return key === undefined || reasons[key] === undefined;
+  });
   const items: readonly PaletteItem[] = [
     ...STATIC_PAGE_ITEMS,
-    ...STATIC_ACTION_ITEMS,
+    ...actionItems,
     ...entityPaletteItems(nodes, kinds),
     ...wikiPaletteItems(wikiPages),
   ];

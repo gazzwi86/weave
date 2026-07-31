@@ -64,6 +64,17 @@ export interface TopbarProps {
   /** Violations count → Governance's rules tab, where they're explained. */
   onViolationsClick: () => void;
   newActions: TopbarNewActions;
+  /**
+   * Which "New" menu entries the signed-in role may not use — `true` HIDES that
+   * entry entirely, the one deliberate exception to "visible, disabled, with a
+   * reason" (.SPEC.md §2 RBAC): the global create menu is a discovery surface on
+   * every route, and a Reader is never getting past the base 403 for any of it,
+   * so six always-disabled rows would just be six rows of noise. Plain data —
+   * this organism does not import `Gates`/`Capability`; the template
+   * (`WorkspaceShell.tsx`) computes this via `newActionReasons` and maps it onto
+   * these keys. `undefined`/omitted key ⇒ visible.
+   */
+  hiddenNewActions?: Partial<Record<keyof TopbarNewActions, boolean>>;
 }
 
 const COUNT_LABELS: readonly {
@@ -130,8 +141,18 @@ const NEW_MENU_ITEMS: readonly {
   { key: "onNewTerm", label: "New term", icon: "scroll" },
 ];
 
-function NewMenu({ actions }: Readonly<{ actions: TopbarNewActions }>) {
+function NewMenu({
+  actions,
+  hidden,
+}: Readonly<{
+  actions: TopbarNewActions;
+  hidden?: Partial<Record<keyof TopbarNewActions, boolean>>;
+}>) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const items = NEW_MENU_ITEMS.filter(({ key }) => hidden?.[key] !== true);
+  // A Reader holds none of the six create permissions — the whole button goes,
+  // rather than opening onto an empty menu.
+  if (items.length === 0) return null;
   return (
     <div className="relative flex-none">
       <button
@@ -160,7 +181,7 @@ function NewMenu({ actions }: Readonly<{ actions: TopbarNewActions }>) {
       </button>
       {menuOpen && (
         <div className="glass absolute top-10 right-0 z-[81] w-[220px] py-1.5">
-          {NEW_MENU_ITEMS.map(({ key, label, icon }) => (
+          {items.map(({ key, label, icon }) => (
             <button
               key={key}
               type="button"
@@ -201,6 +222,7 @@ export function Topbar({
   counts,
   onViolationsClick,
   newActions,
+  hiddenNewActions,
 }: Readonly<TopbarProps>) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
@@ -258,7 +280,7 @@ export function Topbar({
         {counts !== undefined && (
           <ExploreCounts counts={counts} onViolationsClick={onViolationsClick} />
         )}
-        <NewMenu actions={newActions} />
+        <NewMenu actions={newActions} hidden={hiddenNewActions} />
         <IconButton
           ref={bellRef}
           aria-label={

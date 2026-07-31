@@ -82,6 +82,28 @@ describe("ChangeRow", () => {
     expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
   });
+
+  it("shows Accept/Reject visible-but-disabled, with the reason, when reviewGate is set", () => {
+    const onAccept = vi.fn();
+    const onReject = vi.fn();
+    setup({
+      status: "pending",
+      onAccept,
+      onReject,
+      reviewGate: "A Steward merges changes — ask an Owner for the role.",
+    });
+    const accept = screen.getByRole("button", { name: "Accept" });
+    const reject = screen.getByRole("button", { name: "Reject" });
+    expect(accept.getAttribute("aria-disabled")).toBe("true");
+    expect(reject.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(accept);
+    fireEvent.click(reject);
+    expect(onAccept).not.toHaveBeenCalled();
+    expect(onReject).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("A Steward merges changes — ask an Owner for the role."),
+    ).not.toBeNull();
+  });
 });
 
 describe("ReviewProgress", () => {

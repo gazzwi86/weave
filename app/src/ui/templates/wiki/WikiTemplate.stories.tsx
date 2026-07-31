@@ -292,5 +292,5 @@ export const DeleteWithUndo: Story = {
 
 /** A READER: New page / Edit page / Delete / Scaffold are all visibly off. */
 export const GatedForReader: Story = {
-  args: { initialId: "company/culture", gates: { wiki: GATE_REASONS.wiki } },
+  args: { initialId: "company/culture", gates: { stage: GATE_REASONS.stage } },
 };

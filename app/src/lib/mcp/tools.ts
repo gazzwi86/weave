@@ -220,7 +220,7 @@ export function buildMcpServer(
       },
     },
     async ({ proposalId, path, markdown, note }) => {
-      const denial = requireRole(principal, "wiki:edit");
+      const denial = requireRole(principal, "graph:stage");
       if (denial !== null) return refused(denial);
       const proposal = await findProposal(proposalId, x);
       if (proposal === null) return refused(`No proposal '${proposalId}'.`);

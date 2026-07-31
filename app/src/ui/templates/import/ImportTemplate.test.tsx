@@ -239,4 +239,44 @@ describe("ImportTemplate", () => {
     const link = screen.getByText("Review proposal");
     expect(link.getAttribute("href")).toBe("/custom/p-1");
   });
+
+  it("gates.stage disables the dropzone and file upload, visible with a reason", () => {
+    const onUploadFile = vi.fn();
+    renderImport({
+      onUploadFile,
+      gates: { stage: "A Contributor stages changes — ask an Owner for the role." },
+    });
+    fireEvent.click(screen.getByText(/Drop files/));
+    expect(
+      screen.queryByText(/Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here/),
+    ).toBeNull();
+    const dropzone = screen.getByText(/Drop files/).closest("button");
+    expect(dropzone?.getAttribute("aria-disabled")).toBe("true");
+    const input = screen.getByLabelText("Choose file…");
+    const file = new File(["hello"], "notes.md", { type: "text/markdown" });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(onUploadFile).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("A Contributor stages changes — ask an Owner for the role.")
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("gates.merge disables per-row Accept/Reject and bulk-approve, visible with a reason", () => {
+    const onReviewChange = vi.fn();
+    renderImport({
+      items: [item()],
+      onReviewChange,
+      gates: { merge: "A Steward merges changes — ask an Owner for the role." },
+    });
+    const accept = screen.getByRole("button", { name: "Accept" });
+    expect(accept.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(accept);
+    expect(onReviewChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTitle(/Bulk-approve everything/));
+    expect(onReviewChange).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("A Steward merges changes — ask an Owner for the role.").length,
+    ).toBeGreaterThan(0);
+  });
 });

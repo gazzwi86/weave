@@ -63,6 +63,14 @@ function GlossaryContainer() {
       api(`/api/v1/glossary/terms/${encodeURIComponent(name)}`, { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
   });
+  // A Steward's sign-off — unconfirmed → published.
+  const confirmTerm = useMutation({
+    mutationFn: (name: string) =>
+      api(`/api/v1/glossary/terms/${encodeURIComponent(name)}/confirm`, {
+        method: "PATCH",
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
+  });
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
@@ -120,6 +128,7 @@ function GlossaryContainer() {
         updateTerm.mutateAsync({ name, body }).then(() => undefined)
       }
       onDeleteTerm={(name) => deleteTerm.mutateAsync(name).then(() => undefined)}
+      onConfirmTerm={(name) => confirmTerm.mutateAsync(name).then(() => undefined)}
       activity={activityQuery.data?.data.items}
       claims={interviewsQuery.data?.data.results.claims}
       onOpenProvenance={() => {

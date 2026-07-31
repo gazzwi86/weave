@@ -5,6 +5,7 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import { EntitiesTemplate } from "./EntitiesTemplate";
 import type { EntityRow, InspectorDetail } from "./EntitiesTemplate";
+import { GATE_REASONS } from "../permissions";
 
 // Bellbird rows mirroring graph.json entities (page 1 of 43).
 const ROWS: EntityRow[] = [
@@ -235,5 +236,38 @@ export const DeleteEntityError: Story = {
     );
     await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
     await expect(canvas.getByText("Could not stage.")).toBeInTheDocument();
+  },
+};
+
+/** A READER: New/Edit/Delete are all `stage` — visible, disabled, named. */
+export const GatedForReader: Story = {
+  args: {
+    selectedId: "cmp-square",
+    inspector: { state: "ready", detail: DETAIL },
+    gates: { stage: GATE_REASONS.stage },
+    onNewEntity: fn(),
+    onEditEntity: fn(),
+    onDeleteEntity: fn(() => Promise.resolve()),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    const newButton = canvas.getByRole("button", { name: "New entity" });
+    await expect(newButton).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(newButton);
+    await expect(args.onNewEntity).not.toHaveBeenCalled();
+
+    const inspectorEdit = canvas.getByRole("button", { name: "Edit" });
+    await expect(inspectorEdit).toHaveAttribute("aria-disabled", "true");
+
+    const rowEdit = canvas.getByRole("button", { name: "Edit entity Square POS" });
+    await expect(rowEdit).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(rowEdit);
+    await expect(args.onEditEntity).not.toHaveBeenCalled();
+
+    const rowDelete = canvas.getByRole("button", { name: "Delete entity Square POS" });
+    await expect(rowDelete).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(rowDelete);
+    await expect(args.onDeleteEntity).not.toHaveBeenCalled();
+
+    await expect(canvas.getAllByText(GATE_REASONS.stage).length).toBeGreaterThan(0);
   },
 };

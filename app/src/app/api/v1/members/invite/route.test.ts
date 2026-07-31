@@ -98,14 +98,20 @@ describe("POST /api/v1/members/invite", () => {
   });
 });
 
+/**
+ * `invitation:create` opens at Steward (base gate), but `canManageMember` makes a
+ * second, target-aware check: a Steward may only invite at a role strictly below
+ * their own — never a peer Steward, never an Owner (there is no CURRENT role to
+ * check for an invite — only the role being granted).
+ */
 describe("RBAC on POST /api/v1/members/invite", () => {
-  const invite = (role: string) =>
+  const invite = (callerRole: string, grantedRole = "contributor") =>
     POST(
       jsonReq(
         "/api/v1/members/invite",
         "POST",
-        { email: "someone@bellbird.coffee", role: "contributor" },
-        asRole(role),
+        { email: "someone@bellbird.coffee", role: grantedRole },
+        asRole(callerRole),
       ),
     );
 
@@ -113,9 +119,30 @@ describe("RBAC on POST /api/v1/members/invite", () => {
     expect((await invite("owner")).status).toBe(201);
   });
 
-  it.each(["steward", "contributor", "reader"])(
-    "%s may not — nobody may invite above their own rank, and here that's " +
-      "everyone but the Owner",
+  it("a Steward may invite a Contributor — strictly below their own rank", async () => {
+    expect((await invite("steward", "contributor")).status).toBe(201);
+  });
+
+  it("a Steward may not invite a Steward — not below their own rank", async () => {
+    const body = await expectProblem(
+      await invite("steward", "steward"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("not below yours");
+  });
+
+  it("a Steward may not invite an Owner", async () => {
+    const body = await expectProblem(
+      await invite("steward", "owner"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("not below yours");
+  });
+
+  it.each(["contributor", "reader"])(
+    "%s lacks the base invitation:create permission entirely",
     async (role) => {
       const body = await expectProblem(
         await invite(role),

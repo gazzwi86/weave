@@ -36,7 +36,7 @@ describe("POST /api/v1/governance/statement", () => {
       403,
       "https://weave.dev/problems/forbidden",
     );
-    expect(body.detail).toContain("wiki:edit");
+    expect(body.detail).toContain("graph:stage");
   });
 
   it("409s a name that already exists", async () => {

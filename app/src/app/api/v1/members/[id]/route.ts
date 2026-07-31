@@ -1,8 +1,9 @@
 import { sessionActor } from "@/lib/api/handler";
 import { idempotencyLookup, idempotencyStore } from "@/lib/api/idempotency";
-import { sessionEmail } from "@/lib/auth";
+import { sessionEmail, sessionRole } from "@/lib/auth";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
+import { canManageMember } from "@/lib/auth/access";
 import { PatchMemberSchema } from "@/lib/schemas/members";
 import { findMember, setMemberRole } from "@/lib/store";
 
@@ -12,8 +13,13 @@ type Ctx = { params: Promise<{ id: string }> };
  * PATCH /api/v1/members/\{id\} — change a member's role (demonstrative mutation).
  * Supports the `Idempotency-Key` request header.
  *
- * Owner only: `withChaos` → `requirePermission` gates this path on `member:update`
- * (src/lib/auth/access.ts), which is the Owner row of .SPEC.md §2's matrix.
+ * `withChaos` → `requirePermission` gates this path on `member:update`
+ * (src/lib/auth/access.ts), which opens at Steward. That base gate alone is not
+ * enough — a Steward may only touch a member STRICTLY BELOW their own rank, never
+ * a peer Steward or an Owner, and never grant a role at or above their own — so
+ * `canManageMember` (also access.ts) makes a second, TARGET-AWARE check below,
+ * against both the member's current role and the role being granted. An Owner is
+ * unrestricted.
  *
  * ONE VOCABULARY (decided 2026-07-29). This writes `member.role` — the permission
  * `can()` reads — and there is no longer a display label to disagree with it; 0009
@@ -53,6 +59,17 @@ export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response>
       detail: "The role change did not validate.",
       instance,
       errors: zodIssuesToErrors(parsed.error.issues),
+    });
+  }
+  // TARGET-AWARE: the base `member:update` gate only proves the caller is Steward-
+  // or-above; a Steward may still only touch a member whose CURRENT role and whose
+  // GRANTED role both sit strictly below their own — never a peer, never an Owner,
+  // never a grant at or above their own rank.
+  if (!canManageMember(await sessionRole(req), member.role, parsed.data.role)) {
+    return problem("forbidden", {
+      detail:
+        "member:update — that role, or that member's current role, is not below yours.",
+      instance,
     });
   }
   // The ACTING Owner, not the member being changed — `sessionActor` is the session

@@ -1,4 +1,5 @@
-import { getAuth, organizationId } from "@/lib/auth";
+import { getAuth, organizationId, sessionRole } from "@/lib/auth";
+import { canManageMember } from "@/lib/auth/access";
 import { organizationProblem } from "@/lib/api/organization-errors";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
@@ -7,12 +8,13 @@ import { InviteMemberSchema } from "@/lib/schemas/members";
 /**
  * POST /api/v1/members/invite — invite someone to the workspace.
  *
- * Owner only: `withChaos` gates this on `invitation:create` (src/lib/auth/access.ts),
- * the Owner row of .SPEC.md §2's matrix — "nobody may invite at a rank above their
- * own" holds trivially today because invitation:create IS the Owner rank, and there
- * is a second, independent enforcement of the same rule inside
- * `auth.api.createInvitation` itself (the plugin's own `creatorRole` check, mapped by
- * `organizationProblem` below).
+ * `withChaos` gates this on `invitation:create` (src/lib/auth/access.ts), which
+ * opens at Steward. TARGET-AWARE, same as PATCH /members/\{id\}: `canManageMember`
+ * below refuses a Steward inviting at a role at or above their own rank (there is
+ * no CURRENT role to check for an invite — only the role being granted). An Owner
+ * is unrestricted. The plugin's own `creatorRole` check (`auth.api.createInvitation`,
+ * mapped by `organizationProblem` below) is a second, independent enforcement of the
+ * same "nobody invites above their own rank" rule.
  *
  * DOES NOT HAND-ROLL A TOKEN. `auth.api.createInvitation` is the organization plugin's
  * own endpoint — it writes a real `invitation` row (id from Better Auth's own
@@ -38,6 +40,12 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   if (orgId === null) {
     return problem("conflict", {
       detail: "This deployment has no workspace yet — sign up the first Owner first.",
+      instance,
+    });
+  }
+  if (!canManageMember(await sessionRole(req), parsed.data.role)) {
+    return problem("forbidden", {
+      detail: "invitation:create — that role is not below yours.",
       instance,
     });
   }

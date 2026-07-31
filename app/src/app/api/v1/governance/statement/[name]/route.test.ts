@@ -61,7 +61,7 @@ describe("PATCH /api/v1/governance/statement/{name}", () => {
       403,
       "https://weave.dev/problems/forbidden",
     );
-    expect(body.detail).toContain("wiki:edit");
+    expect(body.detail).toContain("graph:stage");
   });
 });
 

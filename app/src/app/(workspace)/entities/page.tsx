@@ -38,6 +38,7 @@ import type {
 } from "@/lib/schemas/graph";
 
 import { useCanvasDrafts } from "../useCanvasDrafts";
+import { useGates } from "../useGates";
 
 const PAGE_SIZE = 20;
 const STRATUM_ORDER: readonly StratumId[] = [
@@ -315,6 +316,7 @@ function useInspector(
 
 function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | null }>) {
   const router = useRouter();
+  const gates = useGates();
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [kind, setKind] = useState<KindId | null>(initialKind);
@@ -414,6 +416,7 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   return (
     <>
       <EntitiesTemplate
+        gates={gates}
         searchValue={search}
         onSearchChange={(value) => {
           setSearch(value);

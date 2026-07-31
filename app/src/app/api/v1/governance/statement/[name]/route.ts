@@ -6,7 +6,7 @@ import { deleteStatement, updateStatement } from "@/lib/store";
 type Ctx = { params: Promise<{ name: string }> };
 
 /** PATCH /api/v1/governance/statement/\{name\} — edit a statement's fields in place.
- * Same `wiki:edit` seat as creating one (src/lib/auth/access.ts). */
+ * Same `graph:stage` seat as creating one (src/lib/auth/access.ts). */
 export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {
   const { name } = await ctx.params;
   const instance = new URL(req.url).pathname;

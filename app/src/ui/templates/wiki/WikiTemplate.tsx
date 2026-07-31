@@ -777,7 +777,7 @@ export function WikiTemplate({
           </button>
           <Button
             className="mb-2 w-full justify-center"
-            {...gated(gates.wiki, WIKI_NOTE)}
+            {...gated(gates.stage, WIKI_NOTE)}
             onClick={() => {
               setNewPageOpen(true);
             }}
@@ -787,7 +787,7 @@ export function WikiTemplate({
           </Button>
           {/* One visible reason per surface; every gated wiki control on the
               page points its aria-describedby here. */}
-          <PermissionNote id={WIKI_NOTE} reason={gates.wiki} className="mb-2" />
+          <PermissionNote id={WIKI_NOTE} reason={gates.stage} className="mb-2" />
           {tree.length === 0 ? (
             <p className="px-2 py-1.5 text-sm text-text-subtle">
               No page matches “{search}”.
@@ -830,7 +830,7 @@ export function WikiTemplate({
             onDelete={() => {
               setConfirmingDelete(true);
             }}
-            editGate={gated(gates.wiki, WIKI_NOTE)}
+            editGate={gated(gates.stage, WIKI_NOTE)}
             onCancelEdit={() => {
               setEditing(false);
             }}
@@ -853,7 +853,7 @@ export function WikiTemplate({
             onHistory={() => {
               setHistoryOpen(true);
             }}
-            editGate={gated(gates.wiki, WIKI_NOTE)}
+            editGate={gated(gates.stage, WIKI_NOTE)}
           />
         </aside>
       </div>

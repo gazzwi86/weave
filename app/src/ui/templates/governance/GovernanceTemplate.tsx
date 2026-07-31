@@ -176,9 +176,10 @@ export function GovernanceTemplate({
     drawers.openRuleDrawer(null);
   });
   // Only the Rules tab's "New rule" writes a SHACL shape (Steward+). "New
-  // statement" writes gov_statement (Contributor+, same as the wiki). "Add
-  // document" opens the wiki-page creation drawer, gated the same way.
-  const newGate = tab === "rules" ? gates.shape : gates.wiki;
+  // statement" writes gov_statement (Contributor+, the same graph:stage tier
+  // wiki edits cost). "Add document" opens the wiki-page creation drawer,
+  // gated the same way.
+  const newGate = tab === "rules" ? gates.shape : gates.stage;
 
   const openStatements = (docName: string) => {
     setDocFilter(docName);
@@ -289,7 +290,7 @@ export function GovernanceTemplate({
               });
             },
             onDeleteStatement: drawers.setDeletingStatement,
-            editGate: gated(gates.wiki, SHAPE_NOTE),
+            editGate: gated(gates.stage, SHAPE_NOTE),
           }}
           rules={{
             rules,

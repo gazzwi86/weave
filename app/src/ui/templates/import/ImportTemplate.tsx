@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { readableOn } from "@ui/atoms/readableOn";
 import { Pill } from "@ui/atoms/Pill";
 import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
@@ -17,6 +18,8 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import type { IngestDocument, IngestStatus } from "@/lib/schemas/ingest";
 import type { ImportQueueItem } from "@/lib/schemas/import";
+
+import type { Gates } from "../permissions";
 
 /**
  * One real (non-demo) upload's progress, as tracked by the container via
@@ -67,6 +70,12 @@ export interface ImportTemplateProps {
   sources: readonly ImportSource[];
   /** AI-derived staged changes awaiting accept/reject (the import queue slice). */
   items?: readonly ImportQueueItem[];
+  /**
+   * Reasons the signed-in role may not act, per `useGates()`. Upload gates on
+   * `stage`; per-row Accept/Reject gate on `merge` — visible, `aria-disabled`,
+   * never hidden.
+   */
+  gates?: Gates;
   /** Human review of one queued item — `undefined` renders no Accept/Reject buttons. */
   onReviewChange?: (
     proposalId: string,
@@ -101,11 +110,15 @@ function UploadSection({
   uploads,
   onUploadFile,
   toast,
+  stageGate,
+  stageNoteId,
 }: Readonly<{
   uploadInputId: string;
   uploads: readonly IngestUploadState[];
   onUploadFile?: (file: File) => void;
   toast: (type: ToastType, message: string) => void;
+  stageGate?: string;
+  stageNoteId: string;
 }>) {
   return (
     <>
@@ -113,7 +126,12 @@ function UploadSection({
       <div className="mb-5 flex flex-wrap items-center gap-2.5">
         <label
           htmlFor={uploadInputId}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-raised px-3 py-1.5 text-sm font-medium text-text-muted hover:border-accent"
+          className={cx(
+            "inline-flex items-center gap-2 rounded-md border border-border-strong bg-raised px-3 py-1.5 text-sm font-medium text-text-muted",
+            stageGate === undefined
+              ? "cursor-pointer hover:border-accent"
+              : "cursor-not-allowed opacity-50",
+          )}
         >
           <Icon name="upload" size={13} />
           Choose file…
@@ -122,11 +140,16 @@ function UploadSection({
           id={uploadInputId}
           type="file"
           accept=".md,.txt"
+          aria-disabled={stageGate === undefined ? undefined : true}
+          aria-describedby={stageGate === undefined ? undefined : stageNoteId}
           className="sr-only"
+          onClick={(e) => {
+            if (stageGate !== undefined) e.preventDefault();
+          }}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
-            if (file === undefined) return;
+            if (file === undefined || stageGate !== undefined) return;
             if (onUploadFile === undefined) {
               toast("info", `Demo — ${file.name} would upload and extract here.`);
               return;
@@ -134,7 +157,8 @@ function UploadSection({
             onUploadFile(file);
           }}
         />
-        {uploads.length === 0 && (
+        <PermissionNote id={stageNoteId} reason={stageGate} />
+        {uploads.length === 0 && stageGate === undefined && (
           <span className="text-sm text-text-subtle">
             Real extraction — every candidate becomes a reviewable proposal change, never
             applied to the graph directly.
@@ -214,6 +238,7 @@ function DocumentRow({
 export function ImportTemplate({
   sources,
   items = [],
+  gates = {},
   onReviewChange,
   aiDisabled = false,
   onConnectKey,
@@ -224,6 +249,9 @@ export function ImportTemplate({
 }: Readonly<ImportTemplateProps>) {
   const { toast } = useToast();
   const uploadInputId = useId();
+  const dropzoneNoteId = useId();
+  const uploadNoteId = useId();
+  const bulkApproveNoteId = useId();
   const [source, setSource] = useState(sources[0]?.name ?? "");
   // The row being rejected, and the sentence the modal names it by. Rejecting requires
   // a reason, so the modal collects it — `window.prompt` used to, which is neither
@@ -309,8 +337,15 @@ export function ImportTemplate({
       </p>
       <button
         type="button"
-        className="mb-5 block w-full cursor-pointer rounded-lg border border-dashed border-border-strong bg-surface px-6 py-7 text-center transition-colors hover:border-accent"
+        className={cx(
+          "mb-5 block w-full rounded-lg border border-dashed border-border-strong bg-surface px-6 py-7 text-center transition-colors",
+          gates.stage === undefined
+            ? "cursor-pointer hover:border-accent"
+            : "cursor-not-allowed opacity-50",
+        )}
+        {...gated(gates.stage, dropzoneNoteId)}
         onClick={() => {
+          if (gates.stage !== undefined) return;
           toast(
             "info",
             "Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here to stage changes for review.",
@@ -328,11 +363,14 @@ export function ImportTemplate({
           against the current model.
         </span>
       </button>
+      <PermissionNote id={dropzoneNoteId} reason={gates.stage} />
       <UploadSection
         uploadInputId={uploadInputId}
         uploads={uploads}
         onUploadFile={onUploadFile}
         toast={toast}
+        stageGate={gates.stage}
+        stageNoteId={uploadNoteId}
       />
       <h2 className={SECTION_H}>In review</h2>
       <section className="overflow-hidden rounded-lg border border-border bg-surface">
@@ -345,11 +383,13 @@ export function ImportTemplate({
           <span className="flex-1" />
           <Button
             title="Bulk-approve everything the AI is at least 90% sure about."
+            {...gated(gates.merge, bulkApproveNoteId)}
             onClick={approveHigh}
           >
             <Icon name="check-all" size={12} strokeWidth={2.4} />
             Approve all ≥90%
           </Button>
+          <PermissionNote id={bulkApproveNoteId} reason={gates.merge} />
         </div>
         <div className="px-4 py-3.5">
           {items.length === 0 ? (
@@ -376,6 +416,7 @@ export function ImportTemplate({
                     quote={item.quote}
                     confidence={item.confidence}
                     status={item.status}
+                    reviewGate={gates.merge}
                     onAccept={
                       onReviewChange === undefined
                         ? undefined

@@ -1,11 +1,12 @@
 "use client";
 
-import type { JSX } from "react";
+import { useId, type JSX } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 
 import { customPropertyRows } from "./customProps";
 import type { ExploreKindMeta, ExploreNode, WikiRef } from "./types";
@@ -52,6 +53,10 @@ export interface InspectorPanelProps {
   onLinkTerm?: (termName: string) => void;
   onClose: () => void;
   onSelectOther: (id: string) => void;
+  /** Reason `stage` is unavailable — "+ Add relationship" stays visible but
+   *  `aria-disabled`, same convention as every other gated control (Entities,
+   *  Import, Types); only the Topbar/palette New menu hides instead. */
+  addRelationshipGate?: string;
   onAddRelationship: () => void;
   onDraftTerm: () => void;
   onOpenWikiPage?: (pageId: string) => void;
@@ -143,10 +148,12 @@ export function InspectorPanel({
   onLinkTerm,
   onClose,
   onSelectOther,
+  addRelationshipGate,
   onAddRelationship,
   onDraftTerm,
   onOpenWikiPage,
 }: Readonly<InspectorPanelProps>) {
+  const addRelationshipNoteId = useId();
   const properties: readonly [string, string][] = [
     ["IRI", node.iri],
     ["Status", node.status],
@@ -284,9 +291,11 @@ export function InspectorPanel({
         size="md"
         className="mt-2 w-full justify-center"
         onClick={onAddRelationship}
+        {...gated(addRelationshipGate, addRelationshipNoteId)}
       >
         + Add relationship
       </Button>
+      <PermissionNote id={addRelationshipNoteId} reason={addRelationshipGate} />
     </aside>
   );
 }

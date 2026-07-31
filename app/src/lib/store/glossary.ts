@@ -187,6 +187,29 @@ export async function updateTerm(name: string, patch: TermPatch): Promise<Term |
 }
 
 /**
+ * Confirms a term: the human sign-off flipping `status` unconfirmed → published, and
+ * nothing else — `TermPatch` deliberately excludes `status` (see its doc comment), so
+ * this is the one place that writes it. `null` when no term named `name` exists — the
+ * route turns that into the 404 the contract promises.
+ *
+ * Full replace like `updateTerm`, not a targeted triple swap: the `weave:status`
+ * triple is one of `termTriples`'s set, so removing/re-adding the whole set keeps this
+ * function trivial rather than teaching it to diff one field out of many.
+ */
+export async function confirmTerm(name: string): Promise<Term | null> {
+  const confirmed = await withTransaction(async (tx) => {
+    const current = await findTerm(name, tx);
+    if (current === null) return null;
+    const merged: Term = { ...current, status: "published" };
+    await removeQuads(tx, MAIN_GRAPH, termTriples(current));
+    await addQuads(tx, MAIN_GRAPH, termTriples(merged));
+    return merged;
+  });
+  if (confirmed !== null) await projectWrite();
+  return confirmed;
+}
+
+/**
  * Deletes a term: its own SKOS triples plus its `weave:describes` links. `false` when
  * no term named `name` exists.
  *

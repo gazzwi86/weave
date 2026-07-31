@@ -44,6 +44,8 @@ import type { Notification, NotificationsResponse } from "@/lib/schemas/notifica
 import type { Workspace } from "@/lib/schemas/workspace";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
 
+import { useGates } from "./useGates";
+
 /** Rail section for a pathname; everything not Activity/Settings is Constitution. */
 function sectionForPath(pathname: string): { id: string; sidebar: SidebarConfig } {
   if (pathname.startsWith("/activity")) return { id: "audit", sidebar: AUDIT_SIDEBAR };
@@ -251,6 +253,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
+  const gates = useGates();
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   usePaletteShortcut(() => {
@@ -387,6 +390,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         onClose={() => {
           setPaletteOpen(false);
         }}
+        gates={gates}
       />
       <WorkspaceShell
         activeSectionId={section.id}
@@ -408,6 +412,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
           router.push("/governance?tab=rules");
         }}
         newActions={newActions}
+        gates={gates}
         onNotificationNavigate={(id) => {
           markRead.mutate(id);
           pushIfDefined(router.push.bind(router), notificationRoute(items, id));

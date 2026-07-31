@@ -42,9 +42,10 @@ export type {
 /**
  * ExploreTemplate — the whole Explore canvas screen: the Graph3D strata view
  * (the only canvas) + legend-as-filter + control dock + strata seg (filters
- * only) + KPI strip + inspector + New-entity split button with drawer forms +
- * the ask bar. Pure presentation: all data and mutation callbacks arrive via
- * props; canvas/filter interaction state lives here, never in the container.
+ * only) + KPI strip + inspector (with its gated "+ Add relationship" entry
+ * point) + drawer forms opened from the Topbar's global New menu + the ask
+ * bar. Pure presentation: all data and mutation callbacks arrive via props;
+ * canvas/filter interaction state lives here, never in the container.
  */
 export interface ExploreTemplateProps {
   graph: ExploreGraphData;
@@ -357,6 +358,7 @@ function SelectedInspector({
   onClose,
   onSelect,
   onAddRelationship,
+  addRelationshipGate,
   onDraftTerm,
   onOpenWikiPage,
   termNames,
@@ -372,6 +374,7 @@ function SelectedInspector({
   onClose: () => void;
   onSelect: (id: string) => void;
   onAddRelationship: () => void;
+  addRelationshipGate?: string;
   onDraftTerm: () => void;
   onOpenWikiPage?: (pageId: string) => void;
   termNames: readonly string[];
@@ -427,6 +430,7 @@ function SelectedInspector({
       onClose={onClose}
       onSelectOther={onSelect}
       onAddRelationship={onAddRelationship}
+      addRelationshipGate={addRelationshipGate}
       onDraftTerm={onDraftTerm}
       onOpenWikiPage={onOpenWikiPage}
       existingTermNames={termNames}
@@ -653,6 +657,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
           onAddRelationship={() => {
             openNewRelationship(selectedNode.id);
           }}
+          addRelationshipGate={props.gates?.stage}
           termNames={props.termNames ?? []}
           onLinkTerm={(termName) => {
             const name = nodeName(selectedNode.id);
