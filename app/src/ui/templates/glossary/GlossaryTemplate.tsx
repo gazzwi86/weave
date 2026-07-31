@@ -21,6 +21,7 @@ import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type { Activity } from "@/lib/schemas/activity";
 import type { Claim } from "@/lib/schemas/interviews";
@@ -49,6 +50,10 @@ export interface GlossaryTemplateProps {
   entities: Readonly<Partial<Record<string, GlossaryEntityRef>>>;
   /** Total graph entities — the coverage denominator. */
   totalEntities: number;
+  /** Global "New term" token (`?newTerm=<uuid>`, Topbar/palette) — opens the
+   *  new-term drawer, same query-token convention as Explore's New
+   *  entity/relationship. */
+  openNewTermToken?: string;
   /** Open an entity on the Explore canvas. */
   onOpenEntity?: (id: string) => void;
   /** Jump to the canvas where gaps show as dashed badges. */
@@ -437,6 +442,7 @@ export function GlossaryTemplate({
   gaps,
   entities,
   totalEntities,
+  openNewTermToken,
   onOpenEntity,
   onViewGapsOnCanvas,
   onCreateTerm,
@@ -467,6 +473,9 @@ export function GlossaryTemplate({
   });
   const [savingTerm, setSavingTerm] = useState(false);
   const [deleting, setDeleting] = useState<Term | null>(null);
+  useOpenOnToken(openNewTermToken, () => {
+    setDrawer((cur) => ({ open: true, term: null, token: cur.token + 1 }));
+  });
 
   const openDrawer = (term: Term | null) => {
     setDrawer((cur) => ({ open: true, term, token: cur.token + 1 }));

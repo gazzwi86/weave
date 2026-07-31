@@ -3,7 +3,7 @@ import { expect, fireEvent, fn, waitFor } from "storybook/test";
 
 import type { NotificationGroup } from "@ui/molecules/topbar-notifications/NotificationFlyout";
 
-import { Topbar, type TopbarExploreControls } from "./Topbar";
+import { Topbar, type TopbarCounts, type TopbarNewActions } from "./Topbar";
 
 const notifications: readonly NotificationGroup[] = [
   {
@@ -73,6 +73,15 @@ const meta = {
     onMarkAllRead: fn(),
     onProfile: fn(),
     onSignOut: fn(),
+    onViolationsClick: fn(),
+    newActions: {
+      onNewProposal: fn(),
+      onNewEntity: fn(),
+      onNewRelationship: fn(),
+      onNewType: fn(),
+      onNewRule: fn(),
+      onNewTerm: fn(),
+    } satisfies TopbarNewActions,
   },
 } satisfies Meta<typeof Topbar>;
 
@@ -94,41 +103,61 @@ export const Unread: Story = {
   },
 };
 
-const exploreControls: TopbarExploreControls = {
-  counts: { entities: 42, relations: 87, violations: 3 },
-  onNewEntity: fn(),
-  onNewRelationship: fn(),
-};
+const counts: TopbarCounts = { entities: 42, relations: 87, violations: 3 };
 
-/** On the Explore route: live entity/relation/violation counts plus the
- *  New-entity split button appear before the ⌘K search bar (impl-sync
- *  2026-07-31: header refit — these moved here from ExploreTemplate's KPI
- *  strip and CanvasDock respectively, see WorkspaceLayout's `exploreControls`). */
-export const ExploreCountsAndNewEntity: Story = {
-  args: { explore: exploreControls },
+/** Live entity/relation/violation counts, shown on every workspace route
+ *  (impl-sync 2026-07-31: header refit, binding decision 5A — one identical
+ *  global header everywhere, no more Explore-only chrome). Violations is
+ *  clickable → Governance's rules tab. */
+export const WorkspaceCounts: Story = {
+  args: { counts },
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.getByRole("group", {
-        name: "Explore stats: 42 entities, 87 relations, 3 violations",
+        name: "Workspace stats: 42 entities, 87 relations, 3 violations",
       }),
     ).toBeVisible();
 
-    await userEvent.click(canvas.getByRole("button", { name: "New entity" }));
-    await expect(args.explore?.onNewEntity).toHaveBeenCalledOnce();
-
-    await userEvent.click(canvas.getByRole("button", { name: "New — more options" }));
-    await userEvent.click(canvas.getByRole("button", { name: "New relationship" }));
-    await expect(args.explore?.onNewRelationship).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole("button", { name: "3 violations" }));
+    await expect(args.onViolationsClick).toHaveBeenCalledOnce();
   },
 };
 
-/** Off the Explore route: no counts, no New-entity control — just search. */
-export const NoExploreControls: Story = {
+/** No stats query landed yet — the strip just doesn't render (degrades like
+ *  the bell does on a failed fetch). */
+export const CountsPending: Story = {
+  args: { counts: undefined },
   play: async ({ canvas }) => {
-    await expect(canvas.queryByRole("group", { name: /Explore stats/ })).toBeNull();
-    await expect(
-      canvas.queryByRole("button", { name: "New entity" }),
-    ).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("group", { name: /Workspace stats/ })).toBeNull();
+  },
+};
+
+/** The global "New" menu — all six create actions, reachable from every route. */
+export const NewMenu: Story = {
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New proposal" }));
+    await expect(args.newActions.onNewProposal).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New entity" }));
+    await expect(args.newActions.onNewEntity).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New relationship" }));
+    await expect(args.newActions.onNewRelationship).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New type" }));
+    await expect(args.newActions.onNewType).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
+    await expect(args.newActions.onNewRule).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "New" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New term" }));
+    await expect(args.newActions.onNewTerm).toHaveBeenCalledOnce();
   },
 };
 

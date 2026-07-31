@@ -6,10 +6,12 @@
  * for the governance slice (its derived SHACL warning count feeds the
  * compliance chips), and the stage-a-change mutation posting to
  * POST /api/v1/proposals/{id}/changes. Renders exactly one template per state.
+ * useSearchParams (the ?newProposal= token) needs a Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
@@ -28,10 +30,12 @@ import type {
 
 import { useGates } from "../useGates";
 
-export default function VersionsPage() {
+function VersionsContainer() {
   const router = useRouter();
   const gates = useGates();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const newProposalToken = searchParams.get("newProposal") ?? undefined;
 
   const proposalsQuery = useQuery({
     queryKey: ["proposals"],
@@ -119,6 +123,7 @@ export default function VersionsPage() {
       proposals={slice.proposals}
       tripleDiffs={slice.tripleDiffs}
       warningCount={governanceQuery.data?.data.stats.warnings ?? 0}
+      openNewProposalToken={newProposalToken}
       entities={
         graphQuery.data?.data.nodes.map((node) => ({
           id: node.id,
@@ -148,5 +153,13 @@ export default function VersionsPage() {
         router.push("/governance?tab=rules");
       }}
     />
+  );
+}
+
+export default function VersionsPage() {
+  return (
+    <Suspense>
+      <VersionsContainer />
+    </Suspense>
   );
 }

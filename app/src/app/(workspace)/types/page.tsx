@@ -5,11 +5,13 @@
  * Types route container: one query against the explore-graph slice; the 17
  * built-in types (per-kind entity counts derived from nodes) and the
  * connector types (in-graph counts derived from edges) with stratum facet +
- * search state held here.
+ * search state held here. useSearchParams (the ?newType= token) needs a
+ * Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
@@ -104,9 +106,11 @@ function strataChips(
   ];
 }
 
-export default function TypesPage() {
+function TypesContainer() {
   const gates = useGates();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const newTypeToken = searchParams.get("newType") ?? undefined;
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [page, setPage] = useState(1);
@@ -177,6 +181,7 @@ export default function TypesPage() {
       pageSize={PAGE_SIZE}
       onPageChange={setPage}
       connectorRows={connectorRows}
+      openNewTypeToken={newTypeToken}
       onCreateType={(draft) => {
         void createType.mutateAsync({
           label: draft.name,
@@ -190,5 +195,13 @@ export default function TypesPage() {
         void extendType.mutateAsync({ id: typeId, properties: draft.properties });
       }}
     />
+  );
+}
+
+export default function TypesPage() {
+  return (
+    <Suspense>
+      <TypesContainer />
+    </Suspense>
   );
 }

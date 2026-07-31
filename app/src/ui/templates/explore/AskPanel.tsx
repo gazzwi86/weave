@@ -4,16 +4,21 @@ import { useState } from "react";
 
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
-import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Spinner } from "@ui/atoms/Spinner";
 
 import type { Problem } from "@/lib/schemas/common";
 
-import type { Gates } from "../permissions";
 import type { ExploreAskAnswer } from "./types";
 
 /**
- * AskPanel — the bottom-centre ask pill and the answer panel above it.
+ * AskPanel — the answer surface above the canvas.
+ *
+ * impl-sync 2026-07-31: the bottom ask pill this used to own moved to the
+ * ⌘K palette's Ask row (CommandPalette.tsx) — one input for search, actions
+ * and ask instead of two. This panel is now purely the answer surface: the
+ * palette's Ask row navigates here with `?ask=`, ExploreTemplate fires
+ * `onAsk` off that token (see `askQuestion` prop), and this renders whatever
+ * comes back.
  *
  * REAL: the question goes to `POST /api/v1/ask` (NL→SPARQL, one automatic repair,
  * the guarded read-only worker) and everything shown comes back from it — the
@@ -21,13 +26,7 @@ import type { ExploreAskAnswer } from "./types";
  * built by `askAnswerFromResult` (derive.ts) from the response and the rendered
  * graph. `note` carries /ask's own honest-empty or could-not-run explanation, the
  * same sentence the /ask screen shows beside its result.
- *
- * With no model key the control is `aria-disabled` with the reason, through the
- * same `Gates` map every other AI surface uses — never a second degraded state,
- * and never the native `disabled` attribute (see PermissionNote).
  */
-const ASK_NOTE = "gate-explore-ask";
-
 export interface AskPanelProps {
   /** The last answer, or undefined before one has been asked for. */
   answer?: ExploreAskAnswer;
@@ -39,10 +38,7 @@ export interface AskPanelProps {
   note?: string;
   /** RFC 9457 problem when the request itself failed. */
   error?: Problem;
-  /** Reasons the ask control may not run — `{}` = it may. */
-  gates?: Gates;
   currentVersion: string;
-  onAsk: (question: string) => void;
   onClear: () => void;
 }
 
@@ -138,83 +134,29 @@ export function AskPanel({
   asking,
   note,
   error,
-  gates = {},
   currentVersion,
-  onAsk,
   onClear,
 }: Readonly<AskPanelProps>) {
-  const [value, setValue] = useState("");
-  const askGate = gated(gates.ask, ASK_NOTE);
-  const locked = gates.ask !== undefined;
-
-  const ask = () => {
-    if (locked || value.trim() === "") return;
-    onAsk(value.trim());
-  };
-
+  if (!active) return null;
   return (
-    <>
-      {active && (
-        <div className="glass absolute bottom-[86px] left-1/2 z-[24] w-[600px] max-w-[calc(100%-32px)] -translate-x-1/2 px-[18px] py-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span aria-hidden className="flex text-accent">
-              <Icon name="sparkles" size={14} />
-            </span>
-            <span className="text-[12px] font-semibold tracking-[.06em] text-text-subtle uppercase">
-              Answer · grounded in {currentVersion}
-            </span>
-            <IconButton
-              aria-label="Close answer"
-              size="sm"
-              className="ml-auto"
-              onClick={onClear}
-            >
-              <Icon name="x" size={13} />
-            </IconButton>
-          </div>
-          <AnswerBody answer={answer} asking={asking} note={note} error={error} />
-        </div>
-      )}
-      <div className="absolute bottom-[22px] left-1/2 z-[25] w-[560px] max-w-[calc(100%-32px)] -translate-x-1/2">
-        <div className="glass flex items-center gap-2.5 rounded-full px-4 py-[11px]">
-          <span aria-hidden className="flex flex-none text-accent">
-            <Icon name="sparkles" size={16} />
-          </span>
-          <input
-            aria-label="Ask the model"
-            placeholder="Ask the model — “what depends on Square POS?”"
-            className="min-w-0 flex-1 border-none bg-transparent text-[15.5px] text-text outline-none placeholder:text-text-subtle"
-            value={value}
-            {...askGate}
-            onChange={(event) => {
-              if (locked) return;
-              setValue(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") ask();
-            }}
-          />
-          <IconButton aria-label="Ask" size="sm" onClick={ask} {...askGate}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-          </IconButton>
-        </div>
-        <PermissionNote
-          id={ASK_NOTE}
-          reason={gates.ask}
-          className="glass mt-1.5 w-full px-3 py-1.5"
-        />
+    <div className="glass absolute bottom-[22px] left-1/2 z-[24] w-[600px] max-w-[calc(100%-32px)] -translate-x-1/2 px-[18px] py-4">
+      <div className="mb-2 flex items-center gap-2">
+        <span aria-hidden className="flex text-accent">
+          <Icon name="sparkles" size={14} />
+        </span>
+        <span className="text-[12px] font-semibold tracking-[.06em] text-text-subtle uppercase">
+          Answer · grounded in {currentVersion}
+        </span>
+        <IconButton
+          aria-label="Close answer"
+          size="sm"
+          className="ml-auto"
+          onClick={onClear}
+        >
+          <Icon name="x" size={13} />
+        </IconButton>
       </div>
-    </>
+      <AnswerBody answer={answer} asking={asking} note={note} error={error} />
+    </div>
   );
 }

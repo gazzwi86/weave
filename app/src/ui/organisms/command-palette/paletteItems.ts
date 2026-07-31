@@ -6,11 +6,9 @@ import { ITEM_ROUTES } from "@ui/templates/workspace-shell/workspaceNav";
 
 /**
  * Static "Pages" + "Actions" groups — the palette's non-fetched rows, mirroring
- * the mock's `PALETTE_ITEMS` (prototype.html:5078-5114). Scoped to routes and
- * actions the app actually has today: no Ask-morph row (a different, unbuilt
- * feature — see prototype.html's `refit: one surface, two sizes` block, left
- * mock-ahead), no Governance-tab/Insights/New-rule/New-term rows (those
- * screens' own templates are out of scope for this change).
+ * the mock's `PALETTE_ITEMS` (prototype.html:5078-5114). The Ask row isn't in
+ * here — it's synthesized live from whatever the user is typing (see
+ * CommandPalette.tsx), not a static item.
  *
  * id format: `page:<route>` / `action:<name>`, read by WorkspaceChrome's
  * onSelect to decide navigation vs. a signal.
@@ -49,8 +47,10 @@ export const STATIC_PAGE_ITEMS: readonly PaletteItem[] = Object.entries(PAGE_LAB
   }),
 );
 
-/** Actions the app supports today (New entity / New relationship — both live on Explore). */
+/** The global "New" menu's six create actions — same six as Topbar's New menu
+ *  (Topbar.tsx's `NEW_MENU_ITEMS`), reachable from the palette too. */
 export const STATIC_ACTION_ITEMS: readonly PaletteItem[] = [
+  { id: "action:new-proposal", group: "Actions", name: "New proposal", type: "Create" },
   { id: "action:new-entity", group: "Actions", name: "New entity", type: "Create" },
   {
     id: "action:new-relationship",
@@ -58,6 +58,9 @@ export const STATIC_ACTION_ITEMS: readonly PaletteItem[] = [
     name: "New relationship",
     type: "Create",
   },
+  { id: "action:new-type", group: "Actions", name: "New type", type: "Create" },
+  { id: "action:new-rule", group: "Actions", name: "New rule", type: "Create" },
+  { id: "action:new-term", group: "Actions", name: "New term", type: "Create" },
 ];
 
 /** Entities group — searchOnly, built from the graph's node list. */
