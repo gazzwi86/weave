@@ -21,18 +21,18 @@ import {
 } from "./governanceDerive";
 
 /**
- * RuleDrawer — SHACL rule authoring (Q5=C): describe the rule in plain
- * language, let the model draft the structured form, adjust it with humanised
- * stratum-grouped target pickers (wave-7 item 2 — plain label first, mono IRI
- * as the hint), and watch the live SHACL preview. The sh:message is required —
- * committing without one shows the validation error state.
+ * RuleDrawer — SHACL rule authoring, form-first: the structured form (shape
+ * name, target, path, constraint, severity, message, live SHACL preview) is
+ * open from the moment the drawer opens, so a rule can always be hand-built —
+ * no model key required. "Draft with AI" is an optional assist that fills the same
+ * form from a plain-language description; nothing it writes applies until the
+ * steward presses `Commit rule`.
  *
  * `Draft` calls POST /api/v1/governance/rule-draft, which renders
  * prompts/governance.shape.md and parses the answer through the SHACL compiler
- * before it arrives here. The draft only fills the form: the steward reads every
- * field and presses `Commit rule`, so nothing the model wrote applies itself.
- * With no model key the route answers 400 and the drawer shows the connect-key
- * state, the same pause every other AI surface takes (.SPEC.md §7).
+ * before it arrives here. With no model key the route answers 400 and the
+ * assist bar shows the connect-key state — the form itself stays usable, the
+ * same pause every other AI surface takes (.SPEC.md §7).
  */
 export interface RuleDrawerSeed {
   name: string;
@@ -71,7 +71,6 @@ function iriOf(kindGroups: readonly KindOptionGroup[], kindId: string): string {
 }
 
 interface SeedState {
-  formVisible: boolean;
   name: string;
   targetKind: string;
   path: string;
@@ -79,11 +78,11 @@ interface SeedState {
   message: string;
 }
 
-/** Initial field state for a drawer seed (blank drawer when null). */
+/** Initial field state for a drawer seed — form-first: it's always visible,
+ * blank for a fresh rule, filled for edit/compile-from-statement. */
 function seedState(seed: RuleDrawerSeed | null, firstKind: string): SeedState {
   if (seed === null)
     return {
-      formVisible: false,
       name: "",
       targetKind: firstKind,
       path: "dataClassification",
@@ -91,19 +90,12 @@ function seedState(seed: RuleDrawerSeed | null, firstKind: string): SeedState {
       message: "",
     };
   return {
-    formVisible: true,
     name: seed.name,
     targetKind: seed.targetKindId ?? firstKind,
     path: seed.path,
     severity: seed.severity,
     message: seed.message,
   };
-}
-
-/** Footer's primary action: draft first, commit once there is a form. */
-function primaryLabel(formVisible: boolean, drafting: boolean): string {
-  if (formVisible) return "Commit rule";
-  return drafting ? "Drafting…" : "Draft with AI";
 }
 
 /**
@@ -167,7 +159,6 @@ export function RuleDrawer({
   const [nl, setNl] = useState(
     "Every dataset and field must carry a data classification.",
   );
-  const [formVisible, setFormVisible] = useState(false);
   const [name, setName] = useState("");
   const [targetKind, setTargetKind] = useState<string>(firstKind);
   const [path, setPath] = useState("dataClassification");
@@ -185,7 +176,6 @@ export function RuleDrawer({
   if (prevSeed !== seed) {
     setPrevSeed(seed);
     const next = seedState(seed, firstKind);
-    setFormVisible(next.formVisible);
     setName(next.name);
     setTargetKind(next.targetKind);
     setPath(next.path);
@@ -199,6 +189,7 @@ export function RuleDrawer({
 
   const form: RuleForm = {
     name,
+    targetKindId: targetKind as RuleForm["targetKindId"],
     targetLabel: labelOf(kindGroups, targetKind),
     path,
     constraintType,
@@ -219,7 +210,6 @@ export function RuleDrawer({
       setSeverity(fields.severity);
       setMessage(fields.message);
       setAgent(by);
-      setFormVisible(true);
     } catch (e) {
       // The route's own sentence: no key connected, a shape SHACL refused, or
       // the model saying the description names nothing checkable.
@@ -230,10 +220,6 @@ export function RuleDrawer({
   };
 
   const commit = () => {
-    if (!formVisible) {
-      void draft();
-      return;
-    }
     if (message.trim() === "") {
       setMessageError(
         "A plain-English message is required — it's shown verbatim on every result (sh:message).",
@@ -260,13 +246,8 @@ export function RuleDrawer({
           <Button variant="line" size="md" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            variant="gradient"
-            size="md"
-            onClick={commit}
-            disabled={!formVisible && (aiDisabled || drafting)}
-          >
-            {primaryLabel(formVisible, drafting)}
+          <Button variant="gradient" size="md" onClick={commit}>
+            Commit rule
           </Button>
         </>
       }
@@ -291,7 +272,7 @@ export function RuleDrawer({
           disabled={aiDisabled || drafting}
         >
           <Icon name="zap" size={12} />
-          {drafting ? "Drafting…" : "Draft"}
+          {drafting ? "Drafting…" : "Draft with AI"}
         </Button>
       </div>
       <DraftNotices
@@ -300,100 +281,99 @@ export function RuleDrawer({
         draftError={draftError}
         agent={agent}
       />
-      {formVisible && (
-        <div>
+      <div>
+        <TextInput
+          label="Shape name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+          className="mb-3.5 font-mono"
+        />
+        <div className="mb-3.5 flex gap-3">
+          <Select
+            label="Applies to"
+            value={targetKind}
+            helperText={`Every entity of this type is checked · ${iriOf(kindGroups, targetKind)}`}
+            onChange={(event) => {
+              setTargetKind(event.target.value);
+            }}
+            className="flex-1"
+          >
+            {kindGroups.map((group) => (
+              <optgroup key={group.stratum} label={group.stratum}>
+                {group.kinds.map((kind) => (
+                  <option key={kind.id} value={kind.id}>
+                    {kind.text}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
           <TextInput
-            label="Shape name"
-            value={name}
+            label="Property path"
+            value={path}
             onChange={(event) => {
-              setName(event.target.value);
+              setPath(event.target.value);
             }}
-            className="mb-3.5 font-mono"
+            className="w-[170px] font-mono"
           />
-          <div className="mb-3.5 flex gap-3">
-            <Select
-              label="Applies to"
-              value={targetKind}
-              helperText={`Every entity of this type is checked · ${iriOf(kindGroups, targetKind)}`}
-              onChange={(event) => {
-                setTargetKind(event.target.value);
-              }}
-              className="flex-1"
-            >
-              {kindGroups.map((group) => (
-                <optgroup key={group.stratum} label={group.stratum}>
-                  {group.kinds.map((kind) => (
-                    <option key={kind.id} value={kind.id}>
-                      {kind.text}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </Select>
-            <TextInput
-              label="Property path"
-              value={path}
-              onChange={(event) => {
-                setPath(event.target.value);
-              }}
-              className="w-[170px] font-mono"
-            />
-          </div>
-          <div className="mb-1 flex gap-3">
-            <Select
-              label="Constraint type"
-              value={constraintType}
-              onChange={(event) => {
-                setConstraintType(event.target.value as ConstraintType);
-              }}
-              className="flex-1"
-            >
-              {Object.entries(CONSTRAINT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              label="Severity"
-              value={severity}
-              onChange={(event) => {
-                setSeverity(event.target.value as RuleForm["severity"]);
-              }}
-              className="w-[130px]"
-            >
-              {SEVERITIES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <p className="m-0 mb-3.5 text-xs leading-relaxed text-text-subtle">
-            <b className="font-semibold text-danger">Violation</b> blocks the write at
-            save · <b className="font-semibold text-warn">Warning</b> / Info only report
-            to the health dashboard.
-          </p>
-          <TextArea
-            label="Message *"
-            placeholder="Shown verbatim on every violation (sh:message)."
-            value={message}
-            error={messageError}
-            onChange={(event) => {
-              setMessage(event.target.value);
-              if (messageError !== undefined && event.target.value.trim() !== "")
-                setMessageError(undefined);
-            }}
-            className="mb-3.5"
-          />
-          <span className="mb-1.5 block text-sm font-semibold text-text-muted">
-            Generated SHACL
-          </span>
-          <pre className="m-0 overflow-x-auto rounded-lg border border-border bg-overlay px-3 py-2.5 font-mono text-xs leading-[1.7] text-[#9fd8e8]">
-            {shaclPreview(form)}
-          </pre>
         </div>
-      )}
+        <div className="mb-1 flex gap-3">
+          <Select
+            label="Constraint type"
+            value={constraintType}
+            onChange={(event) => {
+              setConstraintType(event.target.value as ConstraintType);
+            }}
+            className="flex-1"
+          >
+            {Object.entries(CONSTRAINT_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Severity"
+            value={severity}
+            onChange={(event) => {
+              setSeverity(event.target.value as RuleForm["severity"]);
+            }}
+            className="w-[130px]"
+          >
+            {SEVERITIES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <p className="m-0 mb-3.5 text-xs leading-relaxed text-text-subtle">
+          <b className="font-semibold text-danger">Violation</b> blocks the merge if it
+          introduces a new violation on a node it touches ·{" "}
+          <b className="font-semibold text-warn">Warning</b> / Info only report to the
+          health dashboard.
+        </p>
+        <TextArea
+          label="Message *"
+          placeholder="Shown verbatim on every violation (sh:message)."
+          value={message}
+          error={messageError}
+          onChange={(event) => {
+            setMessage(event.target.value);
+            if (messageError !== undefined && event.target.value.trim() !== "")
+              setMessageError(undefined);
+          }}
+          className="mb-3.5"
+        />
+        <span className="mb-1.5 block text-sm font-semibold text-text-muted">
+          Generated SHACL
+        </span>
+        <pre className="m-0 overflow-x-auto rounded-lg border border-border bg-overlay px-3 py-2.5 font-mono text-xs leading-[1.7] text-[#9fd8e8]">
+          {shaclPreview(form)}
+        </pre>
+      </div>
     </Drawer>
   );
 }

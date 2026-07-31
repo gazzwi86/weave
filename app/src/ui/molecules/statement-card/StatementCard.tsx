@@ -5,8 +5,10 @@ import type { ReactNode } from "react";
 import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
 import { Icon } from "@ui/atoms/Icon";
+import { IconButton } from "@ui/atoms/IconButton";
+import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { cx } from "@ui/atoms/cx";
-import { CheckIcon } from "@ui/molecules/mutation-card/icons";
+import { CheckIcon, PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
 
 /**
  * StatementCard — the mock's governance `.std-card` (Q9=C): one sourced
@@ -55,6 +57,10 @@ export interface StatementCardProps {
   onCompile?: () => void;
   /** Extra footer chips — e.g. "Modelled as" / "dictates" entity links. */
   chips?: ReactNode;
+  /** Always-visible pencil/trash affordance, matching RuleRow's convention. */
+  onEdit?: () => void;
+  onDelete?: () => void;
+  editGate?: GatedProps;
   className?: string;
 }
 
@@ -68,6 +74,9 @@ export function StatementCard({
   onOpenShape,
   onCompile,
   chips,
+  onEdit,
+  onDelete,
+  editGate,
   className,
 }: Readonly<StatementCardProps>) {
   return (
@@ -86,7 +95,31 @@ export function StatementCard({
         </span>
         <span className="text-[14.5px] font-semibold">{name}</span>
         <RfcBadge rfc={rfc} />
-        <Chip label={doc} className="ml-auto" />
+        <Chip label={doc} className={(onEdit ?? onDelete) ? "" : "ml-auto"} />
+        {(onEdit ?? onDelete) && (
+          <span className="ml-auto flex flex-none gap-1">
+            {onEdit && (
+              <IconButton
+                size="sm"
+                aria-label={`Edit ${name}`}
+                {...editGate}
+                onClick={onEdit}
+              >
+                <PencilIcon />
+              </IconButton>
+            )}
+            {onDelete && (
+              <IconButton
+                size="sm"
+                aria-label={`Delete ${name}`}
+                {...editGate}
+                onClick={onDelete}
+              >
+                <TrashIcon />
+              </IconButton>
+            )}
+          </span>
+        )}
       </div>
       <blockquote className="my-2 rounded-r-lg border-l-[3px] border-kind-policy bg-overlay px-3 py-2 text-md italic leading-relaxed text-text">
         “{quote}”

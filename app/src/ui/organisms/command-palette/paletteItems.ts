@@ -22,7 +22,7 @@ const PAGE_LABELS: Readonly<Record<string, { name: string; section: string }>> =
   wiki: { name: "Wiki", section: "Constitution" },
   versions: { name: "Versions & changes", section: "Constitution" },
   glossary: { name: "Glossary", section: "Constitution" },
-  governance: { name: "Governance", section: "Constitution" },
+  governance: { name: "Constitution rules", section: "Constitution" },
   "ce-ingest": { name: "Import", section: "Constitution" },
   "ce-interviews": { name: "Interviews", section: "Constitution" },
   "ce-reasoning": { name: "Insights", section: "Constitution" },

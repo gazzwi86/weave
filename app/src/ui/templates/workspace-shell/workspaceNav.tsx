@@ -44,7 +44,7 @@ export const CONSTITUTION_SIDEBAR: SidebarConfig = {
       label: "Governance",
       items: [
         { id: "glossary", label: "Glossary", icon: <Icon name="book" /> },
-        { id: "governance", label: "Governance", icon: <Icon name="shield" /> },
+        { id: "governance", label: "Constitution rules", icon: <Icon name="shield" /> },
       ],
     },
     {

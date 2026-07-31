@@ -156,6 +156,7 @@ const CONSTRAINT_BODY: Readonly<Record<ConstraintType, string>> = {
 
 export interface RuleForm {
   name: string;
+  targetKindId: KindId;
   targetLabel: string;
   path: string;
   constraintType: ConstraintType;

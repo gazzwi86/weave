@@ -17,7 +17,16 @@
  */
 export { activityPage, type ActivityFilter } from "./activity";
 export { createTerm, deleteTerm, findTerm, glossarySlice, updateTerm } from "./glossary";
-export { governanceSlice, type ShaclResults, type ShaclValidator } from "./governance";
+export {
+  commitRule,
+  createStatement,
+  deleteStatement,
+  governanceSlice,
+  retireRule,
+  updateStatement,
+  type ShaclResults,
+  type ShaclValidator,
+} from "./governance";
 export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";
 export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";

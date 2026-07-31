@@ -63,6 +63,36 @@ export const ConstraintTypeSchema = z.enum([
 ]);
 export type ConstraintType = z.infer<typeof ConstraintTypeSchema>;
 
+/** POST /api/v1/governance/rule — the rule drawer's form, committed by hand or
+ * from a draft. `id` doubles as the shape name (`bellbird:<id>`); committing an
+ * id that already exists in the store overwrites that shape (edit-in-place). */
+export const NewRuleSchema = z.object({
+  id: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/, "Shape name must be a bare identifier"),
+  targetKindId: KindIdSchema,
+  targetLabel: z.string().min(1),
+  path: z.string().min(1),
+  constraintType: ConstraintTypeSchema,
+  severity: z.enum(["Violation", "Warning", "Info"]),
+  message: z.string().min(1).max(400),
+});
+export type NewRule = z.infer<typeof NewRuleSchema>;
+
+/** POST /api/v1/governance/statement — a new governing sentence, hand-authored. */
+export const NewStatementSchema = z.object({
+  name: z.string().min(1),
+  document: z.string().min(1),
+  section: z.string().min(1),
+  quote: z.string().min(1),
+  rfc: z.enum(["MUST", "SHOULD", "MAY"]),
+  modelledAs: z.string().optional(),
+  dictates: z.array(z.string()).optional(),
+});
+export type NewStatement = z.infer<typeof NewStatementSchema>;
+
+/** PATCH /api/v1/governance/statement/\{name\} — every field optional. */
+export const StatementPatchSchema = NewStatementSchema.omit({ name: true }).partial();
+export type StatementPatch = z.infer<typeof StatementPatchSchema>;
+
 /** POST /api/v1/governance/rule-draft — the plain-language rule a steward typed. */
 export const RuleDraftRequestSchema = z.object({
   description: z.string().min(1).max(2000),

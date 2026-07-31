@@ -1,13 +1,14 @@
 import { useState } from "react";
 
-import type { Rule } from "@/lib/schemas/governance";
+import type { Rule, Statement } from "@/lib/schemas/governance";
 
 import type { RuleDrawerSeed } from "./RuleDrawer";
+import type { StatementDrawerSeed } from "./StatementDrawer";
 
 /**
- * useGovernanceDrawers — the four drawer/modal states (doc viewer, add-doc,
- * rule drawer, retire-confirm) grouped into one hook so GovernanceTemplate
- * declares fewer top-level useState calls.
+ * useGovernanceDrawers — the drawer/modal states (doc viewer, add-doc, rule
+ * drawer, statement drawer, retire-confirm, delete-statement-confirm) grouped
+ * into one hook so GovernanceTemplate declares fewer top-level useState calls.
  */
 export function useGovernanceDrawers() {
   const [viewingDoc, setViewingDoc] = useState<string | null>(null);
@@ -17,6 +18,11 @@ export function useGovernanceDrawers() {
     seed: RuleDrawerSeed | null;
   }>({ open: false, seed: null });
   const [retiring, setRetiring] = useState<Rule | null>(null);
+  const [statementDrawer, setStatementDrawer] = useState<{
+    open: boolean;
+    seed: StatementDrawerSeed | null;
+  }>({ open: false, seed: null });
+  const [deletingStatement, setDeletingStatement] = useState<Statement | null>(null);
 
   return {
     viewingDoc,
@@ -32,5 +38,14 @@ export function useGovernanceDrawers() {
     },
     retiring,
     setRetiring,
+    statementDrawer,
+    openStatementDrawer: (seed: StatementDrawerSeed | null) => {
+      setStatementDrawer({ open: true, seed });
+    },
+    closeStatementDrawer: () => {
+      setStatementDrawer({ open: false, seed: null });
+    },
+    deletingStatement,
+    setDeletingStatement,
   };
 }

@@ -288,6 +288,35 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/governance\/rule-draft$/,
     permission: "governance:shape",
   },
+  // Committing/retiring a shape writes `shacl_shape` — the same seat drafting one
+  // already costs.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/governance\/rule$/,
+    permission: "governance:shape",
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/governance\/rule\/[^/]+$/,
+    permission: "governance:shape",
+  },
+  // A statement is "an extraction hint", not a shape edit (GovernanceTemplate's own
+  // `onNew` comment) — Contributor-and-up, the same seat as staging a wiki change.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/governance\/statement$/,
+    permission: "wiki:edit",
+  },
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/governance\/statement\/[^/]+$/,
+    permission: "wiki:edit",
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/governance\/statement\/[^/]+$/,
+    permission: "wiki:edit",
+  },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
   {

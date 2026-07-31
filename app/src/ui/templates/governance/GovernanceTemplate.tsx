@@ -15,19 +15,23 @@ import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type {
   GovernanceResponse,
+  NewStatement,
   Rule,
   RuleDraftResponse,
   Statement,
+  StatementPatch,
 } from "@/lib/schemas/governance";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { AddDocumentDrawer } from "./AddDocumentDrawer";
+import { commitAndToast, confirmAndToast } from "./asyncToast";
 import { GovernanceTabPanels } from "./GovernanceTabPanels";
 import { GovernanceViewerDrawer } from "./GovernanceViewerDrawer";
 import { RuleDrawer } from "./RuleDrawer";
+import { StatementDrawer } from "./StatementDrawer";
 import type { StatusFilter } from "./StatementsPanel";
 import { useGovernanceDrawers } from "./useGovernanceDrawers";
-import type { EntityRef, KindOptionGroup } from "./governanceDerive";
+import type { EntityRef, KindOptionGroup, RuleForm } from "./governanceDerive";
 
 /* Re-exported so the route container can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
@@ -81,6 +85,17 @@ export interface GovernanceTemplateProps {
   /** True when no model key is connected — drafting pauses, hand authoring does not. */
   aiDisabled?: boolean;
   onConnectKey?: () => void;
+  /** POST /api/v1/governance/rule — commits a shape; overwrite-in-place if the
+   * id already exists (edit == commit). */
+  onCommitRule: (form: RuleForm) => Promise<void>;
+  /** DELETE /api/v1/governance/rule/\{id\} — retires a shape. */
+  onRetireRule: (rule: Rule) => Promise<void>;
+  /** POST /api/v1/governance/statement */
+  onCreateStatement: (form: NewStatement) => Promise<void>;
+  /** PATCH /api/v1/governance/statement/\{name\} */
+  onSaveStatement: (name: string, patch: StatementPatch) => Promise<void>;
+  /** DELETE /api/v1/governance/statement/\{name\} */
+  onDeleteStatement: (statement: Statement) => Promise<void>;
 }
 
 const TABS = [
@@ -136,6 +151,11 @@ export function GovernanceTemplate({
   onDraftRule,
   aiDisabled,
   onConnectKey,
+  onCommitRule,
+  onRetireRule,
+  onCreateStatement,
+  onSaveStatement,
+  onDeleteStatement,
 }: Readonly<GovernanceTemplateProps>) {
   const { toast } = useToast();
   const openEntity =
@@ -155,9 +175,10 @@ export function GovernanceTemplate({
     setTab("rules");
     drawers.openRuleDrawer(null);
   });
-  // Only the Rules tab's "New rule" writes a SHACL shape. "Add document" is a
-  // wiki page and "New statement" is an extraction hint — neither is Steward-only.
-  const shapeGate = tab === "rules" ? gates.shape : undefined;
+  // Only the Rules tab's "New rule" writes a SHACL shape (Steward+). "New
+  // statement" writes gov_statement (Contributor+, same as the wiki). "Add
+  // document" opens the wiki-page creation drawer, gated the same way.
+  const newGate = tab === "rules" ? gates.shape : gates.wiki;
 
   const openStatements = (docName: string) => {
     setDocFilter(docName);
@@ -185,11 +206,7 @@ export function GovernanceTemplate({
   const onNew = () => {
     if (tab === "docs") drawers.setAddDocOpen(true);
     else if (tab === "rules") drawers.openRuleDrawer(null);
-    else
-      toast(
-        "info",
-        "Statements are extracted from documents — add or edit the source document and Weave re-extracts them.",
-      );
+    else drawers.openStatementDrawer(null);
   };
 
   const compileStatement = (statement: Statement) => {
@@ -210,17 +227,17 @@ export function GovernanceTemplate({
       <div className="mx-auto max-w-[1140px] px-6 py-6">
         <PageHeader
           eyebrow="Constitution"
-          title="Governance"
-          sub="How the business governs itself — the source documents, the statements extracted from them, and the rules that enforce the checkable ones."
+          title="Constitution rules"
+          sub="The shapes the model must satisfy — the source documents, the statements extracted from them, and the rules that enforce the checkable ones."
           actions={
             <div className="flex max-w-[260px] flex-col items-end gap-1.5">
-              <Button size="md" {...gated(shapeGate, SHAPE_NOTE)} onClick={onNew}>
+              <Button size="md" {...gated(newGate, SHAPE_NOTE)} onClick={onNew}>
                 <Icon name="zap" size={12} />
                 {NEW_LABEL[tab]}
               </Button>
-              {/* One visible reason per surface; every gated shape control on
+              {/* One visible reason per surface; every gated "New" control on
                   the page points its aria-describedby here. */}
-              <PermissionNote id={SHAPE_NOTE} reason={gates.shape} />
+              <PermissionNote id={SHAPE_NOTE} reason={newGate} />
             </div>
           }
         />
@@ -248,6 +265,7 @@ export function GovernanceTemplate({
               );
             },
             onViewStatements: openStatements,
+            onEditDocument,
           }}
           statements={{
             documents,
@@ -261,6 +279,17 @@ export function GovernanceTemplate({
             onCompile: compileStatement,
             entities,
             onOpenEntity: openEntity,
+            onEditStatement: (statement) => {
+              drawers.openStatementDrawer({
+                name: statement.name,
+                document: statement.document,
+                section: statement.section,
+                quote: statement.quote,
+                rfc: statement.rfc,
+              });
+            },
+            onDeleteStatement: drawers.setDeletingStatement,
+            editGate: gated(gates.wiki, SHAPE_NOTE),
           }}
           rules={{
             rules,
@@ -341,10 +370,33 @@ export function GovernanceTemplate({
         onConnectKey={onConnectKey}
         onClose={drawers.closeRuleDrawer}
         onCommit={(form) => {
-          drawers.closeRuleDrawer();
-          toast(
-            "success",
-            `${form.name === "" ? "Shape" : form.name} committed — it now checks every edit at ${form.severity} severity.`,
+          void commitAndToast(
+            () => onCommitRule(form),
+            drawers.closeRuleDrawer,
+            toast,
+            `${form.name} committed — it now checks every merge at ${form.severity} severity.`,
+          );
+        }}
+      />
+      <StatementDrawer
+        open={drawers.statementDrawer.open}
+        seed={drawers.statementDrawer.seed}
+        documents={documents.map((d) => d.name)}
+        onClose={drawers.closeStatementDrawer}
+        onCreate={(form) => {
+          void commitAndToast(
+            () => onCreateStatement(form),
+            drawers.closeStatementDrawer,
+            toast,
+            `“${form.name}” added.`,
+          );
+        }}
+        onSave={(name, patch) => {
+          void commitAndToast(
+            () => onSaveStatement(name, patch),
+            drawers.closeStatementDrawer,
+            toast,
+            `“${name}” saved.`,
           );
         }}
       />
@@ -354,14 +406,40 @@ export function GovernanceTemplate({
         body="Edits stop being checked against it; existing results clear."
         confirmLabel="Retire"
         onConfirm={() => {
-          toast(
-            "info",
-            `${drawers.retiring?.id ?? "Shape"} retired — its results were cleared.`,
+          const rule = drawers.retiring;
+          if (rule === null) return;
+          void confirmAndToast(
+            () => onRetireRule(rule),
+            () => {
+              drawers.setRetiring(null);
+            },
+            toast,
+            `${rule.id} retired — its results were cleared.`,
           );
-          drawers.setRetiring(null);
         }}
         onClose={() => {
           drawers.setRetiring(null);
+        }}
+      />
+      <ConfirmModal
+        open={drawers.deletingStatement !== null}
+        title={`Delete “${drawers.deletingStatement?.name ?? "statement"}”?`}
+        body="The statement and any dictates link are removed. If it's enforced by a rule, retire the rule first."
+        confirmLabel="Delete"
+        onConfirm={() => {
+          const statement = drawers.deletingStatement;
+          if (statement === null) return;
+          void confirmAndToast(
+            () => onDeleteStatement(statement),
+            () => {
+              drawers.setDeletingStatement(null);
+            },
+            toast,
+            `“${statement.name}” deleted.`,
+          );
+        }}
+        onClose={() => {
+          drawers.setDeletingStatement(null);
         }}
       />
     </main>

@@ -14,8 +14,9 @@ import { ruleHealth } from "./governanceDerive";
 /**
  * RulesPanel — the Governance Rules tab (Q5=C severity split): derived KPI
  * tiles, the per-shape health strip, and the RuleRow table with each
- * sh:ValidationResult behind its expander. Violation gates writes; Warning /
- * Info only report here.
+ * sh:ValidationResult behind its expander. Violation blocks a merge that
+ * introduces a new violation on a touched node (.SPEC.md §6/§7 — not an
+ * immediate save-time gate); Warning / Info only report here.
  */
 export interface RulesPanelProps {
   rules: readonly Rule[];
@@ -55,19 +56,19 @@ export function RulesPanel({
         <StatCard
           value={stats.shapes}
           label="active rules (shapes)"
-          title="A shape is one machine-checked rule — e.g. 'every dataset must carry a data classification'. Checked automatically on every save."
+          title="A shape is one machine-checked rule — e.g. 'every dataset must carry a data classification'. Checked whenever the model changes."
         />
         <StatCard
           value={stats.violations}
-          label="violations — block saves"
+          label="violations — block merges"
           accent="bad"
-          title="Serious breaches — the edit is rejected at save with a plain-English reason. Fix these before anything can publish."
+          title="Serious breaches — a merge that introduces a new violation on a node it touches is rejected with a plain-English reason."
         />
         <StatCard
           value={stats.warnings}
           label="warnings — reported only"
           accent="warn"
-          title="Worth fixing, not urgent — warnings are reported here and on Overview but never block a save or publish."
+          title="Worth fixing, not urgent — warnings are reported here and on Overview but never block a merge."
         />
       </KpiRow>
       <h2 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
@@ -130,7 +131,8 @@ export function RulesPanel({
       </div>
       <p className="mb-0 mt-2.5 text-xs leading-relaxed text-text-subtle">
         Severity is the gate/monitor split:{" "}
-        <b className="font-semibold text-danger">Violation</b> blocks the write at save ·{" "}
+        <b className="font-semibold text-danger">Violation</b> blocks the merge if it
+        introduces a new violation on a node it touches ·{" "}
         <b className="font-semibold text-warn">Warning</b> and Info only report here.
         Every result row is a{" "}
         <span className="font-mono text-2xs">sh:ValidationResult</span> — focus node,
