@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { StagedTriple } from "../schemas/proposals";
 import type { ValidationReport, ValidationResult } from "../shacl";
 
-import { acceptedDelta, blockingViolations, disposition, touchedNodes } from "./merge";
+import {
+  acceptedDelta,
+  blockingViolations,
+  disposition,
+  mergeNotification,
+  touchedNodes,
+} from "./merge";
 import { iri, lit } from "./triples";
 
 const result = (
@@ -163,5 +169,20 @@ describe("disposition", () => {
 
   it("never rejects or carries an accepted change, even when named", () => {
     expect(disposition(changes, [0, 1, 2])).toEqual({ reject: [1, 2], carry: [] });
+  });
+});
+
+describe("mergeNotification", () => {
+  it("says merged, with no mention of a follow-up when there isn't one", () => {
+    const n = mergeNotification("Menu revamp");
+    expect(n.title).toBe("“Menu revamp” merged into main");
+    expect(n.body).toBe("Merged into main.");
+  });
+
+  it("names the follow-up proposal when changes were left behind", () => {
+    const n = mergeNotification("Menu revamp", "Menu revamp — follow-up");
+    expect(n.body).toBe(
+      "Merged into main. Changes left behind moved to “Menu revamp — follow-up”.",
+    );
   });
 });

@@ -5,6 +5,15 @@ import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import { firstChaosFault } from "@/lib/chaos/testing";
 import type { ModelVersion } from "@/lib/schemas/graph";
 
+import {
+  addProposalChange,
+  createProposal,
+  createdNotifications,
+  mergeProposal,
+  resetNotifications,
+  setChangeStatus,
+} from "@/../test/store-fixture";
+
 import { POST as postVersion } from "./route";
 
 const AS_STEWARD = asRole("steward");
@@ -58,6 +67,49 @@ describe("POST /api/v1/versions", () => {
       postVersion(jsonReq("/api/v1/versions", "POST", { releaseNote: "n" }, AS_STEWARD)),
     );
     expect(res.status).toBeGreaterThanOrEqual(200);
+  });
+
+  it("notifies the author of a proposal stamped into this version, not the publisher", async () => {
+    resetNotifications();
+    const own = await createProposal("Stamped by publish", "Prove it.", "Priya Osei");
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await setChangeStatus(own.id, 0, "accepted");
+    await mergeProposal(own.id, "Priya Osei");
+    expect(createdNotifications()).toHaveLength(0);
+    const res = await postVersion(
+      jsonReq(
+        "/api/v1/versions",
+        "POST",
+        { releaseNote: "Publish notify test." },
+        AS_STEWARD,
+      ),
+    );
+    expect(res.status).toBe(201);
+    expect(createdNotifications()).toHaveLength(1);
+    expect(createdNotifications()[0].title).toContain("published");
+    expect(createdNotifications()[0].body).toBe("Publish notify test.");
+  });
+
+  it("no self-notification when the publisher is also the stamped proposal's author", async () => {
+    resetNotifications();
+    const own = await createProposal("Self-published", "Prove it.", "Gareth Williams");
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await setChangeStatus(own.id, 0, "accepted");
+    await mergeProposal(own.id, "Gareth Williams");
+    await postVersion(
+      jsonReq("/api/v1/versions", "POST", { releaseNote: "Self publish." }, AS_STEWARD),
+    );
+    expect(createdNotifications()).toHaveLength(0);
   });
 });
 

@@ -39,22 +39,21 @@ export const ToggleSaves: Story = {
   },
 };
 
-/** The standing failure demo: optimistic flip, then revert + error toast. */
-export const SaveFailureReverts: Story = {
+/**
+ * "Version published" used to be a standing save-failure demo (optimistic flip,
+ * then revert + error toast) that never called `onToggle` — removed 2026-07-31
+ * alongside `failDemo` in the template itself, now that publishing writes a real
+ * notification gated on this preference. It saves like every other row.
+ */
+export const VersionPublishedSaves: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole("switch", { name: "Version published" });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await userEvent.click(toggle);
     await expect(toggle).toHaveAttribute("aria-checked", "false");
-    await waitFor(
-      async () => {
-        await expect(
-          canvas.getByText(/Couldn’t save “Version published notifications”/),
-        ).toBeVisible();
-        await expect(toggle).toHaveAttribute("aria-checked", "true");
-      },
-      { timeout: 2000 },
-    );
+    await waitFor(async () => {
+      await expect(canvas.getByText("Version published disabled.")).toBeVisible();
+    });
   },
 };

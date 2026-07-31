@@ -52,10 +52,14 @@ import type {
   ProposalChange,
   ProposalsResponse,
 } from "@/lib/schemas/proposals";
+import { mergeNotification } from "@/lib/store/merge";
 import type { MergeResult } from "@/lib/store/merge";
-// Pure id-derivation, real module (not aliased) — one algorithm, not a second
-// hand-written copy that could drift from what the real store computes.
+import type { NewNotification } from "@/lib/store/notifications";
+// Pure id-derivation, real modules (not aliased) — the same notification-copy
+// algorithms the real store uses, not a second hand-written copy that could drift.
+import { reviewNotification } from "@/lib/store/proposals";
 import { typeId } from "@/lib/store/types";
+import { publishNotification } from "@/lib/store/versions";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
 import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
@@ -70,7 +74,9 @@ import { WorkspaceSchema, type Workspace } from "@/lib/schemas/workspace";
 const graph = GraphSchema.parse(graphJson);
 const terms = z.array(TermSchema).parse(termsJson);
 let members = z.array(MemberSchema).parse(membersJson);
-const notifications = z.array(NotificationSchema).parse(notificationsJson);
+let notifications = z.array(NotificationSchema).parse(notificationsJson);
+/** Notifications `fixtureNotify` created since the last `resetNotifications()`. */
+let notificationsCreated: Notification[] = [];
 const governance = z
   .object({
     documents: z.array(GovDocumentSchema),
@@ -81,12 +87,17 @@ const governance = z
 const activity = z
   .object({ agents: z.record(z.string(), ProvAgentSchema), log: z.array(ActivitySchema) })
   .parse(activityJson);
-const proposals = z
-  .object({
-    proposals: z.array(ProposalSchema),
-    tripleDiffs: z.record(z.string(), TripleDiffSchema),
-  })
-  .parse(proposalsJson);
+const ProposalsFixtureSchema = z.object({
+  proposals: z.array(ProposalSchema),
+  tripleDiffs: z.record(z.string(), TripleDiffSchema),
+});
+let proposals = ProposalsFixtureSchema.parse(proposalsJson);
+
+/** `setChangeStatus`/`mergeProposal`/`publishVersion` all mutate in place — a suite
+ *  that reviews, merges or publishes must undo it (same shape as `resetMembers`). */
+export function resetProposals(): void {
+  proposals = ProposalsFixtureSchema.parse(proposalsJson);
+}
 const wiki = z
   .object({
     types: z.array(WikiPageTypeSchema),
@@ -359,6 +370,35 @@ export const findProposal = (id: string): Promise<Proposal | null> =>
   Promise.resolve(proposals.proposals.find((p) => p.id === id) ?? null);
 
 /**
+ * Fixture stand-in for `createNotification` (store/notifications.ts): no `principal`
+ * table or `notification_preference` join to run here, so the gate is the same sparse
+ * override map `notificationPrefs` below already holds for the ONE signed-in fixture
+ * session — there is only ever one recipient in this universe, so "the recipient's own
+ * preference" and "the fixture's preference map" are the same thing. `recipientName`
+ * is accepted (matching the real signature) so a future multi-principal fixture has
+ * somewhere to plug in; unused today, same story as `createProposal`'s `author`.
+ */
+function fixtureNotify(
+  _recipientName: string,
+  prefId: string,
+  input: NewNotification,
+): void {
+  if (notificationPrefs[prefId] === false) return;
+  const created: Notification = {
+    id: `n-${randomUUID()}`,
+    category: input.category,
+    read: false,
+    title: input.title,
+    body: input.body,
+    context: input.context,
+    when: input.when,
+    link: input.link,
+  };
+  notifications = [created, ...notifications];
+  notificationsCreated = [...notificationsCreated, created];
+}
+
+/**
  * "Start a change proposal" — mirrors `insertProposal` (store/proposals.ts): a
  * server-generated id, `status: "open"`, `opened: "Just now"`, an empty change/conflict
  * list. `author` is accepted (matching the real signature) but not echoed onto the
@@ -413,9 +453,18 @@ export function publishVersion(
   graph.currentVersion = nextId;
   // Stamps the changeset, same transaction as the real store (migrations/0020): every
   // merged-and-unpublished proposal is what this version publishes.
+  const stampedAuthors = new Set<string>();
   for (const [i, p] of proposals.proposals.entries())
-    if (p.status === "merged" && p.publishedInVersionId === undefined)
+    if (p.status === "merged" && p.publishedInVersionId === undefined) {
       proposals.proposals[i] = { ...p, publishedInVersionId: nextId };
+      stampedAuthors.add(p.owner);
+    }
+  // One notification per author, not per proposal (mirrors store/versions.ts); never
+  // the publisher's own.
+  stampedAuthors.delete(actor);
+  for (const author of stampedAuthors) {
+    fixtureNotify(author, "version-published", publishNotification(nextId, releaseNote));
+  }
   return Promise.resolve(version);
 }
 
@@ -435,7 +484,7 @@ export function publishVersion(
  */
 export function mergeProposal(
   id: string,
-  _actor?: string,
+  actor?: string,
   how: { reject?: readonly number[] } = {},
 ): Promise<MergeResult | null> {
   const proposal = proposals.proposals.find((p) => p.id === id);
@@ -500,6 +549,16 @@ export function mergeProposal(
     (_, seq) => !carried.some((m) => m.seq === seq),
   );
   proposal.status = "merged";
+  if (actor !== undefined && actor !== proposal.owner) {
+    fixtureNotify(
+      proposal.owner,
+      "proposal-reviews",
+      mergeNotification(
+        proposal.name,
+        followUpId === undefined ? undefined : `${proposal.name} — follow-up`,
+      ),
+    );
+  }
   return Promise.resolve({
     merged: true,
     report,
@@ -531,17 +590,30 @@ export function addProposalChange(
  * in append order, 0-based, starting from `addProposalChange`'s push above. No
  * `reviewNote` in the return value: the real `RETURNING` clause (store/proposals.ts)
  * never selects `review_note` either — it is written, not echoed back.
+ *
+ * `reviewNote`/`actor` mirror the real signature (Notifications write side,
+ * 2026-07-31): `actor` is who reviewed, and — same skip as `mergeProposal` above —
+ * no notification fires when the reviewer is the proposal's own author.
  */
 export function setChangeStatus(
   id: string,
   seq: number,
   status: "accepted" | "rejected",
+  reviewNote?: string,
+  actor?: string,
 ): Promise<ProposalChange | null> {
   const proposal = proposals.proposals.find((p) => p.id === id);
   const change = proposal?.changes[seq];
   if (!proposal || !change) return Promise.resolve(null);
   const updated: ProposalChange = { ...change, status };
   proposal.changes[seq] = updated;
+  if (actor !== undefined && actor !== proposal.owner) {
+    fixtureNotify(
+      proposal.owner,
+      "proposal-reviews",
+      reviewNotification(proposal.name, updated, status, actor, reviewNote),
+    );
+  }
   return Promise.resolve(updated);
 }
 
@@ -561,6 +633,17 @@ const isReadFor = (memberId: string, n: Notification): boolean =>
 export function resetNotificationReads(): void {
   readByMember.clear();
 }
+
+/** `fixtureNotify`'s writes since the last reset — undoes the `unshift`, same shape
+ *  as `resetMembers`/`resetNotificationReads` above. */
+export function resetNotifications(): void {
+  notifications = z.array(NotificationSchema).parse(notificationsJson);
+  notificationsCreated = [];
+}
+
+/** What `fixtureNotify` has created since the last reset — a route test's assertion
+ *  surface for "no notification before, one after". */
+export const createdNotifications = (): readonly Notification[] => notificationsCreated;
 
 export const notificationsSlice = (memberId: string): Promise<NotificationsResponse> => {
   const items = notifications.map((n) => ({ ...n, read: isReadFor(memberId, n) }));

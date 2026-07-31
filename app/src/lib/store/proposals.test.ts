@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { changeTriples } from "./proposals";
+import type { ProposalChange } from "../schemas/proposals";
+
+import { changeTriples, reviewNotification } from "./proposals";
 import { iri } from "./triples";
 
 const S = iri("https://ont.bellbird.coffee/dimension/menu-items");
@@ -37,5 +39,50 @@ describe("changeTriples", () => {
   it("emits no quads for DEL (tombstones) or PAGE (not a triple)", () => {
     expect(shape("DEL")).toEqual([]);
     expect(shape("PAGE")).toEqual([]);
+  });
+});
+
+const CHANGE: ProposalChange = {
+  entity: "Menu items",
+  kind: "Dimension",
+  tag: "MOD",
+  note: "allergen link now required",
+};
+
+describe("reviewNotification", () => {
+  it("names the actor and proposal for an accepted change", () => {
+    const n = reviewNotification(
+      "Menu revamp",
+      CHANGE,
+      "accepted",
+      "Rod Sampera",
+      undefined,
+    );
+    expect(n.title).toBe("Your change “Menu items” was accepted");
+    expect(n.body).toBe("Rod Sampera accepted it in “Menu revamp”.");
+  });
+
+  it("includes the review note and actionable wording for a rejected change", () => {
+    const n = reviewNotification(
+      "Menu revamp",
+      CHANGE,
+      "rejected",
+      "Rod Sampera",
+      "Missing allergen source",
+    );
+    expect(n.body).toContain("Rod Sampera rejected it");
+    expect(n.body).toContain("Missing allergen source");
+    expect(n.body).toContain("Revise and resubmit.");
+  });
+
+  it("falls back to 'no reason given' when a rejection carries no note", () => {
+    const n = reviewNotification(
+      "Menu revamp",
+      CHANGE,
+      "rejected",
+      "Rod Sampera",
+      undefined,
+    );
+    expect(n.body).toContain("no reason given");
   });
 });

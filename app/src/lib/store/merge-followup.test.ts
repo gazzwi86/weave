@@ -59,7 +59,10 @@ describe.skipIf(!process.env.DATABASE_URL)("merge follow-up + publish (Postgres)
     );
     // seq 0 accepted, seq 1 rejected-at-merge, seq 2 and 3 carried.
     for (const n of [0, 1, 2, 3]) await addProposalChange(ID, change(n), tx);
-    await setChangeStatus(ID, 0, "accepted", undefined, tx);
+    // "Rod Sampera" is the probe proposal's own author (see the INSERT above) — the
+    // review is self-authored on purpose, so it fires no notification this suite
+    // does not assert on.
+    await setChangeStatus(ID, 0, "accepted", undefined, "Rod Sampera", tx);
   });
 
   afterAll(async () => {
