@@ -11,7 +11,9 @@ import { cx } from "@ui/atoms/cx";
 import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
 import { CheckIcon } from "@ui/molecules/mutation-card/icons";
 
-import type { Proposal } from "@/lib/schemas/proposals";
+import type { MergeBlocker, Proposal } from "@/lib/schemas/proposals";
+
+import { RejectReasonModal } from "./RejectReasonModal";
 
 /**
  * ProposalDetail — the expanded `.prop-detail` panel inside a ProposalCard:
@@ -39,9 +41,19 @@ export interface ProposalDetailProps {
   onRequestChanges: () => void;
   onOpenDiff: () => void;
   onStageChange: () => void;
-  /** Complete the merge; `picks[i]` = chosen option index per conflict. */
+  /**
+   * Complete the merge; `picks[i]` = chosen option index per conflict (local
+   * interaction state only — there is no endpoint to persist a pick, so the
+   * server re-evaluates the merge itself; see `POST .../merge`'s own docblock).
+   */
   onMerge: (picks: readonly number[]) => void;
   onViewRules?: () => void;
+  /**
+   * The SHACL violations that refused the LAST merge attempt on this proposal —
+   * a normal outcome, named here rather than surfaced as an error toast.
+   * `merged: true` (or no attempt yet) is `undefined`.
+   */
+  blocking?: readonly MergeBlocker[];
   /** Reasons the signed-in role may not stage or merge; `{}` = it may. */
   gates?: Gates;
 }
@@ -221,9 +233,13 @@ export function ProposalDetail({
   onStageChange,
   onMerge,
   onViewRules,
+  blocking,
   gates,
 }: Readonly<ProposalDetailProps>) {
   const [merging, setMerging] = useState(false);
+  const [rejecting, setRejecting] = useState<{ seq: number; subject: string } | null>(
+    null,
+  );
 
   return (
     <div className="border-t border-border-soft px-[15px] py-3.5">
@@ -231,8 +247,6 @@ export function ProposalDetail({
         {proposal.intent}{" "}
         <span className="font-mono text-2xs text-text-subtle">· prov:hadPlan</span>
       </p>
-      {/* ponytail: window.prompt collects the required reject reason — a proper inline
-          note field/drawer is the upgrade if this needs richer UX than one line. */}
       <div className="mb-3 overflow-hidden rounded-lg border border-border-soft">
         {proposal.changes.length === 0 ? (
           <div className="px-3.5 py-[22px] text-center text-sm text-text-subtle">
@@ -266,18 +280,26 @@ export function ProposalDetail({
                 onReviewChange === undefined
                   ? undefined
                   : () => {
-                      const reason = window.prompt(
-                        `Why is "${change.entity} — ${change.note}" rejected? (required)`,
-                      );
-                      if (reason !== null && reason.trim() !== "") {
-                        onReviewChange(seq, "rejected", reason.trim());
-                      }
+                      setRejecting({
+                        seq,
+                        subject: `${change.entity} — ${change.note}`,
+                      });
                     }
               }
             />
           ))
         )}
       </div>
+      <RejectReasonModal
+        open={rejecting !== null}
+        subject={rejecting?.subject ?? ""}
+        onClose={() => {
+          setRejecting(null);
+        }}
+        onConfirm={(reason) => {
+          if (rejecting !== null) onReviewChange?.(rejecting.seq, "rejected", reason);
+        }}
+      />
       {softNote && (
         <div className="mb-2.5 flex items-center gap-2 text-sm text-warn">
           <span aria-hidden>
@@ -292,6 +314,32 @@ export function ProposalDetail({
             view in Rules
           </button>
           .
+        </div>
+      )}
+      {blocking !== undefined && blocking.length > 0 && (
+        <div
+          role="status"
+          className="mb-2.5 rounded-lg border border-danger/45 bg-danger/6 px-3.5 py-3"
+        >
+          <div className="mb-1.5 flex items-center gap-2 text-md text-danger">
+            <span aria-hidden>
+              <Icon name="shield" size={13} />
+            </span>
+            <b className="font-semibold">
+              Merge refused — {blocking.length} rule{blocking.length === 1 ? "" : "s"}{" "}
+              would break
+            </b>
+          </div>
+          <ul className="m-0 list-none space-y-1 pl-0 text-sm text-text-muted">
+            {blocking.map((b) => (
+              <li key={`${b.focusNode}:${b.sourceShape}:${b.resultPath}`}>
+                {b.resultMessage}{" "}
+                <span className="font-mono text-2xs text-text-subtle">
+                  ({b.sourceShape})
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {merging ? (

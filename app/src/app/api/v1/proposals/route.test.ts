@@ -13,7 +13,7 @@ import type {
 import { POST as postChange } from "./[id]/changes/route";
 import { POST as postMerge } from "./[id]/merge/route";
 import { GET as getOne } from "./[id]/route";
-import { GET as getAll } from "./route";
+import { GET as getAll, POST as postProposal } from "./route";
 
 describe("GET /api/v1/proposals", () => {
   it("returns the Versions & changes slice", async () => {
@@ -120,6 +120,51 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
   });
 });
 
+describe("POST /api/v1/proposals", () => {
+  it("201, Location header, and the created branch on success", async () => {
+    const res = await postProposal(
+      jsonReq(
+        "/api/v1/proposals",
+        "POST",
+        { name: "Summer menu 2027", intent: "Seasonal refresh" },
+        AS_CONTRIBUTOR,
+      ),
+    );
+    expect(res.status).toBe(201);
+    const body = await jsonOf<Proposal>(res);
+    expect(body.name).toBe("Summer menu 2027");
+    expect(body.status).toBe("open");
+    expect(body.changes).toEqual([]);
+    expect(res.headers.get("Location")).toBe(`/api/v1/proposals/${body.id}`);
+  });
+
+  it("defaults an empty intent to the placeholder", async () => {
+    const body = await jsonOf<Proposal>(
+      await postProposal(
+        jsonReq(
+          "/api/v1/proposals",
+          "POST",
+          { name: "No-intent proposal" },
+          AS_CONTRIBUTOR,
+        ),
+      ),
+    );
+    expect(body.intent).toBe("No intent recorded yet.");
+  });
+
+  it("400 problem+json on an invalid body", async () => {
+    const res = await postProposal(
+      jsonReq("/api/v1/proposals", "POST", { name: "" }, AS_CONTRIBUTOR),
+    );
+    const body = await expectProblem(
+      res,
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.errors?.length).toBeGreaterThan(0);
+  });
+});
+
 /*
  * The gate itself needs a database (post-merge view + shapes) and is covered by
  * `pnpm e2e`; `test/store-fixture.ts` stands an unresolved conflict in for a blocking
@@ -203,9 +248,26 @@ describe("RBAC on the proposal routes", () => {
         ctx({ id: "menu" }),
       ),
     );
+  const create = (role: string): Promise<Response> =>
+    Promise.resolve(
+      postProposal(jsonReq("/api/v1/proposals", "POST", { name: "n" }, asRole(role))),
+    );
 
   it("a Contributor may stage a change — contributing stays open (§3)", async () => {
     expect((await stage("contributor")).status).toBe(201);
+  });
+
+  it("a Contributor may open a proposal — same rank as staging (§3)", async () => {
+    expect((await create("contributor")).status).toBe(201);
+  });
+
+  it("a Reader may not open a proposal", async () => {
+    const body = await expectProblem(
+      await create("reader"),
+      403,
+      "https://weave.dev/problems/forbidden",
+    );
+    expect(body.detail).toContain("graph:stage");
   });
 
   it("a Reader may not stage a change", async () => {

@@ -18,7 +18,13 @@ import { VersionsTemplate } from "@ui/templates/versions/VersionsTemplate";
 import { api, toProblem } from "@/lib/api/client";
 import type { GovernanceResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
-import type { NewChange, ProposalsResponse } from "@/lib/schemas/proposals";
+import type {
+  MergeResponse,
+  NewChange,
+  NewProposal,
+  Proposal,
+  ProposalsResponse,
+} from "@/lib/schemas/proposals";
 
 import { useGates } from "../useGates";
 
@@ -69,6 +75,24 @@ export default function VersionsPage() {
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
   });
+  const createProposal = useMutation({
+    mutationFn: (proposal: NewProposal) =>
+      api<Proposal>("/api/v1/proposals", {
+        method: "POST",
+        body: JSON.stringify(proposal),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
+  });
+  const mergeProposal = useMutation({
+    mutationFn: (id: string) =>
+      api<MergeResponse>(`/api/v1/proposals/${id}/merge`, { method: "POST" }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
+  });
+  const publishVersion = useMutation({
+    mutationFn: (releaseNote: string) =>
+      api(`/api/v1/versions`, { method: "POST", body: JSON.stringify({ releaseNote }) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
+  });
 
   if (proposalsQuery.isPending) return <LoadingPane label="Loading versions & changes" />;
   if (proposalsQuery.isError)
@@ -100,6 +124,13 @@ export default function VersionsPage() {
       }}
       onReviewChange={(id, seq, status, reviewNote) => {
         reviewChange.mutate({ id, seq, status, reviewNote });
+      }}
+      onCreateProposal={async (proposal) =>
+        (await createProposal.mutateAsync(proposal)).data
+      }
+      onMerge={async (id) => (await mergeProposal.mutateAsync(id)).data}
+      onPublish={async (releaseNote) => {
+        await publishVersion.mutateAsync(releaseNote);
       }}
       onViewOnCanvas={() => {
         router.push("/explore");

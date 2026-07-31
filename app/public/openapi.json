@@ -475,6 +475,9 @@
                           },
                           "current": {
                             "type": "boolean"
+                          },
+                          "releaseNote": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -1931,6 +1934,9 @@
                           },
                           "current": {
                             "type": "boolean"
+                          },
+                          "releaseNote": {
+                            "type": "string"
                           }
                         },
                         "required": [

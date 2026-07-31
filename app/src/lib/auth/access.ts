@@ -169,6 +169,11 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   { method: "POST", path: /^\/api\/v1\/glossary\/terms$/, permission: "glossary:create" },
   {
     method: "POST",
+    path: /^\/api\/v1\/proposals$/,
+    permission: "graph:stage",
+  },
+  {
+    method: "POST",
     path: /^\/api\/v1\/proposals\/[^/]+\/changes$/,
     permission: "graph:stage",
   },
@@ -176,6 +181,11 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     method: "POST",
     path: /^\/api\/v1\/proposals\/[^/]+\/merge$/,
     permission: "graph:merge",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/versions$/,
+    permission: "graph:publish",
   },
   // A SPARQL query is a POST because it carries a body, not because it writes: the route
   // rejects every update form before the store sees it (§7 read-only SPARQL path).

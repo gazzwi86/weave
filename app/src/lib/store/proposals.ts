@@ -29,8 +29,11 @@
  * failing the request, because rejecting it would be a new 4xx the frozen contract does
  * not document. Upgrade path when the body can carry real terms: take s/p/o directly.
  */
+import { randomUUID } from "node:crypto";
+
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { addQuads, matchQuads, type Triple } from "../db/quads";
+import { internTerm } from "../db/terms";
 import type { Term } from "../db/terms";
 import type {
   NewChange,
@@ -125,6 +128,45 @@ export async function findProposal(
 ): Promise<Proposal | null> {
   const { rows } = await x.query<{ proposal: Proposal }>(PROPOSAL_SQL, [id]);
   return rows[0]?.proposal ?? null;
+}
+
+/**
+ * "Start a change proposal" — mints the branch graph term and the `proposal` row, same
+ * shape as `openIngestProposal` (store/ingest.ts), the only other caller that mints one.
+ * The id is server-generated (`randomUUID`, never caller-supplied), which is what keeps
+ * this safe next to `merge.ts`'s `NO_BRANCH` sentinel: nothing here can mint the literal
+ * branch `urn:weave:branch:none`.
+ *
+ * Given an `x` this runs in the caller's transaction; without one it opens its own —
+ * the term intern and the proposal insert are two statements that must land together.
+ */
+async function insertProposal(
+  x: Executor,
+  name: string,
+  intent: string,
+  author: string,
+): Promise<Proposal> {
+  const id = randomUUID();
+  const branch = `urn:weave:branch:${id}`;
+  const graphId = await internTerm(x, iri(branch));
+  await x.query(
+    `INSERT INTO proposal (id, graph_id, title, status, author_id, intent, opened_label)
+     VALUES ($1, $2, $3, 'open', $4, $5, 'Just now')`,
+    [id, graphId, name, author, intent === "" ? "No intent recorded yet." : intent],
+  );
+  const created = await findProposal(id, x);
+  if (created === null) throw new Error("just-inserted proposal not found");
+  return created;
+}
+
+export async function createProposal(
+  name: string,
+  intent: string,
+  author: string,
+  x?: Executor,
+): Promise<Proposal> {
+  if (x !== undefined) return insertProposal(x, name, intent, author);
+  return withTransaction((tx) => insertProposal(tx, name, intent, author));
 }
 
 // seq is (proposal_id, seq) UNIQUE, so the next one comes off the rows themselves —

@@ -6,7 +6,7 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
 import proposalsJson from "@seed/data/proposals.json";
-import type { ProposalsResponse } from "@/lib/schemas/proposals";
+import type { MergeResponse, Proposal, ProposalsResponse } from "@/lib/schemas/proposals";
 
 import { VersionsTemplate } from "./VersionsTemplate";
 import { GATE_REASONS } from "../permissions";
@@ -57,6 +57,34 @@ const meta = {
     entities: ENTITIES,
     onStageChange: fn(() => Promise.resolve()),
     onRequestChanges: fn(),
+    // Real BFF mutations (POST /api/v1/proposals, /proposals/{id}/merge, /versions) —
+    // stories mock the resolved value the way `onStageChange` above already did;
+    // the `proposals`/`versions` args stay static, so a story that needs the page
+    // to look post-mutation overrides `args.proposals` rather than expecting the
+    // mock's return value to flow back into props (that round trip is the real
+    // container's job — src/app/(workspace)/versions/page.tsx — not this template's).
+    onCreateProposal: fn(() =>
+      Promise.resolve({
+        id: "p-new",
+        name: "New proposal",
+        status: "open",
+        owner: "Gareth Williams",
+        opened: "Just now",
+        intent: "No intent recorded yet.",
+        approvals: 0,
+        changes: [],
+        conflicts: [],
+      } satisfies Proposal),
+    ),
+    onMerge: fn((): Promise<MergeResponse> =>
+      Promise.resolve({
+        merged: true,
+        blocking: [],
+        added: 0,
+        removed: 0,
+      }),
+    ),
+    onPublish: fn(() => Promise.resolve()),
     onViewOnCanvas: fn(),
     onViewRules: fn(),
   },
@@ -74,7 +102,13 @@ export const Default: Story = {
     expect(
       canvas.getAllByText(`Rules pass (SHACL) · ${String(WARNINGS)} warnings`),
     ).toHaveLength(2);
-    await expect(canvas.getByText(/no unpublished changes/)).toBeVisible();
+    // The seed's already-merged "Supplier onboarding" proposal is the draft —
+    // status === "merged" is what the real page derives "unpublished" from
+    // (ponytail note in VersionsTemplate.tsx: nothing links a proposal to the
+    // version it was frozen into, so this is every merged proposal, always).
+    await expect(
+      canvas.getByText(/Draft: 5 changes since v14 — merged from “Supplier onboarding”/),
+    ).toBeVisible();
     // All three proposals render with their status pills ("draft" also labels
     // the DAG's draft stop inside the closed advanced drawer — hence getAll).
     await expect(canvas.getByText("Menu refresh Q3")).toBeVisible();
@@ -115,8 +149,25 @@ export const ReviewChanges: Story = {
   },
 };
 
-/** Merge flow (Q2=C): conflict picker cards gate the merge; soft issue → Rules. */
+/**
+ * Merge flow (Q2=C): conflict picker cards gate the merge, then the real
+ * POST .../merge mutation fires. What changes on screen after a successful
+ * merge (status pill, draft note) is the container's refetch, not this
+ * template's job — src/app/(workspace)/versions/page.tsx invalidates
+ * ["proposals"] on `onMerge` success — so this story asserts the call and
+ * the immediate toast, the same boundary `StageChange` below asserts at.
+ */
 export const MergeWithConflicts: Story = {
+  args: {
+    onMerge: fn((): Promise<MergeResponse> =>
+      Promise.resolve({
+        merged: true,
+        blocking: [],
+        added: 12,
+        removed: 0,
+      }),
+    ),
+  },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
     await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
@@ -127,20 +178,79 @@ export const MergeWithConflicts: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
     await expect(canvas.getByText("2/2 resolved")).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
-    // Merged: toast, draft note recalculated from the proposal's changes.
+    await waitFor(() => {
+      expect(args.onMerge).toHaveBeenCalledWith("menu");
+    });
     await untilVisible(() =>
-      canvas.getByText(/Merged “Menu refresh Q3” into main — 12 changes/),
+      canvas.getByText(/Merged “Menu refresh Q3” into main — 12 triples added/),
     );
-    await expect(canvas.getByText(/Draft: 12 changes since v14/)).toBeVisible();
-    await expect(canvas.getByText(/✓ Merged into the draft Just now/)).toBeVisible();
-    // The soft-issue line links into Governance → Rules.
-    await userEvent.click(canvas.getByRole("button", { name: "view in Rules" }));
-    await expect(args.onViewRules).toHaveBeenCalled();
+  },
+};
+
+/** A blocked merge (`merged: false`) is a normal outcome — named inline, not a
+ * toast error, with every refusing SHACL violation's own `resultMessage`. */
+export const MergeBlocked: Story = {
+  args: {
+    onMerge: fn((): Promise<MergeResponse> =>
+      Promise.resolve({
+        merged: false,
+        added: 0,
+        removed: 0,
+        blocking: [
+          {
+            focusNode: "bellbird:menu-item/winter-mushroom-toastie",
+            resultPath: "bellbird:allergenMatrix",
+            inversePath: false,
+            value: null,
+            resultSeverity: "Violation",
+            sourceShape: "MenuItemShape",
+            sourceConstraintComponent: "sh:MinCountConstraintComponent",
+            resultMessage: "Every menu item needs an allergen matrix link.",
+          },
+        ],
+      }),
+    ),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
+    await userEvent.click(canvas.getByRole("button", { name: /Front of House/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
+    await waitFor(() => {
+      expect(args.onMerge).toHaveBeenCalledWith("menu");
+    });
+    await untilVisible(() => canvas.getByText("Merge refused — 1 rule would break"));
+    await expect(
+      canvas.getByText(/Every menu item needs an allergen matrix link/),
+    ).toBeVisible();
+  },
+};
+
+/** A real merge failure (already merged, forbidden, network) — unlike `MergeBlocked`
+ * above, this one IS thrown, so it gets the same error toast the other mutations do. */
+export const MergeError: Story = {
+  args: {
+    onMerge: fn((): Promise<MergeResponse> =>
+      Promise.reject(new Error("Proposal 'menu' is already merged.")),
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
+    await userEvent.click(canvas.getByRole("button", { name: /Front of House/ }));
+    await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
+    await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
+    await untilVisible(() => canvas.getByText(/Proposal 'menu' is already merged/));
   },
 };
 
 /** Publish drawer: an empty draft blocks publishing with an empty state. */
 export const PublishEmptyDraft: Story = {
+  args: {
+    // Exclude the seed's already-merged proposal so the draft is genuinely empty.
+    proposals: SLICE.proposals.filter((p) => p.status !== "merged"),
+  },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole("button", { name: "Review & publish draft" }));
@@ -156,32 +266,41 @@ export const PublishEmptyDraft: Story = {
   },
 };
 
-/** Merge a proposal then publish with the required release note. */
+/**
+ * Publish with the required release note. The draft rows come from the seed's
+ * already-merged "Supplier onboarding" proposal — a fresh in-session merge is
+ * MergeWithConflicts' own scenario above, and (per that story's header) does not
+ * flow back into these static props, so this story starts from a proposal set
+ * that is already merged rather than performing one.
+ */
 export const MergeAndPublish: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  args: {
+    onPublish: fn(() => Promise.resolve()),
+  },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: /Menu refresh Q3/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Merge into main" }));
-    await userEvent.click(canvas.getByRole("button", { name: /Front of House/ }));
-    await userEvent.click(canvas.getByRole("button", { name: /Allergen matrix v3/ }));
-    await userEvent.click(canvas.getByRole("button", { name: "Complete merge" }));
     await userEvent.click(canvas.getByRole("button", { name: "Review & publish draft" }));
     // Draft rows + pre-publish checks inside the drawer.
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await untilVisible(() => drawer.getByText(/OWL consistency/));
-    await expect(drawer.getByText(/merged from “Menu refresh Q3”/)).toBeVisible();
-    await expect(drawer.getByText(/\+ 9 more changes/)).toBeVisible();
+    await expect(drawer.getByText(/merged from “Supplier onboarding”/)).toBeVisible();
+    await expect(drawer.getByText(/\+ 2 more changes/)).toBeVisible();
     // Release note is required — publishing without one shows the error state.
     await userEvent.click(drawer.getByRole("button", { name: "Publish v15" }));
     await expect(drawer.getByText(/A release note is required/)).toBeVisible();
     await userEvent.type(
       drawer.getByLabelText("Release note *"),
-      "Winter menu, allergen matrix v3, order handling owner resolved.",
+      "Bidfood onboarded as a modelled supplier.",
     );
     await userEvent.click(drawer.getByRole("button", { name: "Publish v15" }));
+    await waitFor(() => {
+      expect(args.onPublish).toHaveBeenCalledWith(
+        "Bidfood onboarded as a modelled supplier.",
+      );
+    });
     await untilVisible(() =>
-      canvas.getByText(/v15 published\. prov:wasRevisionOf v14 recorded/),
+      canvas.getByText(/v15 published — prov:wasRevisionOf v14 recorded/),
     );
   },
 };
@@ -242,9 +361,46 @@ export const VersionDiff: Story = {
   },
 };
 
-/** Start-proposal drawer: name validation, then the new branch is being viewed. */
+/**
+ * Start-proposal drawer: name validation, POST /api/v1/proposals, then the
+ * server's own returned branch is what gets viewed — not what was typed, since
+ * the id and everything else about the new row is server-assigned.
+ */
 export const StartProposal: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
+  args: {
+    onCreateProposal: fn(() =>
+      Promise.resolve({
+        id: "p-summer-2027",
+        name: "Summer menu 2027",
+        status: "open",
+        owner: "Gareth Williams",
+        opened: "Just now",
+        intent: "No intent recorded yet.",
+        approvals: 0,
+        changes: [],
+        conflicts: [],
+      } satisfies Proposal),
+    ),
+    // Storybook's static args re-render this template with the SAME proposals
+    // list the mock's return value is not part of, so the new branch is only
+    // findable if `proposals` already includes it — a lighter version of the
+    // same override MergeAndPublish above needed.
+    proposals: [
+      ...SLICE.proposals,
+      {
+        id: "p-summer-2027",
+        name: "Summer menu 2027",
+        status: "open",
+        owner: "Gareth Williams",
+        opened: "Just now",
+        intent: "No intent recorded yet.",
+        approvals: 0,
+        changes: [],
+        conflicts: [],
+      } satisfies Proposal,
+    ],
+  },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(
       canvas.getByRole("button", { name: "Start a change proposal" }),
@@ -255,6 +411,12 @@ export const StartProposal: Story = {
     await expect(drawer.getByText(/Give the proposal a name/)).toBeVisible();
     await userEvent.type(drawer.getByLabelText("Proposal name *"), "Summer menu 2027");
     await userEvent.click(drawer.getByRole("button", { name: "Create proposal" }));
+    await waitFor(() => {
+      expect(args.onCreateProposal).toHaveBeenCalledWith({
+        name: "Summer menu 2027",
+        intent: undefined,
+      });
+    });
     // New branch: banner active, empty changelog explains how changes land.
     await untilVisible(() => canvas.getByRole("status"));
     await expect(canvas.getByRole("status")).toHaveTextContent(

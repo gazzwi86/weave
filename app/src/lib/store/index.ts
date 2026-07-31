@@ -24,6 +24,7 @@ export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
 export {
   addProposalChange,
+  createProposal,
   findProposal,
   proposalsSlice,
   setChangeStatus,
@@ -31,4 +32,5 @@ export {
 export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
 export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
 export { integrationsSlice, modelsSlice, notificationsSlice } from "./settings";
+export { publishVersion } from "./versions";
 export { wikiList, wikiPage } from "./wiki";

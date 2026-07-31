@@ -219,20 +219,13 @@ teeth, and a `Violation` blocks the write while a `Warning` only reports.
 | --- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Open `/versions`, open the ingest proposal                                                  | Status `open`, actions include `Approve`, `Request changes`, `Stage a change`, `Triple diff` and `Merge into main`                                                     |
 | 2   | Open `Triple diff`                                                                          | Added and removed triples render. This control is never role-gated: a diff is a read                                                                                   |
-| 3   | Accept one pending claim, reject another                                                    | Accept sticks immediately. Reject demands a reason and refuses an empty one. Both persist across reload (these are real writes). **GAP (polish):** the reason prompt is a bare browser prompt |
+| 3   | Accept one pending claim, reject another                                                    | Accept sticks immediately. Reject opens a dialog that demands a reason and refuses an empty one (Esc/Cancel closes with no write). Both persist across reload (these are real writes) |
 | 4   | Open `/governance`, tab `Rules`, press `New rule`                                           | The rule drawer opens with a plain-language box. **GAP:** the `Draft with AI` button is a canned heuristic keyed to the word `classification`, not a model call         |
 | 5   | Build a rule by hand: `Applies to` your ingested type, `Property path` `description`, `Constraint type` `required (sh:minCount 1)`, `Severity` `Violation`, and a message | The severity explainer reads `Violation blocks the write at save · Warning / Info only report to the health dashboard.` A `Generated SHACL` preview shows the shape     |
 | 6   | Commit the rule, then reload                                                                | The rule row expands to per-target results (`sh:ValidationResult` rows) or `✓ Conforms`. Verify it survives the reload: if it does not, that is the rules **GAP** to file |
-| 7   | Attempt the merge over the API (the UI button is a **GAP**, local overlay only):            | See the command below. If a target violates the rule, expect 200 with `{"merged": false, "blocking": [...]}`. The merge is refused with named violations, not an error |
-| 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), merge again | `{"merged": true, ...}`. Repeating it answers 409 `already merged`                                                                                                     |
+| 7   | Back on `/versions`, press `Merge into main` on the proposal that touches the ruled type     | If the target violates the rule, the merge is refused inline: `Merge refused — N rules would break` and each `resultMessage`, no error toast. It is a normal outcome, not a crash |
+| 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), press `Merge into main` again | Toast confirms the merge and the added/removed triple counts. Repeating it a third time answers 409 `already merged` |
 | 9   | Check `/overview`                                                                           | The model health card counts violations and warnings and reflects the merge                                                                                            |
-
-```bash
-# List proposals to find the id, then merge.
-curl -s -b /tmp/weave-cookies.txt http://localhost:3001/api/v1/proposals | python3 -m json.tool
-curl -s -b /tmp/weave-cookies.txt -X POST \
-  http://localhost:3001/api/v1/proposals/<id>/merge
-```
 
 **Explore from here**
 
@@ -392,8 +385,6 @@ list, for orientation:
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `/types`               | Type create and extend are UI-local, no write route                                   |
 | `/explore`, `/entities`| Entity and relationship drafts are client state, lost on reload                       |
-| `/versions`            | Proposal create, `Merge into main` and publish buttons are local overlays, API is real |
-| `/versions`            | Reject reason uses a bare browser prompt                                              |
 | `/settings/models`     | Provider drawer and `Test connection` are demo state, key connect is API-only         |
 | `/settings/models`     | Owner-only gating is server-side only, the screen renders for every role              |
 | `/settings/members`    | Invites send no mail and have no accept route                                         |
