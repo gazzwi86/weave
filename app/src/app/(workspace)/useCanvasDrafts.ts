@@ -51,6 +51,9 @@ export interface CanvasDraftsApi {
     endpoints: readonly EndpointRef[],
     connectorLabel: string,
   ) => Promise<void>;
+  /** Stages an entity retraction — no `triples`, the server derives the full
+   * MAIN_GRAPH retraction by label match (`store/proposals.ts` `deriveDelta`). */
+  stageEntityDelete: (entity: string, kindLabel: string) => Promise<void>;
 }
 
 async function openDraftProposal(): Promise<string> {
@@ -106,6 +109,14 @@ export function useCanvasDrafts(published?: readonly NodeRef[]): CanvasDraftsApi
       // canvas moved under the form — refuse rather than stage a fact about nothing.
       if (change === null) throw new Error("Both entities must be on the canvas.");
       await stage.mutateAsync(change);
+    },
+    stageEntityDelete: async (entity, kindLabel) => {
+      await stage.mutateAsync({
+        entity,
+        kind: kindLabel,
+        tag: "DEL",
+        note: `Deleted “${entity}”.`,
+      });
     },
   };
 }

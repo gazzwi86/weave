@@ -344,12 +344,17 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/interviews\/sessions\/[^/]+\/finish$/,
     permission: "interview:run",
   },
-  // A type is TBox content — an owl:Class the moment it's written, no draft/confirm
-  // step (unlike a glossary term, which lands `unconfirmed`). Same tier as a SHACL
-  // shape edit: the instant it's binding on the published graph, §2's Steward row.
+  // A type is TBox content, staged on the auto-attach proposal like everything else
+  // (decision 7B) rather than written straight to the graph. Same tier as a SHACL
+  // shape edit: once merged it's binding on the published graph, §2's Steward row.
   { method: "POST", path: /^\/api\/v1\/types$/, permission: "governance:shape" },
   {
     method: "PATCH",
+    path: /^\/api\/v1\/types\/[^/]+$/,
+    permission: "governance:shape",
+  },
+  {
+    method: "DELETE",
     path: /^\/api\/v1\/types\/[^/]+$/,
     permission: "governance:shape",
   },

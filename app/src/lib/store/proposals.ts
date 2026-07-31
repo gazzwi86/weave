@@ -191,6 +191,37 @@ export async function createProposal(
   return withTransaction((tx) => insertProposal(tx, name, intent, author));
 }
 
+/** The one auto-attach proposal every drafted change lands on without the caller
+ * naming one — mirrors the client's `openDraftProposal` (useCanvasDrafts.ts),
+ * server-side, for callers that stage without a user-chosen proposal (type
+ * create/edit/delete, .SPEC.md §4/decision 7B). Same name, so a type staged here
+ * and an entity drafted on the canvas land in the one review queue. */
+export const AUTO_ATTACH_PROPOSAL_NAME = "Canvas drafts";
+const AUTO_ATTACH_PROPOSAL_INTENT =
+  "Entities and relationships drafted on the canvas, staged for review.";
+
+const FIND_OPEN_BY_NAME_SQL = `
+  SELECT id FROM proposal WHERE title = $1 AND status <> 'merged'
+  ORDER BY created_at DESC LIMIT 1`;
+
+export async function autoAttachProposal(
+  author: string,
+  x: Executor = getPool(),
+): Promise<Proposal> {
+  const found = await x.query<{ id: string }>(FIND_OPEN_BY_NAME_SQL, [
+    AUTO_ATTACH_PROPOSAL_NAME,
+  ]);
+  const id = found.rows.at(0)?.id;
+  const existing = id === undefined ? null : await findProposal(id, x);
+  if (existing !== null) return existing;
+  return createProposal(
+    AUTO_ATTACH_PROPOSAL_NAME,
+    AUTO_ATTACH_PROPOSAL_INTENT,
+    author,
+    x,
+  );
+}
+
 /** One `proposal_change` row as `ProposalChangeSchema` — the shape both writers return. */
 const CHANGE_JSON = `jsonb_strip_nulls(jsonb_build_object(
     'entity', payload->>'entity', 'kind', payload->>'kind',

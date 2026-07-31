@@ -28,11 +28,19 @@ export interface TypeDraft {
 
 export interface TypeFormDrawerProps {
   open: boolean;
-  /** create = a brand-new custom type; extend = add properties to an existing type. */
-  mode: "create" | "extend";
+  /** create = a brand-new custom type; extend = add properties to an existing type
+   * (built-in included); edit = the full form on an existing CUSTOM type. */
+  mode: "create" | "extend" | "edit";
   /** Existing type label (extend mode) — shown read-only. */
   targetLabel?: string;
+  /** Prefill for edit mode — the type's current label/stratum/description/solid/properties. */
+  initial?: TypeDraft;
   strata: readonly { id: string; label: string }[];
+  /** Server-side rejection (e.g. a 409/400) surfaced back into the drawer, which
+   * stays open — `onSave` doesn't know whether the stage succeeded. */
+  submitError?: string;
+  /** In-flight save — disables the Save button so a slow stage can't double-fire. */
+  saving?: boolean;
   onClose: () => void;
   onSave: (draft: TypeDraft) => void;
 }
@@ -51,6 +59,64 @@ const emptyProperty = (): TypeDraftProperty => ({
   kind: "text",
   required: false,
 });
+
+/** One `?.`/`??` fallback per field directly in the component body counts as its own
+ * branch against `TypeFormDrawer`'s complexity ceiling (.SPEC.md §11) — five fields'
+ * worth of that is most of the budget on its own, so it is one function call instead. */
+function initialDraft(initial: TypeDraft | undefined): {
+  name: string;
+  stratum: string;
+  solid: string;
+  description: string;
+  rows: TypeDraftProperty[];
+} {
+  return {
+    name: initial?.name ?? "",
+    stratum: initial?.stratum ?? "",
+    solid: initial?.solid ?? "cube",
+    description: initial?.description ?? "",
+    rows: initial?.properties ?? [emptyProperty()],
+  };
+}
+
+const titleFor = (mode: TypeFormDrawerProps["mode"], targetLabel: string | undefined) =>
+  ({
+    create: "New custom type",
+    extend: `Add properties — ${targetLabel ?? ""}`,
+    edit: `Edit — ${targetLabel ?? ""}`,
+  })[mode];
+
+/** Pulled out of the component so its branching doesn't count against
+ * `TypeFormDrawer`'s own complexity ceiling (.SPEC.md §11) — pure validate-then-build,
+ * no state. `null` fields mean "not shown" (extend mode skips both). */
+function validateDraft(input: {
+  mode: TypeFormDrawerProps["mode"];
+  name: string;
+  targetLabel: string | undefined;
+  stratum: string;
+  solid: string;
+  description: string;
+  rows: readonly TypeDraftProperty[];
+}): { nameError?: string; stratumError?: string; draft?: TypeDraft } {
+  const showFullFields = input.mode !== "extend";
+  const nameInvalid = showFullFields && input.name.trim() === "";
+  const stratumInvalid = showFullFields && input.stratum === "";
+  if (nameInvalid || stratumInvalid) {
+    return {
+      nameError: nameInvalid ? "Give the type a name." : undefined,
+      stratumError: stratumInvalid ? "Choose a stratum." : undefined,
+    };
+  }
+  return {
+    draft: {
+      name: input.mode === "extend" ? (input.targetLabel ?? "") : input.name.trim(),
+      stratum: input.stratum,
+      solid: input.solid,
+      description: input.description.trim(),
+      properties: input.rows.filter((row) => row.key.trim() !== ""),
+    },
+  };
+}
 
 /** The repeatable custom-property field group — the definition UI. */
 function PropertyRows({
@@ -136,18 +202,25 @@ export function TypeFormDrawer({
   open,
   mode,
   targetLabel,
+  initial,
   strata,
+  submitError,
+  saving = false,
   onClose,
   onSave,
 }: Readonly<TypeFormDrawerProps>) {
-  const [name, setName] = useState("");
-  const [stratum, setStratum] = useState(strata[0]?.id ?? "");
-  const [solid, setSolid] = useState("cube");
-  const [description, setDescription] = useState("");
-  const [rows, setRows] = useState<TypeDraftProperty[]>([emptyProperty()]);
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [seed] = useState(() => initialDraft(initial));
+  const [name, setName] = useState(seed.name);
+  // No silent default — an unchosen stratum stays "" until the user picks one,
+  // even though `strata[0]` exists, so a create can't slip through unlabeled.
+  const [stratum, setStratum] = useState(seed.stratum);
+  const [solid, setSolid] = useState(seed.solid);
+  const [description, setDescription] = useState(seed.description);
+  const [rows, setRows] = useState<TypeDraftProperty[]>(seed.rows);
+  const [nameError, setNameError] = useState<string | undefined>(undefined);
+  const [stratumError, setStratumError] = useState<string | undefined>(undefined);
 
-  const extend = mode === "extend";
+  const showFullFields = mode !== "extend";
   const changeRow = (index: number, patch: Partial<TypeDraftProperty>) => {
     setRows((current) =>
       current.map((row, i) => (i === index ? { ...row, ...patch } : row)),
@@ -157,56 +230,70 @@ export function TypeFormDrawer({
     setRows((current) => current.filter((_, i) => i !== index));
   };
   const save = () => {
-    const cleaned = rows.filter((row) => row.key.trim() !== "");
-    if (!extend && name.trim() === "") {
-      setError("Give the type a name.");
-      return;
-    }
-    setError(undefined);
-    onSave({
-      name: extend ? (targetLabel ?? "") : name.trim(),
+    const result = validateDraft({
+      mode,
+      name,
+      targetLabel,
       stratum,
       solid,
-      description: description.trim(),
-      properties: cleaned,
+      description,
+      rows,
     });
+    setNameError(result.nameError);
+    setStratumError(result.stratumError);
+    if (result.draft !== undefined) onSave(result.draft);
+  };
+
+  const saveLabels = {
+    create: "Create type",
+    extend: "Add properties",
+    edit: "Save changes",
   };
 
   return (
     <Drawer
       open={open}
-      title={extend ? `Add properties — ${targetLabel ?? ""}` : "New custom type"}
+      title={titleFor(mode, targetLabel)}
       onClose={onClose}
       footer={
         <>
           <Button variant="ghost" size="md" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="gradient" size="md" onClick={save}>
-            {extend ? "Add properties" : "Create type"}
+          <Button variant="gradient" size="md" disabled={saving} onClick={save}>
+            {saving ? "Saving…" : saveLabels[mode]}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        {!extend && (
+        {submitError !== undefined && (
+          <p role="alert" className="m-0 text-sm text-danger">
+            {submitError}
+          </p>
+        )}
+        {showFullFields && (
           <>
             <TextInput
               label="Type name *"
               placeholder="e.g. Menu item"
               value={name}
-              error={error}
+              error={nameError}
               onChange={(event) => {
                 setName(event.target.value);
               }}
             />
             <Select
-              label="Stratum"
+              label="Stratum *"
               value={stratum}
+              error={stratumError}
               onChange={(event) => {
                 setStratum(event.target.value);
               }}
             >
+              <option value="" disabled>
+                Choose a stratum…
+              </option>
               {strata.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.label}
@@ -221,7 +308,7 @@ export function TypeFormDrawer({
                 setDescription(event.target.value);
               }}
             />
-            {/* Built-in types are read-only — the picker only exists for new custom types. */}
+            {/* Built-in types are read-only — the picker only exists for custom types. */}
             <SolidPicker value={solid} onChange={setSolid} />
           </>
         )}

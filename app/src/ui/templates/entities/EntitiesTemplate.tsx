@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
+import { IconButton } from "@ui/atoms/IconButton";
 import { Pill } from "@ui/atoms/Pill";
 import { Skeleton } from "@ui/atoms/Skeleton";
 import { Tooltip } from "@ui/atoms/Tooltip";
@@ -9,8 +12,11 @@ import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTa
 import { TablePagination } from "@ui/molecules/data-table/TablePagination";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { FilterBar, type FilterBarChip } from "@ui/molecules/filter-bar/FilterBar";
+import { PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
+import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
+import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 /**
  * EntitiesTemplate — the mock's `#sub-instances`: faceted entity list
@@ -82,7 +88,15 @@ export interface EntitiesTemplateProps {
   onNewEntity?: () => void;
   /** Opens the edit drawer for the selected entity — omit to hide Edit. */
   onEditEntity?: (id: string) => void;
+  /** Stages an entity retraction — omit to hide the row trash affordance. The
+   * template owns the confirm modal and the success/error toast (mirrors
+   * `TypesTemplate`'s delete flow), so this resolves/rejects the stage itself. */
+  onDeleteEntity?: (id: string) => Promise<void>;
 }
+
+/** The auto-attach proposal every type/entity change stages onto — same literal as
+ * `useCanvasDrafts.ts`'s `DRAFT_PROPOSAL_NAME`; only used for toast copy here. */
+const DRAFT_PROPOSAL_NAME = "Canvas drafts";
 
 const COLUMNS: readonly DataTableColumn<EntityRow>[] = [
   {
@@ -316,7 +330,73 @@ export function EntitiesTemplate({
   onOpenWiki,
   onNewEntity,
   onEditEntity,
+  onDeleteEntity,
 }: Readonly<EntitiesTemplateProps>) {
+  const { toast } = useToast();
+  const [deleting, setDeleting] = useState<EntityRow | null>(null);
+
+  const confirmDelete = () => {
+    if (deleting === null || onDeleteEntity === undefined) return;
+    const target = deleting;
+    onDeleteEntity(target.id)
+      .then(() => {
+        setDeleting(null);
+        toast("success", `“${target.name}” staged onto «${DRAFT_PROPOSAL_NAME}».`);
+      })
+      .catch((err: unknown) => {
+        setDeleting(null);
+        toast(
+          "error",
+          err instanceof Error ? err.message : "Could not stage the delete.",
+        );
+      });
+  };
+
+  // Always-visible pencil/trash — the goals convention (GoalCard/GlossaryTemplate),
+  // built here rather than in the module-level COLUMNS since it needs the handlers.
+  const columns: readonly DataTableColumn<EntityRow>[] =
+    onEditEntity === undefined && onDeleteEntity === undefined
+      ? COLUMNS
+      : [
+          ...COLUMNS,
+          {
+            id: "actions",
+            header: "",
+            width: "72px",
+            render: (row) => (
+              <span
+                className="flex justify-end gap-1"
+                onClick={(event) => {
+                  event.stopPropagation();
+                }}
+              >
+                {onEditEntity !== undefined && (
+                  <IconButton
+                    size="xs"
+                    aria-label={`Edit entity ${row.name}`}
+                    onClick={() => {
+                      onEditEntity(row.id);
+                    }}
+                  >
+                    <PencilIcon size={12} />
+                  </IconButton>
+                )}
+                {onDeleteEntity !== undefined && (
+                  <IconButton
+                    size="xs"
+                    aria-label={`Delete entity ${row.name}`}
+                    onClick={() => {
+                      setDeleting(row);
+                    }}
+                  >
+                    <TrashIcon size={12} />
+                  </IconButton>
+                )}
+              </span>
+            ),
+          },
+        ];
+
   return (
     <main className="h-full min-h-0 overflow-y-auto bg-bg">
       <div className="max-w-[1340px] mx-auto px-6 py-6">
@@ -352,7 +432,7 @@ export function EntitiesTemplate({
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
           <DataTable
             label="Entities"
-            columns={COLUMNS}
+            columns={columns}
             rows={rows}
             rowKey={(row) => row.id}
             onRowClick={(row) => {
@@ -384,6 +464,16 @@ export function EntitiesTemplate({
           </SideCard>
         </div>
       </div>
+      <ConfirmModal
+        open={deleting !== null}
+        title={`Delete “${deleting?.name ?? ""}”?`}
+        body="Staged as a retraction on the auto-attach proposal — the entity stays in the model until it's merged."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onClose={() => {
+          setDeleting(null);
+        }}
+      />
     </main>
   );
 }

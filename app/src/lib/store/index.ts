@@ -32,6 +32,7 @@ export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
 export {
   addProposalChange,
+  autoAttachProposal,
   createProposal,
   findProposal,
   proposalsSlice,
@@ -57,6 +58,13 @@ export {
   updateWorkspace,
   workspaceSlice,
 } from "./settings";
-export { createType, extendType, typeById } from "./types";
+export {
+  createType,
+  deleteType,
+  extendType,
+  typeById,
+  updateType,
+  type DeleteTypeResolution,
+} from "./types";
 export { publishNotification, publishVersion } from "./versions";
 export { wikiList, wikiPage } from "./wiki";

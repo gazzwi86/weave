@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
+import { IconButton } from "@ui/atoms/IconButton";
 import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
 import { Tooltip } from "@ui/atoms/Tooltip";
@@ -10,14 +11,27 @@ import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTa
 import { TablePagination } from "@ui/molecules/data-table/TablePagination";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { FilterBar, type FilterBarChip } from "@ui/molecules/filter-bar/FilterBar";
+import { PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
+import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type { Gates } from "../permissions";
 import { TypeFormDrawer, type TypeDraft } from "./TypeFormDrawer";
 
+/** decision 7B's delete-modal resolution — mirrors `DeleteTypeResolution`
+ * (src/lib/schemas/types.ts) without importing a server schema into the UI layer. */
+export type TypeDeleteResolution =
+  { entities: "delete" } | { entities: "reassign"; reassignTo: string };
+
 /** Literal id — this template renders once per page, so it cannot collide. */
 const TYPES_NOTE = "gate-types-write";
+
+/** The auto-attach proposal every type/entity change stages onto — same literal as
+ * `useCanvasDrafts.ts`'s `DRAFT_PROPOSAL_NAME` and the server's
+ * `AUTO_ATTACH_PROPOSAL_NAME` (store/proposals.ts); only used for toast copy here. */
+const DRAFT_PROPOSAL_NAME = "Canvas drafts";
 
 /**
  * TypesTemplate — the mock's `#sub-types`: the built-in type table (origin
@@ -37,6 +51,15 @@ export interface TypeRow {
   stratumLabel: string;
   stratumColor: string;
   description: string;
+  /** The 3D solid signing the type on the canvas — edit mode's prefill. */
+  solid: string;
+  /** This type's custom properties — edit mode's prefill for add/remove. */
+  properties: readonly {
+    key: string;
+    label: string;
+    kind: "text" | "number" | "enum" | "boolean" | "date";
+    required: boolean;
+  }[];
   /** Entities of this type — derived from the graph's nodes. */
   count: number;
   origin: "built-in" | "custom";
@@ -74,10 +97,18 @@ export interface TypesTemplateProps {
    *  create-type drawer, same query-token convention as Explore's New
    *  entity/relationship. */
   openNewTypeToken?: string;
-  /** Persist a new custom type (mock: optional — the form works standalone). */
-  onCreateType?: (draft: TypeDraft) => void;
+  /** Persist a new custom type — resolves once staged; rejects with a message to show inline. */
+  onCreateType?: (draft: TypeDraft) => Promise<void>;
   /** Attach custom properties to an existing type (built-in included). */
-  onExtendType?: (typeId: string, draft: TypeDraft) => void;
+  onExtendType?: (typeId: string, draft: TypeDraft) => Promise<void>;
+  /** Full edit of an existing CUSTOM type — label/stratum/description/solid/properties. */
+  onUpdateType?: (typeId: string, draft: TypeDraft) => Promise<void>;
+  /** Delete a CUSTOM type, resolving its entities per the delete-modal's choice. */
+  onDeleteType?: (typeId: string, resolution: TypeDeleteResolution) => Promise<void>;
+  /** Every entity currently of the given type — feeds the delete modal's list. */
+  entitiesOfType?: (typeId: string) => readonly { id: string; name: string }[];
+  /** Other types an about-to-be-deleted type's entities can reassign to. */
+  reassignOptions?: (typeId: string) => readonly { id: string; label: string }[];
   /** Reasons the signed-in role may not create/extend types; `{}` = it may. */
   gates?: Gates;
 }
@@ -179,7 +210,8 @@ const TYPE_COLUMNS: readonly DataTableColumn<TypeRow>[] = [
         >
           Built-in types ship with Weave’s standard model and are read-only — every
           workspace shares the same grammar. Custom types are yours: created here,
-          editable, deletable.
+          editable and deletable via the pencil/trash on their row (both stage onto a
+          proposal for review, same as any other change).
         </Tooltip>
       </span>
     ),
@@ -228,6 +260,73 @@ const CONNECTOR_COLUMNS: readonly DataTableColumn<ConnectorRow>[] = [
   },
 ];
 
+type DrawerState =
+  | { mode: "create" }
+  | { mode: "extend"; typeId: string; label: string }
+  | { mode: "edit"; typeId: string; row: TypeRow }
+  | null;
+
+/** The delete modal's "N entities are currently of this type: …" body copy —
+ * pulled out so the pluralization isn't a nested ternary in JSX. */
+function entitiesOfTypeCopy(entities: readonly { name: string }[]): string {
+  if (entities.length === 0) return "No entities are currently of this type.";
+  const noun = entities.length === 1 ? "entity is" : "entities are";
+  return `${String(entities.length)} ${noun} currently of this type: ${entities
+    .map((e) => e.name)
+    .join(", ")}.`;
+}
+
+/** Every `?.`/`??`/ternary directly in the component body counts against
+ * `TypesTemplate`'s complexity ceiling (.SPEC.md §11) same as TypeFormDrawer's
+ * useState chains did — so the delete modal's derived lists are one function call. */
+function deleteModalRows(
+  deleting: TypeRow | null,
+  entitiesOfType: TypesTemplateProps["entitiesOfType"],
+  reassignOptions: TypesTemplateProps["reassignOptions"],
+): {
+  entities: readonly { id: string; name: string }[];
+  reassignChoices: readonly { id: string; label: string }[];
+} {
+  if (deleting === null) return { entities: [], reassignChoices: [] };
+  return {
+    entities: entitiesOfType?.(deleting.id) ?? [],
+    reassignChoices: reassignOptions?.(deleting.id) ?? [],
+  };
+}
+
+/** Edit-mode prefill for `TypeFormDrawer` — pulled out for the same reason as
+ * `deleteModalRows` above. */
+function editInitial(
+  drawer: DrawerState,
+  strataOptions: readonly { id: string; label: string }[],
+): TypeDraft | undefined {
+  if (drawer === null || drawer.mode !== "edit") return undefined;
+  const stratum = strataOptions.find((s) => s.label === drawer.row.stratumLabel);
+  return {
+    name: drawer.row.label,
+    stratum: stratum === undefined ? "" : stratum.id,
+    solid: drawer.row.solid,
+    description: drawer.row.description,
+    properties: drawer.row.properties.map((p) => ({ ...p })),
+  };
+}
+
+/** Pulled out of the component so the mode dispatch doesn't count as a nested
+ * ternary / add to `TypesTemplate`'s own complexity (.SPEC.md §11). `undefined`
+ * when the drawer has no handler wired for its mode (nothing to run). */
+function runSave(
+  drawer: DrawerState,
+  draft: TypeDraft,
+  handlers: Readonly<
+    Pick<TypesTemplateProps, "onCreateType" | "onExtendType" | "onUpdateType">
+  >,
+): Promise<void> | undefined {
+  if (drawer === null) return handlers.onCreateType?.(draft);
+  if (drawer.mode === "extend") return handlers.onExtendType?.(drawer.typeId, draft);
+  if (drawer.mode === "edit") return handlers.onUpdateType?.(drawer.typeId, draft);
+  return handlers.onCreateType?.(draft);
+}
+
 export function TypesTemplate({
   kindCount,
   connectorCount,
@@ -244,11 +343,19 @@ export function TypesTemplate({
   openNewTypeToken,
   onCreateType,
   onExtendType,
+  onUpdateType,
+  onDeleteType,
+  entitiesOfType,
+  reassignOptions,
   gates = {},
 }: Readonly<TypesTemplateProps>) {
-  const [drawer, setDrawer] = useState<
-    { mode: "create" } | { mode: "extend"; typeId: string; label: string } | null
-  >(null);
+  const { toast } = useToast();
+  const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [saving, setSaving] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | undefined>(undefined);
+  const [deleting, setDeleting] = useState<TypeRow | null>(null);
+  const [resolution, setResolution] = useState<"delete" | "reassign">("delete");
+  const [reassignTo, setReassignTo] = useState("");
   useOpenOnToken(openNewTypeToken, () => {
     setDrawer({ mode: "create" });
   });
@@ -256,34 +363,117 @@ export function TypesTemplate({
     .filter((chip) => chip.id !== "all")
     .map((chip) => ({ id: chip.id, label: chip.label }));
 
+  const openDelete = (row: TypeRow) => {
+    setDeleting(row);
+    setResolution("delete");
+    setReassignTo(reassignOptions?.(row.id)[0]?.id ?? "");
+  };
+
   // Any type can gain properties — a per-row affordance opens the extend form.
+  // Custom types additionally get the always-visible pencil/trash (edit/delete).
   const columns: readonly DataTableColumn<TypeRow>[] = [
     ...TYPE_COLUMNS,
     {
       id: "actions",
       header: "",
-      width: "120px",
+      width: "170px",
       align: "right",
       render: (row) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          {...gated(gates.types, TYPES_NOTE)}
-          onClick={() => {
-            setDrawer({ mode: "extend", typeId: row.id, label: row.label });
+        <span
+          className="flex items-center justify-end gap-1"
+          onClick={(event) => {
+            event.stopPropagation();
           }}
         >
-          + property
-        </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            {...gated(gates.types, TYPES_NOTE)}
+            onClick={() => {
+              setDrawer({ mode: "extend", typeId: row.id, label: row.label });
+            }}
+          >
+            + property
+          </Button>
+          {row.origin === "custom" && (
+            <>
+              <IconButton
+                size="xs"
+                aria-label={`Edit type ${row.label}`}
+                {...gated(gates.types, TYPES_NOTE)}
+                onClick={() => {
+                  setDrawer({ mode: "edit", typeId: row.id, row });
+                }}
+              >
+                <PencilIcon size={12} />
+              </IconButton>
+              <IconButton
+                size="xs"
+                aria-label={`Delete type ${row.label}`}
+                {...gated(gates.types, TYPES_NOTE)}
+                onClick={() => {
+                  openDelete(row);
+                }}
+              >
+                <TrashIcon size={12} />
+              </IconButton>
+            </>
+          )}
+        </span>
       ),
     },
   ];
 
+  // Drawer stays open on failure (the caller's promise rejects); a success closes it
+  // and toasts "Staged onto «Canvas drafts»" — the goals-convention pattern
+  // (GlossaryTemplate.tsx's `handleSaveTerm`), same auto-attach proposal every
+  // canvas/entity draft lands on.
   const saveDraft = (draft: TypeDraft) => {
-    if (drawer?.mode === "extend") onExtendType?.(drawer.typeId, draft);
-    else onCreateType?.(draft);
-    setDrawer(null);
+    const label = drawer?.mode === "extend" ? drawer.label : draft.name;
+    const run = runSave(drawer, draft, { onCreateType, onExtendType, onUpdateType });
+    if (run === undefined) return;
+    setSaving(true);
+    run
+      .then(() => {
+        setSaving(false);
+        setDrawerError(undefined);
+        setDrawer(null);
+        toast("success", `“${label}” staged onto «${DRAFT_PROPOSAL_NAME}».`);
+      })
+      .catch((err: unknown) => {
+        setSaving(false);
+        setDrawerError(err instanceof Error ? err.message : "Could not stage the type.");
+      });
   };
+
+  const confirmDelete = () => {
+    if (deleting === null || onDeleteType === undefined) return;
+    const target = deleting;
+    onDeleteType(
+      target.id,
+      resolution === "delete"
+        ? { entities: "delete" }
+        : { entities: "reassign", reassignTo },
+    )
+      .then(() => {
+        setDeleting(null);
+        toast("success", `“${target.label}” staged onto «${DRAFT_PROPOSAL_NAME}».`);
+      })
+      .catch((err: unknown) => {
+        setDeleting(null);
+        toast(
+          "error",
+          err instanceof Error ? err.message : "Could not stage the delete.",
+        );
+      });
+  };
+
+  const { entities: deleteEntities, reassignChoices } = deleteModalRows(
+    deleting,
+    entitiesOfType,
+    reassignOptions,
+  );
+  const deletingLabel = deleting === null ? "" : deleting.label;
 
   return (
     <main className="h-full min-h-0 overflow-y-auto bg-bg">
@@ -373,13 +563,73 @@ export function TypesTemplate({
           open
           mode={drawer.mode}
           targetLabel={drawer.mode === "extend" ? drawer.label : undefined}
+          initial={editInitial(drawer, strataOptions)}
           strata={strataOptions}
+          submitError={drawerError}
+          saving={saving}
           onClose={() => {
             setDrawer(null);
+            setDrawerError(undefined);
           }}
           onSave={saveDraft}
         />
       )}
+      <ConfirmModal
+        open={deleting !== null}
+        title={`Delete type “${deletingLabel}”?`}
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+        onClose={() => {
+          setDeleting(null);
+        }}
+        body={
+          <div className="flex flex-col gap-3 text-left">
+            <p className="m-0">{entitiesOfTypeCopy(deleteEntities)}</p>
+            {deleteEntities.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="type-delete-resolution"
+                    checked={resolution === "delete"}
+                    onChange={() => {
+                      setResolution("delete");
+                    }}
+                  />
+                  Delete those entities too
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="type-delete-resolution"
+                    checked={resolution === "reassign"}
+                    disabled={reassignChoices.length === 0}
+                    onChange={() => {
+                      setResolution("reassign");
+                    }}
+                  />
+                  Reassign them to another type
+                </label>
+                {resolution === "reassign" && (
+                  <select
+                    className="rounded-md border border-border bg-raised px-2 py-1.5 text-sm text-text"
+                    value={reassignTo}
+                    onChange={(event) => {
+                      setReassignTo(event.target.value);
+                    }}
+                  >
+                    {reassignChoices.map((choice) => (
+                      <option key={choice.id} value={choice.id}>
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </div>
+        }
+      />
     </main>
   );
 }
