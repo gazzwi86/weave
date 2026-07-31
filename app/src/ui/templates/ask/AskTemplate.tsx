@@ -3,6 +3,7 @@
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { KChip } from "@ui/atoms/KChip";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Spinner } from "@ui/atoms/Spinner";
 import { TextArea } from "@ui/atoms/TextArea";
 import { Tooltip } from "@ui/atoms/Tooltip";
@@ -15,11 +16,14 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
 import type { Problem } from "@/lib/schemas/common";
 import type { QueryResponse } from "@/lib/schemas/query";
 
+import type { Gates } from "../permissions";
 import { IRI_PREFIXES, MAIN_GRAPH, type AskExample } from "./askExamples";
 
 /* Re-exported so route containers can read the connect-key state without
  * importing a molecule directly (app routes may only reach for templates). */
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
+
+const ASK_NOTE = "gate-ask";
 
 /**
  * AskTemplate — the Query surface. Both panes are REAL: `onRun` executes the
@@ -45,6 +49,9 @@ export interface AskTemplateProps {
    */
   aiDisabled?: boolean;
   onConnectKey?: () => void;
+  /** Reasons the ask control may not run — role plus the no-key precondition
+   * merged by `withKeyGate` (permissions.ts); `{}` = it may. */
+  gates?: Gates;
   sparql: string;
   onSparqlChange: (value: string) => void;
   /** Executes the editor's SPARQL for real. */
@@ -287,29 +294,47 @@ function QuestionBar({
   onQuestionChange,
   onAskQuestion,
   asking,
+  gates = {},
 }: Readonly<
-  Pick<AskTemplateProps, "question" | "onQuestionChange" | "onAskQuestion" | "asking">
+  Pick<
+    AskTemplateProps,
+    "question" | "onQuestionChange" | "onAskQuestion" | "asking" | "gates"
+  >
 >) {
+  const askGate = gated(gates.ask, ASK_NOTE);
+  const locked = gates.ask !== undefined;
   return (
-    <div className="flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2">
-      <span className="text-accent" aria-hidden>
-        <Icon name="sparkles" size={16} />
-      </span>
-      <input
-        value={question}
-        onChange={(event) => {
-          onQuestionChange(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") onAskQuestion();
-        }}
-        aria-label="Ask a question in plain language"
-        placeholder="Ask in plain language…"
-        className="flex-1 border-0 bg-transparent text-md text-text outline-none placeholder:text-text-subtle"
-      />
-      <Button variant="gradient" size="sm" onClick={onAskQuestion} disabled={asking}>
-        {asking ? "Asking…" : "Ask"}
-      </Button>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2">
+        <span className="text-accent" aria-hidden>
+          <Icon name="sparkles" size={16} />
+        </span>
+        <input
+          value={question}
+          {...askGate}
+          onChange={(event) => {
+            if (locked) return;
+            onQuestionChange(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (locked) return;
+            if (event.key === "Enter") onAskQuestion();
+          }}
+          aria-label="Ask a question in plain language"
+          placeholder="Ask in plain language…"
+          className="flex-1 border-0 bg-transparent text-md text-text outline-none placeholder:text-text-subtle disabled:cursor-not-allowed"
+        />
+        <Button
+          variant="gradient"
+          size="sm"
+          onClick={onAskQuestion}
+          disabled={asking}
+          {...askGate}
+        >
+          {asking ? "Asking…" : "Ask"}
+        </Button>
+      </div>
+      <PermissionNote id={ASK_NOTE} reason={gates.ask} className="px-1" />
     </div>
   );
 }
@@ -322,6 +347,7 @@ export function AskTemplate({
   askNote,
   aiDisabled = false,
   onConnectKey,
+  gates = {},
   sparql,
   onSparqlChange,
   onRun,
@@ -354,6 +380,7 @@ export function AskTemplate({
           onQuestionChange={onQuestionChange}
           onAskQuestion={onAskQuestion}
           asking={asking}
+          gates={gates}
         />
         {aiDisabled && (
           <ConnectKeyNotice

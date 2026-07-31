@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
-import { aiConfigured, FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
+import { FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
   OverviewTemplate,
@@ -23,14 +23,14 @@ import {
   type OverviewHealthRow,
   type OverviewStratum,
 } from "@ui/templates/overview/OverviewTemplate";
+import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { ModelsConfig } from "@/lib/schemas/models";
 import type { Activity, ActivityResponse } from "@/lib/schemas/activity";
 import type { DriftRunEnqueued, DriftRunsResponse } from "@/lib/schemas/drift";
 import type { ExploreGraphResponse, KindId, StratumId } from "@/lib/schemas/graph";
 
-import { useGates } from "../useGates";
+import { useAiKeyMissing, useGates } from "../useGates";
 
 // ponytail: caps the default render to the newest run's first 10 open findings —
 // a no-description sweep alone can return 37. Upgrade path: pagination on
@@ -157,10 +157,7 @@ export default function OverviewPage() {
   });
   // .SPEC.md §7 connect-key state: a first-run workspace with no key can still
   // be filled in by hand, so the manual route in stays live and the AI ones say why.
-  const modelsQuery = useQuery({
-    queryKey: ["models-config"],
-    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
-  });
+  const keyMissing = useAiKeyMissing();
   // Recent-changes slice — first page of the PROV ledger, newest first.
   const activityQuery = useQuery({
     queryKey: ["activity", "overview"],
@@ -186,9 +183,7 @@ export default function OverviewPage() {
     return (
       <FirstRunTemplate
         workspaceName="This workspace"
-        aiDisabled={
-          modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers)
-        }
+        aiDisabled={keyMissing === true}
         onConnectKey={() => {
           router.push("/settings/models");
         }}
@@ -199,7 +194,9 @@ export default function OverviewPage() {
             title: "Import a document you already have",
             body: "A price list, a policy, an export. Weave reads it and proposes typed entities with the source passage beside each one — staged, never applied.",
             action: "Open Import",
-            needsAi: true,
+            // Not gated: opening Import works with no key — the upload itself
+            // is real, non-AI work, same judgement as the page's own gate
+            // (see import/page.tsx).
             onAction: () => {
               router.push("/import");
             },
@@ -210,7 +207,10 @@ export default function OverviewPage() {
             title: "Interview someone who knows the work",
             body: "A ~15-minute AI-run session with an expert turns what only they know into staged claims, each linked to the words it came from.",
             action: "Open Interviews",
-            needsAi: true,
+            // Gated: starting a session does nothing at all without a key
+            // (POST /api/v1/interviews/sessions 400s immediately) — role reason
+            // wins if `gates.interview` is already set.
+            gateReason: withKeyGate(gates, "interview", keyMissing).interview,
             onAction: () => {
               router.push("/interviews");
             },

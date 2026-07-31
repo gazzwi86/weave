@@ -15,14 +15,15 @@ import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import { aiConfigured, ImportTemplate } from "@ui/templates/import/ImportTemplate";
+import { ImportTemplate } from "@ui/templates/import/ImportTemplate";
 import type { IngestUploadState } from "@ui/templates/import/ImportTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { ModelsConfig } from "@/lib/schemas/models";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { ImportResponse } from "@/lib/schemas/import";
 import type { IngestDocument, IngestDocumentsResponse } from "@/lib/schemas/ingest";
+
+import { useAiKeyMissing } from "../useGates";
 
 const TERMINAL = new Set(["done", "failed", "unsupported-format-yet"]);
 
@@ -99,12 +100,16 @@ export default function ImportPage() {
     void uploadAndTrack(file, setUploads);
   }, []);
   // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
-  const modelsQuery = useQuery({
-    queryKey: ["models-config"],
-    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
-  });
-  const aiDisabled =
-    modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers);
+  //
+  // NOT a control-level gate here (contrast Ask/Interviews): uploading a
+  // document does real non-AI work — it is recorded and listed — even when
+  // extraction then fails for want of a key, and `ingest.extract`
+  // (lib/ingest/extract.ts) already reports that honestly per document via its
+  // `failed` status and the NoModelKeyError message, the same "partial
+  // degradation" judgement call as /overview's model-health check. Gating the
+  // upload control itself would stop a real, useful action.
+  const keyMissing = useAiKeyMissing();
+  const aiDisabled = keyMissing === true;
 
   const integrationsQuery = useQuery({
     queryKey: ["integrations"],

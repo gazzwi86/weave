@@ -4,6 +4,7 @@ import type { JSX } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon, type IconName } from "@ui/atoms/Icon";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
@@ -28,8 +29,15 @@ export interface FirstRunStep {
   body: string;
   action: string;
   onAction: () => void;
-  /** Needs a model key — disabled and explained when there is none. */
-  needsAi?: boolean;
+  /**
+   * Why this step's action may not run — role or the no-key precondition
+   * (`withKeyGate`, permissions.ts); undefined = it may. `PermissionNote`
+   * renders it, `gated()` wires the button to it, the same mechanism every
+   * other gated control in the product uses. Not every step needs one: a step
+   * that does real non-AI work (Import's upload persists a document even when
+   * extraction can't run yet) stays live and reports what it skipped instead.
+   */
+  gateReason?: string;
 }
 
 export interface FirstRunTemplateProps {
@@ -43,8 +51,8 @@ export interface FirstRunTemplateProps {
 function StepCard({
   step,
   index,
-  disabled,
-}: Readonly<{ step: FirstRunStep; index: number; disabled: boolean }>): JSX.Element {
+}: Readonly<{ step: FirstRunStep; index: number }>): JSX.Element {
+  const noteId = `first-run-gate-${step.id}`;
   return (
     <li className="flex gap-3 rounded-lg border border-border bg-surface p-4">
       <span
@@ -63,12 +71,12 @@ function StepCard({
           variant="ghost"
           size="sm"
           className="mt-2"
-          disabled={disabled}
-          title={disabled ? "Needs a model key — connect one above" : undefined}
+          {...gated(step.gateReason, noteId)}
           onClick={step.onAction}
         >
           {step.action}
         </Button>
+        <PermissionNote id={noteId} reason={step.gateReason} className="mt-1.5 block" />
       </div>
     </li>
   );
@@ -100,12 +108,7 @@ export function FirstRunTemplate({
         </h2>
         <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
           {steps.map((step, index) => (
-            <StepCard
-              key={step.id}
-              step={step}
-              index={index}
-              disabled={aiDisabled && step.needsAi === true}
-            />
+            <StepCard key={step.id} step={step} index={index} />
           ))}
         </ul>
         <SideCard title="Why every number reads zero" icon="shield" className="mt-5 mb-0">

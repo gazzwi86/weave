@@ -67,15 +67,15 @@ You need the compose stack (see [[setup]]) and two terminals.
 The idea: Weave refuses to fake content. An empty workspace says so, and the
 first human through the door becomes the Owner.
 
-| #   | Do                                                                           | Expect                                                                                                                                                                       |
-| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open <http://localhost:3001>                                                 | Redirects to `/sign-in` (no session)                                                                                                                                         |
-| 2   | Follow the sign-up link, submit an empty form                                | Field-level errors, including `Tell us your name.` and `Use at least 8 characters.`                                                                                          |
-| 3   | Fill `Full name`, `Work email`, `Password`, `Company`, then `Create account` | You land signed in. Verification is not a gate                                                                                                                               |
-| 4   | Check Mailpit                                                                | One mail, subject `Verify your Weave email address`, containing a verification link                                                                                          |
-| 5   | Visit `/overview`                                                            | The first-run screen: `This workspace has no model yet`, a `Three ways in` list (`Open Import`, `Open Interviews`, `Open Explore`), and a `Why every number reads zero` card |
-| 6   | Hover the Import and Interviews steps                                        | Both read as unavailable with the tooltip `Needs a model key — connect one above`. Only `Open Explore` is live                                                               |
-| 7   | Open `/settings/members`                                                     | Exactly one member: you, role **Owner**. First account bootstraps Owner, everyone later starts as Reader                                                                     |
+| #   | Do                                                                  | Expect                                                                                                                                                             |
+| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Open <http://localhost:3001>                                        | Redirects to `/sign-in` (no session)                                                                                                                               |
+| 2   | Follow the sign-up link, submit an empty form                       | Field-level errors, including `Tell us your name.` and `Use at least 8 characters.`                                                                                |
+| 3   | Fill `Full name`, `Work email`, `Password`, `Company`, then `Create account` | You land signed in. Verification is not a gate                                                                                                                     |
+| 4   | Check Mailpit                                                       | One mail, subject `Verify your Weave email address`, containing a verification link                                                                                |
+| 5   | Visit `/overview`                                                   | The first-run screen: `This workspace has no model yet`, a `Three ways in` list (`Open Import`, `Open Interviews`, `Open Explore`), and a `Why every number reads zero` card |
+| 6   | Tab to the Interviews step; look at the Import step                 | `Open Interviews` carries `aria-disabled="true"` (still reachable, never plain `disabled`) with a visible note, `This needs a model key — connect one in Settings → Models.` `Open Import` and `Open Explore` are both live. Uploading works without a key |
+| 7   | Open `/settings/members`                                            | Exactly one member: you, role **Owner**. First account bootstraps Owner, everyone later starts as Reader                                                            |
 
 **Explore from here**
 
@@ -119,14 +119,14 @@ glossary definition that is a single word.
 The idea: Weave is BYO-key, and the degraded state is a designed state, never
 a crash. Every AI surface must pause honestly while plain reads keep working.
 
-| #   | Do                                                          | Expect                                                                                                                                             |
-| --- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `/ask`                                                 | A connect-key notice explains the AI half is paused and that reading, querying and hand-written proposals keep working                             |
-| 2   | Click the `SELECT · table` example chip, press `Run`        | The raw SPARQL path works without any key. On the empty graph the result is an empty table, not an error                                           |
-| 3   | Type a question in the ask bar and press `Ask`              | Refused cleanly: the notice shows `No model key is connected — AI surfaces are paused (connect a key).` The API answers 400, never 500             |
-| 4   | Open `/interviews`, press `New interview`, try to start one | Same refusal sentence in the notice band. Again 400, not 500                                                                                       |
-| 5   | Open `/overview`, press `Check model health`                | Status runs to `Checked (contradiction check skipped — no model key)`. The deterministic checks ran, the AI contradiction pass skipped and said so |
-| 6   | Upload nothing yet, but note the Import first-run step      | Still gated with the same tooltip as scenario 1                                                                                                    |
+| #   | Do                                                             | Expect                                                                                                                                                    |
+| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/ask`                                                    | A connect-key notice explains the AI half is paused and that reading, querying and hand-written proposals keep working                                     |
+| 2   | Click the `SELECT · table` example chip, press `Run`           | The raw SPARQL path works without any key. On the empty graph the result is an empty table, not an error                                                   |
+| 3   | Look at the ask bar's input and `Ask` button, tab to `Ask`      | Both carry `aria-disabled="true"` (never plain `disabled`, still in the tab order) and a visible note reads `This needs a model key — connect one in Settings → Models.` Typing and clicking do nothing |
+| 4   | Open `/interviews`, look at `New interview`                    | Same gated pattern: `aria-disabled`, reachable by keyboard, the same connect-a-key note beside it. Nothing POSTs                                          |
+| 5   | Open `/overview`, press `Check model health`                   | Stays live and runs: status reaches `Checked (contradiction check skipped — no model key)`. The deterministic checks ran, and the AI contradiction pass skipped and said so. This is a correct partial degradation, so the control is never gated |
+| 6   | Upload nothing yet, but note the Import first-run step         | Stays live (no `aria-disabled`). Uploading records the document even before a key exists; only the Interview step is gated                                |
 
 **Explore from here**
 
@@ -143,11 +143,11 @@ boolean` chip on an empty graph.
 The idea: one Owner action unpauses every AI surface. Settings → Models is
 the home for it.
 
-| #   | Do                                                                       | Expect                                                                                                                                      |
-| --- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`. **GAP:** the drawer is demo state, it does not persist a key |
-| 2   | Connect the key for real over the API (session cookie from the browser): | See the command below. Response: `{"provider":"Anthropic","status":"connected"}`                                                            |
-| 3   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone. The first-run Import and Interview steps are live                                                         |
+| #   | Do                                                                       | Expect                                                                                                                                                                                 |
+| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`. **GAP:** the drawer is demo state, it does not persist a key                                             |
+| 2   | Connect the key for real over the API (session cookie from the browser): | See the command below. Response: `{"provider":"Anthropic","status":"connected"}`                                                                                                       |
+| 3   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them)                                       |
 
 ```bash
 # Sign in once with curl to capture a session cookie, then connect the key.

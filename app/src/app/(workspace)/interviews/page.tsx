@@ -20,13 +20,10 @@ import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
-import {
-  aiConfigured,
-  InterviewsTemplate,
-} from "@ui/templates/interviews/InterviewsTemplate";
+import { InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate";
+import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { ModelsConfig } from "@/lib/schemas/models";
 import type {
   InterviewClaim,
   SessionCreated,
@@ -38,7 +35,7 @@ import type {
 type SessionMessage = SessionDetail["transcript"][number];
 import type { Member } from "@/lib/schemas/members";
 
-import { useGates } from "../useGates";
+import { useAiKeyMissing, useGates } from "../useGates";
 
 type SetSession = Dispatch<SetStateAction<SessionDetail | undefined>>;
 
@@ -139,7 +136,7 @@ async function postUtterance(
 
 export default function InterviewsPage() {
   const router = useRouter();
-  const gates = useGates();
+  const roleGates = useGates();
   const [session, setSession] = useState<SessionDetail | undefined>(undefined);
   const [sending, setSending] = useState(false);
   const [pendingClaimIds, setPendingClaimIds] = useState<ReadonlySet<string>>(new Set());
@@ -147,12 +144,11 @@ export default function InterviewsPage() {
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
   // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
-  const modelsQuery = useQuery({
-    queryKey: ["models-config"],
-    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
-  });
-  const aiDisabled =
-    modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers);
+  const keyMissing = useAiKeyMissing();
+  const aiDisabled = keyMissing === true;
+  // Role reason wins: withKeyGate only fills gates.interview with the key
+  // sentence when the role gate above left it open.
+  const gates = withKeyGate(roleGates, "interview", keyMissing);
 
   const membersQuery = useQuery({
     queryKey: ["members"],

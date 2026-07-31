@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
+import { NO_KEY_REASON } from "@ui/templates/permissions";
+
 import type { QueryResponse } from "@/lib/schemas/query";
 
 import { ASK_EXAMPLES } from "./askExamples";
@@ -181,4 +183,21 @@ export const EmptyDefaultGraph: Story = {
 
 export const Running: Story = {
   args: { running: true, result: undefined },
+};
+
+/**
+ * No model key connected: the ask control is pre-emptively gated (elicitation
+ * 2026-07-31) — `aria-disabled`, never plain `disabled`, so it stays reachable
+ * and its reason is announced (see PermissionNote).
+ */
+export const NoModelKey: Story = {
+  args: { gates: { ask: NO_KEY_REASON } },
+  play: async ({ canvas }) => {
+    const input = canvas.getByLabelText("Ask a question in plain language");
+    const button = canvas.getByRole("button", { name: "Ask" });
+    await expect(input).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toBeEnabled(); // in the tab order, not `disabled`
+    await expect(canvas.getByText(NO_KEY_REASON)).toBeVisible();
+  },
 };

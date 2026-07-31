@@ -18,13 +18,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { ASK_EXAMPLES, type AskExampleId } from "@ui/templates/ask/askExamples";
-import { aiConfigured, AskTemplate } from "@ui/templates/ask/AskTemplate";
+import { AskTemplate } from "@ui/templates/ask/AskTemplate";
+import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { AskResponse } from "@/lib/schemas/ask";
-import type { ModelsConfig } from "@/lib/schemas/models";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { QueryResponse } from "@/lib/schemas/query";
+
+import { useAiKeyMissing, useGates } from "../useGates";
 
 const FIRST_EXAMPLE = ASK_EXAMPLES[0];
 
@@ -57,12 +59,11 @@ export default function AskPage() {
   });
 
   // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
-  const modelsQuery = useQuery({
-    queryKey: ["models-config"],
-    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
-  });
-  const aiDisabled =
-    modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers);
+  const keyMissing = useAiKeyMissing();
+  const aiDisabled = keyMissing === true;
+  // Role has no capability that blocks asking today, so this is just the key
+  // reason — see permissions.ts's Capability["ask"] doc comment.
+  const gates = withKeyGate(useGates(), "ask", keyMissing);
 
   const run = useMutation({
     mutationFn: (query: string) =>
@@ -131,6 +132,7 @@ export default function AskPage() {
       onConnectKey={() => {
         router.push("/settings/models");
       }}
+      gates={gates}
       sparql={sparql}
       onSparqlChange={setSparql}
       onRun={() => {
