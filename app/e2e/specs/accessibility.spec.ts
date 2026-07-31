@@ -93,6 +93,7 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
     "/governance?tab=rules",
     "/interviews",
     "/settings/members",
+    "/settings/models",
   ] as const;
 
   for (const route of OWNER_AXE_ROUTES) {
@@ -160,6 +161,7 @@ const GATED_SURFACES = [
   "/governance?tab=rules",
   "/interviews",
   "/settings/members",
+  "/settings/models",
 ] as const;
 
 test.describe("Accessibility gate — permission-gated controls (Reader)", () => {

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
 import { Select } from "@ui/atoms/select/Select";
 import { StatusDot } from "@ui/atoms/StatusDot";
@@ -15,15 +16,19 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
+import type { TestKeyResponse } from "@/lib/schemas/ask";
+
+import type { Gates } from "../permissions";
 import { ProviderDrawer, type ProviderChoice } from "./ProviderDrawer";
 
 /**
  * SettingsModelsTemplate — the mock's `#sub-set-models`: configured providers
  * (added one at a time via the ProviderDrawer, deleted per-row via the shared
- * ConfirmModal), model-tier pickers and the budget card — both with the
- * save-per-card dirty-state pattern. The OpenAI row is the standing
- * invalid-key error-state demo (see .think.md batch-3 item 6) — remove it
- * when real config lands.
+ * ConfirmModal — both REAL, POST/DELETE-shaped through the container's
+ * `onAddProvider`/`onTestProvider`/`onRemoveProvider`, which call
+ * POST /api/v1/models-config/key and /test), plus model-tier pickers and the
+ * budget card, both still the save-per-card dirty-state DEMO pattern (no
+ * backing route yet — out of scope for the provider-drawer fix).
  */
 export interface ProviderRow {
   name: string;
@@ -52,6 +57,19 @@ export interface SettingsModelsTemplateProps {
   providers: readonly ProviderRow[];
   tiers: { high: TierConfig; fast: TierConfig };
   budget: BudgetConfig;
+  /** Owner-only gate (settings:manage, capability "models"). `{}` = may act. */
+  gates?: Gates;
+  /** POST /api/v1/models-config/key — the only key-storage path. */
+  onAddProvider: (
+    provider: string,
+    apiKey: string,
+  ) => Promise<{ ok: true } | { ok: false; detail: string }>;
+  /** POST /api/v1/models-config/test — never persists. */
+  onTestProvider: (provider: string, apiKey: string) => Promise<TestKeyResponse>;
+  /** POST /api/v1/models-config/key with `apiKey: null` — disconnects. */
+  onRemoveProvider: (
+    provider: string,
+  ) => Promise<{ ok: true } | { ok: false; detail: string }>;
 }
 
 const displayHost = (p: ProviderRow): string => {
@@ -64,15 +82,22 @@ const displayHost = (p: ProviderRow): string => {
 function ProviderLine({
   provider,
   isDefault,
+  reason,
+  noteId,
   onFix,
   onDelete,
 }: Readonly<{
   provider: ProviderRow;
   isDefault: boolean;
+  /** Owner-gated (settings:manage) — fix/remove are administration, not reads.
+   * Undefined = the caller's role may act. */
+  reason?: string;
+  noteId: string;
   onFix: () => void;
   onDelete: () => void;
 }>) {
   const ok = provider.status === "connected";
+  const locked = reason !== undefined;
   return (
     <div className="flex items-center gap-2.5 border-b border-border-soft py-2 last:border-b-0">
       <StatusDot color={ok ? "var(--color-success)" : "var(--color-danger)"} size={8} />
@@ -97,14 +122,20 @@ function ProviderLine({
             <button
               type="button"
               className="cursor-pointer font-semibold underline"
-              onClick={onFix}
+              {...gated(reason, noteId)}
+              onClick={locked ? undefined : onFix}
             >
               fix
             </button>
           </>
         )}
       </span>
-      <IconButton size="sm" aria-label={`Remove ${provider.name}`} onClick={onDelete}>
+      <IconButton
+        size="sm"
+        aria-label={`Remove ${provider.name}`}
+        {...gated(reason, noteId)}
+        onClick={onDelete}
+      >
         <Icon name="x" size={13} />
       </IconButton>
     </div>
@@ -261,44 +292,45 @@ function BudgetCard({ budget }: Readonly<Pick<SettingsModelsTemplateProps, "budg
   );
 }
 
+const PROVIDERS_NOTE = "gate-providers-card";
+
 export function SettingsModelsTemplate({
   providers,
   tiers,
   budget,
+  gates = {},
+  onAddProvider,
+  onTestProvider,
+  onRemoveProvider,
 }: Readonly<SettingsModelsTemplateProps>) {
   const { toast } = useToast();
-  const [configured, setConfigured] = useState<readonly ProviderRow[]>(() =>
-    providers.filter((p) => p.status !== "available"),
-  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [preset, setPreset] = useState<string>();
   const [deleteTarget, setDeleteTarget] = useState<ProviderRow>();
 
+  // The server is the only source of truth now — no local override of what is
+  // "configured": a reload, another tab, or another Owner's change all show up
+  // through the same `providers` prop the container refetches after a write.
+  const configured = providers.filter((p) => p.status !== "available");
   const choices: readonly ProviderChoice[] = providers.map((p) => ({
     name: p.name,
     host: p.host,
     baseUrl: p.baseUrl,
   }));
   const defaultName = configured.find((p) => p.status === "connected")?.name;
-
-  const addProvider = ({ name, host }: { name: string; host: string }) => {
-    const existing = configured.some((p) => p.name === name);
-    setConfigured((rows) => {
-      const next: ProviderRow = { name, host, status: "connected" };
-      return existing ? rows.map((r) => (r.name === name ? next : r)) : [...rows, next];
-    });
-    setDrawerOpen(false);
-    toast(
-      "success",
-      existing
-        ? `${name} key replaced — the connection is healthy again.`
-        : `${name} added — its models now appear in the tier pickers.`,
-    );
-  };
+  const rowReason = gates.models;
 
   const removeProvider = (row: ProviderRow) => {
-    setConfigured((rows) => rows.filter((r) => r.name !== row.name));
-    toast("success", `${row.name} removed — its key was discarded.`);
+    onRemoveProvider(row.name)
+      .then((result) => {
+        toast(
+          result.ok ? "success" : "error",
+          result.ok ? `${row.name} removed — its key was discarded.` : result.detail,
+        );
+      })
+      .catch(() => {
+        toast("error", `Could not remove ${row.name}.`);
+      });
   };
 
   return (
@@ -314,6 +346,7 @@ export function SettingsModelsTemplate({
           icon="zap"
           actions={
             <Button
+              {...gated(rowReason, PROVIDERS_NOTE)}
               onClick={() => {
                 setPreset(undefined);
                 setDrawerOpen(true);
@@ -327,6 +360,7 @@ export function SettingsModelsTemplate({
             Each provider is added one at a time with its own key. The workspace default
             serves runs unless a model tier below pins another.
           </p>
+          <PermissionNote id={PROVIDERS_NOTE} reason={rowReason} className="mb-2" />
           {configured.length === 0 ? (
             <p className="mt-2 text-md text-text-subtle">
               No providers yet — add one to enable AI features.
@@ -337,6 +371,8 @@ export function SettingsModelsTemplate({
                 key={p.name}
                 provider={p}
                 isDefault={p.name === defaultName}
+                reason={rowReason}
+                noteId={PROVIDERS_NOTE}
                 onFix={() => {
                   setPreset(p.name);
                   setDrawerOpen(true);
@@ -358,7 +394,9 @@ export function SettingsModelsTemplate({
         open={drawerOpen}
         choices={choices}
         preset={preset}
-        onAdd={addProvider}
+        gates={gates}
+        onAdd={onAddProvider}
+        onTest={onTestProvider}
         onClose={() => {
           setDrawerOpen(false);
         }}

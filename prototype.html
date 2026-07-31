@@ -2955,6 +2955,16 @@
         </div>
 
         <!-- MODELS & AI -->
+        <!-- impl-sync 2026-07-31: Configured providers card (SettingsModelsTemplate.tsx,
+             ProviderDrawer.tsx, src/app/(workspace)/settings/models/page.tsx). Add/remove
+             now go through real routes (POST /api/v1/models-config/key, apiKey:null
+             disconnects) and Test connection through POST /api/v1/models-config/test,
+             which probes the SUPPLIED key live via the Anthropic SDK and saves nothing.
+             Every other provider gets an honest "not-wired" note instead of a fake
+             pass/fail. The mock below (aiTestConnection(), addProvider()) keeps its old
+             setTimeout simulation for illustration only — it cannot make a real network
+             call from a static prototype. Owner-only gating (gates.models, PermissionNote)
+             is also real in the app; the mock does not model roles. -->
         <div class="subscreen content-page" id="sub-set-models">
           <div class="content-inner" style="max-width:720px;">
             <div class="page-eyebrow">Settings</div>

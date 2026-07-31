@@ -2597,6 +2597,115 @@
         }
       }
     },
+    "/api/v1/models-config/test": {
+      "post": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Test a provider key without saving it",
+        "operationId": "post-models-config-test",
+        "responses": {
+          "200": {
+            "description": "Probe outcome",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "provider": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "connected",
+                        "rejected",
+                        "unreachable",
+                        "not-wired"
+                      ]
+                    },
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider",
+                    "status",
+                    "detail"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Owner-only (settings:manage), same tier as POST .../key. Probes the supplied key against the live provider and persists nothing; POST .../key remains the only key-storage path. Providers with no wired probe return status 'not-wired' rather than a faked result.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "provider",
+                  "apiKey"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/proposals": {
       "get": {
         "tags": [

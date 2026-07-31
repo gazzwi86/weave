@@ -1,12 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import modelsJson from "@seed/data/models.json";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+import { GATE_REASONS } from "@ui/templates/permissions";
+
+import type { TestKeyResponse } from "@/lib/schemas/ask";
 
 import { SettingsModelsTemplate, type ProviderRow } from "./SettingsModelsTemplate";
 
 const PROVIDERS = modelsJson.providers as unknown as readonly ProviderRow[];
+const NO_PROVIDERS = PROVIDERS.filter((p) => p.status === "available");
 
 const meta = {
   title: "Templates/Settings/SettingsModelsTemplate",
@@ -25,13 +29,23 @@ const meta = {
     providers: PROVIDERS,
     tiers: modelsJson.tiers,
     budget: modelsJson.budget,
+    gates: {},
+    onAddProvider: fn(() => Promise.resolve({ ok: true as const })),
+    onTestProvider: fn((provider: string) =>
+      Promise.resolve<TestKeyResponse>({
+        provider,
+        status: "connected",
+        detail: `${provider} accepted the key.`,
+      }),
+    ),
+    onRemoveProvider: fn(() => Promise.resolve({ ok: true as const })),
   },
 } satisfies Meta<typeof SettingsModelsTemplate>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Configured rows: Anthropic connected + default, OpenAI = standing invalid-key demo. */
+/** Configured rows: Anthropic connected + default, OpenAI = standing invalid-key row. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -72,53 +86,131 @@ export const TiersAndBudgetSave: Story = {
   },
 };
 
-/** Add-provider drawer: the OpenAI test-connection failure is the standing demo. */
+/** No configured providers: the empty state, not a blank card. */
+export const NoProviders: Story = {
+  args: { providers: NO_PROVIDERS },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText("No providers yet — add one to enable AI features."),
+    ).toBeVisible();
+  },
+};
+
+/** Add-provider drawer opens, tests a key for real (`onTestProvider`) and connects. */
 export const AddProviderDrawer: Story = {
+  play: async ({ args, canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Add provider" }));
+    await waitFor(async () => {
+      await expect(canvas.getByLabelText("API key")).toBeVisible();
+    });
+    await userEvent.selectOptions(canvas.getByLabelText("Provider"), "Anthropic");
+    await userEvent.type(canvas.getByLabelText("API key"), "sk-ant-freshkey1");
+    await userEvent.click(canvas.getByRole("button", { name: "Test connection" }));
+    await expect(args.onTestProvider).toHaveBeenCalledWith(
+      "Anthropic",
+      "sk-ant-freshkey1",
+    );
+    await waitFor(async () => {
+      await expect(canvas.getByText("Anthropic accepted the key.")).toBeVisible();
+    });
+    const addButtons = canvas.getAllByRole("button", { name: "Add provider" });
+    await userEvent.click(addButtons[addButtons.length - 1]);
+    await expect(args.onAddProvider).toHaveBeenCalledWith(
+      "Anthropic",
+      "sk-ant-freshkey1",
+    );
+  },
+};
+
+/** A rejected key renders the true outcome — no fake success. */
+export const KeyRejected: Story = {
+  args: {
+    onTestProvider: fn((provider: string) =>
+      Promise.resolve<TestKeyResponse>({
+        provider,
+        status: "rejected",
+        detail: "Anthropic rejected the key (401) — paste a current one.",
+      }),
+    ),
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Add provider" }));
+    await userEvent.type(canvas.getByLabelText("API key"), "sk-ant-stalekey1");
+    await userEvent.click(canvas.getByRole("button", { name: "Test connection" }));
+    await waitFor(async () => {
+      await expect(
+        canvas.getByText("Anthropic rejected the key (401) — paste a current one."),
+      ).toBeVisible();
+    });
+    await expect(canvas.queryByText(/accepted the key/)).toBeNull();
+  },
+};
+
+/** A provider with no wired probe (everything but Anthropic) says so honestly. */
+export const NotWiredTest: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Add provider" }));
     await waitFor(async () => {
       await expect(canvas.getByLabelText("API key")).toBeVisible();
     });
-    await userEvent.selectOptions(canvas.getByLabelText("Provider"), "OpenAI");
-    await userEvent.type(canvas.getByLabelText("API key"), "sk-stale");
-    await userEvent.click(canvas.getByRole("button", { name: "Test connection" }));
-    await waitFor(
-      async () => {
-        await expect(
-          canvas.getByText("OpenAI rejected the key (401) — paste a current one."),
-        ).toBeVisible();
-      },
-      { timeout: 2500 },
-    );
-    // A healthy provider lands in the configured list.
     await userEvent.selectOptions(canvas.getByLabelText("Provider"), "Google");
-    const addButtons = canvas.getAllByRole("button", { name: "Add provider" });
-    await userEvent.click(addButtons[addButtons.length - 1]);
-    await waitFor(async () => {
-      await expect(
-        canvas.getByText("Google added — its models now appear in the tier pickers."),
-      ).toBeVisible();
-    });
-    // The new Google row lands with its placeholder host.
-    await expect(canvas.getByText("custom endpoint")).toBeVisible();
+    await expect(
+      canvas.getByText(
+        "Weave cannot test Google live yet — Add provider still saves the key untested.",
+      ),
+    ).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Test connection" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   },
 };
 
-/** Per-provider delete goes through the shared ConfirmModal. */
+/** Per-provider delete goes through the shared ConfirmModal and the real remove callback. */
 export const DeleteProvider: Story = {
-  play: async ({ canvasElement, userEvent }) => {
+  play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Remove OpenAI" }));
     await waitFor(async () => {
       await expect(canvas.getByText("Remove OpenAI?")).toBeVisible();
     });
     await userEvent.click(canvas.getByRole("button", { name: "Remove" }));
+    await expect(args.onRemoveProvider).toHaveBeenCalledWith("OpenAI");
     await waitFor(async () => {
       await expect(
         canvas.getByText("OpenAI removed — its key was discarded."),
       ).toBeVisible();
     });
-    expect(canvas.queryByText(/Invalid key ·/)).toBeNull();
+  },
+};
+
+/**
+ * A non-Owner sees every provider control disabled with a reason, not hidden —
+ * reachable by keyboard and screen reader (`aria-disabled`, never plain
+ * `disabled`; see PermissionNote). The server enforces the boundary; this is
+ * honesty about it.
+ */
+export const NotOwnerDisabled: Story = {
+  args: { gates: { models: GATE_REASONS.models } },
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const addButton = canvas.getByRole("button", { name: "Add provider" });
+    await expect(addButton).toHaveAttribute("aria-disabled", "true");
+    await expect(addButton).toBeEnabled(); // in the tab order, not `disabled`
+    await expect(canvas.getAllByText(GATE_REASONS.models).at(0)).toBeVisible();
+
+    const fixLink = canvas.getByRole("button", { name: "fix" });
+    await expect(fixLink).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(fixLink);
+    // The drawer's <dialog> stays mounted whether open or not (native dialog
+    // semantics) — assert it never opened by visibility, not DOM presence.
+    await expect(canvas.getByLabelText("API key")).not.toBeVisible();
+
+    const removeButton = canvas.getByRole("button", { name: "Remove OpenAI" });
+    await expect(removeButton).toHaveAttribute("aria-disabled", "true");
   },
 };

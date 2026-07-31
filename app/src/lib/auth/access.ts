@@ -198,6 +198,13 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/models-config\/key$/,
     permission: "settings:manage",
   },
+  // Testing a key before it is saved costs what saving it costs — it is still
+  // Owner-only administration, it just does not persist anything.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/models-config\/test$/,
+    permission: "settings:manage",
+  },
   // Workspace identity (name/description/region) — same Owner-only tier as model
   // keys and integrations (.SPEC.md §2's "manage members and roles, model keys,
   // integrations" row).
