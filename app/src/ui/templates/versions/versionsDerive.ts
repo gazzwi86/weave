@@ -35,11 +35,18 @@ export function subjectName(subject: string): string {
   return slug.replaceAll("-", " ");
 }
 
-/** Release-note line for a published version, derived from its triple diff. */
+/**
+ * Release-note line for a published version. A version minted by
+ * `POST /api/v1/versions` carries its own `releaseNote` (the publish drawer's
+ * required field) — seeded versions have none and fall back to the authored
+ * triple diff, migrations/0018_publish.sql's ponytail note on why the two differ.
+ */
 export function versionNote(
   versionId: string,
   tripleDiffs: Readonly<Record<string, TripleDiff>>,
+  releaseNote?: string,
 ): string {
+  if (releaseNote !== undefined && releaseNote !== "") return releaseNote;
   const diff = tripleDiffs[versionId] as TripleDiff | undefined;
   if (diff === undefined) return "Published version — no diff recorded.";
   const { adds, dels } = diffCounts(diff);
@@ -67,7 +74,7 @@ export function timelineVersions(
       publishedAt: v.publishedAt,
       by: v.by,
       latest: v.current,
-      notes: versionNote(v.id, tripleDiffs),
+      notes: versionNote(v.id, tripleDiffs, v.releaseNote),
       diffVs: older?.id,
       compliance: v.current
         ? [

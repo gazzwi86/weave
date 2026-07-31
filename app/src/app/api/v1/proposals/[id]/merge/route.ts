@@ -26,8 +26,10 @@ type Ctx = { params: Promise<{ id: string }> };
  * state" — and that is the ALREADY-MERGED case below, which no retry can fix. A
  * refusal, by contrast, is fixable: stage more changes and call again.
  *
- * NO ROLE CHECK. §2 makes a bespoke RBAC matrix a non-goal and who may merge is a
- * product decision, not this route's. Authentication is `withChaos` → `requireSession`.
+ * ROLE CHECK IS `graph:merge` (docs/standards/rbac-multi-tenancy.md: Steward and Owner
+ * only). `withChaos` → `requireSession` then `requirePermission` enforces it before this
+ * handler runs, off the one route → permission table in `src/lib/auth/access.ts` — this
+ * route declares nothing of its own.
  *
  * NO `Idempotency-Key`. §8 says mutations accept one, and offers the alternative in
  * the same paragraph: "POST-created resources are additionally guarded by natural-key

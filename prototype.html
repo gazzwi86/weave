@@ -2667,6 +2667,23 @@
         </div>
       </div>
 
+      <!-- impl-sync 2026-07-31: RejectReasonModal.tsx — replaces the old window.prompt for a
+           per-change reject reason (ProposalDetail.tsx wires it). Same small centered modal
+           pattern as apply-modal above; refuses an empty reason like the real component does. -->
+      <div class="modal-wrap" id="reject-modal" onclick="if(event.target===this)closeRejectModal()">
+        <div class="modal glass" style="width:440px;">
+          <h4>Reject &ldquo;<span id="reject-subject"></span>&rdquo;</h4>
+          <p>This claim stays off the graph. The reason is recorded on the change and shown to whoever staged it.</p>
+          <div class="field"><label>Reason <span style="color:var(--danger);">*</span></label>
+            <textarea id="reject-reason" rows="3" placeholder="Why this claim is rejected"></textarea>
+            <span class="ferr" id="reject-reason-err">Say why this change is rejected — the reason is required.</span></div>
+          <div class="m-actions">
+            <button class="btn-line" style="padding:8px 14px; border-radius:7px; font-size:13.5px;" onclick="closeRejectModal()">Cancel</button>
+            <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600; background:var(--danger); background-image:none;" onclick="confirmReject()">Reject</button>
+          </div>
+        </div>
+      </div>
+
       <!-- wave2b: ADVANCED (GIT SEMANTICS) DRAWER -->
       <div class="drawer-backdrop" id="adv-backdrop" onclick="closeAdvDrawer()"></div>
       <aside class="drawer" id="adv-drawer" style="width:560px;">
@@ -5554,6 +5571,10 @@
       <p style="margin:0 0 10px; font-size:13.5px; color:var(--text-muted);">${p.intent} <span class="mono" style="font-size:11px; color:var(--text-subtle);">· prov:hadPlan</span></p>
       <div style="border:1px solid var(--border-soft); border-radius:var(--radius-lg); margin-bottom:12px; overflow:hidden;">${rows}</div>
       ${p.softNote ? `<div style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--warn); margin-bottom:10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>1 soft issue became a Warning on the merged draft — <span class="lnk" style="color:var(--accent); cursor:pointer;" onclick="govJump('rules')">view in Rules</span>.</div>` : ''}
+      ${p.blocking && p.blocking.length ? `<div style="border:1px solid color-mix(in srgb, var(--danger) 45%, transparent); background:color-mix(in srgb, var(--danger) 6%, transparent); border-radius:var(--radius-lg); padding:12px 14px; margin-bottom:10px;">
+        <div style="display:flex; align-items:center; gap:8px; font-size:13.5px; color:var(--danger); margin-bottom:6px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg><b>Merge refused — ${p.blocking.length} rule${p.blocking.length === 1 ? '' : 's'} would break</b></div>
+        <ul style="margin:0; padding:0; list-style:none; font-size:13px; color:var(--text-muted);">${p.blocking.map(b => `<li>${b.msg} <span class="mono" style="font-size:11px; color:var(--text-subtle);">(${b.shape})</span></li>`).join('')}</ul>
+      </div>` : ''}
       ${mergingProp === p.id ? renderConflicts(p) : `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${actions}</div>`}
     </div>`;
   }
@@ -5599,9 +5620,21 @@
     </div>`;
   }
   function pickConflict(id, ci, oi){ propById(id).conflicts[ci].pick = oi; buildProposals(); }
+  /* impl-sync 2026-07-31: honest blocked merge (ProposalDetail.tsx `blocking` prop, POST
+     .../merge's real `{merged:false, blocking:[...]}` response) — a refused merge is a
+     normal outcome named inline, not an error toast. `menu` blocks once (Scenario 6 of
+     docs/contributing/manual-testing-scenarios.md), same violation the rule drawer flow
+     produces; every other proposal merges clean on the first try. */
   function completeMerge(id){
     const p = propById(id);
-    p.status = 'merged'; p.mergedOn = 'Just now'; p.softNote = true; mergingProp = null;
+    if (id === 'menu' && !p.mergeBlockCleared){
+      p.mergeBlockCleared = true;
+      mergingProp = null;
+      p.blocking = [{ msg:'Every menu item needs an allergen matrix link.', shape:'MenuItemShape' }];
+      buildProposals();
+      return;
+    }
+    p.status = 'merged'; p.mergedOn = 'Just now'; p.softNote = true; mergingProp = null; p.blocking = null;
     document.getElementById('draft-note').innerHTML = `Draft: <b style="color:var(--text);">${p.changes.length} changes</b> since ${CURRENT_VERSION} — merged from “${p.name}”. Publish to freeze them into v15.`;
     toast('success', `Merged “${p.name}” into main — ${p.changes.length} changes on the draft.`, 'View in Rules', () => govJump('rules'));
     buildProposals();
@@ -7897,14 +7930,44 @@
      state on Ask / Import / Interviews). Console-only; the demo workspace has a key connected. */
   function demoNoKey(){ document.querySelectorAll('.connect-key-note').forEach(n => n.style.display = 'flex'); }
 
-  /* impl-sync 2026-07-30: per-change AI review (ChangeRow Accept/Reject →
-     PATCH /proposals/{id}/changes/{seq}). The app collects a rejection reason before rejecting. */
+  /* impl-sync 2026-07-31: per-change AI review (ChangeRow Accept/Reject →
+     PATCH /proposals/{id}/changes/{seq}). Accept is immediate; reject opens
+     reject-modal (RejectReasonModal.tsx) to collect the required reason. */
+  let rejectTarget = null;
   function chgReview(pid, i, st){
+    if (st === 'rejected'){ openRejectModal(pid, i); return; }
     const c = propById(pid).changes[i];
     c.st = st;
-    if (st === 'rejected') c.note += ' · reason: not supported by the source';
     buildProposals();
-    toast(st === 'accepted' ? 'success' : 'info', st === 'accepted' ? `Accepted — “${c.e}” stays on the proposal.` : `Rejected — reason recorded and fed back so it isn’t re-proposed.`);
+    toast('success', `Accepted — “${c.e}” stays on the proposal.`);
+  }
+  function openRejectModal(pid, i){
+    rejectTarget = { pid, i };
+    const c = propById(pid).changes[i];
+    document.getElementById('reject-subject').textContent = `${c.e} — ${c.note}`;
+    document.getElementById('reject-reason').value = '';
+    document.getElementById('reject-reason-err').classList.remove('show');
+    document.getElementById('reject-modal').classList.add('show');
+    setTimeout(() => document.getElementById('reject-reason').focus(), 30);
+  }
+  function closeRejectModal(){
+    document.getElementById('reject-modal').classList.remove('show');
+    rejectTarget = null;
+  }
+  function confirmReject(){
+    const reasonEl = document.getElementById('reject-reason');
+    const reason = reasonEl.value.trim();
+    if (!reason){
+      document.getElementById('reject-reason-err').classList.add('show');
+      reasonEl.focus(); return;
+    }
+    const { pid, i } = rejectTarget;
+    const c = propById(pid).changes[i];
+    c.st = 'rejected';
+    c.note += ` · reason: ${reason}`;
+    closeRejectModal();
+    buildProposals();
+    toast('info', 'Rejected — reason recorded and fed back so it isn’t re-proposed.');
   }
 
   /* ============ Interviews (impl-sync 2026-07-30: direct-chat model) ============

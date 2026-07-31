@@ -148,3 +148,16 @@ export const ChangeReviewSchema = z
     path: ["reviewNote"],
   });
 export type ChangeReview = z.infer<typeof ChangeReviewSchema>;
+
+/** POST /api/v1/proposals body — "Start a change proposal". `intent` becomes prov:hadPlan. */
+export const NewProposalSchema = z.object({
+  name: z.string().min(1),
+  intent: z.string().optional(),
+});
+export type NewProposal = z.infer<typeof NewProposalSchema>;
+
+/** POST /api/v1/versions body — the required release note the publish drawer collects. */
+export const PublishRequestSchema = z.object({
+  releaseNote: z.string().min(1),
+});
+export type PublishRequest = z.infer<typeof PublishRequestSchema>;

@@ -138,7 +138,11 @@ export const ModelVersionSchema = z.object({
   publishedAt: z.string(),
   by: z.string(),
   current: z.boolean(),
+  /** `POST /api/v1/versions`'s release note — absent on a seeded version, which
+   *  carries its note as an authored `tripleDiffs` entry instead (migrations/0015). */
+  releaseNote: z.string().optional(),
 });
+export type ModelVersion = z.infer<typeof ModelVersionSchema>;
 
 export const GraphSchema = z.object({
   currentVersion: z.string(),

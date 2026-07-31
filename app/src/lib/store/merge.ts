@@ -226,9 +226,10 @@ async function replay(
 // store (raw rows vs deduplicated ones) rather than by the merge.
 // ponytail: a sentinel IRI, not a separate loader. Ceiling: a proposal whose branch
 // graph IS this IRI would leak its own delta into the pre-merge side and the diff would
-// silently see no change. Proposals are seeded, not caller-created — there is no POST
-// /api/v1/proposals — so nothing can mint it. Upgrade path the day proposal ids become
-// caller-supplied: assert `row.branch !== NO_BRANCH`.
+// silently see no change. `POST /api/v1/proposals` (store/proposals.ts createProposal)
+// now mints proposals outside the seed, but the id stays server-generated
+// (`randomUUID`), never caller-supplied, so nothing can steer the branch to this exact
+// literal — the assertion below is the cheap insurance for the day that stops holding.
 const NO_BRANCH = "urn:weave:branch:none";
 
 /** The merge itself, inside whatever transaction the caller owns. */
@@ -241,6 +242,8 @@ async function runMerge(
   const row = rows.at(0);
   if (row === undefined) return null;
   if (row.status === "merged") throw new Error(`proposal '${id}' is already merged`);
+  if (row.branch === NO_BRANCH)
+    throw new Error(`proposal '${id}' has the sentinel branch`);
   const delta: Delta = {
     adds: await quadsIn(tx, row.branch),
     dels: await quadsIn(tx, delGraph(row.branch)),

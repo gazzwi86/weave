@@ -11,6 +11,8 @@
  * JSON is un-importable from the app (eslint forbids `@seed/*` under `src/`), and
  * nothing here ships in a build.
  */
+import { randomUUID } from "node:crypto";
+
 import activityJson from "@seed/data/activity.json";
 import goalsJson from "@seed/data/goals.json";
 import governanceJson from "@seed/data/governance.json";
@@ -38,6 +40,7 @@ import type {
   ExploreGraphResponse,
   GraphNode,
   Kind,
+  ModelVersion,
 } from "@/lib/schemas/graph";
 import type { ExtendType, NewType, TypeRecord } from "@/lib/schemas/types";
 import { IntegrationSchema } from "@/lib/schemas/integrations";
@@ -339,6 +342,62 @@ export const proposalsSlice = (): Promise<ProposalsResponse> =>
 
 export const findProposal = (id: string): Promise<Proposal | null> =>
   Promise.resolve(proposals.proposals.find((p) => p.id === id) ?? null);
+
+/**
+ * "Start a change proposal" — mirrors `insertProposal` (store/proposals.ts): a
+ * server-generated id, `status: "open"`, `opened: "Just now"`, an empty change/conflict
+ * list. `author` is accepted (matching the real signature) but not echoed onto the
+ * fixture row — nothing here reads `owner` back out.
+ */
+export function createProposal(
+  name: string,
+  intent: string,
+  author: string,
+): Promise<Proposal> {
+  const created: Proposal = {
+    id: randomUUID(),
+    name,
+    status: "open",
+    owner: author,
+    opened: "Just now",
+    intent: intent === "" ? "No intent recorded yet." : intent,
+    approvals: 0,
+    changes: [],
+    conflicts: [],
+  };
+  proposals.proposals.unshift(created);
+  return Promise.resolve(created);
+}
+
+/** "v14" -\> "v15", mirroring `lib/store/versions.ts`'s own duplicated helper. */
+function nextVersionId(currentVersion: string): string {
+  const n = Number.parseInt(currentVersion.replace(/^v/, ""), 10);
+  return Number.isNaN(n) ? "next" : `v${String(n + 1)}`;
+}
+
+/**
+ * "Review & publish draft" — mirrors `publishVersion` (store/versions.ts): mints the
+ * next version over the (already-current) graph and flips which row is current. No
+ * separate `graph_id`/`MAIN_GRAPH` term to intern here — the fixture has one graph.
+ */
+export function publishVersion(
+  releaseNote: string,
+  actor: string,
+): Promise<ModelVersion> {
+  const nextId = nextVersionId(graph.currentVersion);
+  const publishedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
+  for (const v of graph.versions) v.current = false;
+  const version: ModelVersion = {
+    id: nextId,
+    publishedAt,
+    by: actor,
+    current: true,
+    releaseNote,
+  };
+  graph.versions.unshift(version);
+  graph.currentVersion = nextId;
+  return Promise.resolve(version);
+}
 
 /**
  * Merge, with no database and therefore no SHACL gate — there is no store to

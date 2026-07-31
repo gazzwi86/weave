@@ -4,7 +4,6 @@ import { useId, useMemo, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
-import { IconButton } from "@ui/atoms/IconButton";
 import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
 
 import type { Gates } from "../permissions";
@@ -15,7 +14,13 @@ import { BranchBanner } from "@ui/organisms/proposals/BranchBanner";
 import { ProposalCard } from "@ui/organisms/proposals/ProposalCard";
 import { VersionTimeline } from "@ui/organisms/version-timeline/VersionTimeline";
 
-import type { NewChange, Proposal, ProposalsResponse } from "@/lib/schemas/proposals";
+import type {
+  MergeResponse,
+  NewChange,
+  NewProposal,
+  Proposal,
+  ProposalsResponse,
+} from "@/lib/schemas/proposals";
 
 import { AdvancedDrawer } from "./AdvancedDrawer";
 import { ChangeFormDrawer } from "./ChangeFormDrawer";
@@ -33,8 +38,13 @@ import { changeKinds, nextVersionId, timelineVersions } from "./versionsDerive";
  * pickers), git semantics behind the Advanced drawer, publishing behind the
  * publish drawer with pre-publish checks + required release note.
  *
- * Data arrives via props; review ticks, merges, created proposals and the
- * published banner are session-local demo state layered over it.
+ * Data arrives entirely via props — create/merge/publish are real BFF mutations
+ * the caller owns (POST /api/v1/proposals, /proposals/\{id\}/merge, /versions); a
+ * refetch of the `proposals` slice after each is what moves a card from "open"
+ * to "merged" or freezes a new version onto the timeline, same as `onStageChange`
+ * already worked before this change. The one thing kept as local state is the
+ * per-entity "reviewed" checkbox and the last merge attempt's blocking violations
+ * — see the comments below on each for why.
  */
 export interface VersionsTemplateProps {
   currentVersion: string;
@@ -62,26 +72,39 @@ export interface VersionsTemplateProps {
    * session toast the way the other demo flows fake persistence).
    */
   onRequestChanges?: (proposalId: string, note: string, target?: string) => void;
+  /** POST /api/v1/proposals — "Start a change proposal". Resolves the created row. */
+  onCreateProposal: (proposal: NewProposal) => Promise<Proposal>;
+  /**
+   * POST /api/v1/proposals/\{id\}/merge. A blocked merge (`merged: false`) resolves
+   * normally — it is not thrown as an error — so the caller can name the SHACL
+   * violations inline.
+   */
+  onMerge: (proposalId: string) => Promise<MergeResponse>;
+  /** POST /api/v1/versions — the release note the publish drawer collects. */
+  onPublish: (releaseNote: string) => Promise<void>;
   onViewOnCanvas: (versionId: string) => void;
   onViewRules?: () => void;
   /** Reasons the signed-in role may not stage, merge or publish; `{}` = it may. */
   gates?: Gates;
 }
 
-/** Session overlay per proposal id. */
-interface Overlay {
-  status?: "merged";
-  mergedOn?: string;
-  softNote?: boolean;
+/**
+ * `reviewed` (the changelog's mark-reviewed checkbox) has no BFF mutation to
+ * persist it — `ProposalChangeSchema.reviewed` is set once at stage time and
+ * there is no PATCH for it (unlike the AI-review `status` tri-state, which
+ * does: `PATCH .../changes/{seq}`). Left as session-local UI state, same as
+ * before; not superseded by this change, since nothing here builds that route.
+ * ponytail: add PATCH .../changes/\{seq\}/reviewed if this needs to survive a
+ * refresh.
+ */
+interface ReviewOverlay {
   reviewed?: Readonly<Record<string, boolean>>;
 }
 
-function applyOverlay(proposal: Proposal, overlay: Overlay | undefined): Proposal {
+function applyOverlay(proposal: Proposal, overlay: ReviewOverlay | undefined): Proposal {
   if (overlay === undefined) return proposal;
   return {
     ...proposal,
-    status: overlay.status ?? proposal.status,
-    mergedOn: overlay.mergedOn ?? proposal.mergedOn,
     changes: proposal.changes.map((c) => ({
       ...c,
       reviewed: overlay.reviewed?.[c.entity] ?? c.reviewed,
@@ -89,7 +112,16 @@ function applyOverlay(proposal: Proposal, overlay: Overlay | undefined): Proposa
   };
 }
 
-/** Publish-drawer rows derived from the session-merged proposals. */
+/**
+ * Publish-drawer rows derived from every merged-but-unpublished proposal.
+ *
+ * ponytail: "unpublished" here means status === "merged", full stop — nothing in
+ * the schema links a proposal to the version it was frozen into, so a proposal
+ * merged before an EARLIER publish looks identical to one merged after it. Upgrade
+ * path: a `published_in_version_id` column on `proposal`, set inside
+ * `publishVersion`'s transaction (src/lib/store/versions.ts) the same run it mints
+ * the version row.
+ */
 function draftChangesOf(merged: readonly Proposal[]): DraftChange[] {
   return merged.flatMap((p) =>
     p.changes.map((c) => ({
@@ -194,43 +226,46 @@ export function VersionsTemplate({
   onStageChange,
   onReviewChange,
   onRequestChanges,
+  onCreateProposal,
+  onMerge,
+  onPublish,
   onViewOnCanvas,
   onViewRules,
   gates,
 }: Readonly<VersionsTemplateProps>) {
   const { toast } = useToast();
-  const [overlays, setOverlays] = useState<Readonly<Partial<Record<string, Overlay>>>>(
-    {},
-  );
-  const [created, setCreated] = useState<readonly Proposal[]>([]);
+  const [overlays, setOverlays] = useState<
+    Readonly<Partial<Record<string, ReviewOverlay>>>
+  >({});
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [propFormOpen, setPropFormOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [advDiffKey, setAdvDiffKey] = useState<string | null>(null);
   const [stagingFor, setStagingFor] = useState<string | null>(null);
   const [requestingFor, setRequestingFor] = useState<string | null>(null);
-  const [publishedBanner, setPublishedBanner] = useState<string | null>(null);
+  // The LAST merge attempt's response per proposal id — a blocked merge (`merged:
+  // false`) is a normal outcome, named here, not thrown as a toast error. Cleared
+  // the moment a merge on that proposal goes through.
+  const [blocking, setBlocking] = useState<
+    Readonly<Partial<Record<string, MergeResponse["blocking"]>>>
+  >({});
 
   const view = useMemo(
-    () => [...created, ...proposals].map((p) => applyOverlay(p, overlays[p.id])),
-    [created, proposals, overlays],
+    () => proposals.map((p) => applyOverlay(p, overlays[p.id])),
+    [proposals, overlays],
   );
   const viewing = view.find((p) => p.id === viewingId);
-  const sessionMerged = view.filter((p) => overlays[p.id]?.status === "merged");
-  const mergedNames = sessionMerged.map((p) => `“${p.name}”`).join(", ");
+  const merged = view.filter((p) => p.status === "merged");
+  const mergedNames = merged.map((p) => `“${p.name}”`).join(", ");
   const draftNote =
-    sessionMerged.length === 0
+    merged.length === 0
       ? "Draft: no unpublished changes — merge a proposal to stage the next version."
-      : `Draft: ${String(sessionMerged.reduce((n, p) => n + p.changes.length, 0))} changes since ${currentVersion} — merged from ${mergedNames}.`;
-
-  const patchOverlay = (id: string, patch: (cur: Overlay) => Overlay) => {
-    setOverlays((cur) => ({ ...cur, [id]: patch(cur[id] ?? {}) }));
-  };
+      : `Draft: ${String(merged.reduce((n, p) => n + p.changes.length, 0))} changes since ${currentVersion} — merged from ${mergedNames}.`;
 
   const toggleReviewed = (proposal: Proposal, entity: string, reviewed: boolean) => {
-    patchOverlay(proposal.id, (cur) => ({
+    setOverlays((cur) => ({
       ...cur,
-      reviewed: { ...cur.reviewed, [entity]: reviewed },
+      [proposal.id]: { reviewed: { ...cur[proposal.id]?.reviewed, [entity]: reviewed } },
     }));
     const after = proposal.changes.filter((c) =>
       c.entity === entity ? reviewed : c.reviewed,
@@ -242,18 +277,26 @@ export function VersionsTemplate({
       );
   };
 
-  const merge = (proposal: Proposal, hadConflicts: boolean) => {
-    patchOverlay(proposal.id, (cur) => ({
-      ...cur,
-      status: "merged",
-      mergedOn: "Just now",
-      softNote: hadConflicts,
-    }));
-    toast(
-      "success",
-      `Merged “${proposal.name}” into main — ${String(proposal.changes.length)} changes now on the draft.`,
-      hadConflicts ? { actionLabel: "View in Rules", onAction: onViewRules } : undefined,
-    );
+  const handleMerge = async (proposal: Proposal) => {
+    try {
+      const result = await onMerge(proposal.id);
+      if (result.merged) {
+        setBlocking((cur) => ({ ...cur, [proposal.id]: undefined }));
+        toast(
+          "success",
+          `Merged “${proposal.name}” into main — ${String(result.added)} triples added${
+            result.removed > 0 ? `, ${String(result.removed)} removed` : ""
+          }.`,
+        );
+      } else {
+        // Refused, not failed — named inline on the proposal, no toast.
+        setBlocking((cur) => ({ ...cur, [proposal.id]: result.blocking }));
+      }
+    } catch (error) {
+      // A real failure (already merged, forbidden, network) — unlike a refused
+      // gate above, this IS an error, so it gets the toast the others get.
+      toast("error", error instanceof Error ? error.message : "Could not merge.");
+    }
   };
 
   const nextVersion = nextVersionId(currentVersion);
@@ -277,27 +320,6 @@ export function VersionsTemplate({
             </Button>
           }
         />
-        {publishedBanner !== null && (
-          <div
-            role="status"
-            className="mb-4 flex items-center gap-2.5 rounded-lg border border-success/45 bg-success/8 px-3.5 py-2 text-md text-text"
-          >
-            <span aria-hidden className="text-success">
-              <CheckIcon size={14} strokeWidth={2.2} />
-            </span>
-            <span>{publishedBanner}</span>
-            <IconButton
-              size="sm"
-              aria-label="Dismiss"
-              className="ml-auto"
-              onClick={() => {
-                setPublishedBanner(null);
-              }}
-            >
-              <Icon name="x" size={12} />
-            </IconButton>
-          </div>
-        )}
         {viewing !== undefined && viewing.status === "open" && (
           <BranchBanner
             proposalName={viewing.name}
@@ -331,7 +353,8 @@ export function VersionsTemplate({
             >
               <ProposalDetail
                 proposal={proposal}
-                softNote={overlays[proposal.id]?.softNote === true}
+                softNote={proposal.status === "merged" && proposal.conflicts.length > 0}
+                blocking={blocking[proposal.id]}
                 onToggleReviewed={(entity, reviewed) => {
                   toggleReviewed(proposal, entity, reviewed);
                 }}
@@ -365,7 +388,7 @@ export function VersionsTemplate({
                   setStagingFor(proposal.id);
                 }}
                 onMerge={() => {
-                  merge(proposal, proposal.conflicts.length > 0);
+                  void handleMerge(proposal);
                 }}
                 onViewRules={onViewRules}
                 gates={gates}
@@ -389,21 +412,25 @@ export function VersionsTemplate({
           setPropFormOpen(false);
         }}
         onCreate={(name, intent) => {
-          const proposal: Proposal = {
-            id: `p-${String(Date.now())}`,
-            name,
-            status: "open",
-            owner: "Gareth Williams",
-            opened: "Just now",
-            intent: intent === "" ? "No intent recorded yet." : intent,
-            approvals: 0,
-            changes: [],
-            conflicts: [],
-          };
-          setCreated((cur) => [proposal, ...cur]);
-          setPropFormOpen(false);
-          setViewingId(proposal.id);
-          toast("success", `Proposal “${name}” created — you're now viewing its branch.`);
+          void (async () => {
+            try {
+              const created = await onCreateProposal({
+                name,
+                intent: intent === "" ? undefined : intent,
+              });
+              setPropFormOpen(false);
+              setViewingId(created.id);
+              toast(
+                "success",
+                `Proposal “${name}” created — you're now viewing its branch.`,
+              );
+            } catch (error) {
+              toast(
+                "error",
+                error instanceof Error ? error.message : "Could not create the proposal.",
+              );
+            }
+          })();
         }}
       />
       <PublishDrawer
@@ -411,20 +438,27 @@ export function VersionsTemplate({
         currentVersion={currentVersion}
         nextVersion={nextVersion}
         warningCount={warningCount}
-        changes={draftChangesOf(sessionMerged)}
-        mergedFrom={sessionMerged[0]?.name}
+        changes={draftChangesOf(merged)}
+        mergedFrom={merged[0]?.name}
         onClose={() => {
           setPublishOpen(false);
         }}
-        onPublish={() => {
-          setPublishOpen(false);
-          setPublishedBanner(
-            `${nextVersion} published. prov:wasRevisionOf ${currentVersion} recorded · compliance snapshot frozen (SHACL pass, ${String(warningCount)} warnings · OWL consistent) — this prototype keeps showing ${currentVersion} data.`,
-          );
-          toast(
-            "success",
-            `${nextVersion} published — changes frozen, team notified, answers re-grounded.`,
-          );
+        onPublish={(releaseNote) => {
+          void (async () => {
+            try {
+              await onPublish(releaseNote);
+              setPublishOpen(false);
+              toast(
+                "success",
+                `${nextVersion} published — prov:wasRevisionOf ${currentVersion} recorded, changes frozen, answers re-grounded.`,
+              );
+            } catch (error) {
+              toast(
+                "error",
+                error instanceof Error ? error.message : "Could not publish the version.",
+              );
+            }
+          })();
         }}
       />
       <AdvancedDrawer

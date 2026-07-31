@@ -24,6 +24,7 @@ export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
 export {
   addProposalChange,
+  createProposal,
   findProposal,
   proposalsSlice,
   setChangeStatus,
@@ -42,4 +43,5 @@ export {
   workspaceSlice,
 } from "./settings";
 export { createType, extendType, typeById } from "./types";
+export { publishVersion } from "./versions";
 export { wikiList, wikiPage } from "./wiki";
