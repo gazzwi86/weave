@@ -343,7 +343,9 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   });
   // The same staged drafts the Explore canvas shows — one implementation, one
   // proposal, so an entity drafted here is on the canvas after a reload too.
-  const { drafts, stageEntity } = useCanvasDrafts(metaQuery.data?.data.nodes);
+  const { drafts, stageEntity, stageEntityDelete } = useCanvasDrafts(
+    metaQuery.data?.data.nodes,
+  );
   const selectedDraft = drafts.nodes.find((d) => d.id === selectedId);
   const editOverride = selectedId === null ? undefined : edits.get(selectedId);
   const apiInspector = useInspector(selectedDraft ? null : selectedId, editOverride);
@@ -438,6 +440,13 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
         }}
         onEditEntity={(id) => {
           setDrawer({ mode: "edit", id });
+        }}
+        onDeleteEntity={(id) => {
+          const node = currentNode(id);
+          if (node === undefined) return Promise.resolve();
+          return stageEntityDelete(node.name, graph.kinds[node.kind].label).then(() => {
+            if (selectedId === id) setSelectedId(null);
+          });
         }}
       />
       {drawer !== null && (

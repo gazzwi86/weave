@@ -16,6 +16,7 @@ import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { TypesTemplate } from "@ui/templates/types/TypesTemplate";
 import type {
   ConnectorRow,
+  TypeDeleteResolution,
   TypeRow,
   TypesFilterChip,
 } from "@ui/templates/types/TypesTemplate";
@@ -29,7 +30,8 @@ import type {
   SolidId,
   StratumId,
 } from "@/lib/schemas/graph";
-import type { NewType, TypeRecord } from "@/lib/schemas/types";
+import type { ProposalChange } from "@/lib/schemas/proposals";
+import type { NewType } from "@/lib/schemas/types";
 
 import { useGates } from "../useGates";
 
@@ -57,6 +59,8 @@ function deriveTypeRows(
         stratumLabel: graph.strata[stratumId].label,
         stratumColor: `var(--color-stratum-${stratumId})`,
         description: graph.kinds[kindId].description,
+        solid: graph.kinds[kindId].solid,
+        properties: graph.kinds[kindId].properties ?? [],
         count: graph.nodes.filter((node) => node.kind === kindId).length,
         origin:
           graph.kinds[kindId].custom === true
@@ -117,9 +121,16 @@ export default function TypesPage() {
   });
   const invalidateGraph = () =>
     void queryClient.invalidateQueries({ queryKey: ["explore-graph"] });
+  // Every mutation now stages a `ProposalChange` (decision 7B) instead of writing a
+  // live `TypeRecord` — the graph slice only reflects it once a human merges the
+  // proposal, same as an entity draft. Still invalidates the graph query: harmless
+  // when nothing merged yet, correct once something has.
   const createType = useMutation({
     mutationFn: (body: NewType) =>
-      api<TypeRecord>("/api/v1/types", { method: "POST", body: JSON.stringify(body) }),
+      api<ProposalChange>("/api/v1/types", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     onSuccess: invalidateGraph,
   });
   const extendType = useMutation({
@@ -130,9 +141,31 @@ export default function TypesPage() {
       id: string;
       properties: TypeDraft["properties"];
     }) =>
-      api<TypeRecord>(`/api/v1/types/${encodeURIComponent(id)}`, {
+      api<ProposalChange>(`/api/v1/types/${encodeURIComponent(id)}`, {
         method: "PATCH",
         body: JSON.stringify({ properties }),
+      }),
+    onSuccess: invalidateGraph,
+  });
+  const updateType = useMutation({
+    mutationFn: ({ id, draft }: { id: string; draft: TypeDraft }) =>
+      api<ProposalChange>(`/api/v1/types/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          label: draft.name,
+          stratum: draft.stratum,
+          solid: draft.solid,
+          description: draft.description,
+          properties: draft.properties,
+        }),
+      }),
+    onSuccess: invalidateGraph,
+  });
+  const deleteType = useMutation({
+    mutationFn: ({ id, resolution }: { id: string; resolution: TypeDeleteResolution }) =>
+      api<ProposalChange>(`/api/v1/types/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        body: JSON.stringify(resolution),
       }),
     onSuccess: invalidateGraph,
   });
@@ -177,18 +210,38 @@ export default function TypesPage() {
       pageSize={PAGE_SIZE}
       onPageChange={setPage}
       connectorRows={connectorRows}
-      onCreateType={(draft) => {
-        void createType.mutateAsync({
-          label: draft.name,
-          stratum: draft.stratum as StratumId,
-          solid: draft.solid as SolidId,
-          description: draft.description,
-          properties: draft.properties,
-        });
-      }}
-      onExtendType={(typeId, draft) => {
-        void extendType.mutateAsync({ id: typeId, properties: draft.properties });
-      }}
+      onCreateType={(draft) =>
+        createType
+          .mutateAsync({
+            label: draft.name,
+            stratum: draft.stratum as StratumId,
+            solid: draft.solid as SolidId,
+            description: draft.description,
+            properties: draft.properties,
+          })
+          .then(() => undefined)
+      }
+      onExtendType={(typeId, draft) =>
+        extendType
+          .mutateAsync({ id: typeId, properties: draft.properties })
+          .then(() => undefined)
+      }
+      onUpdateType={(typeId, draft) =>
+        updateType.mutateAsync({ id: typeId, draft }).then(() => undefined)
+      }
+      onDeleteType={(typeId, resolution) =>
+        deleteType.mutateAsync({ id: typeId, resolution }).then(() => undefined)
+      }
+      entitiesOfType={(typeId) =>
+        graph.nodes
+          .filter((node) => node.kind === typeId)
+          .map((node) => ({ id: node.id, name: node.name }))
+      }
+      reassignOptions={(typeId) =>
+        (Object.keys(graph.kinds) as KindId[])
+          .filter((id) => id !== typeId)
+          .map((id) => ({ id, label: graph.kinds[id].label }))
+      }
     />
   );
 }

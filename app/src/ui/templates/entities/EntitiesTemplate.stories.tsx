@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
 import { EntitiesTemplate } from "./EntitiesTemplate";
 import type { EntityRow, InspectorDetail } from "./EntitiesTemplate";
 
@@ -101,9 +103,11 @@ const meta = {
   parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
-      <div style={{ height: "100dvh" }}>
-        <Story />
-      </div>
+      <ToastProvider>
+        <div style={{ height: "100dvh" }}>
+          <Story />
+        </div>
+      </ToastProvider>
     ),
   ],
   args: {
@@ -200,5 +204,36 @@ export const EmptyResults: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Showing 0 of 0")).toBeInTheDocument();
     await expect(canvas.getByText("Nothing matches")).toBeInTheDocument();
+  },
+};
+
+export const DeleteEntityFlow: Story = {
+  args: {
+    onEditEntity: fn(),
+    onDeleteEntity: fn(() => Promise.resolve()),
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    // Always-visible row pencil/trash — separate from the inspector's own Edit button.
+    await userEvent.click(canvas.getByRole("button", { name: "Edit entity Square POS" }));
+    await expect(args.onEditEntity).toHaveBeenCalledWith("cmp-square");
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Delete entity Square POS" }),
+    );
+    await expect(canvas.getByText("Delete “Square POS”?")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
+    await expect(args.onDeleteEntity).toHaveBeenCalledWith("cmp-square");
+  },
+};
+
+export const DeleteEntityError: Story = {
+  args: {
+    onDeleteEntity: fn(() => Promise.reject(new Error("Could not stage."))),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Delete entity Square POS" }),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
+    await expect(canvas.getByText("Could not stage.")).toBeInTheDocument();
   },
 };

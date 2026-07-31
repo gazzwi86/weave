@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn } from "storybook/test";
 
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
 import { TypesTemplate } from "./TypesTemplate";
 import type { ConnectorRow, TypeRow } from "./TypesTemplate";
 
@@ -14,6 +16,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumColor: "var(--color-stratum-generics)",
     description:
       "A bounded area of the business that groups everything beneath it — e.g. Front of House.",
+    solid: "cube",
+    properties: [],
     count: 3,
     origin: "built-in",
   },
@@ -25,6 +29,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumColor: "var(--color-stratum-generics)",
     description:
       "A company-level rule, regulation or ambition that dictates or influences the layers below.",
+    solid: "cube",
+    properties: [],
     count: 4,
     origin: "built-in",
   },
@@ -35,6 +41,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumLabel: "Triggers",
     stratumColor: "var(--color-stratum-triggers)",
     description: "A single unit of work in a flow, done by an actor or component.",
+    solid: "cube",
+    properties: [],
     count: 4,
     origin: "built-in",
   },
@@ -45,6 +53,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumLabel: "Technology",
     stratumColor: "var(--color-stratum-technology)",
     description: "A system or product we run — e.g. Square POS, Snowflake.",
+    solid: "cube",
+    properties: [],
     count: 8,
     origin: "built-in",
   },
@@ -55,6 +65,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumLabel: "Data",
     stratumColor: "var(--color-stratum-data)",
     description: "A governed collection of records in the semantic layer.",
+    solid: "cube",
+    properties: [],
     count: 2,
     origin: "built-in",
   },
@@ -65,6 +77,8 @@ const TYPE_ROWS: TypeRow[] = [
     stratumLabel: "Data",
     stratumColor: "var(--color-stratum-data)",
     description: "A workspace extension grouping menu items for seasonal planning.",
+    solid: "cube",
+    properties: [],
     count: 0,
     origin: "custom",
   },
@@ -119,9 +133,11 @@ const meta = {
   parameters: { layout: "fullscreen" },
   decorators: [
     (Story) => (
-      <div style={{ height: "100dvh" }}>
-        <Story />
-      </div>
+      <ToastProvider>
+        <div style={{ height: "100dvh" }}>
+          <Story />
+        </div>
+      </ToastProvider>
     ),
   ],
   args: {
@@ -170,7 +186,10 @@ export const Default: Story = {
 };
 
 export const CreateTypeFlow: Story = {
-  args: { onCreateType: fn(), onExtendType: fn() },
+  args: {
+    onCreateType: fn(() => Promise.resolve()),
+    onExtendType: fn(() => Promise.resolve()),
+  },
   play: async ({ args, canvas, userEvent }) => {
     // Any type row carries the "add property" affordance (built-ins included).
     await expect(
@@ -178,6 +197,7 @@ export const CreateTypeFlow: Story = {
     ).toBeGreaterThan(0);
     await userEvent.click(canvas.getByRole("button", { name: "New custom type" }));
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
+    await userEvent.selectOptions(canvas.getByLabelText("Stratum *"), "generics");
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "spice");
     await userEvent.click(canvas.getByRole("button", { name: "Create type" }));
     await expect(args.onCreateType).toHaveBeenCalled();
@@ -185,12 +205,41 @@ export const CreateTypeFlow: Story = {
 };
 
 export const ExtendTypeFlow: Story = {
-  args: { onExtendType: fn() },
+  args: { onExtendType: fn(() => Promise.resolve()) },
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getAllByRole("button", { name: "+ property" })[0]);
     await userEvent.type(canvas.getAllByLabelText("Key")[0], "region");
     await userEvent.click(canvas.getByRole("button", { name: "Add properties" }));
     await expect(args.onExtendType).toHaveBeenCalledWith("domain", expect.anything());
+  },
+};
+
+export const EditTypeFlow: Story = {
+  args: { onUpdateType: fn(() => Promise.resolve()) },
+  play: async ({ args, canvas, userEvent }) => {
+    // Pencil/trash are custom-row-only — the built-ins don't carry them.
+    await userEvent.click(canvas.getByRole("button", { name: "Edit type Menu section" }));
+    await userEvent.clear(canvas.getByLabelText("Type name *"));
+    await userEvent.type(canvas.getByLabelText("Type name *"), "Menu category");
+    await userEvent.click(canvas.getByRole("button", { name: "Save changes" }));
+    await expect(args.onUpdateType).toHaveBeenCalledWith("menu-kind", expect.anything());
+  },
+};
+
+export const DeleteTypeFlow: Story = {
+  args: {
+    onDeleteType: fn(() => Promise.resolve()),
+    entitiesOfType: () => [],
+    reassignOptions: () => [{ id: "domain", label: "Domain" }],
+  },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Delete type Menu section" }),
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Delete" }));
+    await expect(args.onDeleteType).toHaveBeenCalledWith("menu-kind", {
+      entities: "delete",
+    });
   },
 };
 

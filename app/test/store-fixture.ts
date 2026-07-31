@@ -29,6 +29,7 @@ import { z } from "zod";
 
 import { applyFilter, type FilterClause } from "@/lib/api/filter";
 import type { Page } from "@/lib/db/page";
+import type { Triple } from "@/lib/db/quads";
 import { ActivitySchema, ProvAgentSchema } from "@/lib/schemas/activity";
 import { GovDocumentSchema, RuleSchema, StatementSchema } from "@/lib/schemas/governance";
 import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
@@ -40,7 +41,13 @@ import type {
   Kind,
   ModelVersion,
 } from "@/lib/schemas/graph";
-import type { ExtendType, NewType, TypeRecord } from "@/lib/schemas/types";
+import type {
+  DeleteType,
+  ExtendType,
+  NewType,
+  TypeRecord,
+  UpdateType,
+} from "@/lib/schemas/types";
 import { IntegrationSchema } from "@/lib/schemas/integrations";
 import { InterviewsResponseSchema } from "@/lib/schemas/interviews";
 import { MemberSchema, type Member } from "@/lib/schemas/members";
@@ -55,7 +62,9 @@ import type {
 import type { MergeResult } from "@/lib/store/merge";
 // Pure id-derivation, real module (not aliased) — one algorithm, not a second
 // hand-written copy that could drift from what the real store computes.
-import { typeId } from "@/lib/store/types";
+import { expandCurie, kindIri, RDF } from "@/lib/iri";
+import { propertyTriples, typeId, typeTriples } from "@/lib/store/types";
+import { iri as iriValue, toStagedTriple } from "@/lib/store/triples";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
 import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
@@ -167,37 +176,196 @@ export function entityDetail(id: string): Promise<EntityDetail | null> {
   });
 }
 
-/** `createType`/`extendType` mutate `graph.kinds` in place — a test that adds a
- * custom type changes what the next test's register looks like, same story as
- * `resetMembers()`. */
+/** No-op now `createType`/`updateType`/`extendType`/`deleteType` stage a proposal
+ * change instead of mutating `graph.kinds` (decision 7B) — kept so a test can still
+ * call it defensively, same story as `resetMembers()`. */
 export function resetTypes(): void {
   graph.kinds = GraphSchema.parse(graphJson).kinds;
 }
 
-export function createType(input: NewType): Promise<TypeRecord | null> {
-  const id = typeId(input.label);
-  const kinds = graph.kinds as Record<string, Kind>;
-  if (id in kinds) return Promise.resolve(null);
-  const kind: Kind = {
-    label: input.label,
-    stratum: input.stratum,
-    color: "#22d3ee",
-    shape: "roundsquare",
-    solid: input.solid,
-    description: input.description,
-    properties: input.properties,
-    custom: true,
-  };
-  kinds[id] = kind;
-  return Promise.resolve({ id, ...kind });
+export const AUTO_ATTACH_PROPOSAL_NAME = "Canvas drafts";
+const AUTO_ATTACH_PROPOSAL_INTENT =
+  "Entities and relationships drafted on the canvas, staged for review.";
+
+/** Fixture twin of `store/proposals.ts`'s `autoAttachProposal`: finds-or-creates the
+ * same-named open proposal in the in-memory list instead of a SQL upsert. */
+export async function autoAttachProposal(author: string): Promise<Proposal> {
+  const found = proposals.proposals.find(
+    (p) => p.name === AUTO_ATTACH_PROPOSAL_NAME && p.status !== "merged",
+  );
+  if (found) return found;
+  return createProposal(AUTO_ATTACH_PROPOSAL_NAME, AUTO_ATTACH_PROPOSAL_INTENT, author);
 }
 
-export function extendType(id: string, input: ExtendType): Promise<TypeRecord | null> {
-  const kinds = graph.kinds as Record<string, Kind>;
-  const kind = kinds[id];
-  if (!kind) return Promise.resolve(null);
-  kind.properties = [...(kind.properties ?? []), ...input.properties];
-  return Promise.resolve({ id, ...kind });
+function typeById(id: string): TypeRecord | null {
+  const kind = (graph.kinds as Record<string, Kind>)[id];
+  return kind ? { id, ...kind } : null;
+}
+
+/** Stages a custom-type creation — mirrors `store/types.ts`'s `createType`, reusing
+ * its pure triple builders so the fixture derives the SAME delta shape rather than a
+ * second hand-written copy. `null` on a kind-id clash, same as the real store. */
+export async function createType(
+  input: NewType,
+  author: string,
+): Promise<ProposalChange | null> {
+  const id = typeId(input.label);
+  if (typeById(id) !== null) return Promise.resolve(null);
+  const triples = [
+    ...typeTriples(id, input),
+    ...propertyTriples(id, input.properties),
+  ].map((t) => toStagedTriple("add", t));
+  const proposal = await autoAttachProposal(author);
+  return addProposalChange(proposal.id, {
+    entity: input.label,
+    kind: "Type",
+    tag: "ADD",
+    note:
+      input.description === "" ? `New custom type “${input.label}”.` : input.description,
+    triples,
+  });
+}
+
+/** Legacy "extend": additive-only properties, staged as a MOD change. */
+export async function extendType(
+  id: string,
+  input: ExtendType,
+  author: string,
+): Promise<ProposalChange | null> {
+  const current = typeById(id);
+  if (current === null) return Promise.resolve(null);
+  const triples = propertyTriples(id, input.properties).map((t) =>
+    toStagedTriple("add", t),
+  );
+  const proposal = await autoAttachProposal(author);
+  return addProposalChange(proposal.id, {
+    entity: current.label,
+    kind: "Type",
+    tag: "MOD",
+    note: `Added ${String(input.properties.length)} propert${
+      input.properties.length === 1 ? "y" : "ies"
+    } to “${current.label}”.`,
+    triples,
+  });
+}
+
+/** Full edit (label/stratum/description/properties) staged as one MOD change.
+ * `null` when the type doesn't exist, matching `store/types.ts`'s `updateType`. Does
+ * not replicate its del/add diffing (no seed quads to diff here) — the fixture only
+ * needs to prove STAGING happened, the real store's own tests (mocked DB) cover the
+ * exact triple diff. */
+/** `oldTriples \ newTriples` as dels, `newTriples \ oldTriples` as adds — keyed on
+ * predicate+object, same shape as `store/types.ts`'s own `diffTriples`, so an
+ * unchanged fact nets to neither and a true no-op stages nothing. */
+function diffTriples(
+  before: readonly Triple[],
+  after: readonly Triple[],
+): { dels: Triple[]; adds: Triple[] } {
+  const key = (t: Triple): string => `${t.p.value} ${t.o.value}`;
+  const beforeKeys = new Set(before.map(key));
+  const afterKeys = new Set(after.map(key));
+  return {
+    dels: before.filter((t) => !afterKeys.has(key(t))),
+    adds: after.filter((t) => !beforeKeys.has(key(t))),
+  };
+}
+
+export async function updateType(
+  id: string,
+  input: UpdateType,
+  author: string,
+): Promise<ProposalChange | null> {
+  const current = typeById(id);
+  if (current === null) return Promise.resolve(null);
+  const after = {
+    label: input.label ?? current.label,
+    stratum: input.stratum ?? current.stratum,
+    description: input.description ?? current.description,
+  };
+  const graphDiff = diffTriples(typeTriples(id, current), typeTriples(id, after));
+  const propDiff =
+    input.properties === undefined
+      ? { dels: [], adds: [] }
+      : diffTriples(
+          propertyTriples(id, current.properties ?? []),
+          propertyTriples(id, input.properties),
+        );
+  const triples = [
+    ...graphDiff.dels.map((t) => toStagedTriple("del", t)),
+    ...propDiff.dels.map((t) => toStagedTriple("del", t)),
+    ...graphDiff.adds.map((t) => toStagedTriple("add", t)),
+    ...propDiff.adds.map((t) => toStagedTriple("add", t)),
+  ];
+  if (triples.length === 0) return Promise.resolve(null);
+  const proposal = await autoAttachProposal(author);
+  return addProposalChange(proposal.id, {
+    entity: after.label,
+    kind: "Type",
+    tag: "MOD",
+    note: `Edited type “${after.label}”.`,
+    triples,
+  });
+}
+
+/** Stages a type deletion plus the caller's resolution for its entities, as one
+ * change — mirrors `store/types.ts`'s `deleteType`. `null` when the type id doesn't
+ * exist, or (reassign) the target doesn't exist or is the type itself. */
+export async function deleteType(
+  id: string,
+  resolution: DeleteType,
+  author: string,
+): Promise<ProposalChange | null> {
+  const current = typeById(id);
+  if (current === null) return Promise.resolve(null);
+  if (resolution.entities === "reassign") {
+    if (resolution.reassignTo === id) return Promise.resolve(null);
+    if (typeById(resolution.reassignTo) === null) return Promise.resolve(null);
+  }
+
+  const kindSubject = kindIri(id);
+  const kindDels = [
+    ...typeTriples(id, current),
+    ...propertyTriples(id, current.properties ?? []),
+  ].map((t) => toStagedTriple("del", t));
+
+  const entities = graph.nodes.filter((n) => n.kind === id);
+  const entityTriples =
+    resolution.entities === "delete"
+      ? entities.map((n) =>
+          toStagedTriple("del", {
+            s: iriValue(expandCurie(n.iri)),
+            p: iriValue(`${RDF}type`),
+            o: iriValue(kindSubject),
+          }),
+        )
+      : entities.flatMap((n) => {
+          const s = iriValue(expandCurie(n.iri));
+          const targetSubject = kindIri(resolution.reassignTo);
+          return [
+            toStagedTriple("del", {
+              s,
+              p: iriValue(`${RDF}type`),
+              o: iriValue(kindSubject),
+            }),
+            toStagedTriple("add", {
+              s,
+              p: iriValue(`${RDF}type`),
+              o: iriValue(targetSubject),
+            }),
+          ];
+        });
+
+  const proposal = await autoAttachProposal(author);
+  return addProposalChange(proposal.id, {
+    entity: current.label,
+    kind: "Type",
+    tag: "DEL",
+    note:
+      resolution.entities === "delete"
+        ? `Deleted type “${current.label}” — ${String(entities.length)} of its entities deleted with it.`
+        : `Deleted type “${current.label}” — its entities reassigned.`,
+    triples: [...kindDels, ...entityTriples],
+  });
 }
 
 // ── glossary ───────────────────────────────────────────────────────────────

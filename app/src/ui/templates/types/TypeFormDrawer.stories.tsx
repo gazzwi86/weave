@@ -27,6 +27,8 @@ export const NewCustomType: Story = {
       canvas.getByRole("heading", { name: "New custom type" }),
     ).toBeInTheDocument();
     await userEvent.type(canvas.getByLabelText("Type name *"), "Menu item");
+    // No silent default — the stratum must be explicitly chosen before save.
+    await userEvent.selectOptions(canvas.getByLabelText("Stratum *"), "generics");
     // The semiotic palette: pick the solid that signs the type in 3D.
     await userEvent.click(canvas.getByRole("radio", { name: /Cylinder/ }));
     // The repeatable custom-property field group: fill one, add & remove a row.
