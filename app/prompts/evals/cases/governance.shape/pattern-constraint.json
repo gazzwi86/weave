@@ -1,0 +1,13 @@
+{
+  "vars": {
+    "rule_description": "A task reference must match the pattern two to four capital letters, a hyphen, then digits.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "target_kind": "task", "constraint_type": "pattern" },
+    "must_not": ["cannot_draft"],
+    "gates": ["must_not"]
+  }
+}

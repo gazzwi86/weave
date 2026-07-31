@@ -6,7 +6,7 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
 import wikiJson from "@seed/data/wiki.json";
-import type { GovernanceResponse } from "@/lib/schemas/governance";
+import type { GovernanceResponse, RuleDraftResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
@@ -41,6 +41,26 @@ const DOC_PAGES = Object.fromEntries(
   }),
 );
 
+/* Storybook has no BFF, so the drafting call is stubbed with one fixed answer:
+ * the shape POST /api/v1/governance/rule-draft returns once its SHACL check
+ * passes. What the model writes is graded in prompts/evals, not here. */
+const DRAFT: RuleDraftResponse = {
+  draft: {
+    name: "FieldClassificationShape",
+    targetKindId: "field",
+    path: "bellbird:classification",
+    constraintType: "required",
+    severity: "Violation",
+    message: "Every field must carry a data classification. Pick one before saving.",
+  },
+  agent: {
+    name: "Weave agent",
+    type: "SoftwareAgent",
+    model: "claude-sonnet-5",
+    prompt: "governance.shape v1",
+  },
+};
+
 /** Entrance keyframes (drawers, modals, toasts) start at opacity 0 —
  * visibility assertions must waitFor or they race the animation. */
 const untilVisible = async (get: () => HTMLElement) => {
@@ -71,6 +91,7 @@ const meta = {
     kindColors: kindColors(GRAPH),
     entities: entityLookup(GRAPH),
     docPages: DOC_PAGES,
+    onDraftRule: () => Promise.resolve(DRAFT),
   },
 } satisfies Meta<typeof GovernanceTemplate>;
 
@@ -258,19 +279,22 @@ export const AuthorRule: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
-    // Draft from the default prose — the "AI" fills the structured form.
+    // Draft from the default prose — the model fills the structured form.
     await userEvent.click(drawer.getByRole("button", { name: "Draft with AI" }));
     await waitFor(async () => {
       await expect(drawer.getByLabelText("Shape name")).toHaveValue(
-        "DatasetClassificationShape",
+        "FieldClassificationShape",
       );
     });
+    // The draft says who wrote it, and that it is not a rule until committed.
+    await expect(drawer.getByText(/prov:SoftwareAgent/)).toBeVisible();
     // Humanised grouped picker: plain label first, mono IRI in the hint.
     const target = drawer.getByLabelText("Applies to");
-    await expect(target).toHaveValue("dataset");
-    await expect(drawer.getByText(/· bellbird:Dataset$/)).toBeVisible();
+    await expect(target).toHaveValue("field");
+    await expect(drawer.getByText(/· bellbird:Field$/)).toBeVisible();
     // The live SHACL preview reflects the form.
-    await expect(drawer.getByText(/sh:targetClass bellbird:Dataset/)).toBeVisible();
+    await expect(drawer.getByText(/sh:targetClass bellbird:Field/)).toBeVisible();
+    await expect(drawer.getByText(/sh:path bellbird:classification/)).toBeVisible();
     // Retarget to a Task — humanised option text, preview follows.
     await userEvent.selectOptions(target, "task");
     await expect(drawer.getByText(/sh:targetClass bellbird:Task/)).toBeVisible();
@@ -286,6 +310,49 @@ export const AuthorRule: Story = {
     await untilVisible(() =>
       canvas.getByText(/committed — it now checks every edit at Violation severity/),
     );
+  },
+};
+
+/**
+ * No model key: drafting pauses and says so, and the form still authors a rule
+ * by hand (.SPEC.md §7 degraded state, manual scenario 3).
+ */
+export const RuleDrawerNoModelKey: Story = {
+  args: { initialTab: "rules", aiDisabled: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await expect(drawer.getByText(/Connect a model key to draft a shape/)).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Draft" })).toBeDisabled();
+    await expect(drawer.getByRole("button", { name: "Draft with AI" })).toBeDisabled();
+  },
+};
+
+/**
+ * A draft the SHACL compiler refused never reaches the editor: the drawer shows
+ * the reason and the form stays as the steward left it.
+ */
+export const RuleDrawerDraftRefused: Story = {
+  args: {
+    initialTab: "rules",
+    onDraftRule: () =>
+      Promise.reject(
+        new Error(
+          'The drafted shape does not parse as SHACL: FieldShape: unknown prefix in "acme:classification".',
+        ),
+      ),
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await userEvent.click(drawer.getByRole("button", { name: "Draft with AI" }));
+    await untilVisible(() => drawer.getByRole("alert"));
+    await expect(drawer.getByText(/unknown prefix/)).toBeVisible();
+    await expect(drawer.queryByLabelText("Shape name")).toBeNull();
   },
 };
 

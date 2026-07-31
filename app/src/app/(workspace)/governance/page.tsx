@@ -17,6 +17,7 @@ import { Suspense } from "react";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
+  aiConfigured,
   GovernanceTemplate,
   type GovTab,
 } from "@ui/templates/governance/GovernanceTemplate";
@@ -28,8 +29,9 @@ import {
 } from "@ui/templates/governance/governanceDerive";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { GovernanceResponse } from "@/lib/schemas/governance";
+import type { GovernanceResponse, RuleDraftResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { ModelsConfig } from "@/lib/schemas/models";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { useGates } from "../useGates";
@@ -69,6 +71,12 @@ function GovernanceContainer() {
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
   });
   const documents = governanceQuery.data?.data.documents;
+  // .SPEC.md §7 connect-key state: no connected provider → drafting pauses and
+  // says so; authoring a shape by hand keeps working.
+  const modelsQuery = useQuery({
+    queryKey: ["models-config"],
+    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
+  });
   const pagesQuery = useQuery({
     queryKey: ["governance-doc-pages"],
     queryFn: () => fetchDocPages(documents ?? []),
@@ -89,6 +97,20 @@ function GovernanceContainer() {
   return (
     <GovernanceTemplate
       gates={gates}
+      onDraftRule={async (description) =>
+        (
+          await api<RuleDraftResponse>("/api/v1/governance/rule-draft", {
+            method: "POST",
+            body: JSON.stringify({ description }),
+          })
+        ).data
+      }
+      aiDisabled={
+        modelsQuery.data !== undefined && !aiConfigured(modelsQuery.data.data.providers)
+      }
+      onConnectKey={() => {
+        router.push("/settings/models");
+      }}
       documents={slice.documents}
       statements={slice.statements}
       rules={slice.rules}

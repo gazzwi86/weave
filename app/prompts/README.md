@@ -22,7 +22,9 @@ loudly. Lives inside `app/` (not the repo root) because the Docker build context
 | `mcp.tools.md`                             | tool descriptions the caller model reads                                     |
 | `drift.detect.md`                          | model rot: stale, orphaned, contradicted                                     |
 | `insights.suggest.md`                      | corpus evidence pack → advisory cards with citations                         |
+| `governance.shape.md`                      | plain-language rule → draft SHACL shape for the rule drawer                  |
 
-`evals/` holds the harness (`pnpm evals`) and one case suite per tuned prompt.
-No case in the corpus has met a live model yet, so treat the first keyed run as
-calibration. `evals/README.md` has the scoring policy.
+`evals/` holds the harness (`pnpm evals`) and one case suite per prompt, named by
+the prompt's `eval` field. Scoring policy and the case shape live in
+`evals/README.md`. No case has met a live model yet, so the first keyed run is a
+calibration run.

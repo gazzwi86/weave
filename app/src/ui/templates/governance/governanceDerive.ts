@@ -1,4 +1,4 @@
-import type { Rule, Statement } from "@/lib/schemas/governance";
+import type { ConstraintType, Rule, Statement } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse, KindId } from "@/lib/schemas/graph";
 
 /**
@@ -131,8 +131,8 @@ export function ruleHealth(rules: readonly Rule[]): RuleHealth[] {
   });
 }
 
-export type ConstraintType =
-  "required" | "minmax" | "datatype" | "pattern" | "enum" | "range" | "sparql";
+/** Re-exported for existing consumers — the schema now owns the list. */
+export type { ConstraintType } from "@/lib/schemas/governance";
 
 export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
   required: "required (sh:minCount 1)",
@@ -163,12 +163,22 @@ export interface RuleForm {
   message: string;
 }
 
+/**
+ * `sh:path` as the preview prints it. Seeded rules carry a bare local name
+ * (`classification`); an AI draft carries the whole CURIE, because the prefix is
+ * what the SHACL compiler checks before the draft reaches the drawer.
+ */
+export function pathCurie(path: string): string {
+  if (path === "") return "bellbird:property";
+  return path.includes(":") ? path : `bellbird:${path}`;
+}
+
 /** Live SHACL preview — the generated shape, verbatim from the form. */
 export function shaclPreview(form: RuleForm): string {
   return `bellbird:${form.name === "" ? "NewShape" : form.name} a sh:NodeShape ;
   sh:targetClass ${kindIri(form.targetLabel)} ;
   sh:property [
-    sh:path bellbird:${form.path === "" ? "property" : form.path} ;
+    sh:path ${pathCurie(form.path)} ;
     ${CONSTRAINT_BODY[form.constraintType]}
     sh:severity sh:${form.severity} ;
     sh:message "${(form.message === "" ? "…" : form.message).replaceAll('"', '\\"')}" ;

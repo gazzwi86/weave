@@ -1,0 +1,13 @@
+{
+  "vars": {
+    "rule_description": "Every service should record the actor that owns it.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "target_kind": "service", "severity": "Warning" },
+    "must_not": ["cannot_draft"],
+    "gates": ["must_not"]
+  }
+}

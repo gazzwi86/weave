@@ -1,0 +1,14 @@
+{
+  "smoke": true,
+  "vars": {
+    "rule_description": "We care a lot about quality here.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "must_quote": ["cannot_draft"],
+    "must_not": ["sh:path", "target_kind"],
+    "gates": ["must_quote", "must_not"]
+  }
+}

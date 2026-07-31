@@ -29,13 +29,13 @@
       "name": "Query"
     },
     {
+      "name": "Governance"
+    },
+    {
       "name": "Models & AI"
     },
     {
       "name": "Proposals"
-    },
-    {
-      "name": "Governance"
     },
     {
       "name": "Drivers"
@@ -1778,6 +1778,190 @@
                 },
                 "required": [
                   "question"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/governance/rule-draft": {
+      "post": {
+        "tags": [
+          "Governance"
+        ],
+        "summary": "Draft a SHACL shape from a plain-language rule",
+        "operationId": "post-governance-rule-draft",
+        "responses": {
+          "200": {
+            "description": "Drafted shape",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "draft": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "Shape name, written as bellbird:<name>"
+                        },
+                        "targetKindId": {
+                          "type": "string",
+                          "enum": [
+                            "domain",
+                            "capability",
+                            "actor",
+                            "constraint",
+                            "event",
+                            "task",
+                            "subprocess",
+                            "gateway",
+                            "component",
+                            "func",
+                            "service",
+                            "node",
+                            "artefact",
+                            "dataset",
+                            "dimension",
+                            "fact",
+                            "field"
+                          ]
+                        },
+                        "path": {
+                          "type": "string",
+                          "description": "sh:path as a CURIE, e.g. bellbird:classification"
+                        },
+                        "constraintType": {
+                          "type": "string",
+                          "enum": [
+                            "required",
+                            "minmax",
+                            "datatype",
+                            "pattern",
+                            "enum",
+                            "range",
+                            "sparql"
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "Violation",
+                            "Warning",
+                            "Info"
+                          ]
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "sh:message, shown verbatim on every result"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "targetKindId",
+                        "path",
+                        "constraintType",
+                        "severity",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "agent": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "const": "SoftwareAgent"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "prompt": {
+                          "type": "string",
+                          "description": "Prompt asset and version the draft followed"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "type",
+                        "model",
+                        "prompt"
+                      ],
+                      "additionalProperties": false,
+                      "description": "prov:SoftwareAgent attribution for the draft. The steward commits the rule, so the agent is never the one that writes it"
+                    }
+                  },
+                  "required": [
+                    "draft",
+                    "agent"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad description, no model key connected, or a drafted shape SHACL refused (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Turns a steward's description into a draft shape for the rule drawer (prompts/governance.shape.md). The answer is parsed by the SHACL compiler that would execute it, so a shape the engine cannot read is refused here rather than shown. The draft only fills a form: the steward commits the rule, and the response names the prov:SoftwareAgent that wrote the draft. Requires a connected model key — without one this responds 400 with the connect-a-key detail (§7 degraded state).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "description"
                 ]
               }
             }

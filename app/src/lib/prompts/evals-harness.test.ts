@@ -4,8 +4,12 @@
  * harness duplicates it (node runtime, no TS), so drift between the two is a
  * silent way for evals to grade a prompt the app never renders.
  */
+import { readFile } from "node:fs/promises";
+
 import { Store } from "oxigraph";
 import { describe, expect, it } from "vitest";
+
+import { STYLE_BLOCK } from "../prose/validate";
 
 import { isGate, runChecks } from "../../../prompts/evals/lib/checks.mjs";
 import {
@@ -23,6 +27,7 @@ describe("render parity with src/lib/prompts", () => {
     "nl2sparql.generate",
     "drift.detect",
     "insights.suggest",
+    "governance.shape",
   ])("renders %s exactly as renderPrompt does", async (name) => {
     const real = await renderPrompt(
       name,
@@ -34,6 +39,13 @@ describe("render parity with src/lib/prompts", () => {
     const vars = Object.fromEntries(prompt.meta.inputs.map((i) => [i, `<${i}>`]));
     expect(harnessRender(prompt, vars)).toBe(real.text);
     expect(prompt.meta.model).toBe(real.meta.model);
+  });
+
+  // governance.shape takes the house style block as an input rather than
+  // carrying a fifth copy of it, so the eval fixture must be the same bytes.
+  it("keeps the style-block fixture equal to its one source", async () => {
+    const fixture = await readFile("prompts/evals/fixtures/style-block.txt", "utf8");
+    expect(fixture.trim()).toBe(STYLE_BLOCK);
   });
 
   it("refuses undeclared vars, missing inputs and surviving placeholders", async () => {

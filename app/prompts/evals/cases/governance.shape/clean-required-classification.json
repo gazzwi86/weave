@@ -1,0 +1,19 @@
+{
+  "smoke": true,
+  "vars": {
+    "rule_description": "Every field must carry a data classification.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": {
+      "target_kind": "field",
+      "constraint_type": "required",
+      "severity": "Violation"
+    },
+    "must_quote": ["bellbird:"],
+    "must_not": ["cannot_draft"],
+    "gates": ["must_quote", "must_not"]
+  }
+}

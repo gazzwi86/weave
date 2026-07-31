@@ -2365,6 +2365,16 @@
       </aside>
 
       <!-- RULE AUTHORING DRAWER (MCQ 2c: chat proposes, form applies) -->
+      <!-- impl-sync 2026-07-31: RuleDrawer (app/src/ui/templates/governance/RuleDrawer.tsx).
+           `Draft with AI` is a real model call: POST /api/v1/governance/rule-draft
+           (app/src/app/api/v1/governance/rule-draft/route.ts) renders
+           app/prompts/governance.shape.md, then parses the drafted shape through the
+           SHACL compiler before the drawer sees it. The canned `classification`
+           heuristic this mock used to carry is deleted in both places.
+           Three states mirrored here: drafting, the drafted form with its
+           prov:SoftwareAgent line, and the refusal alert (no key, a shape SHACL
+           refused, or a description that names nothing checkable). The draft only
+           fills the form: `Commit rule` is still the human act. -->
       <div class="drawer-backdrop" id="rule-backdrop" onclick="closeRuleDrawer()"></div>
       <aside class="drawer" id="rule-drawer" style="width:480px;">
         <div class="drawer-head">
@@ -2381,6 +2391,13 @@
             <button class="ask-go" onclick="ruleDraft()" aria-label="Draft with AI">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           </div>
+          <div id="rule-draft-err" role="alert" style="display:none; margin:0 0 14px; border:1px solid rgba(248,113,113,.4); background:rgba(248,113,113,.1); border-radius:9px; padding:10px 12px; font-size:13.5px; line-height:1.55; color:var(--text-muted);">
+            <b style="display:block; color:var(--text);">No shape was drafted</b>
+            <span id="rule-draft-err-why"></span> Nothing was applied. Fix the description and draft again, or fill the form by hand.
+          </div>
+          <p id="rf-agent" role="status" style="display:none; margin:-4px 0 14px; font-size:12.5px; line-height:1.6; color:var(--text-subtle);">
+            Drafted by the Weave agent (<span class="mono">prov:SoftwareAgent</span>) with <span class="mono">claude-sonnet-5</span>, prompt <span class="mono">governance.shape v1</span>. Check every field: the rule exists once you commit it.
+          </p>
           <div id="rule-form" style="display:none;">
             <div class="field"><label>Shape name</label><input id="rf-name" value="DatasetClassificationShape" class="mono" style="font-family:var(--font-mono); font-size:13px;"></div>
             <div style="display:flex; gap:12px;">
@@ -4708,6 +4725,8 @@
     }
     document.getElementById('rf-msg').classList.remove('invalid');
     document.getElementById('rf-msg-err').classList.remove('show');
+    document.getElementById('rf-agent').style.display = 'none';
+    document.getElementById('rule-draft-err').style.display = 'none';
     updateShaclPreview();
     document.getElementById('rule-backdrop').classList.add('show');
     document.getElementById('rule-drawer').classList.add('show');
@@ -4715,6 +4734,12 @@
   function closeRuleDrawer(){
     document.getElementById('rule-backdrop').classList.remove('show');
     document.getElementById('rule-drawer').classList.remove('show');
+  }
+  /* Mirrors pathCurie() in app/src/ui/templates/governance/governanceDerive.ts:
+     seeded rules carry a bare local name, an AI draft carries the whole CURIE. */
+  function pathCurie(p){
+    if (!p) return 'bellbird:property';
+    return p.includes(':') ? p : `bellbird:${p}`;
   }
   function updateShaclPreview(){
     const tk = document.getElementById('rf-target').value || 'dataset';
@@ -4729,20 +4754,48 @@
 `bellbird:${document.getElementById('rf-name').value || 'NewShape'} a sh:NodeShape ;
   sh:targetClass bellbird:${KINDS[tk] ? KINDS[tk].label.replace(/[^A-Za-z]/g,'') : 'Dataset'} ;
   sh:property [
-    sh:path bellbird:${document.getElementById('rf-path').value || 'property'} ;
+    sh:path ${pathCurie(document.getElementById('rf-path').value)} ;
     ${body}
     sh:severity sh:${document.getElementById('rf-sev').value} ;
     sh:message "${(document.getElementById('rf-msg').value || '…').replace(/"/g,'\\"')}" ;
   ] .`;
   }
+  /* Stands in for POST /api/v1/governance/rule-draft. The real route calls the
+     model through prompts/governance.shape.md and parses the answer with the
+     SHACL compiler; here one canned answer plus the refusal path stand in, so
+     the three drawer states can be seen without a key. */
+  function ruleDraftCall(description){
+    const rule = /\b(must|should|every|each|no )/i.test(description);
+    return new Promise((resolve, reject) => setTimeout(() => {
+      if (!rule) reject(new Error('No shape was drafted: the description names no property to check.'));
+      else resolve({
+        draft: { name:'FieldClassificationShape', targetKindId:'field', path:'bellbird:classification',
+                 constraintType:'required', severity:'Violation',
+                 message:'Every field must carry a data classification. Pick one before saving.' },
+        agent: { name:'Weave agent', type:'SoftwareAgent', model:'claude-sonnet-5', prompt:'governance.shape v1' },
+      });
+    }, 600));
+  }
   function ruleDraft(){
-    const f = document.getElementById('rule-form');
-    f.style.display = 'block'; f.classList.remove('ai-fill'); void f.offsetWidth; f.classList.add('ai-fill');
-    /* "AI" reads the prose and fills the form plausibly */
-    const nl = document.getElementById('rule-nl').value.toLowerCase();
-    if (nl.includes('classification')){ document.getElementById('rf-name').value = 'DatasetClassificationShape'; document.getElementById('rf-target').value = 'dataset'; document.getElementById('rf-path').value = 'dataClassification'; }
-    if (!document.getElementById('rf-msg').value) document.getElementById('rf-msg').value = document.getElementById('rule-nl').value;
-    updateShaclPreview();
+    const err = document.getElementById('rule-draft-err');
+    const btn = document.querySelector('#rule-drawer .ask-go');
+    err.style.display = 'none';
+    if (btn) btn.disabled = true;
+    return ruleDraftCall(document.getElementById('rule-nl').value).then(({ draft }) => {
+      const f = document.getElementById('rule-form');
+      f.style.display = 'block'; f.classList.remove('ai-fill'); void f.offsetWidth; f.classList.add('ai-fill');
+      document.getElementById('rf-name').value = draft.name;
+      document.getElementById('rf-target').value = draft.targetKindId;
+      document.getElementById('rf-path').value = draft.path;
+      document.getElementById('rf-ctype').value = draft.constraintType;
+      document.getElementById('rf-sev').value = draft.severity;
+      document.getElementById('rf-msg').value = draft.message;
+      document.getElementById('rf-agent').style.display = 'block';
+      updateShaclPreview();
+    }).catch((e) => {
+      document.getElementById('rule-draft-err-why').textContent = e.message;
+      err.style.display = 'block';
+    }).finally(() => { if (btn) btn.disabled = false; });
   }
   function commitRule(){
     const msg = document.getElementById('rf-msg');

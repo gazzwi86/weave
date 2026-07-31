@@ -241,6 +241,13 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/notifications\/read-all$/,
     permission: "graph:read",
   },
+  // Drafting a shape writes nothing, but only the seats that may commit a rule
+  // should be able to spend a model call drafting one.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/governance\/rule-draft$/,
+    permission: "governance:shape",
+  },
   // Drift is the Steward watching the model's own rot — same seat as shape edits.
   { method: "POST", path: /^\/api\/v1\/drift\/runs$/, permission: "governance:shape" },
   {

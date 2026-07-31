@@ -1,0 +1,22 @@
+{
+  "vars": {
+    "rule_description": "Every component must name the service it belongs to before anyone saves it.",
+    "kinds": { "@file": "../../fixtures/kind-lines.txt" },
+    "style_block": { "@file": "../../fixtures/style-block.txt" }
+  },
+  "judge_context": "The steward asked for: Every component must name the service it belongs to before anyone saves it.",
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "target_kind": "component", "severity": "Violation" },
+    "must_quote": ["bellbird:"],
+    "gates": ["must_quote"],
+    "judge": [
+      {
+        "dim": "message",
+        "model": "claude-haiku-4-5",
+        "rubric": "shape.message",
+        "type": "binary"
+      }
+    ]
+  }
+}

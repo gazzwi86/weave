@@ -7,7 +7,10 @@ import { Icon } from "@ui/atoms/Icon";
 import { Select } from "@ui/atoms/select/Select";
 import { TextArea } from "@ui/atoms/TextArea";
 import { TextInput } from "@ui/atoms/TextInput";
+import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
+
+import type { RuleDraftResponse } from "@/lib/schemas/governance";
 
 import {
   CONSTRAINT_LABELS,
@@ -19,10 +22,17 @@ import {
 
 /**
  * RuleDrawer — SHACL rule authoring (Q5=C): describe the rule in plain
- * language, let the AI draft the structured form, adjust it with humanised
+ * language, let the model draft the structured form, adjust it with humanised
  * stratum-grouped target pickers (wave-7 item 2 — plain label first, mono IRI
  * as the hint), and watch the live SHACL preview. The sh:message is required —
  * committing without one shows the validation error state.
+ *
+ * `Draft` calls POST /api/v1/governance/rule-draft, which renders
+ * prompts/governance.shape.md and parses the answer through the SHACL compiler
+ * before it arrives here. The draft only fills the form: the steward reads every
+ * field and presses `Commit rule`, so nothing the model wrote applies itself.
+ * With no model key the route answers 400 and the drawer shows the connect-key
+ * state, the same pause every other AI surface takes (.SPEC.md §7).
  */
 export interface RuleDrawerSeed {
   name: string;
@@ -37,22 +47,16 @@ export interface RuleDrawerProps {
   /** Editing/compiling seed — null = blank "New rule". */
   seed: RuleDrawerSeed | null;
   kindGroups: readonly KindOptionGroup[];
+  /** Plain language in, one drafted shape out. Rejects with the reason to show. */
+  onDraft: (description: string) => Promise<RuleDraftResponse>;
+  /** True when no model key is connected — the drafting half pauses, the form does not. */
+  aiDisabled?: boolean;
+  onConnectKey?: () => void;
   onClose: () => void;
   onCommit: (form: RuleForm) => void;
 }
 
 const SEVERITIES: readonly RuleForm["severity"][] = ["Violation", "Warning", "Info"];
-
-/** "AI" reads the prose and fills the form plausibly (canned heuristic). */
-export function draftFromProse(nl: string): Partial<RuleDrawerSeed> {
-  if (nl.toLowerCase().includes("classification"))
-    return {
-      name: "DatasetClassificationShape",
-      targetKindId: "dataset",
-      path: "dataClassification",
-    };
-  return {};
-}
 
 function labelOf(kindGroups: readonly KindOptionGroup[], kindId: string): string {
   for (const group of kindGroups)
@@ -96,10 +100,66 @@ function seedState(seed: RuleDrawerSeed | null, firstKind: string): SeedState {
   };
 }
 
+/** Footer's primary action: draft first, commit once there is a form. */
+function primaryLabel(formVisible: boolean, drafting: boolean): string {
+  if (formVisible) return "Commit rule";
+  return drafting ? "Drafting…" : "Draft with AI";
+}
+
+/**
+ * The three things the drafting half can have to say: paused for want of a key,
+ * a refused draft, or who wrote the draft now sitting in the form.
+ */
+function DraftNotices({
+  aiDisabled,
+  onConnectKey,
+  draftError,
+  agent,
+}: Readonly<{
+  aiDisabled: boolean;
+  onConnectKey?: () => void;
+  draftError?: string;
+  agent?: RuleDraftResponse["agent"];
+}>) {
+  return (
+    <>
+      {aiDisabled && (
+        <ConnectKeyNotice
+          className="mb-4"
+          surface="draft a shape from a plain-language rule"
+          onConnectKey={onConnectKey}
+        />
+      )}
+      {draftError !== undefined && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-danger/40 bg-danger/10 p-3 text-md leading-relaxed text-text-muted"
+        >
+          <b className="block text-text">No shape was drafted</b>
+          {draftError} Nothing was applied. Fix the description and draft again, or fill
+          the form by hand.
+        </div>
+      )}
+      {agent !== undefined && (
+        <p role="status" className="mt-0 mb-4 text-sm leading-relaxed text-text-subtle">
+          Drafted by the {agent.name} (
+          <span className="font-mono">prov:SoftwareAgent</span>) with{" "}
+          <span className="font-mono">{agent.model}</span>, prompt{" "}
+          <span className="font-mono">{agent.prompt}</span>. Check every field: the rule
+          exists once you commit it.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function RuleDrawer({
   open,
   seed,
   kindGroups,
+  onDraft,
+  aiDisabled = false,
+  onConnectKey,
   onClose,
   onCommit,
 }: Readonly<RuleDrawerProps>) {
@@ -115,6 +175,9 @@ export function RuleDrawer({
   const [severity, setSeverity] = useState<RuleForm["severity"]>("Violation");
   const [message, setMessage] = useState("");
   const [messageError, setMessageError] = useState<string>();
+  const [drafting, setDrafting] = useState(false);
+  const [draftError, setDraftError] = useState<string>();
+  const [agent, setAgent] = useState<RuleDraftResponse["agent"]>();
 
   // Seed changes (edit / compile-from-statement) reset the form —
   // adjust-state-during-render, keyed on the seed's identity.
@@ -129,6 +192,8 @@ export function RuleDrawer({
     setSeverity(next.severity);
     setMessage(next.message);
     setMessageError(undefined);
+    setDraftError(undefined);
+    setAgent(undefined);
     if (seed !== null && seed.message !== "") setNl(seed.message);
   }
 
@@ -141,18 +206,32 @@ export function RuleDrawer({
     message,
   };
 
-  const draft = () => {
-    setFormVisible(true);
-    const guess = draftFromProse(nl);
-    if (guess.name !== undefined) setName(guess.name);
-    if (guess.targetKindId !== undefined) setTargetKind(guess.targetKindId);
-    if (guess.path !== undefined) setPath(guess.path);
-    if (message === "") setMessage(nl);
+  const draft = async () => {
+    if (drafting || nl.trim() === "") return;
+    setDrafting(true);
+    setDraftError(undefined);
+    try {
+      const { draft: fields, agent: by } = await onDraft(nl);
+      setName(fields.name);
+      setTargetKind(fields.targetKindId);
+      setPath(fields.path);
+      setConstraintType(fields.constraintType);
+      setSeverity(fields.severity);
+      setMessage(fields.message);
+      setAgent(by);
+      setFormVisible(true);
+    } catch (e) {
+      // The route's own sentence: no key connected, a shape SHACL refused, or
+      // the model saying the description names nothing checkable.
+      setDraftError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDrafting(false);
+    }
   };
 
   const commit = () => {
     if (!formVisible) {
-      draft();
+      void draft();
       return;
     }
     if (message.trim() === "") {
@@ -181,8 +260,13 @@ export function RuleDrawer({
           <Button variant="line" size="md" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="gradient" size="md" onClick={commit}>
-            {formVisible ? "Commit rule" : "Draft with AI"}
+          <Button
+            variant="gradient"
+            size="md"
+            onClick={commit}
+            disabled={!formVisible && (aiDisabled || drafting)}
+          >
+            {primaryLabel(formVisible, drafting)}
           </Button>
         </>
       }
@@ -200,11 +284,22 @@ export function RuleDrawer({
           placeholder="Describe the rule in plain language — “every dataset must carry a data classification”"
           className="min-h-[54px] flex-1 resize-y border-none bg-transparent text-md text-text outline-none placeholder:text-text-subtle"
         />
-        <Button onClick={draft}>
+        <Button
+          onClick={() => {
+            void draft();
+          }}
+          disabled={aiDisabled || drafting}
+        >
           <Icon name="zap" size={12} />
-          Draft
+          {drafting ? "Drafting…" : "Draft"}
         </Button>
       </div>
+      <DraftNotices
+        aiDisabled={aiDisabled}
+        onConnectKey={onConnectKey}
+        draftError={draftError}
+        agent={agent}
+      />
       {formVisible && (
         <div>
           <TextInput

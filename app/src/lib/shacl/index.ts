@@ -24,4 +24,6 @@ export {
   type ValidationReport,
   type ValidationResult,
 } from "./validate";
-export { ShaclError, type CompiledShape, type Severity } from "./shapes";
+// `compileShape` is exported for the rule drawer's AI draft: a drafted shape is
+// parsed by the engine that would execute it before it reaches the editor.
+export { compileShape, ShaclError, type CompiledShape, type Severity } from "./shapes";
