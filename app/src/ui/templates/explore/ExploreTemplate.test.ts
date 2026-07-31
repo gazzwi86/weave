@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CanvasEdge } from "@ui/organisms/graph-canvas/model";
 
-import { expandAround, isolateToggle } from "./ExploreTemplate";
+import { expandAround, isolateToggle, spotlightFor } from "./ExploreTemplate";
 
 const EDGES: CanvasEdge[] = [
   { source: "a", target: "b", connector: "serving" },
@@ -101,5 +101,49 @@ describe("isolateToggle", () => {
       "driver",
       "outcome",
     ]);
+  });
+});
+
+describe("spotlightFor — the gaps priority branch", () => {
+  const base = {
+    askActive: false,
+    askAnswer: undefined,
+    searchAround: null,
+    gapsOn: false,
+    gapIds: ["gap-1", "gap-2"],
+    impactOn: false,
+    selectedId: null,
+    edges: EDGES,
+  };
+
+  it("returns the gap ids when gapsOn and nothing higher-priority is active", () => {
+    expect(spotlightFor({ ...base, gapsOn: true })).toEqual(["gap-1", "gap-2"]);
+  });
+
+  it("an active ask answer still wins over gapsOn", () => {
+    expect(
+      spotlightFor({
+        ...base,
+        gapsOn: true,
+        askActive: true,
+        askAnswer: { spotlightIds: ["ask-1"] } as never,
+      }),
+    ).toEqual(["ask-1"]);
+  });
+
+  it("an active search-around still wins over gapsOn", () => {
+    expect(
+      spotlightFor({ ...base, gapsOn: true, searchAround: { ids: ["s-1"] } as never }),
+    ).toEqual(["s-1"]);
+  });
+
+  it("gapsOn wins over the impact overlay", () => {
+    expect(
+      spotlightFor({ ...base, gapsOn: true, impactOn: true, selectedId: "a" }),
+    ).toEqual(["gap-1", "gap-2"]);
+  });
+
+  it("falls through to null when nothing is active", () => {
+    expect(spotlightFor(base)).toBeNull();
   });
 });

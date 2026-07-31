@@ -16,7 +16,7 @@
  * covered by `pnpm e2e` against the live stack.
  */
 export { activityPage, type ActivityFilter } from "./activity";
-export { createTerm, glossarySlice } from "./glossary";
+export { createTerm, deleteTerm, findTerm, glossarySlice, updateTerm } from "./glossary";
 export { driversSlice, listGoals } from "./goals";
 export { governanceSlice, type ShaclResults, type ShaclValidator } from "./governance";
 export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";

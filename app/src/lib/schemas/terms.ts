@@ -35,3 +35,14 @@ export const NewTermSchema = z.object({
   entities: z.array(z.string()).default([]),
 });
 export type NewTerm = z.infer<typeof NewTermSchema>;
+
+/** PATCH /glossary/terms/[id] body — every editable field but `term`/`status`. */
+export const UpdateTermSchema = z.object({
+  definition: z.string().min(1),
+  aka: z.array(z.string()).default([]),
+  broader: z.string().default(""),
+  narrower: z.array(z.string()).default([]),
+  related: z.array(z.string()).default([]),
+  entities: z.array(z.string()).default([]),
+});
+export type UpdateTerm = z.infer<typeof UpdateTermSchema>;

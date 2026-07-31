@@ -37,7 +37,7 @@ import { useReportExploreStats } from "@ui/templates/workspace-shell/ExploreStat
 import { api, toProblem } from "@/lib/api/client";
 import type { AskResponse } from "@/lib/schemas/ask";
 import type { ExploreGraphResponse, GraphNode } from "@/lib/schemas/graph";
-import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
+import type { GlossaryResponse, NewTerm, Term, UpdateTerm } from "@/lib/schemas/terms";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
 
 import { firstRunSteps } from "../firstRunSteps";
@@ -95,6 +95,60 @@ function askProps(
   };
 }
 
+/**
+ * Inspector's "link existing term" picker — PATCH body: the chosen term's
+ * full current fields (never a sparse patch — UpdateTermSchema defaults
+ * would wipe anything omitted) with the node id appended to `entities`.
+ * A module function for the same reason askProps/draftTermBody are: the
+ * container is already at the complexity ceiling (.SPEC.md §11).
+ */
+function linkTermBody(current: Term, nodeId: string): UpdateTerm {
+  return {
+    definition: current.definition,
+    aka: current.aka,
+    broader: current.broader,
+    narrower: current.narrower,
+    related: current.related,
+    entities: current.entities.includes(nodeId)
+      ? current.entities
+      : [...current.entities, nodeId],
+  };
+}
+
+/** The `?select=` deep link, honored only when it names a real node. */
+function initialSelectedIdFor(
+  selectParam: string | null,
+  nodes: readonly GraphNode[],
+): string | undefined {
+  return selectParam !== null && nodes.some((n) => n.id === selectParam)
+    ? selectParam
+    : undefined;
+}
+
+/**
+ * nodeId → tooltip: published terms plus this session's AI-drafted-but-
+ * unconfirmed ones. Pulled out of the container for the same complexity-
+ * budget reason as the other module functions on this page.
+ */
+function termTipsForExplore(
+  glossaryTerms: GlossaryResponse["terms"],
+  draftedTermIds: readonly string[],
+  nodes: readonly GraphNode[],
+): Record<string, string> {
+  return {
+    ...termTipsFrom(glossaryTerms),
+    ...Object.fromEntries(
+      draftedTermIds.map((id) => {
+        const name = nodes.find((n) => n.id === id)?.name ?? id;
+        return [
+          id,
+          `Defined as: ${name} (unconfirmed) — drafted by AI from the entity and its relationships; review before publishing.`,
+        ];
+      }),
+    ),
+  };
+}
+
 /** An AI-drafted (unconfirmed) glossary term for a graph node — POST body. */
 function draftTermBody(node: GraphNode): NewTerm {
   return {
@@ -122,6 +176,8 @@ function ExploreContainer() {
   // the token changes, including on a fresh mount (see ExploreTemplate.tsx).
   const newEntityToken = searchParams.get("newEntity") ?? undefined;
   const newRelationshipToken = searchParams.get("newRelationship") ?? undefined;
+  // ?gaps=1 — the Glossary "View gaps on canvas" deep link.
+  const gapsParam = searchParams.get("gaps") === "1";
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
@@ -165,6 +221,20 @@ function ExploreContainer() {
   const draftTerm = useMutation({
     mutationFn: (body: NewTerm) =>
       api("/api/v1/glossary/terms", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
+  });
+  const linkTerm = useMutation({
+    mutationFn: ({ nodeId, termName }: { nodeId: string; termName: string }) => {
+      const current = (glossaryQuery.data?.data.terms ?? []).find(
+        (t) => t.term === termName,
+      );
+      if (current === undefined)
+        return Promise.reject(new Error(`No term named ${termName}`));
+      return api(`/api/v1/glossary/terms/${encodeURIComponent(termName)}`, {
+        method: "PATCH",
+        body: JSON.stringify(linkTermBody(current, nodeId)),
+      });
+    },
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
   });
   const ready = useMinDwellReady(graphQuery.data !== undefined);
@@ -229,18 +299,11 @@ function ExploreContainer() {
     edges,
   };
 
-  const termTips = {
-    ...termTipsFrom(glossaryQuery.data?.data.terms ?? []),
-    ...Object.fromEntries(
-      draftedTermIds.map((id) => {
-        const name = nodes.find((n) => n.id === id)?.name ?? id;
-        return [
-          id,
-          `Defined as: ${name} (unconfirmed) — drafted by AI from the entity and its relationships; review before publishing.`,
-        ];
-      }),
-    ),
-  };
+  const termTips = termTipsForExplore(
+    glossaryQuery.data?.data.terms ?? [],
+    draftedTermIds,
+    nodes,
+  );
 
   return (
     <ExploreTemplate
@@ -258,13 +321,14 @@ function ExploreContainer() {
         ask.mutate(question);
       }}
       ready={ready}
-      initialSelectedId={
-        selectParam !== null && nodes.some((n) => n.id === selectParam)
-          ? selectParam
-          : undefined
-      }
+      initialSelectedId={initialSelectedIdFor(selectParam, nodes)}
       openNewEntityToken={newEntityToken}
       openNewRelationshipToken={newRelationshipToken}
+      initialGapsOn={gapsParam}
+      termNames={(glossaryQuery.data?.data.terms ?? []).map((t) => t.term)}
+      onLinkExistingTerm={(nodeId, termName) =>
+        linkTerm.mutateAsync({ nodeId, termName }).then(() => undefined)
+      }
       onOpenVersions={() => {
         router.push("/versions");
       }}

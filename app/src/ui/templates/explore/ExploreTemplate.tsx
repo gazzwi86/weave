@@ -82,6 +82,14 @@ export interface ExploreTemplateProps {
   /** Layers panel's "Open provenance trails" row — Activity's PROV-O ledger. */
   onOpenActivityHistory?: () => void;
   onOpenWikiPage?: (pageId: string) => void;
+  /** Existing glossary term names, for the inspector's "link existing term" picker. */
+  termNames?: readonly string[];
+  /** Links the selected node to an existing term (PATCH); resolves when it lands. */
+  onLinkExistingTerm?: (nodeId: string, termName: string) => void | Promise<void>;
+  /** True on mount = the Glossary "View gaps on canvas" deep link (`?gaps=1`) —
+   *  spotlights every node no term describes, the dashed-badge promise, cheaply
+   *  reusing the canvas's existing spotlight/lit-node highlight machinery. */
+  initialGapsOn?: boolean;
 }
 
 /* ponytail: the governance layer is the Driver kind + its Influences edges —
@@ -263,17 +271,20 @@ function useCanvasFilters(graph: ExploreGraphData) {
   };
 }
 
-/** Ask answer wins; then Search Around; then the impact overlay. */
-function spotlightFor(args: {
+/** Ask answer wins; then Search Around; then the gap highlight; then the impact overlay. */
+export function spotlightFor(args: {
   askActive: boolean;
   askAnswer?: ExploreAskAnswer;
   searchAround: SearchAroundState | null;
+  gapsOn: boolean;
+  gapIds: readonly string[];
   impactOn: boolean;
   selectedId: string | null;
   edges: readonly CanvasEdge[];
 }): readonly string[] | null {
   if (args.askActive && args.askAnswer !== undefined) return args.askAnswer.spotlightIds;
   if (args.searchAround !== null) return args.searchAround.ids;
+  if (args.gapsOn) return args.gapIds;
   if (!args.impactOn || args.selectedId === null) return null;
   const id = args.selectedId;
   const spot = new Set([id]);
@@ -344,6 +355,8 @@ function SelectedInspector({
   onAddRelationship,
   onDraftTerm,
   onOpenWikiPage,
+  termNames,
+  onLinkTerm,
 }: Readonly<{
   graph: ExploreGraphData;
   node: ExploreNode;
@@ -357,6 +370,8 @@ function SelectedInspector({
   onAddRelationship: () => void;
   onDraftTerm: () => void;
   onOpenWikiPage?: (pageId: string) => void;
+  termNames: readonly string[];
+  onLinkTerm: (termName: string) => void;
 }>): JSX.Element {
   const kindMap = new Map(Object.entries(graph.kinds));
   const strataMap = new Map(Object.entries(graph.strata));
@@ -410,6 +425,8 @@ function SelectedInspector({
       onAddRelationship={onAddRelationship}
       onDraftTerm={onDraftTerm}
       onOpenWikiPage={onOpenWikiPage}
+      existingTermNames={termNames}
+      onLinkTerm={onLinkTerm}
     />
   );
 }
@@ -433,6 +450,11 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const [askActive, setAskActive] = useState(false);
   const [govOn, setGovOn] = useState(true);
   const [impactOn, setImpactOn] = useState(false);
+  // "View gaps on canvas" deep link (?gaps=1) — cleared like any other spotlight
+  // mode by selecting a fresh node (ask > search-around > gaps > impact).
+  const [gapsOn, setGapsOn] = useState(props.initialGapsOn ?? false);
+  const termTipMap = new Map(Object.entries(props.termTips));
+  const gapIds = graph.nodes.filter((n) => !termTipMap.has(n.id)).map((n) => n.id);
 
   // Governance layer off = the Driver kind + Influences edges grey out (one mechanism).
   const effHiddenKinds = govOn ? hiddenKinds : [...new Set([...hiddenKinds, GOV_KIND])];
@@ -443,6 +465,8 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     askActive,
     askAnswer,
     searchAround: searchAround.state,
+    gapsOn,
+    gapIds,
     impactOn,
     selectedId,
     edges: graph.edges,
@@ -453,9 +477,16 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const nodeName = (id: string): string =>
     graph.nodes.find((n) => n.id === id)?.name ?? id;
 
+  // Selecting a node by hand steps out of the gaps overlay — it did its job
+  // (got you to the node), and staying on would fight the node's own inspector.
+  const selectNode = (id: string | null) => {
+    setGapsOn(false);
+    setSelectedId(id);
+  };
+
   const handleBadgeClick = (nodeId: string, hasTerm: boolean) => {
     if (hasTerm) {
-      setSelectedId(nodeId);
+      selectNode(nodeId);
       return;
     }
     // Toast the real POST outcome — success only once it lands, error toast on a
@@ -567,7 +598,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         inferredEdges={props.inferredEdges}
         showInferred={showInferred}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={selectNode}
       />
       <EmptyCanvasNotice ready={props.ready} nodeCount={graph.nodes.length} />
       <CanvasDock
@@ -617,11 +648,20 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
           }}
           onClearSearchAround={searchAround.clear}
           onClose={() => {
-            setSelectedId(null);
+            selectNode(null);
           }}
-          onSelect={setSelectedId}
+          onSelect={selectNode}
           onAddRelationship={() => {
             openNewRelationship(selectedNode.id);
+          }}
+          termNames={props.termNames ?? []}
+          onLinkTerm={(termName) => {
+            const name = nodeName(selectedNode.id);
+            settle(
+              props.onLinkExistingTerm?.(selectedNode.id, termName),
+              `“${name}” linked to “${termName}”.`,
+              `Couldn't link “${name}” to “${termName}” — please try again.`,
+            );
           }}
           onDraftTerm={() => {
             handleBadgeClick(selectedNode.id, false);

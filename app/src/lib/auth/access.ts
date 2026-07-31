@@ -167,6 +167,17 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission }[] = [
   { method: "POST", path: /^\/api\/v1\/glossary\/terms$/, permission: "glossary:create" },
+  // Editing/deleting a term costs what drafting one costs — same contributor tier.
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/glossary\/terms\/[^/]+$/,
+    permission: "glossary:create",
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/glossary\/terms\/[^/]+$/,
+    permission: "glossary:create",
+  },
   {
     method: "POST",
     path: /^\/api\/v1\/proposals$/,

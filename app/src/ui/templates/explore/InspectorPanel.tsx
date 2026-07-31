@@ -46,6 +46,10 @@ export interface InspectorPanelProps {
   onClearSearchAround: () => void;
   termTip?: string;
   wikiPage?: WikiRef;
+  /** Existing glossary term names — offered as the "link existing term" picker
+   * when this node has no term yet. */
+  existingTermNames?: readonly string[];
+  onLinkTerm?: (termName: string) => void;
   onClose: () => void;
   onSelectOther: (id: string) => void;
   onAddRelationship: () => void;
@@ -135,6 +139,8 @@ export function InspectorPanel({
   onClearSearchAround,
   termTip,
   wikiPage,
+  existingTermNames = [],
+  onLinkTerm,
   onClose,
   onSelectOther,
   onAddRelationship,
@@ -188,14 +194,35 @@ export function InspectorPanel({
           {termTip}
         </div>
       ) : (
-        <Button
-          variant="ghost"
-          size="md"
-          className="mt-2 w-full justify-center border-dashed text-text-subtle"
-          onClick={onDraftTerm}
-        >
-          No term yet — draft one with AI
-        </Button>
+        <>
+          <Button
+            variant="ghost"
+            size="md"
+            className="mt-2 w-full justify-center border-dashed text-text-subtle"
+            onClick={onDraftTerm}
+          >
+            No term yet — draft one with AI
+          </Button>
+          {existingTermNames.length > 0 && (
+            <details className="mt-1.5">
+              <summary className="cursor-pointer text-xs text-text-subtle hover:text-accent">
+                …or link an existing term
+              </summary>
+              <div className="mt-1.5 max-h-[140px] overflow-y-auto rounded-md border border-border-soft p-1.5">
+                {existingTermNames.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="block w-full cursor-pointer truncate rounded-sm px-1.5 py-1 text-left text-[13px] text-text hover:bg-hover"
+                    onClick={() => onLinkTerm?.(name)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </>
       )}
       {wikiPage !== undefined && (
         <div className="mt-2 flex items-center gap-[7px] text-sm">
