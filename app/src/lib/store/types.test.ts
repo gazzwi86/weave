@@ -1,7 +1,40 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { propertyTriples, typeId, typeTriples } from "./types";
+import type { Executor } from "../db/pool";
+
+const addQuads = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("../db/quads", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../db/quads")>();
+  return { ...actual, addQuads };
+});
+
+const projectWrite = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock("../sparql/sync", () => ({ projectWrite }));
+
+const withTransaction = vi.hoisted(() => vi.fn());
+const poolQuery = vi.hoisted(() =>
+  vi.fn((): Promise<{ rows: unknown[] }> => Promise.resolve({ rows: [] })),
+);
+vi.mock("../db/pool", () => ({
+  getPool: () => ({ query: poolQuery }),
+  withTransaction,
+}));
+
+const { createType, extendType, propertyTriples, typeId, typeTriples } =
+  await import("./types");
+
+type Handler = (params: readonly unknown[]) => { rowCount: number | null };
+
+function fakeExecutor(overrides: [string, Handler][] = []): Executor {
+  const query = vi.fn((sql: string, params: unknown[] = []) => {
+    for (const [needle, handler] of overrides) {
+      if (sql.includes(needle)) return Promise.resolve(handler(params));
+    }
+    return Promise.resolve({ rowCount: 0, rows: [] });
+  });
+  return { query } as unknown as Executor;
+}
 
 const W = "https://weave.io/ontology/";
 const B = "https://ont.bellbird.coffee/";
@@ -81,5 +114,66 @@ describe("propertyTriples", () => {
       .filter((t) => t.p.value === `${W}option`)
       .map((t) => t.o.value);
     expect(options).toEqual(["gold", "silver"]);
+  });
+});
+
+beforeEach(() => {
+  addQuads.mockClear();
+  projectWrite.mockClear();
+});
+
+const NEW_TYPE = {
+  label: "Roastery machine",
+  stratum: "technology" as const,
+  solid: "cube" as const,
+  description: "A machine in the roastery.",
+  properties: [],
+};
+
+describe("createType", () => {
+  it("returns null on a kind-id clash, without writing quads or projecting", async () => {
+    const tx = fakeExecutor([["SELECT 1", () => ({ rowCount: 1 })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    await expect(createType(NEW_TYPE)).resolves.toBeNull();
+    expect(addQuads).not.toHaveBeenCalled();
+    expect(projectWrite).not.toHaveBeenCalled();
+  });
+
+  it("writes the type + presentation and projects the write on success", async () => {
+    const tx = fakeExecutor([["SELECT 1", () => ({ rowCount: 0 })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    poolQuery.mockResolvedValueOnce({ rows: [{ kind: { label: "Roastery machine" } }] });
+    const result = await createType(NEW_TYPE);
+    expect(addQuads).toHaveBeenCalledTimes(1);
+    expect(projectWrite).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ id: "roasteryMachine", label: "Roastery machine" });
+  });
+});
+
+describe("extendType", () => {
+  it("returns null when the type id does not exist", async () => {
+    const tx = fakeExecutor([["SELECT 1", () => ({ rowCount: 0 })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    await expect(extendType("gone", { properties: [] })).resolves.toBeNull();
+    expect(addQuads).not.toHaveBeenCalled();
+    expect(projectWrite).not.toHaveBeenCalled();
+  });
+
+  it("adds the property triples and projects the write when the type exists", async () => {
+    const tx = fakeExecutor([["SELECT 1", () => ({ rowCount: 1 })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    poolQuery.mockResolvedValueOnce({ rows: [{ kind: { label: "Widget" } }] });
+    const result = await extendType("widget", { properties: [] });
+    expect(addQuads).toHaveBeenCalledTimes(1);
+    expect(projectWrite).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ id: "widget", label: "Widget" });
   });
 });
