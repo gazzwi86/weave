@@ -4,10 +4,13 @@
  * ── CONTAINER ───────────────────────────────────────────────────────────────
  * Explore route container — the reference pattern: fetch the page's BFF
  * slices via the typed client, derive everything displayed (KPI numbers,
- * term badges, wiki rows, the canned ask answer, inferred links) from those
- * responses, and hand it all to the ExploreTemplate. Optimistic node/edge
- * appends from the canvas forms live here; the template only calls back.
+ * term badges, wiki rows, the ask answer, inferred links) from those
+ * responses, and hand it all to the ExploreTemplate. The template only calls back.
  * Loading keeps a ≥500ms spinner dwell so the canvas never flashes mid-build.
+ *
+ * DRAFTS ARE NOT PAGE STATE. "Add to draft" stages a proposal change and the
+ * canvas reads the staged-but-unmerged ones back (`useCanvasDrafts`), so a
+ * reload keeps them — .SPEC.md §4's one mutation grammar, not a second store.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +20,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
-  askAnswerFrom,
+  askAnswerFromResult,
   inferredEdgesFrom,
   termTipsFrom,
   wikiIndexFrom,
@@ -26,25 +29,20 @@ import {
 import {
   ExploreTemplate,
   type ExploreGraphData,
-  type NewEntityInput,
-  type NewRelationshipInput,
 } from "@ui/templates/explore/ExploreTemplate";
 import { FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
+import { withKeyGate } from "@ui/templates/permissions";
 import { useReportExploreStats } from "@ui/templates/workspace-shell/ExploreStatsBridge";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { ExploreGraphResponse, GraphEdge, GraphNode } from "@/lib/schemas/graph";
+import type { AskResponse } from "@/lib/schemas/ask";
+import type { ExploreGraphResponse, GraphNode } from "@/lib/schemas/graph";
 import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
 
 import { firstRunSteps } from "../firstRunSteps";
+import { useCanvasDrafts } from "../useCanvasDrafts";
 import { useAiKeyMissing, useGates } from "../useGates";
-
-const slug = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 
 const SPINNER_DWELL_MS = 500;
 
@@ -66,22 +64,34 @@ function useMinDwellReady(hasData: boolean): boolean {
   return ready;
 }
 
-/** Place optimistic nodes near the canvas centre, fanned so they don't stack. */
-function draftNode(input: NewEntityInput, index: number): GraphNode {
-  const id = `draft-${slug(input.name)}`;
+/** The connector's display label, for the sentence a staged relationship carries. */
+function connectorLabel(
+  connectors: ExploreGraphResponse["connectors"],
+  id: string,
+): string {
+  return new Map(Object.entries(connectors)).get(id)?.label ?? id;
+}
+
+/**
+ * The four ask props, off the /ask mutation. A module function, not four
+ * expressions in the container: the container is already at the complexity
+ * ceiling and the ceiling is not to be moved (.SPEC.md §11).
+ */
+function askProps(
+  ask: {
+    data?: { data: AskResponse };
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+  },
+  graph: ExploreGraphData,
+) {
   return {
-    id,
-    iri: `bellbird:${input.kind}/${slug(input.name)}`,
-    kind: input.kind as GraphNode["kind"],
-    name: input.name,
-    x: 620 + (index % 3) * 90,
-    y: 400 + Math.floor(index / 3) * 70,
-    status: "draft",
-    updated: "Just now",
-    updatedBy: "You",
-    domain: input.domain,
-    description: input.description === "" ? undefined : input.description,
-    values: input.values,
+    askAnswer:
+      ask.data === undefined ? undefined : askAnswerFromResult(ask.data.data, graph),
+    asking: ask.isPending,
+    askNote: ask.data?.data.note,
+    askError: ask.isError ? toProblem(ask.error) : undefined,
   };
 }
 
@@ -138,10 +148,18 @@ function ExploreContainer() {
   // copy of the same step does, so it dismisses this view locally instead.
   const [manualStarted, setManualStarted] = useState(false);
 
-  const [added, setAdded] = useState<{
-    nodes: readonly GraphNode[];
-    edges: readonly GraphEdge[];
-  }>({ nodes: [], edges: [] });
+  // Canvas drafts: staged proposal changes, read back off the proposal (§4).
+  const { drafts, stageEntity, stageRelationship } = useCanvasDrafts(
+    graphQuery.data?.data.nodes,
+  );
+  // NL→SPARQL for the canvas ask pill — the same route /ask uses.
+  const ask = useMutation({
+    mutationFn: (question: string) =>
+      api<AskResponse>("/api/v1/ask", {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      }),
+  });
   const [draftedTermIds, setDraftedTermIds] = useState<readonly string[]>([]);
   // "Draft term" on the canvas stages an unconfirmed glossary term via the BFF.
   const draftTerm = useMutation({
@@ -161,8 +179,8 @@ function ExploreContainer() {
   useReportExploreStats(
     graphQuery.data
       ? {
-          entities: graphQuery.data.data.nodes.length + added.nodes.length,
-          relations: graphQuery.data.data.edges.length + added.edges.length,
+          entities: graphQuery.data.data.nodes.length + drafts.nodes.length,
+          relations: graphQuery.data.data.edges.length + drafts.edges.length,
           violations: graphQuery.data.data.stats.violations,
           warnings: graphQuery.data.data.stats.warnings,
         }
@@ -201,8 +219,8 @@ function ExploreContainer() {
   }
 
   const response = graphQuery.data.data;
-  const nodes = [...response.nodes, ...added.nodes];
-  const edges = [...response.edges, ...added.edges];
+  const nodes: GraphNode[] = [...response.nodes, ...drafts.nodes];
+  const edges = [...response.edges, ...drafts.edges];
   const graph: ExploreGraphData = {
     strata: withStratumColors(response.strata),
     kinds: response.kinds,
@@ -232,7 +250,13 @@ function ExploreContainer() {
       termTips={termTips}
       wikiPages={wikiIndexFrom(wikiQuery.data?.data.pages ?? [])}
       inferredEdges={inferredEdgesFrom(edges)}
-      askAnswer={askAnswerFrom(graph)}
+      {...askProps(ask, graph)}
+      // Role never blocks a read (permissions.ts), so this is the no-key reason —
+      // the same merge /ask's own container does, not a second degraded state.
+      gates={withKeyGate(gates, "ask", keyMissing)}
+      onAsk={(question) => {
+        ask.mutate(question);
+      }}
       ready={ready}
       initialSelectedId={
         selectParam !== null && nodes.some((n) => n.id === selectParam)
@@ -250,25 +274,14 @@ function ExploreContainer() {
       onOpenWikiPage={(pageId) => {
         router.push(`/wiki?page=${encodeURIComponent(pageId)}`);
       }}
-      onCreateEntity={(input) => {
-        setAdded((current) => ({
-          nodes: [...current.nodes, draftNode(input, current.nodes.length)],
-          edges: current.edges,
-        }));
-      }}
-      onCreateRelationship={(input: NewRelationshipInput) => {
-        setAdded((current) => ({
-          nodes: current.nodes,
-          edges: [
-            ...current.edges,
-            {
-              source: input.source,
-              target: input.target,
-              connector: input.connector as GraphEdge["connector"],
-            },
-          ],
-        }));
-      }}
+      onCreateEntity={stageEntity}
+      onCreateRelationship={(input) =>
+        stageRelationship(
+          input,
+          nodes,
+          connectorLabel(response.connectors, input.connector),
+        )
+      }
       onDraftTerm={(nodeId) => {
         setDraftedTermIds((ids) => (ids.includes(nodeId) ? ids : [...ids, nodeId]));
         const node = nodes.find((n) => n.id === nodeId);

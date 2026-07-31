@@ -91,25 +91,30 @@ double-clicking `Create account`.
 ## Scenario 2: build a model by hand (7 min)
 
 The idea: the TBox (types) and the ABox (entities) are separate surfaces, and
-the glossary is the one hand-authoring path that persists today.
+every hand-authored change reaches the graph the same way: as a staged change
+on a proposal (`.SPEC.md` §4). `Add to draft` is not a sketchpad: it stages,
+which is why a draft is still there after a reload and shows up in Versions.
 
 | #   | Do                                                                                       | Expect                                                                                                   |
 | --- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 1   | Open `/types`, press `New custom type`                                                   | Drawer with `Type name *`, `Stratum`, `Description`, a solid picker and a `Custom properties` block      |
 | 2   | Create type `Roastery machine` with a required `text` property `serial`                  | Type appears in the register with a `Custom` pill                                                        |
 | 3   | Open `/explore`, press `New entity` in the dock                                          | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Description`                             |
-| 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                    | Toast confirms, node lands on the canvas as a draft. **GAP:** client-only state, a reload discards it    |
-| 5   | Dock chevron, `New relationship`, connect two draft entities                             | `Add to draft` stages the edge, toast names source, connector and target. Same **GAP**                   |
+| 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                    | The toast waits for the POST, then reads `staged as a draft`. The node lands on the canvas as a draft    |
+| 5   | Dock chevron, `New relationship`, connect two draft entities                             | `Add to draft` stages the edge, toast names source, connector and target                                 |
 | 6   | Pick the same entity as source and target                                                | Error: `Pick two different entities to connect.`                                                         |
 | 7   | Open `/glossary`, press `+ New term`, create `Batch brew` with a one-sentence definition | Term appears with an unconfirmed status. This write is real: it persists as SKOS quads                   |
 | 8   | Create `Batch brew` again                                                                | Conflict surfaces: the API answers 409 `A term named 'Batch brew' already exists.`                       |
-| 9   | Reload the app                                                                           | The glossary term and the `Roastery machine` type both survive. The canvas drafts do not (the GAP above) |
+| 9   | Reload the app                                                                           | Everything survives: the type, the glossary term, **and both canvas drafts**, the entity and the edge     |
+| 10  | Open `/versions`                                                                         | A proposal named `Canvas drafts` is open, holding an `ADD` row per draft. That is where they were staged |
 
 **Explore from here**
 
 - How does the canvas behave with zero, one, and two nodes? Any layout jitter?
 - Try a term with aliases in `Also known as`. Where do aliases show up?
-- The register at `/entities` also offers `New entity`. Same GAP? Same drawer?
+- The register at `/entities` also offers `New entity`. It stages onto the same
+  `Canvas drafts` proposal, so an entity drafted there is on the canvas too.
+  Draft one from each screen and check both surfaces show both.
 
 **Edge cases:** a 200-character type name, a property `Key` with spaces, a
 glossary definition that is a single word.
@@ -125,6 +130,7 @@ a crash. Every AI surface must pause honestly while plain reads keep working.
 | 2   | Click the `SELECT · table` example chip, press `Run`       | The raw SPARQL path works without any key. On the empty graph the result is an empty table, not an error                                                                                                                                          |
 | 3   | Look at the ask bar's input and `Ask` button, tab to `Ask` | Both carry `aria-disabled="true"` (never plain `disabled`, still in the tab order) and a visible note reads `This needs a model key — connect one in Settings → Models.` Typing and clicking do nothing                                           |
 | 4   | Open `/interviews`, look at `New interview`                | Same gated pattern: `aria-disabled`, reachable by keyboard, the same connect-a-key note beside it. Nothing POSTs                                                                                                                                  |
+| 4b  | Open `/explore`, look at the ask pill at the bottom        | The same gate again, on the canvas: input and `Ask` are `aria-disabled` with the identical sentence below the pill. It posts to the same `/api/v1/ask` when a key is connected. One AI surface, one degraded state                                |
 | 5   | Open `/overview`, press `Check model health`               | Stays live and runs: status reaches `Checked (contradiction check skipped — no model key)`. The deterministic checks ran, and the AI contradiction pass skipped and said so. This is a correct partial degradation, so the control is never gated |
 | 6   | Upload nothing yet, but note the Import first-run step     | Stays live (no `aria-disabled`). Uploading records the document even before a key exists; only the Interview step is gated                                                                                                                        |
 
@@ -376,15 +382,13 @@ minter's role changes, `neighborhood` with `hops` of 3 (schema caps it at 2).
 ## Appendix: known gaps this document flags
 
 Every **GAP** above is intended behaviour the current build fakes locally or
-lacks. They are tracked in `.TASKS.md` under the demo-local UI entry. The
-list, for orientation:
+lacks. They are tracked in `.TASKS.md` under the deferred backlog. The list,
+for orientation:
 
-| Surface                 | Gap                                                             |
-| ----------------------- | --------------------------------------------------------------- |
-| `/explore`, `/entities` | Entity and relationship drafts are client state, lost on reload |
-| `/explore` Ask panel    | The answer is canned                                            |
-| MCP `search`            | Keyword-only over unpopulated chunks, returns no hits           |
-| Agent tokens            | No settings screen, minting is API-only                         |
+| Surface      | Gap                                                   |
+| ------------ | ----------------------------------------------------- |
+| MCP `search` | Keyword-only over unpopulated chunks, returns no hits |
+| Agent tokens | No settings screen, minting is API-only               |
 
 When you close one, delete its row here and its **GAP** marker above in the
 same change. The scenario step then stands as the regression test.

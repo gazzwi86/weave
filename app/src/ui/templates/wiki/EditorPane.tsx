@@ -14,6 +14,7 @@ import { Icon } from "@ui/atoms/Icon";
 
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 
+import { slug } from "@/lib/iri";
 import type { WikiPage, WikiPageMeta } from "@/lib/schemas/wiki";
 
 import type { WikiEntityRef } from "./wikiParse";
@@ -46,18 +47,7 @@ function toMarkdown(par: string): string {
     .replaceAll("</i>", "*");
 }
 
-/**
- * Fallback IRI slug when an entity ref lacks one — the container doesn't thread
- * `iri` yet. Simple linear char-class regexes only (sonarjs bans backtracking
- * patterns, not these): map non-alphanumerics to dashes, collapse, trim.
- */
-function slug(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
-
+/** Fallback IRI when an entity ref lacks one — the container doesn't thread `iri` yet. */
 function entityIri(e: WikiEntityRef): string {
   return e.iri ?? `bellbird:${slug(e.kindLabel)}/${slug(e.label)}`;
 }

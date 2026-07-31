@@ -50,14 +50,17 @@ import { iri, lit, slug, B, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
 
 // quote/confidence/status are P5-additive: jsonb_strip_nulls drops them when a
 // manual change never set them, so ProposalChangeSchema's frozen fields are the
-// whole object for every change that predates Ingest.
+// whole object for every change that predates Ingest. `triples` is additive the
+// same way (2026-07-31): `payload->'triples'` is SQL NULL when the delta was
+// derived rather than stated, so the strip drops it and the object is unchanged.
 const CHANGES = `(
   SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
            'entity', c.payload->>'entity', 'kind', c.payload->>'kind',
            'tag', c.payload->>'tag', 'note', c.payload->>'note', 'reviewed', c.reviewed,
            'quote', c.payload->>'quote',
            'confidence', (c.payload->>'confidence')::float8,
-           'status', c.status
+           'status', c.status,
+           'triples', c.payload->'triples'
          )) ORDER BY c.seq)
   FROM proposal_change c WHERE c.proposal_id = p.id)`;
 
@@ -196,7 +199,7 @@ const ADD_CHANGE_SQL = `
     'entity', payload->>'entity', 'kind', payload->>'kind',
     'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
     'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
-    'status', status)) AS change`;
+    'status', status, 'triples', payload->'triples')) AS change`;
 
 /** The software agent staging on a person's behalf — `prov:actedOnBehalfOf`. */
 const STAGING_AGENT = "Weave agent";
@@ -370,7 +373,7 @@ export async function setChangeStatus(
        'entity', payload->>'entity', 'kind', payload->>'kind',
        'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
        'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
-       'status', status)) AS change`,
+       'status', status, 'triples', payload->'triples')) AS change`,
     [proposalId, seq, status, reviewNote ?? null],
   );
   return rows.at(0)?.change ?? null;

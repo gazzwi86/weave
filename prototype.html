@@ -1707,6 +1707,17 @@
             <div class="glass minimap"><svg viewBox="0 0 148 88" id="minimap"></svg></div>
 
             <!-- answer panel + ask bar -->
+            <!-- impl-sync 2026-07-31: the answer is REAL. AskPanel.tsx
+                 (app/src/ui/templates/explore/AskPanel.tsx) posts the question to
+                 POST /api/v1/ask and renders what comes back — sentence, entity chips,
+                 spotlight and the generated SPARQL are all built by `askAnswerFromResult`
+                 (app/src/ui/templates/explore/derive.ts) from the response and the
+                 rendered graph, so the sentence below is the SHAPE, not the content.
+                 Three states the mock does not draw: asking (a spinner), an /ask note
+                 (honest-empty or "could not run", a warn band above the sentence), and
+                 no model key — where the pill's input and Ask button are `aria-disabled`
+                 with the reason rendered beneath, through the same `Gates` map every
+                 other AI surface uses (app/src/ui/templates/permissions.ts). -->
             <div class="glass answer-panel" id="answer-panel">
               <div class="head">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg>
@@ -2588,6 +2599,15 @@
           <div class="field"><label>Target <span style="color:var(--danger);">*</span></label><select id="rel-tgt"></select>
             <span class="ferr" id="rel-err">Source and target must be different entities.</span></div>
         </div>
+        <!-- impl-sync 2026-07-31: `Add to draft` is a WRITE, on both drawers (this one and
+             New entity). It stages a proposal change — POST /api/v1/proposals/{id}/changes
+             onto a workspace proposal named "Canvas drafts", opened on the first draft —
+             so the draft survives a reload and shows up on the Versions screen. The
+             translation both ways lives in app/src/ui/templates/explore/drafts.ts
+             (`entityChange`/`relationshipChange` out, `draftsFrom` back), staged by
+             app/src/app/(workspace)/useCanvasDrafts.ts, which /explore and /entities
+             share. The toast waits for the POST and reports the real outcome:
+             "… staged as a draft", or an error toast, never a success before it lands. -->
         <div class="drawer-foot">
           <button class="btn-line" style="padding:8px 14px; border-radius:7px; font-size:13.5px;" onclick="closeRelModal()">Cancel</button>
           <button class="btn-grad" style="padding:8px 16px; border-radius:7px; font-size:13.5px; font-weight:600;" onclick="saveRel()">Add to draft</button>

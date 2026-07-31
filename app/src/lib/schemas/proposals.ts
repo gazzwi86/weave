@@ -8,10 +8,34 @@ export const ProposalStatusSchema = z.enum(["draft", "open", "merged"]);
 /** Tri-state review outcome (P5) — see migrations/0011_ingest.sql. */
 export const ChangeStatusSchema = z.enum(["pending", "accepted", "rejected"]);
 
+/** An object term as a caller states it — the dictionary's own three literal facets. */
+export const StagedTermSchema = z.object({
+  type: z.enum(["iri", "literal"]),
+  value: z.string().min(1),
+  datatype: z.string().optional().describe("Literal datatype IRI"),
+  lang: z.string().optional().describe("Literal language tag"),
+});
+export type StagedTerm = z.infer<typeof StagedTermSchema>;
+
+/** One explicit quad delta. `del` stages a retraction of exactly this triple. */
+export const StagedTripleSchema = z.object({
+  op: z.enum(["add", "del"]),
+  s: z.string().min(1).describe("Subject IRI"),
+  p: z.string().min(1).describe("Predicate IRI"),
+  o: StagedTermSchema,
+});
+export type StagedTriple = z.infer<typeof StagedTripleSchema>;
+
 /**
  * `quote`/`confidence`/`status` are ADDITIVE (P5): the frozen fields above stay
  * exactly what they were, so an existing caller sees the same object it always did.
  * Manual changes simply never carry the three new members.
+ *
+ * `triples` is ADDITIVE (2026-07-31) and is the delta EXACTLY as the caller stated
+ * it — echoed back so a reader can rebuild the staged fact rather than re-parse the
+ * prose in `note`. The Explore canvas renders unmerged changes as drafts off it,
+ * which is what makes a drafted relationship survive a reload; a change whose delta
+ * was derived server-side (the original four-string form grammar) has no `triples`.
  */
 export const ProposalChangeSchema = z.object({
   entity: z.string(),
@@ -22,6 +46,10 @@ export const ProposalChangeSchema = z.object({
   quote: z.string().optional().describe("Verbatim source passage (AI-derived changes)"),
   confidence: z.number().min(0).max(1).optional(),
   status: ChangeStatusSchema.optional(),
+  triples: z
+    .array(StagedTripleSchema)
+    .optional()
+    .describe("The stated delta, verbatim — absent when the store derived it"),
 });
 export type ProposalChange = z.infer<typeof ProposalChangeSchema>;
 
@@ -93,24 +121,6 @@ export const MergeResponseSchema = z.object({
   removed: z.number().int().describe("Triples removed from main"),
 });
 export type MergeResponse = z.infer<typeof MergeResponseSchema>;
-
-/** An object term as a caller states it — the dictionary's own three literal facets. */
-export const StagedTermSchema = z.object({
-  type: z.enum(["iri", "literal"]),
-  value: z.string().min(1),
-  datatype: z.string().optional().describe("Literal datatype IRI"),
-  lang: z.string().optional().describe("Literal language tag"),
-});
-export type StagedTerm = z.infer<typeof StagedTermSchema>;
-
-/** One explicit quad delta. `del` stages a retraction of exactly this triple. */
-export const StagedTripleSchema = z.object({
-  op: z.enum(["add", "del"]),
-  s: z.string().min(1).describe("Subject IRI"),
-  p: z.string().min(1).describe("Predicate IRI"),
-  o: StagedTermSchema,
-});
-export type StagedTriple = z.infer<typeof StagedTripleSchema>;
 
 /**
  * POST /proposals/\{id\}/changes body. `triples`, when present, states the exact delta

@@ -17,6 +17,7 @@ import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { customPropertyRows } from "@ui/templates/explore/customProps";
 import { withStratumColors } from "@ui/templates/explore/derive";
+import { draftNodeId } from "@ui/templates/explore/drafts";
 import { EntityDrawer } from "@ui/templates/explore/EntityDrawer";
 import type { NewEntityInput } from "@ui/templates/explore/types";
 import { EntitiesTemplate } from "@ui/templates/entities/EntitiesTemplate";
@@ -35,6 +36,8 @@ import type {
   KindId,
   StratumId,
 } from "@/lib/schemas/graph";
+
+import { useCanvasDrafts } from "../useCanvasDrafts";
 
 const PAGE_SIZE = 20;
 const STRATUM_ORDER: readonly StratumId[] = [
@@ -185,30 +188,6 @@ function draftInspector(node: GraphNode, graph: ExploreGraphResponse): EntitiesI
   };
 }
 
-const slug = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-/** A GraphNode from the drawer's input — create makes a fresh draft node. */
-function draftNodeFromInput(input: NewEntityInput): GraphNode {
-  return {
-    id: `draft-${slug(input.name)}`,
-    iri: `bellbird:${input.kind}/${slug(input.name)}`,
-    kind: input.kind as KindId,
-    name: input.name,
-    x: 0,
-    y: 0,
-    status: "draft",
-    updated: "Just now",
-    updatedBy: "You",
-    domain: input.domain,
-    description: input.description === "" ? undefined : input.description,
-    values: input.values,
-  };
-}
-
 /** Merge a drawer edit onto an existing node — kind may change with the edit. */
 function applyEdit(base: GraphNode, input: NewEntityInput): GraphNode {
   return {
@@ -233,6 +212,24 @@ function toInput(node: GraphNode): NewEntityInput {
 }
 
 type DrawerState = { mode: "create" | "edit"; id?: string };
+
+/**
+ * Where a node is looked up from, in precedence order: a local drawer edit, a
+ * staged draft, then the fetched page. A module function, not three `??` in the
+ * container: the container is at the complexity ceiling (.SPEC.md §11).
+ */
+function nodeFinder(
+  edits: ReadonlyMap<string, GraphNode>,
+  drafts: readonly GraphNode[],
+  fetched: readonly GraphNode[],
+): (id?: string) => GraphNode | undefined {
+  return (id) => {
+    if (id === undefined) return undefined;
+    return (
+      edits.get(id) ?? drafts.find((d) => d.id === id) ?? fetched.find((n) => n.id === id)
+    );
+  };
+}
 
 /** Derived list numbers — totals off X-Total-Count, or the stratum slice. */
 function deriveList(
@@ -263,14 +260,21 @@ function deriveList(
   return { activeStratum, fetched, total, pageNodes };
 }
 
-/** Apply a drawer save to the optimistic overlays (mock: no server write). */
+/**
+ * Apply a drawer save.
+ *
+ * CREATE stages a proposal change and comes back off the proposal (§4, one
+ * mutation grammar) — same `useCanvasDrafts` the Explore canvas uses, so the two
+ * screens draft into one place and a reload keeps what either of them added.
+ * EDIT is still a local overlay: revising an existing entity is a MOD nobody has
+ * asked for yet, and it was never in the draft-persistence gap.
+ */
 function saveDrawerEdit(
   drawer: DrawerState,
   input: NewEntityInput,
   ctx: {
-    drafts: readonly GraphNode[];
-    fetched: readonly GraphNode[];
-    setDrafts: (fn: (ds: readonly GraphNode[]) => readonly GraphNode[]) => void;
+    current: (id?: string) => GraphNode | undefined;
+    stageEntity: (input: NewEntityInput) => Promise<void>;
     setEdits: (
       fn: (m: ReadonlyMap<string, GraphNode>) => ReadonlyMap<string, GraphNode>,
     ) => void;
@@ -279,18 +283,13 @@ function saveDrawerEdit(
 ): void {
   if (drawer.mode === "edit" && drawer.id !== undefined) {
     const id = drawer.id;
-    if (ctx.drafts.some((d) => d.id === id)) {
-      ctx.setDrafts((ds) => ds.map((d) => (d.id === id ? applyEdit(d, input) : d)));
-      return;
-    }
-    const base = ctx.fetched.find((n) => n.id === id);
+    const base = ctx.current(id);
     if (base !== undefined)
       ctx.setEdits((m) => new Map(m).set(id, applyEdit(base, input)));
     return;
   }
-  const node = draftNodeFromInput(input);
-  ctx.setDrafts((ds) => [node, ...ds.filter((d) => d.id !== node.id)]);
-  ctx.setSelectedId(node.id);
+  ctx.setSelectedId(draftNodeId(input.name));
+  void ctx.stageEntity(input);
 }
 
 /** Inspector for a server entity, with an optional local edit override applied. */
@@ -322,8 +321,7 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
-  // Optimistic overlays (mock: no POST/PATCH, matching the explore canvas).
-  const [drafts, setDrafts] = useState<readonly GraphNode[]>([]);
+  // Local overlay for drawer EDITS only — creates are staged (see saveDrawerEdit).
   const [edits, setEdits] = useState<ReadonlyMap<string, GraphNode>>(new Map());
 
   const metaQuery = useQuery({
@@ -343,7 +341,10 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
         listUrl(filter, stratumOnly ? 1 : page, stratumOnly ? 100 : PAGE_SIZE),
       ),
   });
-  const selectedDraft = drafts.find((d) => d.id === selectedId);
+  // The same staged drafts the Explore canvas shows — one implementation, one
+  // proposal, so an entity drafted here is on the canvas after a reload too.
+  const { drafts, stageEntity } = useCanvasDrafts(metaQuery.data?.data.nodes);
+  const selectedDraft = drafts.nodes.find((d) => d.id === selectedId);
   const editOverride = selectedId === null ? undefined : edits.get(selectedId);
   const apiInspector = useInspector(selectedDraft ? null : selectedId, editOverride);
 
@@ -384,20 +385,20 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
     }
   };
 
-  // Overlays: edited server rows reflect in place, created drafts sit on top.
+  // Overlays: edited server rows reflect in place, staged drafts sit on top.
   const withEdit = (node: GraphNode): GraphNode => edits.get(node.id) ?? node;
-  const rowNodes = [...drafts, ...pageNodes.map(withEdit)];
-  const inspector = selectedDraft ? draftInspector(selectedDraft, graph) : apiInspector;
+  const rowNodes = [...drafts.nodes.map(withEdit), ...pageNodes.map(withEdit)];
+  const inspector = selectedDraft
+    ? draftInspector(withEdit(selectedDraft), graph)
+    : apiInspector;
 
-  const currentNode = (id: string): GraphNode | undefined =>
-    edits.get(id) ?? drafts.find((d) => d.id === id) ?? fetched.find((n) => n.id === id);
+  const currentNode = nodeFinder(edits, drafts.nodes, fetched);
 
   const handleSave = (input: NewEntityInput) => {
     if (drawer !== null) {
       saveDrawerEdit(drawer, input, {
-        drafts,
-        fetched,
-        setDrafts,
+        current: currentNode,
+        stageEntity,
         setEdits,
         setSelectedId,
       });
@@ -406,7 +407,7 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   };
 
   const domains = [...new Set(["Company-wide", ...graph.nodes.map((n) => n.domain)])];
-  const editNode = drawer?.id === undefined ? undefined : currentNode(drawer.id);
+  const editNode = currentNode(drawer?.id);
 
   return (
     <>

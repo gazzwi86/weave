@@ -2834,6 +2834,68 @@
                                     "accepted",
                                     "rejected"
                                   ]
+                                },
+                                "triples": {
+                                  "description": "The stated delta, verbatim — absent when the store derived it",
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "add",
+                                          "del"
+                                        ]
+                                      },
+                                      "s": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Subject IRI"
+                                      },
+                                      "p": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "Predicate IRI"
+                                      },
+                                      "o": {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "enum": [
+                                              "iri",
+                                              "literal"
+                                            ]
+                                          },
+                                          "value": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "datatype": {
+                                            "description": "Literal datatype IRI",
+                                            "type": "string"
+                                          },
+                                          "lang": {
+                                            "description": "Literal language tag",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    },
+                                    "required": [
+                                      "op",
+                                      "s",
+                                      "p",
+                                      "o"
+                                    ],
+                                    "additionalProperties": false
+                                  }
                                 }
                               },
                               "required": [
@@ -3096,6 +3158,68 @@
                               "accepted",
                               "rejected"
                             ]
+                          },
+                          "triples": {
+                            "description": "The stated delta, verbatim — absent when the store derived it",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "op": {
+                                  "type": "string",
+                                  "enum": [
+                                    "add",
+                                    "del"
+                                  ]
+                                },
+                                "s": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "Subject IRI"
+                                },
+                                "p": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "Predicate IRI"
+                                },
+                                "o": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string",
+                                      "enum": [
+                                        "iri",
+                                        "literal"
+                                      ]
+                                    },
+                                    "value": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "datatype": {
+                                      "description": "Literal datatype IRI",
+                                      "type": "string"
+                                    },
+                                    "lang": {
+                                      "description": "Literal language tag",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "value"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "op",
+                                "s",
+                                "p",
+                                "o"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -3270,6 +3394,68 @@
                         "accepted",
                         "rejected"
                       ]
+                    },
+                    "triples": {
+                      "description": "The stated delta, verbatim — absent when the store derived it",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "del"
+                            ]
+                          },
+                          "s": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Subject IRI"
+                          },
+                          "p": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Predicate IRI"
+                          },
+                          "o": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "iri",
+                                  "literal"
+                                ]
+                              },
+                              "value": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "datatype": {
+                                "description": "Literal datatype IRI",
+                                "type": "string"
+                              },
+                              "lang": {
+                                "description": "Literal language tag",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "op",
+                          "s",
+                          "p",
+                          "o"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -6459,6 +6645,68 @@
                         "accepted",
                         "rejected"
                       ]
+                    },
+                    "triples": {
+                      "description": "The stated delta, verbatim — absent when the store derived it",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "add",
+                              "del"
+                            ]
+                          },
+                          "s": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Subject IRI"
+                          },
+                          "p": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Predicate IRI"
+                          },
+                          "o": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "iri",
+                                  "literal"
+                                ]
+                              },
+                              "value": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "datatype": {
+                                "description": "Literal datatype IRI",
+                                "type": "string"
+                              },
+                              "lang": {
+                                "description": "Literal language tag",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "op",
+                          "s",
+                          "p",
+                          "o"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [

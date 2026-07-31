@@ -9,6 +9,9 @@ import { Graph3D } from "@ui/organisms/graph-canvas/Graph3D";
 import { LegendPanel, type PropertyFilter } from "@ui/organisms/graph-canvas/LegendPanel";
 import type { CanvasEdge, KindMeta, StratumMeta } from "@ui/organisms/graph-canvas/model";
 
+import type { Problem } from "@/lib/schemas/common";
+
+import type { Gates } from "../permissions";
 import { AskPanel } from "./AskPanel";
 import { CanvasDock, type DockPanelId } from "./CanvasDock";
 import { EntityDrawer } from "./EntityDrawer";
@@ -49,7 +52,17 @@ export interface ExploreTemplateProps {
   termTips: Readonly<Record<string, string>>;
   wikiPages: Readonly<Record<string, WikiRef>>;
   inferredEdges: readonly CanvasEdge[];
-  askAnswer: ExploreAskAnswer;
+  /** The last real /ask answer — absent until a question has been asked. */
+  askAnswer?: ExploreAskAnswer;
+  /** True while POST /api/v1/ask is translating and running the question. */
+  asking?: boolean;
+  /** /ask's honest-empty or could-not-run explanation. */
+  askNote?: string;
+  /** RFC 9457 problem when the ask request itself failed. */
+  askError?: Problem;
+  /** Reasons a control may not run — today only `ask` (the no-model-key gate). */
+  gates?: Gates;
+  onAsk: (question: string) => void;
   /** False while the container loads — gates the empty-canvas notice (Graph3D
    *  owns its own spinner dwell). */
   ready: boolean;
@@ -60,8 +73,9 @@ export interface ExploreTemplateProps {
    *  it also opens the right drawer on a fresh mount, not just while already here. */
   openNewEntityToken?: string;
   openNewRelationshipToken?: string;
-  onCreateEntity: (input: NewEntityInput) => void;
-  onCreateRelationship: (input: NewRelationshipInput) => void;
+  /** Stages the entity on the drafts proposal; resolves when the POST lands. */
+  onCreateEntity: (input: NewEntityInput) => void | Promise<void>;
+  onCreateRelationship: (input: NewRelationshipInput) => void | Promise<void>;
   /** Stages the AI draft term; resolves when the POST lands, rejects on failure. */
   onDraftTerm: (nodeId: string) => void | Promise<void>;
   onOpenVersions?: () => void;
@@ -252,13 +266,13 @@ function useCanvasFilters(graph: ExploreGraphData) {
 /** Ask answer wins; then Search Around; then the impact overlay. */
 function spotlightFor(args: {
   askActive: boolean;
-  askAnswer: ExploreAskAnswer;
+  askAnswer?: ExploreAskAnswer;
   searchAround: SearchAroundState | null;
   impactOn: boolean;
   selectedId: string | null;
   edges: readonly CanvasEdge[];
 }): readonly string[] | null {
-  if (args.askActive) return args.askAnswer.spotlightIds;
+  if (args.askActive && args.askAnswer !== undefined) return args.askAnswer.spotlightIds;
   if (args.searchAround !== null) return args.searchAround.ids;
   if (!args.impactOn || args.selectedId === null) return null;
   const id = args.selectedId;
@@ -456,20 +470,39 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
       () => toast("error", `Couldn't draft the term for “${name}” — please try again.`),
     );
   };
+  /**
+   * Toast the REAL outcome. "Add to draft" now stages a proposal change over the
+   * network (.SPEC.md §4), so a success message before the POST lands would be a
+   * lie the very next reload exposes — the same rule `onDraftTerm` already follows.
+   */
+  const settle = (work: void | Promise<void>, ok: string, failed: string) => {
+    void Promise.resolve(work).then(
+      () => {
+        toast("success", ok);
+      },
+      () => {
+        toast("error", failed);
+      },
+    );
+  };
   const saveEntity = (input: NewEntityInput) => {
-    props.onCreateEntity(input);
     setEntityDrawerOpen(false);
-    toast("success", `“${input.name}” added to the draft — it's on the canvas now.`);
+    settle(
+      props.onCreateEntity(input),
+      `“${input.name}” staged as a draft — it's on the canvas and on the proposal.`,
+      `Couldn't stage “${input.name}” — please try again.`,
+    );
   };
   const saveRelationship = (input: NewRelationshipInput) => {
-    props.onCreateRelationship(input);
     setRelDrawer({ open: false, source: "" });
     const label =
       new Map(Object.entries(graph.connectors)).get(input.connector)?.label ??
       input.connector;
-    toast(
-      "success",
-      `${nodeName(input.source)} — ${label} → ${nodeName(input.target)} added to the draft.`,
+    const sentence = `${nodeName(input.source)} — ${label} → ${nodeName(input.target)}`;
+    settle(
+      props.onCreateRelationship(input),
+      `${sentence} staged as a draft.`,
+      `Couldn't stage ${sentence} — please try again.`,
     );
   };
   const openNewEntity = () => {
@@ -599,9 +632,14 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
       <AskPanel
         answer={askAnswer}
         active={askActive}
+        asking={props.asking}
+        note={props.askNote}
+        error={props.askError}
+        gates={props.gates}
         currentVersion={currentVersion}
-        onAsk={() => {
+        onAsk={(question) => {
           setAskActive(true);
+          props.onAsk(question);
         }}
         onClear={() => {
           setAskActive(false);
