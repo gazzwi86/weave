@@ -31,6 +31,22 @@ describe("deriveActivityStats", () => {
     expect(stats.merged).toBe(ITEMS.filter((e) => e.type === "merge").length);
     expect(stats.entitiesTouched).toBeGreaterThan(0);
   });
+
+  it("treats an entry whose agent id is missing from the map as an unknown person", () => {
+    const entry = {
+      id: "x1",
+      activity: "did a thing",
+      type: "edit",
+      agent: "ghost-agent",
+      when: "Just now",
+      date: "2026-07-20",
+      used: [],
+      generated: ["e1"],
+    };
+    const stats = deriveActivityStats([entry], {});
+    expect(stats.human).toBe(1);
+    expect(stats.ai).toBe(0);
+  });
 });
 
 describe("deriveAgentBars", () => {
@@ -50,6 +66,40 @@ describe("deriveRuns", () => {
     expect(first.profile).toBe("corpus advisor");
     expect(first.scope).toBe("v14");
     expect(first.inferred).toBe(5);
+  });
+
+  const entry = (over: Partial<TimelineEntry> = {}): TimelineEntry => ({
+    id: "r1",
+    activity: "Corpus advisor · reasoning run",
+    type: "reasoning",
+    agent: "ai-1",
+    when: "Just now",
+    date: "2026-07-20",
+    used: ["v14"],
+    generated: ["5"],
+    day: 0,
+    dayFraction: 0,
+    ...over,
+  });
+
+  it("falls back to the whole activity string when it has no '·' separator", () => {
+    const [run] = deriveRuns([entry({ activity: "reasoning run" })]);
+    expect(run.profile).toBe("reasoning run");
+  });
+
+  it("falls back to '—' scope when nothing was used", () => {
+    const [run] = deriveRuns([entry({ used: [] })]);
+    expect(run.scope).toBe("—");
+  });
+
+  it("falls back to 0 inferred when the generated count doesn't parse", () => {
+    const [run] = deriveRuns([entry({ generated: ["not-a-number"] })]);
+    expect(run.inferred).toBe(0);
+  });
+
+  it("falls back to 0 inferred when nothing was generated", () => {
+    const [run] = deriveRuns([entry({ generated: [] })]);
+    expect(run.inferred).toBe(0);
   });
 });
 
