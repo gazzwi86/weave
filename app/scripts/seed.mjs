@@ -447,6 +447,14 @@ async function seedProposals(x, data, versions) {
   }
 
   const mainId = await internTerm(x, iri(MAIN));
+  /*
+   * `is_current` is RUNTIME state, not seed input: publishing moves it, and
+   * `model_version_one_current` allows exactly one. Re-seeding a database where
+   * someone has published would otherwise reassert the seed's own current row and
+   * violate that index — which is precisely what broke a re-seed after the e2e
+   * suite published a version. So seed every row as not-current, then claim the
+   * flag only if nothing holds it.
+   */
   await upsert(
     x,
     "model_version",
@@ -455,10 +463,18 @@ async function seedProposals(x, data, versions) {
       graph_id: mainId,
       published_at_label: v.publishedAt,
       published_by: v.by,
-      is_current: v.current,
+      is_current: false,
     })),
     ["id"],
   );
+  const seedCurrent = versions.find((v) => v.current);
+  if (seedCurrent !== undefined) {
+    await x.query(
+      `UPDATE model_version SET is_current = true
+        WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM model_version WHERE is_current)`,
+      [seedCurrent.id],
+    );
+  }
 }
 
 /** "completed Jul 21" -> "Jul 21": the date out of an authored status label. */

@@ -3,6 +3,7 @@
 import { Button } from "@ui/atoms/Button";
 import { StatusDot } from "@ui/atoms/StatusDot";
 import { cx } from "@ui/atoms/cx";
+import { readableOn } from "@ui/atoms/readableOn";
 
 /**
  * IntegrationCard — the mock's `.intg-card` (Settings → Integrations): brand
@@ -84,8 +85,8 @@ export function IntegrationCard({
       <div className="flex min-w-0 items-center gap-2.5">
         <span
           aria-hidden
-          className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[9px] text-md font-bold text-white"
-          style={{ background: color }}
+          className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[9px] text-md font-bold"
+          style={{ background: color, color: readableOn(color) }}
         >
           {monogram}
         </span>

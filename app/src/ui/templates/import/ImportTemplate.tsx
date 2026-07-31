@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
+import { readableOn } from "@ui/atoms/readableOn";
 import { Pill } from "@ui/atoms/Pill";
 import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
@@ -250,7 +251,7 @@ export function ImportTemplate({
   };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-8 py-7">
+    <main className="mx-auto max-w-[1200px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Import"
@@ -283,8 +284,8 @@ export function ImportTemplate({
             >
               <span
                 aria-hidden
-                className="flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[9px] font-bold text-white"
-                style={{ background: s.color }}
+                className="flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[9px] font-bold"
+                style={{ background: s.color, color: readableOn(s.color) }}
               >
                 {s.monogram}
               </span>
@@ -422,6 +423,6 @@ export function ImportTemplate({
         Accepted changes stay on their proposal — the same reviewed, validated write path
         as manual edits. Rules run before merge, provenance recorded.
       </p>
-    </div>
+    </main>
   );
 }

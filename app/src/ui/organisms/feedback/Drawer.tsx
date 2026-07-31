@@ -92,11 +92,23 @@ export function Drawer({
           </svg>
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto px-5 py-[18px]">{children}</div>
-      {footer !== undefined && (
-        <footer className="flex flex-none justify-end gap-2 border-t border-border px-5 py-3.5">
-          {footer}
-        </footer>
+      {/*
+        Render the body only while open. A native `<dialog>` without `open` is
+        `display:none`, not unmounted, so anything inside a closed drawer stays in
+        the DOM while being unfocusable and unreadable — a permission-gated control
+        then reports as gated but fails the "focusable, says why" rule, and the
+        accessibility sweep catches it. CommandPalette carries the same guard for
+        the same reason.
+      */}
+      {open && (
+        <>
+          <div className="flex-1 overflow-y-auto px-5 py-[18px]">{children}</div>
+          {footer !== undefined && (
+            <footer className="flex flex-none justify-end gap-2 border-t border-border px-5 py-3.5">
+              {footer}
+            </footer>
+          )}
+        </>
       )}
     </dialog>
   );

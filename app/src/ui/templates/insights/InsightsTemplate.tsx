@@ -155,7 +155,7 @@ export function InsightsTemplate({
   const runNoteId = "insights-run-note";
 
   return (
-    <div className="mx-auto max-w-[820px] px-8 py-7">
+    <main className="mx-auto max-w-[820px] px-8 py-7">
       <PageHeader
         eyebrow="Constitution"
         title="Insights"
@@ -283,6 +283,6 @@ export function InsightsTemplate({
           )}
         </div>
       </Drawer>
-    </div>
+    </main>
   );
 }

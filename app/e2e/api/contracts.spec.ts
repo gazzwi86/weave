@@ -247,6 +247,8 @@ test.describe("RFC 7644 — the filter subset the UI needs", () => {
 interface Member {
   id: string;
   role: string;
+  /** "invited" marks a pending invitation the members list merges in, not a member. */
+  status: string;
 }
 
 /** The live `member.role` for a principal, read the way a client reads it. */
@@ -275,8 +277,15 @@ test.describe("The last Owner cannot be demoted", () => {
   test("409 problem+json, and the role is unchanged", async ({ request }) => {
     const res = await request.get("/api/v1/members");
     expect(res.status()).toBe(200);
-    const owners = ((await res.json()) as Member[]).filter((m) =>
-      m.role.split(",").includes("owner"),
+    /*
+     * `status: "invited"` rows are pending invitations, not members: listMembers
+     * merges them so the Members screen can show a pending row, and the last-Owner
+     * guard rightly ignores them (it counts `member` rows only). Counting one here
+     * would fail this precondition for a workspace that merely has an Owner invite
+     * outstanding, which is exactly what happened once.
+     */
+    const owners = ((await res.json()) as Member[]).filter(
+      (m) => m.status !== "invited" && m.role.split(",").includes("owner"),
     );
     // A PRECONDITION, not diagnostics: with a second Owner present the PATCH below
     // would legitimately succeed and demote the caller — `member:update` is Owner-only,

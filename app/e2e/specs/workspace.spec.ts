@@ -25,8 +25,11 @@ test.describe("Signing in", () => {
 
     await architect.signsIn();
 
-    await architect.sees("Overview");
-    await architect.sees(/Bellbird Coffee/);
+    // Explore is the landing page, and the shell around it proves the session
+    // took. The workspace NAME is not chrome today — it renders in Overview's
+    // subtitle only — so asserting it here would test the old landing page.
+    await architect.sees("Explore");
+    await architect.sees("Constitution");
   });
 
   test("a wrong password is refused and the workspace stays shut", async ({ page }) => {
