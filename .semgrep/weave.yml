@@ -23,9 +23,13 @@ rules:
       exclude:
         - src/lib/store/merge.ts
         - src/lib/store/glossary.ts
-        # A type is TBox content with no draft/confirm step (unlike a proposal) —
-        # same direct-write tier as glossary.ts's term drafting, gated
-        # governance:shape server-side instead of going through merge.ts.
+        # Types are the widest exception here, and deliberately so (decided
+        # 2026-07-31). A type is TBox content that goes live on commit with NO
+        # review state — not even the `unconfirmed` one a glossary term lands in,
+        # so glossary is not the like-for-like precedent it looks like. What
+        # holds the line instead is the seat: governance:shape, Steward or Owner,
+        # enforced server-side. Widening this list again needs the same argument
+        # made explicitly, not an appeal to this entry.
         - src/lib/store/types.ts
         - "*.test.ts"
 
