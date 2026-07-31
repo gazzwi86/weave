@@ -51,6 +51,12 @@ transaction as the update**, so a change that lands is a recorded change.
   It does not ship a runnable chain-verification tool.
 - **No tamper test in any gate.** The trigger blocks a row deletion, and
   `pnpm schema:test` proves the trigger exists. But nothing verifies a chain end to end.
+- **Type create and extend append no row.** `createType` and `extendType`
+  (`app/src/lib/store/types.ts`, landed 2026-07-31) write TBox content straight into
+  `urn:weave:graph:main` and never call `recordActivity`, so a new type carries no actor
+  and no timestamp in the ledger. It mirrors `createTerm`, which has the same gap. Both
+  are schema-level writes that a reader would reasonably expect to find in the audit
+  trail, so this is the most surprising omission on this list.
 
 Each of these is a reasonable next control. None of them is in place, and a compliance
 claim that assumes one cites nothing.

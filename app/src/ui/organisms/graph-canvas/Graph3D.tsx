@@ -32,7 +32,7 @@ import {
  * calls back to open the shared inspector; the parent holds `selectedId`.
  * First entry runs a ~500ms spinner dwell then fades the scene in.
  * WebGL/canvas absent (jsdom, no-GL) → a testable flat-strata fallback, never
- * a crash. Visual truth: mock 3d-strata-semiotics-options (rails · solids).
+ * a crash. Visual truth: prototype.html (rails, solids).
  */
 export interface Graph3DProps {
   nodes: readonly CanvasNode[];

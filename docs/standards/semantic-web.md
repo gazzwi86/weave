@@ -3,7 +3,7 @@ type: Standard
 title: Semantic Web Standards
 description: "OWL/SHACL/SPARQL/PROV conventions for the ontology and graph layer."
 tags: [standards, semantic-web, rdf]
-timestamp: 2026-06-30T00:00:00Z
+timestamp: 2026-07-31T00:00:00Z
 resource: docs/standards/semantic-web.md
 ---
 
@@ -308,8 +308,14 @@ weave:BillingProcess
 ## PROV-O (provenance)
 
 Every write to the graph must produce a provenance record. The mechanism is the proposal
-grammar: nothing writes to the published graph outside the merge path, and a merge appends
-its activity in the same transaction as the quads. Do not write triples anywhere else.
+grammar, and a merge appends its activity in the same transaction as the quads.
+
+Three writers reach `urn:weave:graph:main` directly, and `.semgrep/weave.yml` enforces
+that the list stays exactly three: the proposal merge (`store/merge.ts`), glossary term
+drafting (`store/glossary.ts`), and type creation (`store/types.ts`). The last two have
+no draft state to merge from, so the seat holds the line instead. Anything else that
+wants to write the published graph routes through a proposal. Type creation does not
+yet append a provenance row, which is a known gap recorded in `audit-immutability.md`.
 
 ```turtle
 ex:activity/a1b2c3
@@ -330,51 +336,28 @@ how this feeds the append-only provenance table.
 
 ## Versioned named graphs
 
-Lifecycle state partitions the graph into named graphs. Editing happens in a draft.
-Publishing snapshots the draft into an immutable, version-named graph.
+**Built today: one mutable graph, and versions are tags over it.** Every quad lives in
+`urn:weave:graph:main` (`app/src/lib/store/triples.ts`). Publishing mints a
+`model_version` row and moves the `is_current` flag. It snapshots nothing, because
+`model_version.graph_id` always points at the same graph. A branch under
+`urn:weave:branch:{ulid}` holds a proposal's delta until merge replays it into main.
+Projected provenance lives in `urn:weave:graph:prov`.
 
-**Graph naming:**
+So a published version records **what changed and when**, not a frozen copy you can
+query. Reading "the graph as it stood at v14" is not possible today, and no code
+resolves a version to a graph.
 
-| Graph                  | IRI pattern                     | Mutable?    | Holds                                               |
-| ---------------------- | ------------------------------- | ----------- | --------------------------------------------------- |
-| Draft                  | `weave:graph/draft`             | Yes         | The single working graph. All edits land here first |
-| Published version      | `weave:graph/<semver>`          | **No**      | A point-in-time snapshot, e.g. `weave:graph/v1.2.0` |
-| Inferred (per version) | `weave:graph/<semver>/inferred` | **No**      | Materialised inferences for that one version        |
-| Provenance             | `weave:graph/prov`              | Append-only | PROV-O activity/entity records                      |
+**Backlog, deliberately not built.** Nobody implemented the design below, so treat it
+as intent rather than contract: a mutable `weave:graph/draft`,
+immutable `weave:graph/<semver>` snapshots at publish, a per-version
+`weave:graph/<semver>/inferred`, and `?version=<iri|semver|latest>` resolution with a
+404 for an unknown version. None of it exists.
 
-**Rules (each is testable and gates generated code):**
-
-- **Published graphs are immutable.** Publishing snapshots the draft into a new
-  `weave:graph/<semver>` and never alters an existing published graph. Testable:
-  after publishing a later version, every prior `weave:graph/<semver>` is **byte-identical**
-  to its pre-publish state. A code path that writes triples into an existing published version
-  graph is a violation.
-- **Draft isolation.** Edits target `weave:graph/draft` only (or `target: "draft"` in the
-  write-apply payload). No write ever lands directly in a published
-  or inferred graph. A draft is never readable through a pinned `?version=<semver>` query.
-- **Inference materialises at publish, per version (when a deployment enables
-  materialisation).** When OWL inference materialises, it runs **at publish time**
-  (not per-commit) and writes into
-  that version's `weave:graph/<semver>/inferred` graph, with inferred triples labelled as
-  inferred, not asserted. Testable (version isolation): a pinned read of
-  `v1.2.0` never returns an inferred triple produced for `v1.3.0`. A conformant deployment
-  **may** run a consistency check without full materialisation, in which
-  case the inferred graph can remain empty. Do not assert
-  `the inferred graph is always populated after publish` as a hard rule.
-- **Reasoner-timeout blocks publish.** If inference exceeds the reasoner budget (default 30 s,
-  tunable per workspace), publish **fails** with a reasoner-timeout error and commits **no
-  partial inferred graph**. A publish never ships unchecked: the system rejects a
-  reasoner-unavailable or timed-out publish, leaving prior published versions and the draft
-  intact. Testable: after a
-  forced reasoner timeout, no new `weave:graph/<semver>` and no `weave:graph/<semver>/inferred`
-  exist.
-- **`?version=` resolves to a named graph.** `GET /api/sparql?version=<iri|semver|latest>`
-  binds the query's default graph to the matching `weave:graph/<semver>`.
-  `version=latest` resolves to the **newest published version**. Testable:
-  after publishing `v1.3.0`, `latest` resolves to `weave:graph/v1.3.0`, and downstream
-  consumers auto-track `latest` unless they pin a specific version IRI.
-- **Unknown version → 404.** A `?version=` naming a graph that does not exist returns `404`,
-  never a silent fall-through to draft or latest.
+The inference half of that design is further away than the rest. There is **no OWL or
+RDFS reasoner anywhere in this codebase**, so nothing materialises entailments, nothing
+enforces a reasoner budget, and no surface may claim a consistency check ran
+(`.SPEC.md` §10, P6 decisions). Building the snapshot half does not require the
+reasoner half. Do not plan them as one piece of work.
 
 ## Data classification & sensitive-data handling
 

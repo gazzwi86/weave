@@ -57,7 +57,7 @@ export interface StratumMeta {
 export const VIEW_W = 1240;
 export const VIEW_H = 800;
 
-/* ---- 3D strata layout (mock 3d-strata-semiotics, shelves) ---- */
+/* ---- 3D strata layout (prototype.html, shelves) ---- */
 
 /** One node placed in the 3D scene — positions pinned (`f*`) so no simulation runs. */
 export interface Node3D {
@@ -127,7 +127,7 @@ export function kindShelves(kinds: Readonly<Record<string, KindMeta>>): KindShel
 /**
  * Lift the flat canvas into shelved 3D strata: x carries over, y becomes the
  * kind's shelf, z is the node's in-stratum depth centred on its layer. Ported
- * from mock 3d-strata-semiotics (`graphData`, shelves treatment).
+ * from prototype.html (`graphData`, shelves treatment).
  */
 export function strata3DLayout(args: {
   nodes: readonly CanvasNode[];

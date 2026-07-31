@@ -13,8 +13,7 @@ import {
  * The six-solid semiotic node vocabulary + the kind-shelf "rails" overlay —
  * everything in the 3D scene that is made of real three.js objects. Shape is
  * type identity: each kind carries a `solid` id (KindSchema), rendered as one
- * of six solids. Visual truth: mocks/3d-strata-semiotics-options.html
- * (shelves · rails · true solids).
+ * of six solids. Visual truth: prototype.html (shelves, rails, true solids).
  */
 
 export type SolidId = "sphere" | "cube" | "cylinder" | "octa" | "icosa" | "tetra";

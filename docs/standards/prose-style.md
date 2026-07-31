@@ -28,7 +28,7 @@ frontmatter is never linted, so put counter-examples and word lists in code.
 | --- | --- | --- |
 | strict | `.SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `README*.md`, `docs/standards/**` | all rules, sentence cap 25 words, paragraph cap 6 sentences |
 | relaxed | every other tracked `.md`, seed wiki pages and glossary definitions | word and phrase lists, dash rule, sentence cap 32 words |
-| exempt | scratchpads (`.think.md`, `.IDEAS.md`, `.LOOPS.md`), `docs/log.md`, `mockups/`, generated output | none (`.TASKS.md` sits in relaxed, not here) |
+| exempt | scratchpads (`.think.md`, `.IDEAS.md`, `.LOOPS.md`), `docs/log.md`, generated output | none (`.TASKS.md` sits in relaxed, not here) |
 
 Agent prompt files (`app/prompts/*.md`) stay relaxed for now. A strict rewrite
 of a prompt can change model behavior, so their promotion to strict waits for
