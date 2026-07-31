@@ -1,6 +1,7 @@
 # Repo-wide agent rules (spec: .SPEC.md §11)
 
 - Run `pnpm gate` (in `app/`) and paste its output **verbatim** before claiming done. No output, no acceptance.
+- **A green gate is necessary, not sufficient.** `pnpm gate` runs `test:unit`: no coverage, no CRAP, no Playwright. CI runs `pnpm test`, `pnpm crap`, `pnpm e2e` and `pnpm e2e:visual` as separate steps, so a gate can pass over a breached coverage floor or a broken e2e suite. Touching `app/src/` also runs `pnpm test` and `pnpm crap`. Touching UI or routes also runs `pnpm e2e`. Paste those too, and say which you ran.
 - Never raise a threshold. Thresholds live in `app/gate-thresholds.json`. If you change one, edit the tripwire test in the same diff.
 - THE LAW: delete superseded content in the same change that supersedes it.
 - Prove a test fails before you fix it. Provide red→green evidence for every behavioural change.
@@ -11,7 +12,9 @@
 Area-specific rules live in `.claude/rules/` and load only when a change touches their paths.
 
 # caveman / ponytail
+
 Both enabled in `.claude/settings.json` (`enabledPlugins`).
+
 - When user types `/caveman`, invoke Skill tool with `skill: "caveman:caveman"` before doing anything else.
 - When user types `/ponytail`, invoke Skill tool with `skill: "ponytail:ponytail"` before doing anything else.
 
