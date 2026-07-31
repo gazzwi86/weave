@@ -32,7 +32,7 @@ export const Health: Story = {
     children: (
       <>
         {healthRow("Rules pass (SHACL)", "yes", true)}
-        {healthRow("OWL consistent", "yes", true)}
+        {healthRow("Provenance recorded", "yes", true)}
         {healthRow("Warnings", "7")}
         {healthRow("Published version", "v14")}
       </>

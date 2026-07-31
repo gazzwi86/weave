@@ -47,7 +47,7 @@ describe("deriveRuns", () => {
     const runs = deriveRuns(ITEMS);
     expect(runs).toHaveLength(ITEMS.filter((e) => e.type === "reasoning").length);
     const first = runs[0];
-    expect(first.profile).toBe("OWL RL");
+    expect(first.profile).toBe("corpus advisor");
     expect(first.scope).toBe("v14");
     expect(first.inferred).toBe(5);
   });

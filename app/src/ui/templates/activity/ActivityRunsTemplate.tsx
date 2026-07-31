@@ -17,7 +17,7 @@ export interface ActivityRunsTemplateProps {
   runs: readonly InferenceRun[];
   /** The version the latest run read, e.g. "v14". */
   latestScope?: string;
-  /** "Open Reasoning" / per-row Review — the Insights page. */
+  /** "Open Insights" / per-row Review — the Insights page. */
   onOpenInsights: () => void;
 }
 
@@ -43,16 +43,11 @@ export function ActivityRunsTemplate({
     { id: "scope", header: "Scope", width: "100px", render: (r) => r.scope },
     {
       id: "inferred",
-      header: "Inferred",
+      header: "Suggested",
       width: "110px",
       render: (r) => (
-        <span className="font-mono text-[12.5px] text-success">+{r.inferred} links</span>
+        <span className="font-mono text-[12.5px] text-success">+{r.inferred} cards</span>
       ),
-    },
-    {
-      id: "consistency",
-      header: "Consistency",
-      render: () => <span className="text-success">consistent</span>,
     },
     {
       id: "review",
@@ -67,39 +62,35 @@ export function ActivityRunsTemplate({
         <div className="flex items-start justify-between gap-4">
           <PageHeader
             eyebrow="Activity"
-            title="Inference runs"
-            sub="Every reasoning run over the model — what profile ran, what it inferred, and whether the model stayed consistent."
+            title="Advisor runs"
+            sub="Every AI pass over the model — which advisor ran, what it read, and how many cards it left for review."
           />
           <Button className="h-8 flex-none" onClick={onOpenInsights}>
-            Open Reasoning
+            Open Insights
           </Button>
         </div>
         <KpiRow>
           <StatCard value={runs.length} label="runs · 7d" />
-          <StatCard value={`+${String(inferred)}`} label="links inferred · 7d" />
-          <StatCard
-            value="Consistent"
-            label={`latest OWL check on ${latestScope ?? "the model"}`}
-            accent="ok"
-          />
+          <StatCard value={`+${String(inferred)}`} label="cards suggested · 7d" />
+          <StatCard value={latestScope ?? "—"} label="what the latest run read" />
         </KpiRow>
         <div className="mt-4">
           <DataTable
-            label="Inference runs"
+            label="Advisor runs"
             columns={columns}
             rows={runs}
             rowKey={(r) => r.id}
             onRowClick={() => {
               onOpenInsights();
             }}
-            empty="No reasoning runs in this window."
+            empty="No advisor runs in this window."
           />
         </div>
         <p className="mt-3 text-[12.5px] text-text-subtle">
           Each run is itself a{" "}
           <span className="font-mono text-[11.5px]">prov:Activity</span> in the ledger —
-          it used a published version and generated inferred links you can review on the
-          Insights page.
+          it used a published version and produced cards you can review on the Insights
+          page.
         </p>
       </div>
     </main>

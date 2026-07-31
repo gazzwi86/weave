@@ -283,7 +283,7 @@ export const MergeAndPublish: Story = {
     // Draft rows + pre-publish checks inside the drawer.
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
-    await untilVisible(() => drawer.getByText(/OWL consistency/));
+    await untilVisible(() => drawer.getByText(/SHACL/));
     await expect(drawer.getByText(/merged from “Supplier onboarding”/)).toBeVisible();
     await expect(drawer.getByText(/\+ 2 more changes/)).toBeVisible();
     // Release note is required — publishing without one shows the error state.

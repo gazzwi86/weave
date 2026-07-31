@@ -77,11 +77,7 @@ export function timelineVersions(
       notes: versionNote(v.id, tripleDiffs, v.releaseNote),
       diffVs: older?.id,
       compliance: v.current
-        ? [
-            `Rules pass (SHACL) · ${String(warningCount)} warnings`,
-            "OWL consistent",
-            "Provenance recorded",
-          ]
+        ? [`Rules pass (SHACL) · ${String(warningCount)} warnings`, "Provenance recorded"]
         : undefined,
     };
   });

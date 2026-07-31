@@ -92,7 +92,7 @@ const meta = {
         explainer: "Entities currently breaking a rule — blocks publishing.",
       },
       { id: "warnings", label: "Rule warnings (SHACL)", value: "3", tone: "warn" },
-      { id: "owl", label: "OWL consistency", value: "passing", tone: "ok" },
+      { id: "owl", label: "OWL consistency", value: "not checked" },
       { id: "version", label: "Published version", value: "v14 · Today 09:12" },
     ],
     recentChanges: [

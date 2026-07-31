@@ -73,17 +73,21 @@ export function deriveAgentBars(
 export interface InferenceRun {
   id: string;
   when: string;
-  /** Reasoning profile, e.g. "OWL RL" — parsed off the activity name. */
+  /** Which advisor ran, e.g. "corpus advisor" — parsed off the activity name. */
   profile: string;
   /** What the run read, e.g. "v14". */
   scope: string;
-  /** Links inferred, parsed from prov:generated. */
+  /** Cards produced, parsed from prov:generated. */
   inferred: number;
 }
 
 /**
- * Inference runs ARE the ledger's reasoning activities — one source of truth,
- * so the runs table always agrees with the history.
+ * Runs ARE the ledger's reasoning activities — one source of truth, so the runs
+ * table always agrees with the history.
+ *
+ * "Reasoning" here means an AI advisor read the corpus and suggested something,
+ * NOT entailment: no reasoner runs in this codebase, so nothing in this table
+ * may claim OWL or RDFS materialisation.
  */
 export function deriveRuns(items: readonly LedgerEntry[]): InferenceRun[] {
   return items

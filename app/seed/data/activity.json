@@ -100,7 +100,7 @@
     },
     {
       "id": "act-006",
-      "activity": "Reasoning run · OWL RL",
+      "activity": "Insights run · corpus advisor",
       "type": "reasoning",
       "agent": "Weave agent",
       "onBehalfOf": "Matty Young",
@@ -109,8 +109,8 @@
       "day": 6,
       "dayFraction": 0.2,
       "used": ["v14"],
-      "generated": ["5 inferred links"],
-      "plan": "Materialise OWL RL entailments over the published graph. Stage each new link as a suggestion with its justification chain — never auto-merge into the draft."
+      "generated": ["5 advisory cards"],
+      "plan": "Read the published graph alongside the wiki, ingested documents and interview claims. Suggest links, entities and descriptions the model is missing, cite the evidence behind each one, and leave every card for a human to promote."
     },
     {
       "id": "act-007",
@@ -244,7 +244,7 @@
     },
     {
       "id": "act-017",
-      "activity": "Reasoning run · RDFS",
+      "activity": "Insights run · draft advisor",
       "type": "reasoning",
       "agent": "Weave agent",
       "onBehalfOf": "Gareth Williams",
@@ -253,8 +253,8 @@
       "day": 2,
       "dayFraction": 0.7,
       "used": ["draft"],
-      "generated": ["6 inferred links"],
-      "plan": "Run RDFS subclass/domain/range entailment over the draft before proposal review; surface anything that widens a domain as a warning."
+      "generated": ["6 advisory cards"],
+      "plan": "Read the draft before proposal review and suggest what it is missing. Flag a suggestion that would widen an existing type as worth a second look."
     },
     {
       "id": "act-018",

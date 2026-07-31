@@ -12,7 +12,7 @@ const VERSIONS: readonly PublishedVersion[] = [
     latest: true,
     notes: "6 changes — loyalty task added.",
     diffVs: "v13",
-    compliance: ["Rules pass (SHACL) · 3 warnings", "OWL consistent"],
+    compliance: ["Rules pass (SHACL) · 3 warnings"],
   },
   {
     id: "v13",

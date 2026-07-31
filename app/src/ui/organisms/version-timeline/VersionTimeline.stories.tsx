@@ -14,11 +14,7 @@ const VERSIONS: readonly PublishedVersion[] = [
     notes:
       "6 changes — Accrue loyalty points task and card_pan field added; End-of-day reconciliation re-scoped; PCI-DSS constraint tightened.",
     diffVs: "v13",
-    compliance: [
-      "Rules pass (SHACL) · 3 warnings",
-      "OWL consistent",
-      "Provenance recorded",
-    ],
+    compliance: ["Rules pass (SHACL) · 3 warnings", "Provenance recorded"],
   },
   {
     id: "v13",

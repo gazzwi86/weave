@@ -102,9 +102,10 @@ function deriveHealth(graph: ExploreGraphResponse): OverviewHealthRow[] {
     {
       id: "owl",
       label: "OWL consistency",
-      value: "passing",
-      tone: "ok",
-      explainer: "No two definitions contradict each other.",
+      value: "not checked",
+      tone: "default",
+      explainer:
+        "Whether two definitions contradict each other needs a reasoner, and none runs here yet. Reported as unchecked rather than assumed passing.",
     },
     {
       id: "version",

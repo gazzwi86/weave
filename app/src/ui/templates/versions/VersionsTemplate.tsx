@@ -178,10 +178,6 @@ function CurrentVersionCard({
             <>Rules pass (SHACL) · {warningCount} warnings</>,
           )}
           {chip(
-            "No two definitions contradict each other — every rule and relationship can be true at once.",
-            "OWL consistent",
-          )}
-          {chip(
             "Every change in this version carries who made it, when, and why (PROV).",
             "Provenance recorded",
           )}

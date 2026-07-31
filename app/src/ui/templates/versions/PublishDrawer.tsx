@@ -11,7 +11,7 @@ import { Drawer } from "@ui/organisms/feedback/Drawer";
 
 /**
  * PublishDrawer — the mock's `#publish-drawer` (Q7D compliance snapshot lives
- * here): draft change summary, pre-publish checks (SHACL / OWL / provenance)
+ * here): draft change summary, pre-publish checks (SHACL / provenance)
  * and the REQUIRED release note with a real validation error state. When
  * nothing has merged onto the draft yet, publishing is blocked with an empty
  * state instead of canned rows.
@@ -152,9 +152,6 @@ export function PublishDrawer({
               SHACL — pass ·{" "}
               <b className="font-semibold text-warn">{warningCount} warnings</b>{" "}
               (don&rsquo;t block)
-            </PreflightRow>
-            <PreflightRow>
-              OWL consistency — the model doesn&rsquo;t contradict itself
             </PreflightRow>
             <PreflightRow>
               Provenance — every change carries who / when / why

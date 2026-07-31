@@ -35,7 +35,7 @@ export const Default: Story = {
     // KPIs are sums over the derived runs.
     const total = RUNS.reduce((s, r) => s + r.inferred, 0);
     await expect(canvas.getByText(`+${String(total)}`)).toBeVisible();
-    await expect(canvas.getByText("OWL RL")).toBeVisible();
+    await expect(canvas.getByText("corpus advisor")).toBeVisible();
     // Rows and the header button both open Insights.
     await userEvent.click(canvas.getAllByText(/Review →/)[0]);
     await expect(args.onOpenInsights).toHaveBeenCalled();
@@ -45,6 +45,6 @@ export const Default: Story = {
 export const Empty: Story = {
   args: { runs: [], latestScope: undefined },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("No reasoning runs in this window.")).toBeVisible();
+    await expect(canvas.getByText("No advisor runs in this window.")).toBeVisible();
   },
 };

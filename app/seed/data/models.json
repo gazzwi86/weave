@@ -40,7 +40,7 @@
     "high": {
       "selected": "claude-fable-5",
       "options": ["claude-fable-5", "claude-opus-4-8", "gpt-5.2", "gemini-3-pro"],
-      "hint": "Reasoning runs, publish checks, rule & ontology drafting."
+      "hint": "Insight runs, drift checks, rule & ontology drafting."
     },
     "fast": {
       "selected": "claude-haiku-4-5",
