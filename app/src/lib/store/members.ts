@@ -53,6 +53,27 @@ const MEMBERS_SQL = `SELECT ${MEMBER_JSON} AS member ${FROM} ORDER BY p.is_perso
 const MEMBER_SQL = `SELECT p.type, ${MEMBER_JSON} AS member ${FROM} WHERE p.id = $2`;
 
 /**
+ * PENDING INVITATIONS, AS SYNTHETIC MEMBER ROWS. `invitation.id` doubles as the row's
+ * `id` — the cancel route (POST /api/v1/members/invitations/\{id\}) takes it straight
+ * back to `auth.api.cancelInvitation`, so there is no second id to keep in step. Not
+ * expired (`"expiresAt" > now()`) and `status = 'pending'`: an accepted invitation is
+ * a real `member` row already (MEMBERS_SQL above finds it), and a canceled or expired
+ * one is meant to disappear, not linger as a dead row the Owner has to notice and clear.
+ *
+ * `name` is the email — there is no principal, and so no display name, until the
+ * invited person actually signs up.
+ */
+const PENDING_INVITES_SQL = `
+  SELECT jsonb_build_object(
+    'id', id, 'name', email, 'title', 'Invited', 'email', email,
+    'initials', upper(left(email, 2)), 'role', role,
+    'type', 'person', 'status', 'invited', 'lastActive', '—'
+  ) AS member
+  FROM invitation
+  WHERE status = 'pending' AND "expiresAt" > now()
+  ORDER BY "createdAt" DESC`;
+
+/**
  * The `member` row a principal id resolves to, or no rows. `role` is the OLD role, read
  * before the UPDATE because the ledger records what changed and not merely what it is
  * now — no extra round trip, this query already had to run.
@@ -91,8 +112,11 @@ export async function listMembers(
   callerEmail: string | null = null,
   x: Executor = getPool(),
 ): Promise<Member[]> {
-  const { rows } = await x.query<{ member: Member }>(MEMBERS_SQL, [callerEmail]);
-  return rows.map((r) => r.member);
+  const [{ rows }, { rows: invited }] = await Promise.all([
+    x.query<{ member: Member }>(MEMBERS_SQL, [callerEmail]),
+    x.query<{ member: Member }>(PENDING_INVITES_SQL),
+  ]);
+  return [...rows.map((r) => r.member), ...invited.map((r) => r.member)];
 }
 
 /**

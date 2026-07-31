@@ -47,6 +47,7 @@ const MATRIX: [Permission, [boolean, boolean, boolean, boolean]][] = [
   ["member:create", [YES, NO, NO, NO]],
   ["member:delete", [YES, NO, NO, NO]],
   ["invitation:create", [YES, NO, NO, NO]],
+  ["invitation:cancel", [YES, NO, NO, NO]],
   ["settings:manage", [YES, NO, NO, NO]],
   ["organization:update", [YES, NO, NO, NO]],
 ];
@@ -87,6 +88,8 @@ describe("routePermission", () => {
     ["POST", "/api/v1/proposals/menu/merge", "graph:merge"],
     ["POST", "/api/v1/query", "graph:read"],
     ["PATCH", "/api/v1/members/liam", "member:update"],
+    ["POST", "/api/v1/members/invite", "invitation:create"],
+    ["DELETE", "/api/v1/members/invitations/inv-1", "invitation:cancel"],
   ])("%s %s → %s", (method, pathname, expected) => {
     expect(routePermission(method, pathname)).toBe(expected);
   });

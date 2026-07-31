@@ -24,8 +24,14 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
  * chips, the members table with per-row role selects (success toast with
  * Undo), delete via the shared ConfirmModal (with Undo toast), and the
  * invite drawer with inline email validation. Role changes call
- * `onRoleChange` (the container PATCHes the BFF); invites and removals are
- * local demo state — the BFF has no create/delete member endpoints.
+ * `onRoleChange` (the container PATCHes the BFF). Invites are real too:
+ * `members` already carries pending-invite rows (`status: "invited"`,
+ * `src/lib/store/members.ts`'s `PENDING_INVITES_SQL`), `onInvite` POSTs
+ * `/api/v1/members/invite` and `onRevokeInvite` DELETEs
+ * `/api/v1/members/invitations/{id}` — there is no local invite list left to
+ * keep in sync with the server's. Member removal (the trash-can action, a
+ * different feature) is still local demo state: the BFF has no delete-member
+ * endpoint.
  */
 export interface MemberRow {
   id: string;
@@ -45,6 +51,14 @@ export interface SettingsMembersTemplateProps {
   roleOptions: readonly string[];
   /** Fired on every role change (including Undo) — container PATCHes. */
   onRoleChange: (id: string, role: string) => void;
+  /**
+   * POSTs /api/v1/members/invite. Resolves with an error message on failure
+   * (validation, or a conflict like "already invited") so the drawer can show
+   * it inline instead of only toasting; resolves with `undefined` on success.
+   */
+  onInvite: (email: string, role: string) => Promise<string | undefined>;
+  /** DELETEs /api/v1/members/invitations/\{id\} — id is the invitation id. */
+  onRevokeInvite: (id: string) => void;
   /** Reasons the signed-in role may not administer members; `{}` = it may. */
   gates?: Gates;
 }
@@ -108,22 +122,12 @@ const emailShapeOk = (value: string): boolean => {
 const without = (ids: readonly string[], id: string): readonly string[] =>
   ids.filter((x) => x !== id);
 
-const inviteRowFrom = (email: string, role: string, id: number): MemberRow => ({
-  id: `invite-${String(id)}`,
-  name: email,
-  title: "invite sent just now",
-  email: null,
-  initials: email.slice(0, 2).toUpperCase(),
-  role,
-  type: "person",
-  status: "invited",
-  lastActive: "—",
-});
-
 export function SettingsMembersTemplate({
   members,
   roleOptions,
   onRoleChange,
+  onInvite,
+  onRevokeInvite,
   gates = {},
 }: Readonly<SettingsMembersTemplateProps>) {
   const { toast } = useToast();
@@ -131,12 +135,12 @@ export function SettingsMembersTemplate({
   const [chip, setChip] = useState("all");
   const [roleOverrides, setRoleOverrides] = useState<Record<string, string>>({});
   const [removedIds, setRemovedIds] = useState<readonly string[]>([]);
-  const [invited, setInvited] = useState<readonly MemberRow[]>([]);
   const [pendingDelete, setPendingDelete] = useState<MemberRow>();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("rod.sampera@bellbird");
   const [inviteRole, setInviteRole] = useState("contributor");
   const [inviteError, setInviteError] = useState<string>();
+  const [invitePending, setInvitePending] = useState(false);
 
   const roleOf = (m: MemberRow) => roleOverrides[m.id] ?? m.role;
 
@@ -174,9 +178,9 @@ export function SettingsMembersTemplate({
     });
   };
 
-  const revokeInvite = (id: string) => {
-    setInvited((rows) => rows.filter((r) => r.id !== id));
-    toast("info", "Invite revoked.");
+  const revokeInvite = (m: MemberRow) => {
+    onRevokeInvite(m.id);
+    toast("info", `Invite to ${m.name} revoked.`);
   };
 
   const sendInvite = () => {
@@ -185,12 +189,19 @@ export function SettingsMembersTemplate({
       return;
     }
     const email = inviteEmail.trim();
-    setInvited((rows) => [...rows, inviteRowFrom(email, inviteRole, rows.length)]);
-    setInviteOpen(false);
-    toast("success", `Invite sent to ${email}`);
+    setInvitePending(true);
+    void onInvite(email, inviteRole).then((error) => {
+      setInvitePending(false);
+      if (error !== undefined) {
+        setInviteError(error);
+        return;
+      }
+      setInviteOpen(false);
+      toast("success", `Invite sent to ${email}`);
+    });
   };
 
-  const rows = [...members, ...invited].filter(
+  const rows = members.filter(
     (m) => !removedIds.includes(m.id) && matchesFilters(m, chip, search),
   );
 
@@ -245,7 +256,7 @@ export function SettingsMembersTemplate({
               aria-label={`Revoke invite for ${m.name}`}
               {...memberGate}
               onClick={() => {
-                revokeInvite(m.id);
+                revokeInvite(m);
               }}
             >
               <Icon name="x" size={13} />
@@ -367,8 +378,13 @@ export function SettingsMembersTemplate({
             >
               Cancel
             </Button>
-            <Button variant="gradient" size="md" onClick={sendInvite}>
-              Send invite
+            <Button
+              variant="gradient"
+              size="md"
+              disabled={invitePending}
+              onClick={sendInvite}
+            >
+              {invitePending ? "Sending…" : "Send invite"}
             </Button>
           </>
         }

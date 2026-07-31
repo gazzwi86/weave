@@ -6,24 +6,31 @@
  * an `Idempotency-Key`. The key is stable per (member, role) intent — retrying
  * the same change replays the stored response server-side
  * (`idempotency-replayed: true`) instead of re-applying it; a different
- * intent gets a fresh key. Invites/removals are template-local demo state
- * (the BFF has no create/delete member endpoints).
+ * intent gets a fresh key.
+ *
+ * Invite/revoke go through the organization plugin's own endpoints
+ * (POST /api/v1/members/invite, DELETE /api/v1/members/invitations/{id}) — a
+ * real `invitation` row and real mail, not template-local state. `["members"]`
+ * already carries pending invites as `status: "invited"` rows (the store
+ * merges them in), so a successful mutation just invalidates the query rather
+ * than patching the cache by hand.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { SettingsMembersTemplate } from "@ui/templates/settings/SettingsMembersTemplate";
 
-import { api, toProblem } from "@/lib/api/client";
+import { ApiError, api, toProblem } from "@/lib/api/client";
 import type { Member } from "@/lib/schemas/members";
 
 import { useGates } from "../../useGates";
 
 export default function SettingsMembersRoute() {
   const gates = useGates();
+  const queryClient = useQueryClient();
   // Idempotency demo: one key per intent, remembered so a retry replays.
   const keys = useRef(new Map<string, string>());
 
@@ -45,6 +52,25 @@ export default function SettingsMembersRoute() {
     },
   });
 
+  const inviteMutation = useMutation({
+    mutationFn: ({ email, role }: { email: string; role: string }) =>
+      api(`/api/v1/members/invite`, {
+        method: "POST",
+        body: JSON.stringify({ email, role }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["members"] });
+    },
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (id: string) =>
+      api(`/api/v1/members/invitations/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["members"] });
+    },
+  });
+
   if (query.isPending) return <LoadingPane label="Loading members" />;
   if (query.isError)
     return (
@@ -60,6 +86,19 @@ export default function SettingsMembersRoute() {
       roleOptions={["owner", "steward", "contributor", "reader"]}
       onRoleChange={(id, role) => {
         roleMutation.mutate({ id, role });
+      }}
+      onInvite={async (email, role) => {
+        try {
+          await inviteMutation.mutateAsync({ email, role });
+          return undefined;
+        } catch (error) {
+          return error instanceof ApiError
+            ? (error.problem.detail ?? error.problem.title)
+            : "Could not send the invite.";
+        }
+      }}
+      onRevokeInvite={(id) => {
+        revokeMutation.mutate(id);
       }}
     />
   );

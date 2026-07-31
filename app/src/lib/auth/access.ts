@@ -192,6 +192,18 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // is in this workspace is the same act whether it arrives here or at
   // /api/auth/organization/update-member-role.
   { method: "PATCH", path: /^\/api\/v1\/members\/[^/]+$/, permission: "member:update" },
+  // Same reasoning, `invitation:create`/`invitation:cancel` — the plugin's own
+  // resource, so an invite costs what member:update costs: the Owner row.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/members\/invite$/,
+    permission: "invitation:create",
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/members\/invitations\/[^/]+$/,
+    permission: "invitation:cancel",
+  },
   // Uploading a document only ever produces a *staged* proposal — same cost as
   // POST .../changes.
   { method: "POST", path: /^\/api\/v1\/ingest\/documents$/, permission: "graph:stage" },

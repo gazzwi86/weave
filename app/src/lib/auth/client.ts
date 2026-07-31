@@ -11,8 +11,15 @@
  * cookie that is present but expired, revoked or forged still resolves to null.
  */
 import { createAuthClient } from "better-auth/react";
+import { organizationClient } from "better-auth/client/plugins";
 
-export const authClient = createAuthClient();
+/*
+ * `organizationClient()` — no options: the server side ({ ac, roles } in ./index.ts)
+ * is what actually enforces anything, this only gives the browser
+ * `authClient.organization.acceptInvitation`, the one org-plugin client call the app
+ * makes (src/app/(auth)/accept-invite/page.tsx).
+ */
+export const authClient = createAuthClient({ plugins: [organizationClient()] });
 
 /**
  * Message to show a human for a failed client call.

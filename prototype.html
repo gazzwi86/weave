@@ -2809,6 +2809,13 @@
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
               <div><h1 class="page-title">Members</h1>
               <p class="page-sub">Who's in the workspace and what they can do.</p></div>
+              <!-- impl-sync 2026-07-31: SettingsMembersTemplate.tsx (app/src/ui/templates/settings/)
+                   — Invite member / invite drawer is now real: POST /api/v1/members/invite
+                   creates a Better Auth `invitation` row and sends mail (Mailpit locally);
+                   revoke DELETEs /api/v1/members/invitations/{id}. A pending invite is a
+                   real row (`status: "invited"`, merged in by src/lib/store/members.ts),
+                   not template-local state — reload no longer discards it. The accept
+                   link (/accept-invite?id=…, AcceptInviteTemplate.tsx) is not mocked here. -->
               <button class="ghost-btn" style="height:32px; font-size:13px;" onclick="openInvite()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>Invite member</button>
             </div>
             <div class="filter-bar">

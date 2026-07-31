@@ -310,7 +310,8 @@ Use a private window (or second browser) for the second account.
 | 4   | As the Owner, open `/settings/members`, change the Reader's role to **Contributor** | The role select is a real write and persists                                                                                                        |
 | 5   | As the (now) Contributor, open the merged proposal on `/versions`            | Staging works. `Merge into main` is blocked: `A Steward merges proposals — ask an Owner for the role.` Publish is blocked with the Steward reason too |
 | 6   | As the Contributor, open `/governance` rules and `/overview` health check    | Both blocked with `A Steward edits SHACL shapes — ask an Owner for the role.`                                                                       |
-| 7   | As the Owner, press `Invite member`                                          | Drawer validates the email and shows a pending row. **GAP:** no invite mail is sent and no accept route exists, the row is local state              |
+| 7   | As the Owner, invite a third address at role **Contributor**, then check Mailpit | A mail titled "… invited you to … on Weave" arrives, with an `/accept-invite?id=…` link. The invite shows in the members table as **invited**, status `pending` |
+| 7b  | In the private window, sign up that third address, then open the accept link (or paste it in after sign-up) | Lands on "You're in", then **Members** shows them as **Contributor**, a real `member` row and not a local copy of it                            |
 | 8   | As the Owner, try to demote yourself while you are the last Owner            | Refused: the last Owner cannot be demoted                                                                                                           |
 
 ```bash
@@ -396,7 +397,6 @@ list, for orientation:
 | `/versions`            | Reject reason uses a bare browser prompt                                              |
 | `/settings/models`     | Provider drawer and `Test connection` are demo state, key connect is API-only         |
 | `/settings/models`     | Owner-only gating is server-side only, the screen renders for every role              |
-| `/settings/members`    | Invites send no mail and have no accept route                                         |
 | `/import`              | The `Review queue` section is a canned fixture, the upload path is real               |
 | `/governance`          | `Draft with AI` in the rule drawer is a canned heuristic                              |
 | `/insights`            | The feed is a canned fixture, no reasoner slice yet                                   |
