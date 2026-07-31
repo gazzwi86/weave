@@ -1757,6 +1757,12 @@
         <!-- FIRST RUN (impl-sync 2026-07-30: FirstRunTemplate.tsx — rendered INSTEAD of Overview when the
              workspace has zero entities. Not in the nav for the same reason; preview via the command palette
              ("Preview: first-run") or showSub('firstrun'). Connect-key notice shows when no provider key. -->
+        <!-- impl-sync 2026-07-31: per-step gate (FirstRunTemplate.tsx StepCard, gateReason) — only "Interview
+             an expert" is gated with no key (aria-disabled + PermissionNote, "This needs a model key…").
+             "Import what you already have" stays live: uploading records the document even before extraction
+             can run, the same partial-degradation call as overview/page.tsx's model-health check. The "Needs
+             a model key" caption below the Import step is the old, now-inaccurate copy — fix it the day this
+             mock grows a real no-key preview state for first-run. -->
         <div class="subscreen content-page" id="sub-firstrun">
           <div class="content-inner" style="max-width:860px;">
             <div class="page-eyebrow">Constitution</div>
@@ -1772,7 +1778,7 @@
               <div class="side-card" style="margin:0; display:flex; gap:12px;">
                 <span class="fh-icon" style="background:var(--accent-soft); color:var(--accent); flex:none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-upload"/></svg></span>
                 <div style="flex:1;"><b style="font-size:14px;"><span class="mono" style="font-size:12px; color:var(--text-subtle); margin-right:6px;">1.</span>Import what you already have</b>
-                  <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted); line-height:1.55;">Drop a runbook, SOP or handbook — Weave reads it and proposes typed entities and links, each with the passage that justified it. Needs a model key.</p>
+                  <p style="margin:4px 0 0; font-size:13px; color:var(--text-muted); line-height:1.55;">Drop a runbook, SOP or handbook — Weave reads it and proposes typed entities and links, each with the passage that justified it. The upload always works; extraction needs a model key.</p>
                   <button class="ghost-btn" style="height:28px; margin-top:8px;" onclick="showSub('ce-ingest','Import')">Import a document</button></div>
               </div>
               <div class="side-card" style="margin:0; display:flex; gap:12px;">
@@ -1962,6 +1968,13 @@
             <div class="page-eyebrow">Constitution</div>
             <h1 class="page-title">Ask<span data-qt="query"></span></h1>
             <p class="page-sub">Ask in plain language — Weave generates SPARQL you can edit, and renders the result to fit its shape: table, boolean or graph.</p>
+            <!-- impl-sync 2026-07-31: QuestionBar gate (AskTemplate.tsx, src/ui/templates/ask/) —
+                 with no key connected the input and the Ask button now carry
+                 aria-disabled + a PermissionNote below the pill reading "This needs a
+                 model key — connect one in Settings → Models." (permissions.ts
+                 NO_KEY_REASON / withKeyGate), never plain `disabled`. The pill below
+                 stays the demo's always-live mock; wire the gated markup here the day
+                 this prototype grows a no-key preview toggle for Ask. -->
             <div class="ask-pill" style="width:100%; box-sizing:border-box;">
               <span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
               <input id="q-input" value="which processes does Square POS serve?" onkeydown="if(event.key==='Enter')runQuery()">
@@ -2200,6 +2213,12 @@
             <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
               <div><h1 class="page-title">Interviews<span data-qt="interviews"></span></h1>
               <p class="page-sub">Chat with the AI interviewer directly — a text session, right here. Pick a topic and a technique; what you confirm becomes staged model changes and wiki drafts, and every claim keeps a link to the words it came from.</p></div>
+              <!-- impl-sync 2026-07-31: gated "New interview" (InterviewsTemplate.tsx, gates.interview) —
+                   with no key connected this button now carries aria-disabled + a
+                   PermissionNote reading "This needs a model key — connect one in
+                   Settings → Models." (permissions.ts withKeyGate), same mechanism as
+                   the role gates already in this file. Role reason wins if a
+                   Reader/Contributor lacking interview:run is also signed in. -->
               <button class="ghost-btn" style="height:32px; font-size:13px; flex:0 0 auto;" onclick="openIvModal()">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>New interview</button>
             </div>
