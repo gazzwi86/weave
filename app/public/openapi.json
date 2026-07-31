@@ -2815,9 +2815,6 @@
                                 "note": {
                                   "type": "string"
                                 },
-                                "reviewed": {
-                                  "type": "boolean"
-                                },
                                 "quote": {
                                   "description": "Verbatim source passage (AI-derived changes)",
                                   "type": "string"
@@ -2836,7 +2833,7 @@
                                   ]
                                 },
                                 "triples": {
-                                  "description": "The stated delta, verbatim — absent when the store derived it",
+                                  "description": "The delta this change stages — absent when it stages no quads",
                                   "type": "array",
                                   "items": {
                                     "type": "object",
@@ -2902,8 +2899,7 @@
                                 "entity",
                                 "kind",
                                 "tag",
-                                "note",
-                                "reviewed"
+                                "note"
                               ],
                               "additionalProperties": false
                             }
@@ -2955,6 +2951,9 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "publishedInVersionId": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -3139,9 +3138,6 @@
                           "note": {
                             "type": "string"
                           },
-                          "reviewed": {
-                            "type": "boolean"
-                          },
                           "quote": {
                             "description": "Verbatim source passage (AI-derived changes)",
                             "type": "string"
@@ -3160,7 +3156,7 @@
                             ]
                           },
                           "triples": {
-                            "description": "The stated delta, verbatim — absent when the store derived it",
+                            "description": "The delta this change stages — absent when it stages no quads",
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -3226,8 +3222,7 @@
                           "entity",
                           "kind",
                           "tag",
-                          "note",
-                          "reviewed"
+                          "note"
                         ],
                         "additionalProperties": false
                       }
@@ -3279,6 +3274,9 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "publishedInVersionId": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3375,9 +3373,6 @@
                     "note": {
                       "type": "string"
                     },
-                    "reviewed": {
-                      "type": "boolean"
-                    },
                     "quote": {
                       "description": "Verbatim source passage (AI-derived changes)",
                       "type": "string"
@@ -3396,7 +3391,7 @@
                       ]
                     },
                     "triples": {
-                      "description": "The stated delta, verbatim — absent when the store derived it",
+                      "description": "The delta this change stages — absent when it stages no quads",
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -3462,8 +3457,7 @@
                     "entity",
                     "kind",
                     "tag",
-                    "note",
-                    "reviewed"
+                    "note"
                   ],
                   "additionalProperties": false
                 }
@@ -3756,13 +3750,31 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "Triples removed from main"
+                    },
+                    "followUpId": {
+                      "description": "The follow-up proposal the non-accepted changes moved to, if any",
+                      "type": "string"
+                    },
+                    "movedToFollowUp": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Changes carried to the follow-up proposal"
+                    },
+                    "rejected": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Changes rejected in place by this merge"
                     }
                   },
                   "required": [
                     "merged",
                     "blocking",
                     "added",
-                    "removed"
+                    "removed",
+                    "movedToFollowUp",
+                    "rejected"
                   ],
                   "additionalProperties": false
                 }
@@ -5455,9 +5467,6 @@
                           "note": {
                             "type": "string"
                           },
-                          "reviewed": {
-                            "type": "boolean"
-                          },
                           "quote": {
                             "type": "string"
                           },
@@ -5482,8 +5491,7 @@
                           "entity",
                           "kind",
                           "tag",
-                          "note",
-                          "reviewed"
+                          "note"
                         ],
                         "additionalProperties": false
                       }
@@ -6626,9 +6634,6 @@
                     "note": {
                       "type": "string"
                     },
-                    "reviewed": {
-                      "type": "boolean"
-                    },
                     "quote": {
                       "description": "Verbatim source passage (AI-derived changes)",
                       "type": "string"
@@ -6647,7 +6652,7 @@
                       ]
                     },
                     "triples": {
-                      "description": "The stated delta, verbatim — absent when the store derived it",
+                      "description": "The delta this change stages — absent when it stages no quads",
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -6713,8 +6718,7 @@
                     "entity",
                     "kind",
                     "tag",
-                    "note",
-                    "reviewed"
+                    "note"
                   ],
                   "additionalProperties": false
                 }

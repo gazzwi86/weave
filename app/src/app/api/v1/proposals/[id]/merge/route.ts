@@ -1,7 +1,7 @@
 import { sessionActor } from "@/lib/api/handler";
-import { problem } from "@/lib/api/problems";
+import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
-import type { MergeResponse } from "@/lib/schemas/proposals";
+import { MergeRequestSchema, type MergeResponse } from "@/lib/schemas/proposals";
 import { findProposal, mergeProposal } from "@/lib/store";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -10,6 +10,12 @@ type Ctx = { params: Promise<{ id: string }> };
  * POST /api/v1/proposals/\{id\}/merge — replay a branch delta into main, behind the
  * SHACL gate (`lib/store/merge.ts`, .SPEC.md §6/§7). Nothing auto-merges: this is the
  * human action §4 requires, and there is no path to it from an agent.
+ *
+ * THE BODY (`MergeRequestSchema`, 2026-07-31) says what becomes of the changes the merge
+ * is not taking — only accepted ones are replayed. `{reject: [seq…]}` rejects those in
+ * place; everything else non-accepted is carried to an auto-created follow-up proposal.
+ * An absent or unparseable body is `{}`, which carries everything: the outcome that
+ * loses nothing is the one a caller gets by saying nothing.
  *
  * A REFUSED MERGE IS 200, NOT 409. The gate refusing is the endpoint working: the
  * request was well-formed, the resource state is legal, the server did exactly what
@@ -51,9 +57,28 @@ export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> 
       instance,
     });
   }
+  // A MERGE MERGES ACCEPTED CHANGES, so with none accepted there is nothing to merge —
+  // 409 for the same reason "already merged" is one: the request is well-formed and the
+  // resource state refuses it. The button that sends this is disabled in the same case;
+  // this is the boundary saying so, because a disabled button is not a check.
+  if (!proposal.changes.some((c) => c.status === "accepted")) {
+    return problem("conflict", {
+      detail: `Proposal '${proposal.name}' has no accepted changes — accept at least one before merging.`,
+      instance,
+    });
+  }
+  const raw: unknown = await req.json().catch(() => ({}));
+  const parsed = MergeRequestSchema.safeParse(raw ?? {});
+  if (!parsed.success) {
+    return problem("validationFailed", {
+      detail: "The merge request did not validate.",
+      instance,
+      errors: zodIssuesToErrors(parsed.error.issues),
+    });
+  }
   // The ledger records WHO merged, and that is the session, never the proposal's
   // author (§4 — a merge is a person's own act). See `lib/store/merge.ts` rule 4.
-  const result = await mergeProposal(id, await sessionActor(req));
+  const result = await mergeProposal(id, await sessionActor(req), parsed.data);
   if (result === null) {
     return problem("notFound", { detail: `No proposal with id '${id}'.`, instance });
   }
@@ -62,6 +87,9 @@ export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> 
     blocking: result.blocking,
     added: result.added,
     removed: result.removed,
+    followUpId: result.followUpId,
+    movedToFollowUp: result.movedToFollowUp,
+    rejected: result.rejected,
   };
   return Response.json(body);
 });

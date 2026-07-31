@@ -23,7 +23,6 @@ const STAGED: ProposalChange = {
   kind: "system",
   tag: "ADD",
   note: "counter unit",
-  reviewed: false,
 };
 
 type Handler = (params: readonly unknown[]) => { rows: unknown[]; rowCount?: number };
@@ -169,7 +168,7 @@ describe("stage (via addProposalChange with a caller-supplied Executor)", () => 
 
 describe("setChangeStatus (fake Executor)", () => {
   it("returns the updated change row, and null when no row matched", async () => {
-    const row = { entity: "x", kind: "system", tag: "ADD", note: "n", reviewed: false };
+    const row = { entity: "x", kind: "system", tag: "ADD", note: "n" };
     const query = vi
       .fn()
       .mockResolvedValueOnce({ rows: [{ change: row }] })

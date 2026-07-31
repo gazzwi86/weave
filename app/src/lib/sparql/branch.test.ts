@@ -2,7 +2,10 @@
 import type { Quad } from "oxigraph";
 import { describe, expect, it } from "vitest";
 
-import { delGraph, unionQuads } from "./branch";
+import type { Executor } from "../db/pool";
+import { iri, lit as litTerm } from "../store/triples";
+
+import { delGraph, loadDeltaView, unionQuads } from "./branch";
 import type { ProjectedQuadRow } from "./terms";
 
 const MAIN = "urn:weave:graph:main";
@@ -96,5 +99,50 @@ describe("unionQuads", () => {
       BRANCH,
     );
     expect(view).toHaveLength(2);
+  });
+});
+
+/**
+ * `loadDeltaView` is the merge gate's own loader: main from Postgres, the delta from
+ * memory, the same union rule over both. Only main's rows come off the executor —
+ * which is what these fake.
+ */
+const mainOnly = (rows: readonly ProjectedQuadRow[]): Executor =>
+  ({ query: () => Promise.resolve({ rows }) }) as unknown as Executor;
+
+describe("loadDeltaView", () => {
+  const view = (store: Awaited<ReturnType<typeof loadDeltaView>>): string[] =>
+    [...store.match(null, null, null, null)].map(
+      (q: Quad) => `${q.subject.value} ${q.predicate.value} ${q.object.value}`,
+    );
+
+  it("is main exactly when the delta is empty — the gate's pre-merge side", async () => {
+    const store = await loadDeltaView(
+      mainOnly([row(MAIN, "urn:a", "urn:p", "urn:1")]),
+      { adds: [], dels: [] },
+      MAIN,
+    );
+    expect(view(store)).toEqual(["urn:a urn:p urn:1"]);
+  });
+
+  it("adds the delta's adds and subtracts its dels, all under `as`", async () => {
+    const store = await loadDeltaView(
+      mainOnly([
+        row(MAIN, "urn:a", "urn:p", "urn:1"),
+        row(MAIN, "urn:a", "urn:p", "urn:2"),
+      ]),
+      {
+        adds: [{ s: iri("urn:b"), p: iri("urn:p"), o: litTerm("new") }],
+        dels: [{ s: iri("urn:a"), p: iri("urn:p"), o: iri("urn:1") }],
+      },
+      MAIN,
+    );
+    expect(view(store).sort((a, b) => (a < b ? -1 : 1))).toEqual([
+      "urn:a urn:p urn:2",
+      "urn:b urn:p new",
+    ]);
+    expect(
+      new Set([...store.match(null, null, null, null)].map((q: Quad) => q.graph.value)),
+    ).toEqual(new Set([MAIN]));
   });
 });

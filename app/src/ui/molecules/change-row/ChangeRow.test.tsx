@@ -3,22 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ChangeRow } from "./ChangeRow";
 import type { ChangeRowProps } from "./ChangeRow";
-import { ReviewProgress } from "./ReviewProgress";
+import { ReviewProgress, reviewCounts } from "./ReviewProgress";
 
 const setup = (props: Partial<ChangeRowProps> = {}) => {
-  const onReviewedChange = vi.fn();
   render(
     <ChangeRow
       entity="Order handling"
       kind="Sub-process"
       tag="ADD"
       note="groups the placed → served flow"
-      reviewed={false}
-      onReviewedChange={onReviewedChange}
       {...props}
     />,
   );
-  return onReviewedChange;
 };
 
 describe("ChangeRow", () => {
@@ -30,21 +26,20 @@ describe("ChangeRow", () => {
     expect(screen.getByText("groups the placed → served flow")).not.toBeNull();
   });
 
-  it("reports checkbox toggles with the next value", () => {
-    const onReviewedChange = setup();
-    fireEvent.click(
-      screen.getByRole("checkbox", { name: "Mark Order handling reviewed" }),
-    );
-    expect(onReviewedChange).toHaveBeenCalledWith(true);
+  it("has no mark-reviewed checkbox — status is the only review control", () => {
+    setup({ status: "pending", onAccept: vi.fn(), onReject: vi.fn() });
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("dims reviewed rows and disables the checkbox when merged", () => {
-    setup({ reviewed: true, disabled: true, tag: "DEL" });
-    const checkbox = screen.getByRole<HTMLInputElement>("checkbox");
-    expect(checkbox.disabled).toBe(true);
-    expect(checkbox.checked).toBe(true);
+  it("dims a row once it has been decided, either way", () => {
+    setup({ status: "accepted", tag: "DEL" });
     expect(screen.getByText("Order handling").className).toContain("opacity-55");
     expect(screen.getByText("DEL").className).toContain("text-danger");
+  });
+
+  it("leaves a pending row undimmed", () => {
+    setup({ status: "pending" });
+    expect(screen.getByText("Order handling").className).not.toContain("opacity-55");
   });
 
   it("PAGE tag carries the wiki explainer title", () => {
@@ -90,18 +85,38 @@ describe("ChangeRow", () => {
 });
 
 describe("ReviewProgress", () => {
-  it("derives the percentage and label from counts", () => {
-    render(<ReviewProgress reviewed={4} total={8} />);
+  it("counts accepted AND rejected as reviewed, and segments the fill", () => {
+    const { container } = render(<ReviewProgress accepted={3} rejected={1} total={8} />);
     expect(
       screen
         .getByRole("progressbar", { name: "4/8 reviewed" })
         .getAttribute("aria-valuenow"),
     ).toBe("50");
     expect(screen.getByText("4/8 reviewed")).not.toBeNull();
+    const fills = container.querySelectorAll<HTMLElement>("[role=progressbar] > span");
+    expect(fills).toHaveLength(2);
+    expect(fills[0].className).toContain("bg-success");
+    expect(fills[0].style.width).toBe("37.5%");
+    expect(fills[1].className).toContain("bg-warn");
+    expect(fills[1].style.width).toBe("12.5%");
   });
 
   it("handles an empty changelog without dividing by zero", () => {
-    render(<ReviewProgress reviewed={0} total={0} />);
+    render(<ReviewProgress accepted={0} rejected={0} total={0} />);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
+  });
+});
+
+describe("reviewCounts", () => {
+  it("tallies the three states, treating an absent status as undecided", () => {
+    expect(
+      reviewCounts([
+        { status: "accepted" },
+        { status: "accepted" },
+        { status: "rejected" },
+        { status: "pending" },
+        {},
+      ]),
+    ).toEqual({ accepted: 2, rejected: 1, total: 5 });
   });
 });

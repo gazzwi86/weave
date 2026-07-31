@@ -23,7 +23,6 @@ describe("importQueueSlice", () => {
           kind: "Component",
           tag: "ADD",
           note: "n",
-          reviewed: false,
           quote: "q",
           confidence: 0.5,
           status: "pending",

@@ -11,7 +11,6 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import type { Proposal, ProposalsResponse } from "@/lib/schemas/proposals";
 
-import { DIFF_EXPLAIN, GROUP_EXPLAIN, fallbackGroupExplain } from "./diffExplain";
 import { diffCounts, type TripleDiff } from "./versionsDerive";
 
 /**
@@ -130,7 +129,22 @@ function BranchDag({
   );
 }
 
-/** Canned plain-English explanation block (`.adv-explain` register). */
+/**
+ * Plain-English reading of a subject group, DERIVED from the group itself.
+ *
+ * `diffExplain.ts` used to hold hand-written paragraphs keyed `v12`–`v14` and by
+ * subject IRI, presented as AI output. Deleted 2026-07-31: the release note is now
+ * actually displayed on the timeline (`versionsDerive.ts` `versionNote`), so a
+ * per-version narrative that could never move when the data did was a second,
+ * staler answer to the same question.
+ */
+export function groupExplain(subject: string, adds: number, dels: number): string {
+  const added = `${String(adds)} fact${adds === 1 ? "" : "s"} added`;
+  const removed = dels > 0 ? ` and ${String(dels)} removed` : "";
+  return `In plain English: ${added}${removed} on ${subject} — the raw triples below are the exact statements.`;
+}
+
+/** Plain-English explanation block (`.adv-explain` register). */
 function ExplainBlock({ text }: Readonly<{ text: string }>) {
   return (
     <div className="mb-2 flex gap-2 rounded-md border border-accent/40 bg-accent-soft px-3 py-2 text-sm leading-relaxed text-text">
@@ -173,10 +187,7 @@ function DiffGroup({
       <div className="px-2.5 py-2">
         {explained && (
           <ExplainBlock
-            text={
-              GROUP_EXPLAIN[group.subject] ??
-              fallbackGroupExplain(group.subject, adds, group.triples.length - adds)
-            }
+            text={groupExplain(group.subject, adds, group.triples.length - adds)}
           />
         )}
         {group.triples.map((t) => (
@@ -279,10 +290,7 @@ export function AdvancedDrawer({
         </div>
         {wholeExplained && (
           <ExplainBlock
-            text={
-              DIFF_EXPLAIN[diffKey] ??
-              `In plain English: ${String(adds)} facts added and ${String(dels)} removed across ${String(diff.groups.length)} entities — the raw triples below are the exact statements.`
-            }
+            text={`In plain English: ${String(adds)} facts added and ${String(dels)} removed across ${String(diff.groups.length)} entities — the raw triples below are the exact statements.`}
           />
         )}
         {diff.groups.map((group) => (

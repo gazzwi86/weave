@@ -29,7 +29,7 @@ import { ProposalDetail } from "./ProposalDetail";
 import { ProposalFormDrawer } from "./ProposalFormDrawer";
 import { PublishDrawer } from "./PublishDrawer";
 import { RequestChangesDrawer } from "./RequestChangesDrawer";
-import type { DraftChange } from "./PublishDrawer";
+import type { ChangeGroup } from "./PublishDrawer";
 import { changeKinds, nextVersionId, timelineVersions } from "./versionsDerive";
 
 /**
@@ -38,13 +38,18 @@ import { changeKinds, nextVersionId, timelineVersions } from "./versionsDerive";
  * pickers), git semantics behind the Advanced drawer, publishing behind the
  * publish drawer with pre-publish checks + required release note.
  *
+ * THE CHANGESET is the pool of merged-but-unpublished changes — what used to be
+ * called "the draft" here, and what "Review & publish" freezes into the next version.
+ * It is derived, not stored: `changesetOf` below is `status === "merged"` AND no
+ * `publishedInVersionId` (migrations/0020), which is why a proposal merged three
+ * versions ago finally stops showing up in the publish drawer.
+ *
  * Data arrives entirely via props — create/merge/publish are real BFF mutations
  * the caller owns (POST /api/v1/proposals, /proposals/\{id\}/merge, /versions); a
  * refetch of the `proposals` slice after each is what moves a card from "open"
  * to "merged" or freezes a new version onto the timeline, same as `onStageChange`
- * already worked before this change. The one thing kept as local state is the
- * per-entity "reviewed" checkbox and the last merge attempt's blocking violations
- * — see the comments below on each for why.
+ * already worked before this change. The only local state left is the last merge
+ * attempt's blocking violations — see the comment below on why.
  */
 export interface VersionsTemplateProps {
   currentVersion: string;
@@ -79,7 +84,7 @@ export interface VersionsTemplateProps {
    * normally — it is not thrown as an error — so the caller can name the SHACL
    * violations inline.
    */
-  onMerge: (proposalId: string) => Promise<MergeResponse>;
+  onMerge: (proposalId: string, reject: readonly number[]) => Promise<MergeResponse>;
   /** POST /api/v1/versions — the release note the publish drawer collects. */
   onPublish: (releaseNote: string) => Promise<void>;
   onViewOnCanvas: (versionId: string) => void;
@@ -88,61 +93,39 @@ export interface VersionsTemplateProps {
   gates?: Gates;
 }
 
-/**
- * `reviewed` (the changelog's mark-reviewed checkbox) has no BFF mutation to
- * persist it — `ProposalChangeSchema.reviewed` is set once at stage time and
- * there is no PATCH for it (unlike the AI-review `status` tri-state, which
- * does: `PATCH .../changes/{seq}`). Left as session-local UI state, same as
- * before; not superseded by this change, since nothing here builds that route.
- * ponytail: add PATCH .../changes/\{seq\}/reviewed if this needs to survive a
- * refresh.
- */
-interface ReviewOverlay {
-  reviewed?: Readonly<Record<string, boolean>>;
-}
-
-function applyOverlay(proposal: Proposal, overlay: ReviewOverlay | undefined): Proposal {
-  if (overlay === undefined) return proposal;
-  return {
-    ...proposal,
-    changes: proposal.changes.map((c) => ({
-      ...c,
-      reviewed: overlay.reviewed?.[c.entity] ?? c.reviewed,
-    })),
-  };
-}
-
-/**
- * Publish-drawer rows derived from every merged-but-unpublished proposal.
- *
- * ponytail: "unpublished" here means status === "merged", full stop — nothing in
- * the schema links a proposal to the version it was frozen into, so a proposal
- * merged before an EARLIER publish looks identical to one merged after it. Upgrade
- * path: a `published_in_version_id` column on `proposal`, set inside
- * `publishVersion`'s transaction (src/lib/store/versions.ts) the same run it mints
- * the version row.
- */
-function draftChangesOf(merged: readonly Proposal[]): DraftChange[] {
-  return merged.flatMap((p) =>
-    p.changes.map((c) => ({
-      entity: c.entity,
-      note: c.note,
-      who: `${p.owner} · via proposal`,
-    })),
+/** THE CHANGESET: merged, and not yet frozen into a published version. */
+export function changesetOf(proposals: readonly Proposal[]): Proposal[] {
+  return proposals.filter(
+    (p) => p.status === "merged" && p.publishedInVersionId === undefined,
   );
+}
+
+/**
+ * Publish-drawer groups — one per proposal on the changeset, carrying the intent that
+ * explains why those changes exist. Grouping is the point: a flat list of rows made
+ * every change read as if it arrived from nowhere, and the attribution line said the
+ * literal words "via proposal" because it had no proposal name to put there.
+ */
+function changesetGroups(changeset: readonly Proposal[]): ChangeGroup[] {
+  return changeset.map((p) => ({
+    proposal: p.name,
+    owner: p.owner,
+    intent: p.intent,
+    changes: p.changes.map((c) => ({ entity: c.entity, note: c.note })),
+  }));
 }
 
 function CurrentVersionCard({
   currentVersion,
   warningCount,
-  draftNote,
+  changesetNote,
   onStartProposal,
   onOpenPublish,
   gates = {},
 }: Readonly<{
   currentVersion: string;
   warningCount: number;
-  draftNote: string;
+  changesetNote: string;
   onStartProposal: () => void;
   onOpenPublish: () => void;
   gates?: Gates;
@@ -182,7 +165,7 @@ function CurrentVersionCard({
             "Provenance recorded",
           )}
         </div>
-        <div className="mt-2 text-sm text-text-muted">{draftNote}</div>
+        <div className="mt-2 text-sm text-text-muted">{changesetNote}</div>
       </div>
       <div className="flex max-w-[300px] flex-none flex-col gap-2">
         <Button
@@ -196,7 +179,7 @@ function CurrentVersionCard({
         </Button>
         <PermissionNote id={stageNote} reason={gates.stage} />
         <Button size="md" {...gated(gates.publish, publishNote)} onClick={onOpenPublish}>
-          Review &amp; publish draft
+          Review &amp; publish changeset
         </Button>
         <PermissionNote id={publishNote} reason={gates.publish} />
       </div>
@@ -230,9 +213,6 @@ export function VersionsTemplate({
   gates,
 }: Readonly<VersionsTemplateProps>) {
   const { toast } = useToast();
-  const [overlays, setOverlays] = useState<
-    Readonly<Partial<Record<string, ReviewOverlay>>>
-  >({});
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [propFormOpen, setPropFormOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -246,43 +226,31 @@ export function VersionsTemplate({
     Readonly<Partial<Record<string, MergeResponse["blocking"]>>>
   >({});
 
-  const view = useMemo(
-    () => proposals.map((p) => applyOverlay(p, overlays[p.id])),
-    [proposals, overlays],
-  );
+  const view = proposals;
   const viewing = view.find((p) => p.id === viewingId);
-  const merged = view.filter((p) => p.status === "merged");
-  const mergedNames = merged.map((p) => `“${p.name}”`).join(", ");
-  const draftNote =
-    merged.length === 0
-      ? "Draft: no unpublished changes — merge a proposal to stage the next version."
-      : `Draft: ${String(merged.reduce((n, p) => n + p.changes.length, 0))} changes since ${currentVersion} — merged from ${mergedNames}.`;
+  const changeset = useMemo(() => changesetOf(view), [view]);
+  const mergedNames = changeset.map((p) => `“${p.name}”`).join(", ");
+  const changesetNote =
+    changeset.length === 0
+      ? "Changeset: no unpublished changes — merge a proposal to stage the next version."
+      : `Changeset: ${String(changeset.reduce((n, p) => n + p.changes.length, 0))} changes since ${currentVersion} — merged from ${mergedNames}.`;
 
-  const toggleReviewed = (proposal: Proposal, entity: string, reviewed: boolean) => {
-    setOverlays((cur) => ({
-      ...cur,
-      [proposal.id]: { reviewed: { ...cur[proposal.id]?.reviewed, [entity]: reviewed } },
-    }));
-    const after = proposal.changes.filter((c) =>
-      c.entity === entity ? reviewed : c.reviewed,
-    ).length;
-    if (reviewed && after === proposal.changes.length)
-      toast(
-        "success",
-        `All ${String(after)} changes on “${proposal.name}” reviewed — ready to merge.`,
-      );
-  };
-
-  const handleMerge = async (proposal: Proposal) => {
+  const handleMerge = async (proposal: Proposal, reject: readonly number[]) => {
     try {
-      const result = await onMerge(proposal.id);
+      const result = await onMerge(proposal.id, reject);
       if (result.merged) {
         setBlocking((cur) => ({ ...cur, [proposal.id]: undefined }));
+        const moved = result.movedToFollowUp;
+        const plural = moved === 1 ? "" : "s";
+        const carried =
+          moved === 0
+            ? ""
+            : ` ${String(moved)} unreviewed change${plural} moved to “${proposal.name} — follow-up”.`;
         toast(
           "success",
           `Merged “${proposal.name}” into main — ${String(result.added)} triples added${
             result.removed > 0 ? `, ${String(result.removed)} removed` : ""
-          }.`,
+          }.${carried}`,
         );
       } else {
         // Refused, not failed — named inline on the proposal, no toast.
@@ -303,7 +271,7 @@ export function VersionsTemplate({
         <PageHeader
           eyebrow="Constitution"
           title="Versions & changes"
-          sub="Change happens on proposals — reviewed entity by entity, merged into the draft, then published as a frozen version with a full who-did-what history (PROV-O)."
+          sub="Change happens on proposals — reviewed entity by entity, merged onto the changeset, then published as a frozen version with a full who-did-what history (PROV-O)."
           actions={
             <Button
               size="md"
@@ -327,7 +295,7 @@ export function VersionsTemplate({
         <CurrentVersionCard
           currentVersion={currentVersion}
           warningCount={warningCount}
-          draftNote={draftNote}
+          changesetNote={changesetNote}
           onStartProposal={() => {
             setPropFormOpen(true);
           }}
@@ -351,9 +319,6 @@ export function VersionsTemplate({
                 proposal={proposal}
                 softNote={proposal.status === "merged" && proposal.conflicts.length > 0}
                 blocking={blocking[proposal.id]}
-                onToggleReviewed={(entity, reviewed) => {
-                  toggleReviewed(proposal, entity, reviewed);
-                }}
                 onReviewChange={
                   onReviewChange === undefined
                     ? undefined
@@ -383,8 +348,8 @@ export function VersionsTemplate({
                 onStageChange={() => {
                   setStagingFor(proposal.id);
                 }}
-                onMerge={() => {
-                  void handleMerge(proposal);
+                onMerge={(reject) => {
+                  void handleMerge(proposal, reject);
                 }}
                 onViewRules={onViewRules}
                 gates={gates}
@@ -434,8 +399,7 @@ export function VersionsTemplate({
         currentVersion={currentVersion}
         nextVersion={nextVersion}
         warningCount={warningCount}
-        changes={draftChangesOf(merged)}
-        mergedFrom={merged[0]?.name}
+        groups={changesetGroups(changeset)}
         onClose={() => {
           setPublishOpen(false);
         }}

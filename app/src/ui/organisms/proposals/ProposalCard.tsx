@@ -5,11 +5,12 @@ import type { ReactNode } from "react";
 import { Avatar } from "@ui/atoms/Avatar";
 import { cx } from "@ui/atoms/cx";
 import { Pill } from "@ui/atoms/Pill";
-import { ProgressBar } from "@ui/atoms/ProgressBar";
+import { ReviewProgress, reviewCounts } from "@ui/molecules/change-row/ReviewProgress";
 
 /**
  * ProposalCard — the mock's `.prop-card` head: owner avatar, name, status
- * pill, ADD/MOD/DEL/PAGE count chips, review-progress meter (open proposals),
+ * pill, ADD/MOD/DEL/PAGE count chips, the shared `ReviewProgress` meter (open
+ * proposals — it used to hand-roll a second copy of that markup),
  * opened/merged date and a chevron. The expanded detail is page-level —
  * inject it via `children` (rendered only while `open`).
  */
@@ -21,7 +22,8 @@ export interface ProposalChange {
   kind: string;
   tag: ChangeTag;
   note: string;
-  reviewed: boolean;
+  /** Review outcome — what the progress meter counts (`reviewed` is gone). */
+  status?: "pending" | "accepted" | "rejected";
 }
 
 export interface Proposal {
@@ -62,8 +64,7 @@ export function ProposalCard({
   onOpen,
   children,
 }: Readonly<ProposalCardProps>) {
-  const reviewed = proposal.changes.filter((c) => c.reviewed).length;
-  const total = proposal.changes.length;
+  const counts = reviewCounts(proposal.changes);
 
   return (
     <div
@@ -98,17 +99,8 @@ export function ProposalCard({
             )
           );
         })}
-        {proposal.status === "open" && total > 0 ? (
-          <span className="flex min-w-[120px] flex-1 items-center gap-[7px]">
-            <ProgressBar
-              value={(reviewed / total) * 100}
-              label={`${String(reviewed)}/${String(total)} reviewed`}
-              className="max-w-[180px] min-w-[60px] flex-1"
-            />
-            <span className="font-mono text-xs text-text-subtle">
-              {reviewed}/{total} reviewed
-            </span>
-          </span>
+        {proposal.status === "open" && counts.total > 0 ? (
+          <ReviewProgress {...counts} className="flex-1" />
         ) : (
           <span className="flex-1" />
         )}

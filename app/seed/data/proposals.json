@@ -14,84 +14,84 @@
           "kind": "Dimension",
           "tag": "ADD",
           "note": "new Menu items row with allergen links",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Oat-milk hot chocolate",
           "kind": "Dimension",
           "tag": "ADD",
           "note": "new menu item — dairy-free flag set",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Allergen matrix v3",
           "kind": "Artefact",
           "tag": "ADD",
           "note": "replaces the v2 sheet",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Menu items",
           "kind": "Dimension",
           "tag": "MOD",
           "note": "definition changed — allergen link now required",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Order handling",
           "kind": "Sub-process",
           "tag": "ADD",
           "note": "groups the placed → served flow; owner set on this branch",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Prep food",
           "kind": "Task",
           "tag": "MOD",
           "note": "new Serving link from MarketMan (par check)",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Make drink",
           "kind": "Task",
           "tag": "MOD",
           "note": "recipe artefact linked",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Seasonal specials",
           "kind": "Capability",
           "tag": "ADD",
           "note": "new Front-of-House capability",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Winter specials banner",
           "kind": "Artefact",
           "tag": "ADD",
           "note": "brand-checked asset",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "86’d flow",
           "kind": "Event",
           "tag": "MOD",
           "note": "renamed from “Out of stock”",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Menu photos v2",
           "kind": "Artefact",
           "tag": "DEL",
           "note": "superseded by v3 photography",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Square POS",
           "kind": "Component",
           "tag": "MOD",
           "note": "new Serving link to Order handling",
-          "reviewed": false
+          "status": "pending"
         }
       ],
       "conflicts": [
@@ -139,28 +139,29 @@
           "kind": "Dimension",
           "tag": "ADD",
           "note": "new dimension — bronze / silver / gold",
-          "reviewed": false
+          "status": "accepted"
         },
         {
           "entity": "Accrue loyalty points",
           "kind": "Task",
           "tag": "MOD",
           "note": "multiplier applied per tier",
-          "reviewed": false
+          "status": "rejected",
+          "reviewNote": "Superseded by the tier table below — same points rule, stated once."
         },
         {
           "entity": "Loyalty ledger",
           "kind": "Fact",
           "tag": "MOD",
           "note": "tier column added",
-          "reviewed": false
+          "status": "pending"
         },
         {
           "entity": "Loyalty tiers — design rationale",
           "kind": "Wiki page",
           "tag": "PAGE",
           "note": "rationale page reworked alongside the tier split — markdown diff attached",
-          "reviewed": false
+          "status": "pending"
         }
       ],
       "conflicts": []
@@ -180,35 +181,35 @@
           "kind": "Component",
           "tag": "ADD",
           "note": "supplier ordering portal",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Supplier price list",
           "kind": "Dataset",
           "tag": "ADD",
           "note": "weekly price feed",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Raise purchase order",
           "kind": "Task",
           "tag": "MOD",
           "note": "new Serving link from Bidfood portal",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Inventory levels",
           "kind": "Fact",
           "tag": "MOD",
           "note": "unit_cost sourced from price list",
-          "reviewed": true
+          "status": "accepted"
         },
         {
           "entity": "Old supplier fax flow",
           "kind": "Task",
           "tag": "DEL",
           "note": "retired",
-          "reviewed": true
+          "status": "accepted"
         }
       ],
       "conflicts": []

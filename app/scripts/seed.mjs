@@ -396,7 +396,12 @@ async function seedProposals(x, data, versions) {
           c.tag
         ],
         payload: { entity: c.entity, kind: c.kind, tag: c.tag, note: c.note },
-        reviewed: c.reviewed,
+        // `reviewed` is gone (migrations/0020): the seed's ticked-off changes are
+        // `accepted`, the rest `pending`, which is the tri-state that always meant it.
+        // `review_note` is not optional on a rejection — `proposal_change_rejection_has_note`
+        // (migrations/0011) is what makes "rejected, nobody said why" unrepresentable.
+        status: c.status,
+        review_note: c.reviewNote ?? null,
       })),
       ["proposal_id", "seq"],
     );

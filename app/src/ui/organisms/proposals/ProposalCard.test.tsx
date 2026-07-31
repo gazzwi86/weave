@@ -7,13 +7,13 @@ import { ProposalCard, type Proposal } from "./ProposalCard";
 
 const change = (
   tag: Proposal["changes"][number]["tag"],
-  reviewed = false,
+  status: Proposal["changes"][number]["status"] = "pending",
 ): Proposal["changes"][number] => ({
   entity: "Thing",
   kind: "Dimension",
   tag,
   note: "a note",
-  reviewed,
+  status,
 });
 
 const OPEN: Proposal = {
@@ -22,7 +22,12 @@ const OPEN: Proposal = {
   status: "open",
   owner: "Shelley Hamer",
   opened: "Jul 21",
-  changes: [change("ADD", true), change("ADD"), change("MOD"), change("DEL")],
+  changes: [
+    change("ADD", "accepted"),
+    change("ADD"),
+    change("MOD"),
+    change("DEL", "rejected"),
+  ],
 };
 
 describe("ProposalCard", () => {
@@ -32,8 +37,8 @@ describe("ProposalCard", () => {
     expect(screen.getByText("~1")).toBeTruthy();
     expect(screen.getByText("−1")).toBeTruthy();
     expect(screen.queryByText(/¶/)).toBeNull(); // no PAGE changes
-    expect(screen.getByText("1/4 reviewed")).toBeTruthy();
-    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
+    expect(screen.getByText("2/4 reviewed")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("50");
     expect(screen.getByText("opened Jul 21")).toBeTruthy();
   });
 
@@ -44,7 +49,7 @@ describe("ProposalCard", () => {
           ...OPEN,
           status: "merged",
           mergedOn: "Jul 18",
-          changes: [change("PAGE", true)],
+          changes: [change("PAGE", "accepted")],
         }}
         onOpen={vi.fn()}
       />,

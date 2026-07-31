@@ -1,6 +1,20 @@
 /**
  * MERGE — replaying a branch delta into main, behind the SHACL gate (.SPEC.md §6, §7).
  *
+ * A MERGE TAKES THE ACCEPTED CHANGES AND NOTHING ELSE (2026-07-31). It used to replay
+ * the whole branch delta: every quad any change had staged, whatever a reviewer had said
+ * about it. That made review decorative — a rejected claim reached main anyway, because
+ * its quads were in the branch and the branch was what merged. The delta is now built
+ * from `proposal_change.payload.triples` filtered to `status = 'accepted'`
+ * (`acceptedDelta`), which is why staging records that delta on the row at all.
+ *
+ * WHAT HAPPENS TO THE REST is stated by the caller, not guessed here (`MergeDisposition`):
+ * seqs named in `reject` are rejected in place, and every other non-accepted change is
+ * CARRIED — rows and quads — to an auto-created open proposal "«name» — follow-up". Both
+ * happen inside the merge transaction: a merge that dropped pending work on the floor,
+ * or that left it attached to a proposal now closed, is a merge that loses review.
+ * Nothing is deleted, which is why the default (no `reject` at all) is safe.
+ *
  * Four rules, all of them from the spec and none of them negotiable:
  *
  *  1. ONE TRANSACTION. The tombstones are removed from main and the adds applied in the
@@ -23,10 +37,13 @@
  *     worse than none. The route reads it off the session; nothing defaults it.
  *
  * WHAT IS VALIDATED IS THE STATE MERGE WOULD PRODUCE, not the branch and not main.
- * `loadBranchView(x, branch, MAIN_GRAPH)` materialises `(main ∪ adds) \ dels` under
- * main's own IRI, which IS post-merge main; the shapes then run against it unmodified.
+ * `loadDeltaView(x, delta, MAIN_GRAPH)` materialises `(main ∪ adds) \ dels` under main's
+ * own IRI, which IS post-merge main; the shapes then run against it unmodified.
  * Validating the branch delta alone would pass every shape by having no targets, and
- * validating main alone would pass by not containing the change.
+ * validating main alone would pass by not containing the change. It is `loadDeltaView`
+ * and not `loadBranchView` for the same reason the replay is filtered: the branch holds
+ * the rejected and pending quads too, and validating those would refuse a merge over a
+ * violation it is not making.
  *
  * The gate calls `validateGraph` DIRECTLY, never `getReport`: that cache is keyed by
  * graph IRI, so asking it about `urn:weave:graph:main` returns the PRE-merge report and
@@ -82,18 +99,20 @@
  * changing `MergeResult`, because that interface is now public contract.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
-import { addQuads, matchQuads, removeQuads, type Triple } from "../db/quads";
+import { addQuads, removeQuads, type Triple } from "../db/quads";
+import type { StagedTriple } from "../schemas/proposals";
 import {
   invalidate,
   validateGraph,
   type ValidationReport,
   type ValidationResult,
 } from "../shacl";
-import { loadBranchView, delGraph } from "../sparql/branch";
+import { loadDeltaView } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
 
+import { createProposal, writeDelta } from "./proposals";
 import { recordActivity } from "./provenance";
-import { iri, MAIN_GRAPH } from "./triples";
+import { MAIN_GRAPH, toTriple } from "./triples";
 
 export interface MergeResult {
   /** False means the gate refused; nothing was written. */
@@ -104,6 +123,58 @@ export interface MergeResult {
   blocking: ValidationResult[];
   added: number;
   removed: number;
+  /** The follow-up proposal the non-accepted changes were carried to, if any. */
+  followUpId?: string;
+  movedToFollowUp: number;
+  /** Changes this merge rejected in place (the "reject without feedback" choice). */
+  rejected: number;
+}
+
+/** What a merge is asked to do with the changes it is NOT taking. */
+export interface MergeDisposition {
+  /** Seqs to reject outright. Everything else non-accepted goes to the follow-up. */
+  reject?: readonly number[];
+}
+
+/** One `proposal_change` row, as the merge reads it. */
+interface ChangeRow {
+  seq: number;
+  status: string;
+  triples: StagedTriple[] | null;
+}
+
+/**
+ * THE DELTA A MERGE REPLAYS: the accepted changes' triples, and nothing else.
+ *
+ * Pure, and exported for its test, because it is the whole of the new rule. A change
+ * with no recorded delta (a PAGE edit, a row staged before `payload.triples` existed)
+ * contributes nothing — which is correct for the first and honest about the second.
+ */
+export function acceptedDelta(changes: readonly ChangeRow[]): Delta {
+  const triples = changes
+    .filter((c) => c.status === "accepted")
+    .flatMap((c) => c.triples ?? []);
+  return {
+    adds: triples.filter((t) => t.op === "add").map(toTriple),
+    dels: triples.filter((t) => t.op === "del").map(toTriple),
+  };
+}
+
+/**
+ * Splits the changes the merge is not taking: rejected in place (the caller named the
+ * seq) versus carried to the follow-up proposal (everything else non-accepted).
+ * Pure, exported for its test.
+ */
+export function disposition(
+  changes: readonly ChangeRow[],
+  reject: readonly number[] = [],
+): { reject: number[]; carry: number[] } {
+  const named = new Set(reject);
+  const left = changes.filter((c) => c.status !== "accepted");
+  return {
+    reject: left.filter((c) => named.has(c.seq)).map((c) => c.seq),
+    carry: left.filter((c) => !named.has(c.seq)).map((c) => c.seq),
+  };
 }
 
 /**
@@ -182,19 +253,66 @@ interface BranchRow {
   intent: string;
 }
 
-// A branch delta is small by construction; 5000 is a ceiling that says so out loud
-// rather than a page size to iterate. ponytail: raise it or page when a proposal
-// legitimately stages more than that — it never has.
-const ALL = { limit: 5000, offset: 0 };
-
-async function quadsIn(x: Executor, graph: string): Promise<Triple[]> {
-  const { rows } = await matchQuads(x, { g: iri(graph) }, ALL);
-  return rows.map(({ s, p, o }) => ({ s, p, o }));
-}
-
 interface Delta {
   adds: Triple[];
   dels: Triple[];
+}
+
+const CHANGES_SQL = `
+  SELECT seq, status, payload->'triples' AS triples
+  FROM proposal_change WHERE proposal_id = $1 ORDER BY seq`;
+
+// "Reject without feedback" is about what the REVIEWER types, not about what the ledger
+// keeps: `proposal_change_rejection_has_note` (migrations/0011) makes a reasonless
+// rejection unrepresentable, and it is right to. So the merge writes the reason it
+// actually has — that this change was left behind by a merge, and by whom. A reviewer
+// with something to say still says it through the row's own Reject button.
+const REJECT_SQL = `
+  UPDATE proposal_change SET status = 'rejected', review_note = $3
+  WHERE proposal_id = $1 AND seq = ANY ($2::int[]) AND status <> 'accepted'`;
+
+// Re-seqs from 0 on the way across: (proposal_id, seq) is UNIQUE, and carrying the old
+// seqs would leave the follow-up's changes numbered by the holes the merge left behind.
+const CARRY_SQL = `
+  UPDATE proposal_change c SET proposal_id = $2, seq = r.rn - 1
+  FROM (SELECT seq, row_number() OVER (ORDER BY seq) AS rn
+        FROM proposal_change WHERE proposal_id = $1 AND seq = ANY ($3::int[])) r
+  WHERE c.proposal_id = $1 AND c.seq = r.seq`;
+
+/**
+ * Carries the non-accepted changes to a NEW open proposal, branch and all.
+ *
+ * The rows move (they are the same changes, still unreviewed — copying them would make
+ * the review count wrong on both sides), and their recorded deltas are replayed onto the
+ * follow-up's own branch graph so it is a proposal like any other: readable through
+ * `loadBranchView`, mergeable through this same gate. The original branch keeps its
+ * quads — rule 2, the branch is the record of what was proposed.
+ *
+ * ponytail: no PROV-O activity for the creation itself; the merge activity names it.
+ * Upgrade path when "who split this proposal" is a question anyone asks: one more
+ * `recordActivity` with `activity: "edit"` and the follow-up as `generated`.
+ */
+async function carryToFollowUp(
+  x: Executor,
+  id: string,
+  row: BranchRow,
+  changes: readonly ChangeRow[],
+  carry: readonly number[],
+): Promise<string> {
+  const followUp = await createProposal(
+    `${row.title} — follow-up`,
+    `Changes left behind when “${row.title}” merged — still to review.`,
+    row.author_id,
+    x,
+  );
+  const branch = await x.query<BranchRow>(BRANCH_SQL, [followUp.id]);
+  const carried = new Set(carry);
+  for (const change of changes) {
+    if (carried.has(change.seq) && change.triples !== null)
+      await writeDelta(x, branch.rows[0].branch, change.triples);
+  }
+  await x.query(CARRY_SQL, [id, followUp.id, [...carry]]);
+  return followUp.id;
 }
 
 async function replay(
@@ -204,9 +322,20 @@ async function replay(
   delta: Delta,
   report: ValidationReport,
   actor: string,
+  left: { reject: number[]; carry: number[]; changes: readonly ChangeRow[] },
 ): Promise<MergeResult> {
   const removed = await removeQuads(x, MAIN_GRAPH, delta.dels);
   const added = await addQuads(x, MAIN_GRAPH, delta.adds);
+  if (left.reject.length > 0)
+    await x.query(REJECT_SQL, [
+      id,
+      left.reject,
+      `Rejected without feedback by ${actor} when “${row.title}” merged.`,
+    ]);
+  const followUpId =
+    left.carry.length === 0
+      ? undefined
+      : await carryToFollowUp(x, id, row, left.changes, left.carry);
   await x.query(MARK_MERGED_SQL, [id]);
   await recordActivity(x, {
     actorId: actor,
@@ -217,42 +346,43 @@ async function replay(
     // No prov:actedOnBehalfOf: a merge is a person's own act, never delegated (§4).
     plan: row.intent,
   });
-  return { merged: true, report, blocking: [], added, removed };
+  return {
+    merged: true,
+    report,
+    blocking: [],
+    added,
+    removed,
+    followUpId,
+    movedToFollowUp: left.carry.length,
+    rejected: left.reject.length,
+  };
 }
-
-// The pre-merge side of the diff goes through `loadBranchView` too, naming a branch that
-// cannot exist: an empty delta makes the union `main` exactly, and routing both sides
-// through `unionQuads` means the two reports can never differ by which loader built the
-// store (raw rows vs deduplicated ones) rather than by the merge.
-// ponytail: a sentinel IRI, not a separate loader. Ceiling: a proposal whose branch
-// graph IS this IRI would leak its own delta into the pre-merge side and the diff would
-// silently see no change. `POST /api/v1/proposals` (store/proposals.ts createProposal)
-// now mints proposals outside the seed, but the id stays server-generated
-// (`randomUUID`), never caller-supplied, so nothing can steer the branch to this exact
-// literal — the assertion below is the cheap insurance for the day that stops holding.
-const NO_BRANCH = "urn:weave:branch:none";
 
 /** The merge itself, inside whatever transaction the caller owns. */
 async function runMerge(
   tx: Executor,
   id: string,
   actor: string,
+  how: MergeDisposition,
 ): Promise<MergeResult | null> {
   const { rows } = await tx.query<BranchRow>(BRANCH_SQL, [id]);
   const row = rows.at(0);
   if (row === undefined) return null;
   if (row.status === "merged") throw new Error(`proposal '${id}' is already merged`);
-  if (row.branch === NO_BRANCH)
-    throw new Error(`proposal '${id}' has the sentinel branch`);
-  const delta: Delta = {
-    adds: await quadsIn(tx, row.branch),
-    dels: await quadsIn(tx, delGraph(row.branch)),
-  };
-  const view = await loadBranchView(tx, row.branch, MAIN_GRAPH);
-  const report = await validateGraph(tx, view, MAIN_GRAPH);
+  const changes = (await tx.query<ChangeRow>(CHANGES_SQL, [id])).rows;
+  const delta = acceptedDelta(changes);
+  const left = { ...disposition(changes, how.reject), changes };
+  // Both sides of the diff go through `loadDeltaView`, so the two reports can never
+  // differ by which loader built the store (raw rows vs deduplicated ones) rather than
+  // by the merge. An empty delta makes the pre-merge side `main` exactly.
+  const report = await validateGraph(
+    tx,
+    await loadDeltaView(tx, delta, MAIN_GRAPH),
+    MAIN_GRAPH,
+  );
   const before = await validateGraph(
     tx,
-    await loadBranchView(tx, NO_BRANCH, MAIN_GRAPH),
+    await loadDeltaView(tx, { adds: [], dels: [] }, MAIN_GRAPH),
     MAIN_GRAPH,
   );
   const blocking = blockingViolations(
@@ -261,8 +391,16 @@ async function runMerge(
     touchedNodes([...delta.adds, ...delta.dels]),
   );
   if (blocking.length > 0)
-    return { merged: false, report, blocking, added: 0, removed: 0 };
-  return replay(tx, id, row, delta, report, actor);
+    return {
+      merged: false,
+      report,
+      blocking,
+      added: 0,
+      removed: 0,
+      movedToFollowUp: 0,
+      rejected: 0,
+    };
+  return replay(tx, id, row, delta, report, actor, left);
 }
 
 /** Post-commit only: refresh the derived store and the report cache main just changed. */
@@ -279,18 +417,24 @@ async function refresh(merged: boolean): Promise<void> {
  * ledger records (rule 4). It is a required argument precisely so no caller can fall
  * back to a plausible-looking default and quietly attribute the act to someone else.
  *
+ * `how` says what becomes of the changes the merge is NOT taking: `reject` names the
+ * seqs to reject in place, everything else non-accepted is carried to a follow-up
+ * proposal. Defaulted to `{}` — carry everything — because that is the outcome that
+ * loses nothing.
+ *
  * Given an `x` this runs in the caller's transaction and neither commits nor projects;
  * without one it opens its own, then refreshes the read cache. A blocked merge writes
  * nothing either way — the gate runs before the first write, so there is nothing to
- * undo.
+ * undo, and the follow-up proposal is not minted either.
  */
 export async function mergeProposal(
   id: string,
   actor: string,
+  how: MergeDisposition = {},
   x?: Executor,
 ): Promise<MergeResult | null> {
-  if (x !== undefined) return runMerge(x, id, actor);
-  const result = await withTransaction((tx) => runMerge(tx, id, actor), getPool());
+  if (x !== undefined) return runMerge(x, id, actor, how);
+  const result = await withTransaction((tx) => runMerge(tx, id, actor, how), getPool());
   await refresh(result?.merged ?? false);
   return result;
 }

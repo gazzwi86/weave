@@ -310,7 +310,6 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
       kind: "Wiki page",
       tag: "PAGE",
       note: "<!-- because -->\n\n# Brewing",
-      reviewed: false,
     });
     const client = await connectedClient(STEWARD);
     const result = await client.callTool({
@@ -434,14 +433,12 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         kind: "system",
         tag: "ADD",
         note: "first",
-        reviewed: false,
       })
       .mockResolvedValueOnce({
         entity: "y",
         kind: "system",
         tag: "ADD",
         note: "second",
-        reviewed: false,
       });
     const client = await connectedClient(CONTRIBUTOR);
     const result = await client.callTool({

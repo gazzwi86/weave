@@ -19,7 +19,7 @@ const IMPORT_QUEUE_SQL = `
     'items', COALESCE(jsonb_agg(jsonb_build_object(
       'proposalId', c.proposal_id, 'seq', c.seq, 'filename', d.filename,
       'entity', c.payload->>'entity', 'kind', c.payload->>'kind',
-      'tag', c.payload->>'tag', 'note', c.payload->>'note', 'reviewed', c.reviewed,
+      'tag', c.payload->>'tag', 'note', c.payload->>'note',
       'quote', c.payload->>'quote', 'confidence', (c.payload->>'confidence')::float8,
       'status', c.status
     ) ORDER BY d.created_at DESC, c.seq), '[]'::jsonb)

@@ -264,7 +264,7 @@ test.describe("Accessibility gate — permission-gated controls (Contributor)", 
     // matty is `contributor`: stages changes, does not merge or publish.
     await asAnalyst(page).opens("versions");
     await expect(
-      page.getByRole("button", { name: "Review & publish draft" }),
+      page.getByRole("button", { name: "Review & publish changeset" }),
     ).toHaveAttribute("aria-disabled", "true");
     await expect(
       page.getByRole("button", { name: "Start a change proposal" }),

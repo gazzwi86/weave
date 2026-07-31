@@ -1,5 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// jsdom does not implement HTMLDialogElement.showModal/close — stub them so the
+// reject modal's `useModalDialog` effect does not throw (RejectReasonModal.test.tsx
+// stubs the same two for the same reason).
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+};
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+  this.removeAttribute("open");
+};
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
@@ -35,7 +45,6 @@ const item = (over: Partial<ImportQueueItem> = {}): ImportQueueItem => ({
   kind: "fact",
   tag: "ADD",
   note: "Balances by card.",
-  reviewed: false,
   confidence: 0.95,
   status: "pending",
   ...over,
@@ -118,34 +127,48 @@ describe("ImportTemplate", () => {
     expect(onReviewChange).toHaveBeenCalledWith("p-1", 1, "accepted");
   });
 
-  it("rejecting prompts for a reason and only submits when one is given", () => {
+  // Rejecting goes through `RejectReasonModal`, not `window.prompt` (2026-07-31) —
+  // so the row's Reject button opens the dialog and the dialog's own Reject submits.
+  // Both are named "Reject", which is why these reach for the dialog explicitly.
+  const rejectFromRow = () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[0]);
+  };
+  const dialog = () => within(screen.getByRole("dialog", { hidden: true }));
+
+  it("rejecting opens the reason modal and submits the trimmed reason", () => {
     const onReviewChange = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValueOnce("Not real.");
     renderImport({ items: [item()], onReviewChange });
-    fireEvent.click(screen.getByText("Reject"));
+    rejectFromRow();
+    fireEvent.change(dialog().getByLabelText("Reason *"), {
+      target: { value: "  Not real.  " },
+    });
+    fireEvent.click(dialog().getByRole("button", { name: "Reject" }));
     expect(onReviewChange).toHaveBeenCalledWith("p-1", 1, "rejected", "Not real.");
   });
 
   it("rejecting with a blank reason submits nothing — a reason is required", () => {
     const onReviewChange = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValueOnce("   ");
     renderImport({ items: [item()], onReviewChange });
-    fireEvent.click(screen.getByText("Reject"));
+    rejectFromRow();
+    fireEvent.click(dialog().getByRole("button", { name: "Reject" }));
     expect(onReviewChange).not.toHaveBeenCalled();
+    expect(dialog().getByText(/reason is required/)).toBeTruthy();
   });
 
-  it("dismissing the reject prompt (Cancel) submits nothing", () => {
+  it("dismissing the reject modal (Cancel) submits nothing", () => {
     const onReviewChange = vi.fn();
-    vi.spyOn(window, "prompt").mockReturnValueOnce(null);
     renderImport({ items: [item()], onReviewChange });
-    fireEvent.click(screen.getByText("Reject"));
+    rejectFromRow();
+    fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
     expect(onReviewChange).not.toHaveBeenCalled();
   });
 
   it("read-only items (no onReviewChange) render no Accept/Reject buttons", () => {
     renderImport({ items: [item()] });
-    expect(screen.queryByText("Accept")).toBeNull();
-    expect(screen.queryByText("Reject")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+    // By ROLE, not by text: the reject modal is always mounted, and a closed
+    // `<dialog>` keeps its own Reject button out of the accessibility tree.
+    expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
   });
 
   it("choosing a file with no upload handler falls back to a demo toast", () => {

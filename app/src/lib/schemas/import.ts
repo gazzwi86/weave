@@ -18,7 +18,6 @@ export const ImportQueueItemSchema = z.object({
   kind: z.string(),
   tag: ChangeTagSchema,
   note: z.string(),
-  reviewed: z.boolean(),
   quote: z.string().optional(),
   confidence: z.number().min(0).max(1).optional(),
   status: ChangeStatusSchema.optional(),

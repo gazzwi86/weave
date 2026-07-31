@@ -9,14 +9,17 @@ import type { ChangeTagVariant } from "@ui/molecules/mutation-card/ChangeTag";
 /**
  * ChangeRow — the mock's `.chlog-row`: one reviewable line of a proposal's
  * changelog. Entity name, kind pill, ADD/MOD/DEL/PAGE tag, the human sentence
- * of what changed, and a mark-reviewed checkbox (disabled once merged).
- * Reviewed rows dim. Pair with `ReviewProgress` for the meter.
+ * of what changed, and the review outcome. Decided rows dim. Pair with
+ * `ReviewProgress` for the meter.
  *
- * `quote`/`confidence`/`status` are P5-additive (Ingest): present only on an
- * AI-derived change, they render the source passage and a confidence badge, and
- * — while `status === "pending"` — Accept/Reject buttons calling back to
- * `PATCH /api/v1/proposals/{id}/changes/{seq}`. A manual change carries none of
- * these and renders exactly as it always did.
+ * THE MARK-REVIEWED CHECKBOX IS GONE (2026-07-31). It was session-local state with
+ * no route behind it, sitting next to Accept/Reject — two review controls, one of
+ * which did nothing. `status` is the review: pending shows the buttons, accepted and
+ * rejected show what was decided, and `PATCH /api/v1/proposals/{id}/changes/{seq}`
+ * persists it.
+ *
+ * `quote`/`confidence` stay Ingest-only: present on an AI-derived change, they render
+ * the source passage and a confidence badge. A manual change carries neither.
  */
 export type ChangeRowTag = "ADD" | "MOD" | "DEL" | "PAGE";
 export type ChangeReviewStatus = "pending" | "accepted" | "rejected";
@@ -44,16 +47,12 @@ export interface ChangeRowProps {
   tag: ChangeRowTag;
   /** Human sentence of what changed. */
   note: string;
-  reviewed: boolean;
-  onReviewedChange: (next: boolean) => void;
-  /** Merged proposals freeze the checkbox. */
-  disabled?: boolean;
   className?: string;
   /** Verbatim source passage — AI-derived (Ingest) changes only. */
   quote?: string;
   /** 0–1 — AI-derived changes only. */
   confidence?: number;
-  /** Tri-state human review outcome — AI-derived changes only. */
+  /** Tri-state human review outcome. */
   status?: ChangeReviewStatus;
   onAccept?: () => void;
   /** Rejecting requires a reason; the caller owns collecting it. */
@@ -113,9 +112,6 @@ export function ChangeRow({
   kind,
   tag,
   note,
-  reviewed,
-  onReviewedChange,
-  disabled = false,
   className,
   quote,
   confidence,
@@ -123,6 +119,7 @@ export function ChangeRow({
   onAccept,
   onReject,
 }: Readonly<ChangeRowProps>) {
+  const decided = status === "accepted" || status === "rejected";
   return (
     <div
       className={cx(
@@ -130,17 +127,7 @@ export function ChangeRow({
         className,
       )}
     >
-      <input
-        type="checkbox"
-        checked={reviewed}
-        disabled={disabled}
-        aria-label={`Mark ${entity} reviewed`}
-        onChange={(event) => {
-          onReviewedChange(event.target.checked);
-        }}
-        className="accent-accent"
-      />
-      <b className={cx("font-semibold", reviewed && "opacity-55")}>{entity}</b>
+      <b className={cx("font-semibold", decided && "opacity-55")}>{entity}</b>
       <Pill>{kind}</Pill>
       <ChangeTag
         variant={TAG_VARIANT[tag]}
@@ -155,7 +142,7 @@ export function ChangeRow({
       <span
         className={cx(
           "min-w-[140px] flex-1 text-sm text-text-muted",
-          reviewed && "opacity-55",
+          decided && "opacity-55",
         )}
       >
         {note}
