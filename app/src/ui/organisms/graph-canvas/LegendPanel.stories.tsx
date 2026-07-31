@@ -46,8 +46,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async ({ args, canvas, userEvent }) => {
-    // Live counts derive from the node/edge arrays (43 entities, 60 edges).
-    await expect(canvas.getByText("17 types · published v14")).toBeInTheDocument();
+    // Live counts derive from the node/edge arrays (45 entities, 65 edges).
+    await expect(canvas.getByText("18 types · published v14")).toBeInTheDocument();
     // Click-to-toggle: a kind row and a connector row report their ids.
     await userEvent.click(canvas.getByRole("button", { name: /^Task/ }));
     await expect(args.onToggleKind).toHaveBeenCalledWith("task");

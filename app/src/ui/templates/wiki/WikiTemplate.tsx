@@ -451,7 +451,7 @@ function AsidePane({
  * the Coverage-card Scaffold (tied to an entity gap) or Governance → Add document,
  * this creates a page like "Why we exist" from nothing but a title + type. Staging
  * rides the same PAGE-change path as save/scaffold. Remounted via `key` on open so
- * state seeds fresh — no reset effect (mirrors GoalDrawer).
+ * state seeds fresh — no reset effect.
  */
 function NewPageDrawer({
   open,

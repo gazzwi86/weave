@@ -14,7 +14,6 @@
 import { randomUUID } from "node:crypto";
 
 import activityJson from "@seed/data/activity.json";
-import goalsJson from "@seed/data/goals.json";
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
 import integrationsJson from "@seed/data/integrations.json";
@@ -31,7 +30,6 @@ import { z } from "zod";
 import { applyFilter, type FilterClause } from "@/lib/api/filter";
 import type { Page } from "@/lib/db/page";
 import { ActivitySchema, ProvAgentSchema } from "@/lib/schemas/activity";
-import { deriveDrivers, GoalSchema, type DriversResponse } from "@/lib/schemas/drivers";
 import { GovDocumentSchema, RuleSchema, StatementSchema } from "@/lib/schemas/governance";
 import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
@@ -71,7 +69,6 @@ import { WorkspaceSchema, type Workspace } from "@/lib/schemas/workspace";
 
 const graph = GraphSchema.parse(graphJson);
 const terms = z.array(TermSchema).parse(termsJson);
-const goals = z.array(GoalSchema).parse(goalsJson);
 let members = z.array(MemberSchema).parse(membersJson);
 const notifications = z.array(NotificationSchema).parse(notificationsJson);
 const governance = z
@@ -222,13 +219,6 @@ export function createTerm(term: Term): Promise<Term | null> {
   terms.push(term);
   return Promise.resolve(term);
 }
-
-// ── goals & drivers ────────────────────────────────────────────────────────
-
-export const listGoals = (): Promise<typeof goals> => Promise.resolve(goals);
-
-export const driversSlice = (): Promise<DriversResponse> =>
-  Promise.resolve({ drivers: deriveDrivers(graph), goals });
 
 // ── governance ─────────────────────────────────────────────────────────────
 

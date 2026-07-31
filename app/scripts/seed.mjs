@@ -748,26 +748,6 @@ async function seedGovernance(x, gov) {
   );
 }
 
-async function seedGoals(x, goals) {
-  await upsert(
-    x,
-    "goal",
-    goals.map((g) => ({
-      id: g.id,
-      name: g.name,
-      measure: g.measure ?? null,
-      driver_node_id: g.driver ?? null,
-    })),
-    ["id"],
-  );
-  await upsert(
-    x,
-    "goal_link",
-    goals.flatMap((g) => g.links.map((node_id) => ({ goal_id: g.id, node_id }))),
-    ["goal_id", "node_id"],
-  );
-}
-
 /**
  * A sign-in-able account per human member — so `docker compose up` produces a demo
  * anybody can open, not a login screen with no valid credential behind it.
@@ -911,7 +891,6 @@ const run = async () => {
     await seedNotifications(tx, read("notifications"));
     await seedIntegrations(tx, read("integrations"));
     await seedModels(tx, read("models"));
-    await seedGoals(tx, read("goals"));
     await seedGovernance(tx, read("governance"));
     await seedProposals(tx, read("proposals"), graph.versions);
     await seedInterviews(tx, read("interviews"));

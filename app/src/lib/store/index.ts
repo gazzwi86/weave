@@ -17,7 +17,6 @@
  */
 export { activityPage, type ActivityFilter } from "./activity";
 export { createTerm, glossarySlice } from "./glossary";
-export { driversSlice, listGoals } from "./goals";
 export { governanceSlice, type ShaclResults, type ShaclValidator } from "./governance";
 export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";
 export { interviewsSlice } from "./interviews";

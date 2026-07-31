@@ -95,7 +95,7 @@ export const Home: Story = {
   play: async ({ canvas, userEvent }) => {
     // Derived bundle + coverage numbers from wiki.json × graph.json.
     await expect(canvas.getByText("Bellbird Coffee wiki")).toBeInTheDocument();
-    await expect(canvas.getByText(/of 43 entities have a page/)).toBeInTheDocument();
+    await expect(canvas.getByText(/of 45 entities have a page/)).toBeInTheDocument();
     // Scaffold action stages a draft and flips the row state.
     const scaffolds = canvas.getAllByRole("button", { name: /Scaffold/ });
     await userEvent.click(scaffolds[0]);

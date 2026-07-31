@@ -41,9 +41,6 @@
       "name": "Proposals"
     },
     {
-      "name": "Drivers"
-    },
-    {
       "name": "Activity"
     },
     {
@@ -159,6 +156,7 @@
                           "capability",
                           "actor",
                           "constraint",
+                          "goal",
                           "event",
                           "task",
                           "subprocess",
@@ -275,6 +273,7 @@
                         "capability",
                         "actor",
                         "constraint",
+                        "goal",
                         "event",
                         "task",
                         "subprocess",
@@ -368,6 +367,7 @@
                               "capability",
                               "actor",
                               "constraint",
+                              "goal",
                               "event",
                               "task",
                               "subprocess",
@@ -608,6 +608,7 @@
                           "capability",
                           "actor",
                           "constraint",
+                          "goal",
                           "event",
                           "task",
                           "subprocess",
@@ -790,6 +791,7 @@
                             "capability",
                             "actor",
                             "constraint",
+                            "goal",
                             "event",
                             "task",
                             "subprocess",
@@ -951,6 +953,7 @@
                             "capability",
                             "actor",
                             "constraint",
+                            "goal",
                             "event",
                             "task",
                             "subprocess",
@@ -1022,6 +1025,7 @@
                                   "capability",
                                   "actor",
                                   "constraint",
+                                  "goal",
                                   "event",
                                   "task",
                                   "subprocess",
@@ -2321,6 +2325,7 @@
                             "capability",
                             "actor",
                             "constraint",
+                            "goal",
                             "event",
                             "task",
                             "subprocess",
@@ -3943,6 +3948,7 @@
                               "capability",
                               "actor",
                               "constraint",
+                              "goal",
                               "event",
                               "task",
                               "subprocess",
@@ -4096,165 +4102,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/drivers": {
-      "get": {
-        "tags": [
-          "Drivers"
-        ],
-        "summary": "Goals & drivers slice — drivers derived from constraints + goals",
-        "operationId": "get-drivers",
-        "responses": {
-          "200": {
-            "description": "Drivers + goals",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "drivers": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "description": "Graph node id — for View on canvas"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "Driver",
-                              "Constraint"
-                            ]
-                          },
-                          "linkGroups": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "connector": {
-                                  "type": "string",
-                                  "description": "Humanised connector — dictates / influences / realized by"
-                                },
-                                "entities": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "name": {
-                                        "type": "string"
-                                      },
-                                      "color": {
-                                        "type": "string",
-                                        "description": "Kind/stratum hue, e.g. var(--color-stratum-data) or a hex"
-                                      }
-                                    },
-                                    "required": [
-                                      "name",
-                                      "color"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "connector",
-                                "entities"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "iri": {
-                            "type": "string"
-                          },
-                          "steward": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "kind",
-                          "linkGroups",
-                          "iri"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "goals": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "measure": {
-                            "type": "string"
-                          },
-                          "driver": {
-                            "description": "Constraint node id, or omitted for none",
-                            "type": "string"
-                          },
-                          "links": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            },
-                            "description": "Linked entity node ids"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "links"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "drivers",
-                    "goals"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Chaos-injected server error (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Chaos-injected gateway timeout (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "description": "Drivers are derived from the graph's constraint nodes and their influences/realizes edges; goals are served raw (node ids) so the edit drawer can prefill."
       }
     },
     "/api/v1/activity": {

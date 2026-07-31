@@ -162,7 +162,7 @@ function notificationRoute(
 
 /** `push(route)`, only when `route` resolved to something — the shared shape
  *  of "navigate to this sidebar/rail/notification row, or no-op if it isn't
- *  wired to a route yet" (ponytail: unbuilt screens like ce-strategy). */
+ *  wired to a route yet" (ponytail: guards a future unbuilt screen). */
 function pushIfDefined(push: (href: string) => void, route: string | undefined): void {
   if (route !== undefined) push(route);
 }
@@ -269,7 +269,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const activeItemId = itemIdForPath(pathname);
   const breadcrumb = breadcrumbFor(pathname, section, activeItemId);
 
-  // ponytail: unbuilt screens (ce-strategy) are a no-op until their routes land.
+  // ponytail: an unbuilt screen with no ITEM_ROUTES entry is a no-op, not a crash.
   const navigateToItem = (id: string) => {
     pushIfDefined(router.push.bind(router), ITEM_ROUTES[id]);
   };

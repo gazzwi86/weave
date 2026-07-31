@@ -65,6 +65,14 @@
       "solid": "tetra",
       "description": "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance."
     },
+    "goal": {
+      "label": "Goal",
+      "stratum": "generics",
+      "color": "#34D399",
+      "shape": "flag",
+      "solid": "octa",
+      "description": "A measurable target the company is aiming at — e.g. 5,000 loyalty members by Q4."
+    },
     "event": {
       "label": "Event",
       "stratum": "triggers",
@@ -353,6 +361,32 @@
       "updatedBy": "Gareth Williams",
       "domain": "Company-wide",
       "description": "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger."
+    },
+    {
+      "id": "goal-loyalty-5k",
+      "iri": "bellbird:goal/loyalty-5k-by-q4",
+      "kind": "goal",
+      "name": "5,000 loyalty members by Q4",
+      "x": 990,
+      "y": 92,
+      "status": "published",
+      "updated": "2h ago",
+      "updatedBy": "Gareth Williams",
+      "domain": "Company-wide",
+      "description": "Measure: active members in the loyalty ledger ≥ 5,000."
+    },
+    {
+      "id": "goal-wastage",
+      "iri": "bellbird:goal/wastage-under-4pct",
+      "kind": "goal",
+      "name": "Wastage under 4% of food cost",
+      "x": 560,
+      "y": 300,
+      "status": "published",
+      "updated": "Jul 18",
+      "updatedBy": "Rod Sampera",
+      "domain": "Company-wide",
+      "description": "Measure: weekly wastage log ÷ food cost < 4%."
     },
     {
       "id": "dom-admin",
@@ -1103,6 +1137,36 @@
       "source": "con-loyalty",
       "target": "dim-cust",
       "connector": "influences"
+    },
+    {
+      "source": "goal-loyalty-5k",
+      "target": "con-loyalty",
+      "connector": "realizes",
+      "rationale": "Hitting the 5,000-member target is what realizes the loyalty growth initiative."
+    },
+    {
+      "source": "goal-loyalty-5k",
+      "target": "cmp-loyal",
+      "connector": "relates",
+      "rationale": "The loyalty platform is where active membership is measured."
+    },
+    {
+      "source": "goal-loyalty-5k",
+      "target": "fact-loyal",
+      "connector": "relates",
+      "rationale": "The loyalty fact table is the measure this goal tracks."
+    },
+    {
+      "source": "goal-wastage",
+      "target": "cap-inventory",
+      "connector": "relates",
+      "rationale": "Inventory is the capability whose discipline keeps wastage down."
+    },
+    {
+      "source": "goal-wastage",
+      "target": "cmp-marketman",
+      "connector": "relates",
+      "rationale": "MarketMan is where the weekly wastage log is measured."
     },
     {
       "source": "ev-order",

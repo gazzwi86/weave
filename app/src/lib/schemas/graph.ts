@@ -8,6 +8,7 @@ export const KindIdSchema = z.enum([
   "capability",
   "actor",
   "constraint",
+  "goal",
   "event",
   "task",
   "subprocess",

@@ -17,7 +17,6 @@ import {
   DriftRunsResponseSchema,
   PatchDriftFindingSchema,
 } from "./drift.ts";
-import { DriversResponseSchema } from "./drivers.ts";
 import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts";
 import {
   GovernanceResponseSchema,
@@ -460,17 +459,6 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "Governance slice — documents, statements, rules + SHACL stats",
     responses: [
       { status: 200, description: "Governance", schema: GovernanceResponseSchema },
-    ],
-  },
-  {
-    method: "get",
-    path: "/api/v1/drivers",
-    tag: "Drivers",
-    summary: "Goals & drivers slice — drivers derived from constraints + goals",
-    description:
-      "Drivers are derived from the graph's constraint nodes and their influences/realizes edges; goals are served raw (node ids) so the edit drawer can prefill.",
-    responses: [
-      { status: 200, description: "Drivers + goals", schema: DriversResponseSchema },
     ],
   },
   {

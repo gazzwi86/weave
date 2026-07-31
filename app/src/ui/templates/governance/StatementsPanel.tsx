@@ -5,7 +5,6 @@ import { Pill } from "@ui/atoms/Pill";
 import { StatusDot } from "@ui/atoms/StatusDot";
 import { cx } from "@ui/atoms/cx";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
-import { ConnChip } from "@ui/molecules/goal-card/chips";
 import { StatementCard } from "@ui/molecules/statement-card/StatementCard";
 
 import type { Statement } from "@/lib/schemas/governance";
@@ -34,6 +33,15 @@ export interface StatementsPanelProps {
   entities?: Readonly<Partial<Record<string, EntityRef>>>;
   /** Open an entity on the Explore canvas. */
   onOpenEntity?: (id: string) => void;
+}
+
+/** Mono accent connector label (the mock's `.conn-chip`) — e.g. "dictates". */
+function ConnChip({ label }: Readonly<{ label: string }>) {
+  return (
+    <span className="inline-flex items-center rounded-[5px] bg-accent-soft px-[7px] py-[2px] font-mono text-xs text-accent">
+      {label}
+    </span>
+  );
 }
 
 /** Clickable `.echip` with a kind-colored dot — jumps to the entity on the canvas. */

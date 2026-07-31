@@ -45,7 +45,6 @@ export const CONSTITUTION_SIDEBAR: SidebarConfig = {
       items: [
         { id: "glossary", label: "Glossary", icon: <Icon name="book" /> },
         { id: "governance", label: "Governance", icon: <Icon name="shield" /> },
-        { id: "ce-strategy", label: "Goals & drivers", icon: <Icon name="target" /> },
       ],
     },
     {
@@ -111,7 +110,6 @@ export const ITEM_ROUTES: Readonly<Record<string, string>> = {
   versions: "/versions",
   glossary: "/glossary",
   governance: "/governance",
-  "ce-strategy": "/drivers",
   "ce-ingest": "/import",
   "ce-interviews": "/interviews",
   "ce-reasoning": "/insights",

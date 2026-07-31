@@ -13,7 +13,7 @@ describe("GET /api/v1/entities", () => {
     const res = await list(req("/api/v1/entities?page=1&perPage=10"));
     expect(res.status).toBe(200);
     expect(await jsonOf<GraphNode[]>(res)).toHaveLength(10);
-    expect(res.headers.get("x-total-count")).toBe("43");
+    expect(res.headers.get("x-total-count")).toBe("45");
     const link = res.headers.get("link") ?? "";
     expect(link).toContain('rel="next"');
     expect(link).toContain('rel="last"');

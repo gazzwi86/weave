@@ -17,7 +17,6 @@ const names = [
   "git",
   "book",
   "shield",
-  "target",
   "upload",
   "brain",
   "gear",
@@ -31,8 +30,7 @@ const icons = Object.fromEntries(
 ) as Record<(typeof names)[number], ReactNode>;
 
 /* The mock's current Constitution sidebar (SIDEBARS.constitution), incl. the
-   renamed labels: Entities, Ask, Versions & changes, Goals & drivers,
-   Import, Insights. */
+   renamed labels: Entities, Ask, Versions & changes, Import, Insights. */
 const constitutionGroups: SidebarGroup[] = [
   {
     label: "Model",
@@ -57,7 +55,6 @@ const constitutionGroups: SidebarGroup[] = [
     items: [
       { id: "glossary", label: "Glossary", icon: icons.book },
       { id: "governance", label: "Governance", icon: icons.shield },
-      { id: "ce-strategy", label: "Goals & drivers", icon: icons.target },
     ],
   },
   {
