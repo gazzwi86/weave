@@ -49,8 +49,8 @@ export const WithUtteranceLabel: Story = {
 };
 
 /** A mutation card rides inside the bubble via the children slot — the card
- *  component is owned by the mutation-card agent; any ReactNode works. */
-export const WithMutationCardSlot: Story = {
+ *  slot takes any ReactNode: the caller supplies the change chip. */
+export const WithChangeSlot: Story = {
   args: {
     role: "assistant",
     children: (
