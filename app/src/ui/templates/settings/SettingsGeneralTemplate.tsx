@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
 import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
-import { Select } from "@ui/atoms/select/Select";
 import { TextArea } from "@ui/atoms/TextArea";
 import { TextInput } from "@ui/atoms/TextInput";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
@@ -29,7 +28,6 @@ import type { Gates } from "../permissions";
 export interface WorkspaceSettings {
   name: string;
   description: string;
-  region: string;
 }
 
 export interface SettingsGeneralTemplateProps {
@@ -100,20 +98,6 @@ export function SettingsGeneralTemplate({
               setDirty(true);
             }}
           />
-          <Select
-            label="Region"
-            className="mt-3"
-            value={values.region}
-            {...fieldGate}
-            helperText="Data residency — locked by the Data residency policy."
-            onChange={(e) => {
-              if (locked) return;
-              setValues((v) => ({ ...v, region: e.target.value }));
-              setDirty(true);
-            }}
-          >
-            <option>Australia (ap-southeast-2)</option>
-          </Select>
           <div className="mt-3.5 flex items-center justify-end gap-3">
             <PermissionNote id={WORKSPACE_NOTE} reason={gates.workspace} />
             <Button

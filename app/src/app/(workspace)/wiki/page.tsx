@@ -15,6 +15,7 @@ import { Suspense, useState } from "react";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { WikiTemplate } from "@ui/templates/wiki/WikiTemplate";
+import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
@@ -28,6 +29,7 @@ import { useGates } from "../useGates";
 const FALLBACK_PROPOSAL = { id: "menu", name: "Menu refresh Q3" };
 
 function WikiContainer() {
+  const workspaceName = useWorkspaceNameOrFallback();
   const router = useRouter();
   const gates = useGates();
   const queryClient = useQueryClient();
@@ -119,6 +121,7 @@ function WikiContainer() {
 
   return (
     <WikiTemplate
+      workspaceName={workspaceName}
       gates={gates}
       pages={wikiQuery.data.data.pages}
       sections={wikiQuery.data.data.sections}

@@ -22,7 +22,6 @@ const meta = {
     workspace: {
       name: "Bellbird Coffee",
       description: "Specialty coffee & kitchen — three sites across Melbourne, AU.",
-      region: "Australia (ap-southeast-2)",
     },
     onSave: fn(),
   },

@@ -11,11 +11,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { SettingsIntegrationsTemplate } from "@ui/templates/settings/SettingsIntegrationsTemplate";
+import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 
 export default function SettingsIntegrationsRoute() {
+  const workspaceName = useWorkspaceNameOrFallback();
   const query = useQuery({
     queryKey: ["integrations"],
     queryFn: () => api<IntegrationsResponse>("/api/v1/integrations"),
@@ -27,5 +29,10 @@ export default function SettingsIntegrationsRoute() {
       <ErrorPane problem={toProblem(query.error)} onRetry={() => void query.refetch()} />
     );
 
-  return <SettingsIntegrationsTemplate integrations={query.data.data.integrations} />;
+  return (
+    <SettingsIntegrationsTemplate
+      workspaceName={workspaceName}
+      integrations={query.data.data.integrations}
+    />
+  );
 }

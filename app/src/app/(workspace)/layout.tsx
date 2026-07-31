@@ -27,6 +27,7 @@ import {
   type WorkspaceNotificationGroup,
   type WorkspaceNotificationItem,
 } from "@ui/templates/workspace-shell/WorkspaceShell";
+import { WorkspaceNameProvider } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 import {
   AUDIT_SIDEBAR,
   CONSTITUTION_SIDEBAR,
@@ -41,6 +42,7 @@ import { api } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { Notification, NotificationsResponse } from "@/lib/schemas/notifications";
+import type { Workspace } from "@/lib/schemas/workspace";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
 
 /** Rail section for a pathname; everything not Activity/Settings is Constitution. */
@@ -182,6 +184,14 @@ function breadcrumbFor(
   return crumb === undefined ? [section.sidebar.title] : [section.sidebar.title, crumb];
 }
 
+/** Hoisted so the `?.` doesn't add a branch to WorkspaceChrome's own
+ *  cyclomatic complexity — it's a plain accessor, not chrome-level logic. */
+function workspaceNameOf(query: {
+  data?: { data: { name: string } };
+}): string | undefined {
+  return query.data?.data.name;
+}
+
 /** Topbar's Explore-only counts/New-entity controls — only once the route is
  *  Explore and its live stats have arrived (see ExploreStatsBridge.tsx). */
 function buildExploreControls(
@@ -242,6 +252,14 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const notifQuery = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api<NotificationsResponse>("/api/v1/notifications"),
+  });
+  // Fetched once here (not per-page): every route that used to hardcode
+  // "Bellbird Coffee" reads it back via useWorkspaceName(). Same query key as
+  // Settings → General's own fetch, so TanStack Query dedupes rather than
+  // firing a second request when that page is open.
+  const workspaceQuery = useQuery({
+    queryKey: ["settings", "workspace"],
+    queryFn: () => api<Workspace>("/api/v1/settings/workspace"),
   });
   // Both mutations persist per-member read-state server-side (migration 0015) and
   // invalidate the one query key every notification surface reads, so the bell,
@@ -358,7 +376,9 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
           });
         }}
       >
-        <ExploreStatsProvider value={setExploreStats}>{children}</ExploreStatsProvider>
+        <WorkspaceNameProvider value={workspaceNameOf(workspaceQuery)}>
+          <ExploreStatsProvider value={setExploreStats}>{children}</ExploreStatsProvider>
+        </WorkspaceNameProvider>
       </WorkspaceShell>
     </>
   );

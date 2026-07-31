@@ -16,6 +16,14 @@ import ActivityHistoryRoute from "./page";
 
 const EMPTY: ActivityResponse = { agents: {}, items: [] };
 
+/** ISO date (UTC) `days` before today — mirrors page.tsx's own helper so the
+ *  test's expectation moves with "today" the same way the production default does. */
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
 function client(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false } } });
 }
@@ -78,12 +86,12 @@ describe("ActivityHistoryRoute", () => {
     );
     render(<ActivityHistoryRoute />, { wrapper: wrapperFor(client()) });
     await waitFor(() => {
-      expect(requested).toContain("from=2026-07-17");
+      expect(requested).toContain(`from=${isoDateDaysAgo(7)}`);
     });
     // Defaults are the "no filter" values, so agent/type never appear.
     expect(requested).not.toContain("agent=");
     expect(requested).not.toContain("type=");
-    expect(requested).toContain("to=2026-07-23");
+    expect(requested).toContain(`to=${isoDateDaysAgo(0)}`);
   });
 
   it("resetting filters returns the request to the default, unfiltered window", async () => {
@@ -106,7 +114,7 @@ describe("ActivityHistoryRoute", () => {
     });
     fireEvent.click(screen.getByText("Reset"));
     await waitFor(() => {
-      expect(requested).toContain("from=2026-07-17");
+      expect(requested).toContain(`from=${isoDateDaysAgo(7)}`);
     });
     expect(requested).not.toContain("agent=");
     expect(requested).not.toContain("type=");

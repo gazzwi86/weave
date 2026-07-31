@@ -21,13 +21,22 @@ import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { api, toProblem } from "@/lib/api/client";
 import { ActivityTypeSchema, type ActivityResponse } from "@/lib/schemas/activity";
 
-/** The mock's default 7-day window. */
-const DEFAULT_FILTERS: ActivityLedgerFilters = {
-  agent: "All agents",
-  type: "all",
-  from: "2026-07-17",
-  to: "2026-07-23",
-};
+/** ISO date (UTC) `days` before today. */
+function isoDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The default 7-day window, computed at render — not a fixed date range. */
+function defaultFilters(): ActivityLedgerFilters {
+  return {
+    agent: "All agents",
+    type: "all",
+    from: isoDateDaysAgo(7),
+    to: isoDateDaysAgo(0),
+  };
+}
 
 /**
  * Display labels for the ledger's activity types. Keyed off `ActivityTypeSchema`
@@ -62,7 +71,7 @@ function searchOf(filters: ActivityLedgerFilters): string {
 }
 
 export default function ActivityHistoryRoute() {
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState(defaultFilters);
 
   const query = useQuery({
     queryKey: ["activity", filters],
@@ -88,7 +97,7 @@ export default function ActivityHistoryRoute() {
       filters={filters}
       onFilterChange={setFilters}
       onReset={() => {
-        setFilters(DEFAULT_FILTERS);
+        setFilters(defaultFilters());
       }}
     />
   );

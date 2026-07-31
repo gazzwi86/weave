@@ -5,7 +5,7 @@ import { updateWorkspace, workspaceSlice } from "@/lib/store";
 
 /**
  * GET /api/v1/settings/workspace — Settings → General slice: the organization's
- * name/description/region (src/lib/store/settings.ts's `workspaceSlice`, backed
+ * name/description (src/lib/store/settings.ts's `workspaceSlice`, backed
  * by Better Auth's `organization` row). Every role reads it (matrix: settings:read).
  */
 export const GET = withChaos(async (): Promise<Response> =>

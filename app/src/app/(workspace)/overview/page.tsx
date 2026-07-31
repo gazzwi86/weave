@@ -23,6 +23,7 @@ import {
   type OverviewHealthRow,
   type OverviewStratum,
 } from "@ui/templates/overview/OverviewTemplate";
+import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { Activity, ActivityResponse } from "@/lib/schemas/activity";
@@ -132,6 +133,7 @@ export default function OverviewPage() {
   const router = useRouter();
   const gates = useGates();
   const queryClient = useQueryClient();
+  const workspaceName = useWorkspaceNameOrFallback();
   const driftQuery = useQuery({
     queryKey: ["drift-runs"],
     queryFn: () => api<DriftRunsResponse>("/api/v1/drift/runs"),
@@ -183,7 +185,7 @@ export default function OverviewPage() {
   if (graph.stats.entities === 0) {
     return (
       <FirstRunTemplate
-        workspaceName="This workspace"
+        workspaceName={workspaceName}
         aiDisabled={keyMissing === true}
         onConnectKey={() => {
           router.push("/settings/models");
@@ -215,6 +217,7 @@ export default function OverviewPage() {
 
   return (
     <OverviewTemplate
+      workspaceName={workspaceName}
       entityCount={graph.stats.entities}
       kindCount={Object.keys(graph.kinds).length}
       currentVersion={graph.currentVersion}

@@ -32,6 +32,8 @@ export interface IntegrationRow {
 }
 
 export interface SettingsIntegrationsTemplateProps {
+  /** Workspace display name — Better Auth's `organization.name`, fetched once by the shell. */
+  workspaceName: string;
   integrations: readonly IntegrationRow[];
 }
 
@@ -42,10 +44,12 @@ const ZapTile = (
 );
 
 function ConnectDrawer({
+  workspaceName,
   target,
   onClose,
   onConnect,
 }: Readonly<{
+  workspaceName: string;
   target?: IntegrationRow;
   onClose: () => void;
   onConnect: (name: string) => void;
@@ -53,7 +57,7 @@ function ConnectDrawer({
   const [name, setName] = useState<string>();
   const [nameError, setNameError] = useState<string>();
   const open = target !== undefined;
-  const value = name ?? (target === undefined ? "" : `Bellbird — ${target.name}`);
+  const value = name ?? (target === undefined ? "" : `${workspaceName} — ${target.name}`);
 
   const close = () => {
     setName(undefined);
@@ -177,6 +181,7 @@ function ManageDrawer({
 }
 
 export function SettingsIntegrationsTemplate({
+  workspaceName,
   integrations,
 }: Readonly<SettingsIntegrationsTemplateProps>) {
   const { toast } = useToast();
@@ -238,6 +243,7 @@ export function SettingsIntegrationsTemplate({
       </div>
 
       <ConnectDrawer
+        workspaceName={workspaceName}
         target={connectTarget}
         onClose={() => {
           setConnectTarget(undefined);

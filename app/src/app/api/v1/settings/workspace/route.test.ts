@@ -20,7 +20,6 @@ describe("GET /api/v1/settings/workspace", () => {
     expect(body).toEqual({
       name: "Bellbird Coffee",
       description: "Specialty coffee & kitchen — three sites across Melbourne, AU.",
-      region: "Australia (ap-southeast-2)",
     });
   });
 });
@@ -28,11 +27,10 @@ describe("GET /api/v1/settings/workspace", () => {
 describe("PATCH /api/v1/settings/workspace", () => {
   const AS_OWNER = asRole("owner");
 
-  it("an Owner can edit the workspace's name/description/region", async () => {
+  it("an Owner can edit the workspace's name/description", async () => {
     const next = {
       name: "Bellbird Coffee Co.",
       description: "New description.",
-      region: "Australia (ap-southeast-2)",
     };
     const res = await PATCH(
       jsonReq("/api/v1/settings/workspace", "PATCH", next, AS_OWNER),
@@ -51,7 +49,7 @@ describe("PATCH /api/v1/settings/workspace", () => {
         jsonReq(
           "/api/v1/settings/workspace",
           "PATCH",
-          { name: "", description: "x", region: "Australia (ap-southeast-2)" },
+          { name: "", description: "x" },
           AS_OWNER,
         ),
       ),
@@ -69,7 +67,7 @@ describe("PATCH /api/v1/settings/workspace", () => {
           jsonReq(
             "/api/v1/settings/workspace",
             "PATCH",
-            { name: "Nope", description: "", region: "" },
+            { name: "Nope", description: "" },
             asRole(role),
           ),
         ),

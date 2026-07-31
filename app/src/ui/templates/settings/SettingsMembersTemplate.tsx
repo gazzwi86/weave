@@ -144,6 +144,16 @@ export function SettingsMembersTemplate({
 
   const roleOf = (m: MemberRow) => roleOverrides[m.id] ?? m.role;
 
+  /* Mirrors the BFF's last-owner guard (src/lib/store/members.ts's
+   * UPDATE_ROLE_SQL) client-side: if only one active member currently holds
+   * `owner`, that member can't pick a non-owner role — the server would
+   * refuse it anyway, so the select disables the options here instead of
+   * letting the request round-trip and fail. */
+  const isOwner = (role: string) => role.split(",").includes("owner");
+  const ownerCount = members.filter(
+    (m) => m.status === "active" && isOwner(roleOf(m)),
+  ).length;
+
   const setRole = (id: string, role: string) => {
     setRoleOverrides((o) => ({ ...o, [id]: role }));
     onRoleChange(id, role);
@@ -217,6 +227,11 @@ export function SettingsMembersTemplate({
         ) : (
           <Select
             aria-label={`Role of ${m.name}`}
+            title={
+              m.you === true && ownerCount <= 1 && isOwner(roleOf(m))
+                ? "You're the only Owner — demote another Owner first."
+                : undefined
+            }
             {...memberGate}
             value={roleOf(m)}
             onChange={(e) => {
@@ -226,7 +241,17 @@ export function SettingsMembersTemplate({
             {/* The member's CURRENT role first, so the bootstrap grant
                 "owner,steward" — real, but not assignable — still displays. */}
             {[...new Set([roleOf(m), ...roleOptions])].map((r) => (
-              <option key={r}>{r}</option>
+              <option
+                key={r}
+                disabled={
+                  m.you === true &&
+                  ownerCount <= 1 &&
+                  isOwner(roleOf(m)) &&
+                  r !== roleOf(m)
+                }
+              >
+                {r}
+              </option>
             ))}
           </Select>
         ),
