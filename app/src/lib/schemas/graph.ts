@@ -139,7 +139,7 @@ export const ModelVersionSchema = z.object({
   by: z.string(),
   current: z.boolean(),
   /** `POST /api/v1/versions`'s release note — absent on a seeded version, which
-   *  carries its note as an authored `tripleDiffs` entry instead (migrations/0015). */
+   *  carries its note as an authored `tripleDiffs` entry instead (migrations/0018). */
   releaseNote: z.string().optional(),
 });
 export type ModelVersion = z.infer<typeof ModelVersionSchema>;

@@ -67,15 +67,15 @@ You need the compose stack (see [[setup]]) and two terminals.
 The idea: Weave refuses to fake content. An empty workspace says so, and the
 first human through the door becomes the Owner.
 
-| #   | Do                                                                  | Expect                                                                                                                                                             |
-| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Open <http://localhost:3001>                                        | Redirects to `/sign-in` (no session)                                                                                                                               |
-| 2   | Follow the sign-up link, submit an empty form                       | Field-level errors, including `Tell us your name.` and `Use at least 8 characters.`                                                                                |
-| 3   | Fill `Full name`, `Work email`, `Password`, `Company`, then `Create account` | You land signed in. Verification is not a gate                                                                                                                     |
-| 4   | Check Mailpit                                                       | One mail, subject `Verify your Weave email address`, containing a verification link                                                                                |
-| 5   | Visit `/overview`                                                   | The first-run screen: `This workspace has no model yet`, a `Three ways in` list (`Open Import`, `Open Interviews`, `Open Explore`), and a `Why every number reads zero` card |
-| 6   | Tab to the Interviews step; look at the Import step                 | `Open Interviews` carries `aria-disabled="true"` (still reachable, never plain `disabled`) with a visible note, `This needs a model key — connect one in Settings → Models.` `Open Import` and `Open Explore` are both live. Uploading works without a key |
-| 7   | Open `/settings/members`                                            | Exactly one member: you, role **Owner**. First account bootstraps Owner, everyone later starts as Reader                                                            |
+| #   | Do                                                                           | Expect                                                                                                                                                                                                                                                     |
+| --- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open <http://localhost:3001>                                                 | Redirects to `/sign-in` (no session)                                                                                                                                                                                                                       |
+| 2   | Follow the sign-up link, submit an empty form                                | Field-level errors, including `Tell us your name.` and `Use at least 8 characters.`                                                                                                                                                                        |
+| 3   | Fill `Full name`, `Work email`, `Password`, `Company`, then `Create account` | You land signed in. Verification is not a gate                                                                                                                                                                                                             |
+| 4   | Check Mailpit                                                                | One mail, subject `Verify your Weave email address`, containing a verification link                                                                                                                                                                        |
+| 5   | Visit `/overview`                                                            | The first-run screen: `This workspace has no model yet`, a `Three ways in` list (`Open Import`, `Open Interviews`, `Open Explore`), and a `Why every number reads zero` card                                                                               |
+| 6   | Tab to the Interviews step; look at the Import step                          | `Open Interviews` carries `aria-disabled="true"` (still reachable, never plain `disabled`) with a visible note, `This needs a model key — connect one in Settings → Models.` `Open Import` and `Open Explore` are both live. Uploading works without a key |
+| 7   | Open `/settings/members`                                                     | Exactly one member: you, role **Owner**. First account bootstraps Owner, everyone later starts as Reader                                                                                                                                                   |
 
 **Explore from here**
 
@@ -93,17 +93,17 @@ double-clicking `Create account`.
 The idea: the TBox (types) and the ABox (entities) are separate surfaces, and
 the glossary is the one hand-authoring path that persists today.
 
-| #   | Do                                                                                             | Expect                                                                                                                                                       |
-| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Open `/types`, press `New custom type`                                                         | Drawer with `Type name *`, `Stratum`, `Description`, a solid picker and a `Custom properties` block                                                          |
-| 2   | Create type `Roastery machine` with a required `text` property `serial`                        | Type appears in the register with a `Custom` pill                                                                                                             |
-| 3   | Open `/explore`, press `New entity` in the dock                                                | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Description`                                                                                 |
-| 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                          | Toast confirms, node lands on the canvas as a draft. **GAP:** client-only state, a reload discards it                                                        |
-| 5   | Dock chevron, `New relationship`, connect two draft entities                                   | `Add to draft` stages the edge, toast names source, connector and target. Same **GAP**                                                                       |
-| 6   | Pick the same entity as source and target                                                      | Error: `Pick two different entities to connect.`                                                                                                             |
-| 7   | Open `/glossary`, press `+ New term`, create `Batch brew` with a one-sentence definition       | Term appears with an unconfirmed status. This write is real: it persists as SKOS quads                                                                        |
-| 8   | Create `Batch brew` again                                                                      | Conflict surfaces: the API answers 409 `A term named 'Batch brew' already exists.`                                                                           |
-| 9   | Reload the app                                                                                 | The glossary term and the `Roastery machine` type both survive. The canvas drafts do not (the GAP above)                                                     |
+| #   | Do                                                                                       | Expect                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/types`, press `New custom type`                                                   | Drawer with `Type name *`, `Stratum`, `Description`, a solid picker and a `Custom properties` block      |
+| 2   | Create type `Roastery machine` with a required `text` property `serial`                  | Type appears in the register with a `Custom` pill                                                        |
+| 3   | Open `/explore`, press `New entity` in the dock                                          | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Description`                             |
+| 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                    | Toast confirms, node lands on the canvas as a draft. **GAP:** client-only state, a reload discards it    |
+| 5   | Dock chevron, `New relationship`, connect two draft entities                             | `Add to draft` stages the edge, toast names source, connector and target. Same **GAP**                   |
+| 6   | Pick the same entity as source and target                                                | Error: `Pick two different entities to connect.`                                                         |
+| 7   | Open `/glossary`, press `+ New term`, create `Batch brew` with a one-sentence definition | Term appears with an unconfirmed status. This write is real: it persists as SKOS quads                   |
+| 8   | Create `Batch brew` again                                                                | Conflict surfaces: the API answers 409 `A term named 'Batch brew' already exists.`                       |
+| 9   | Reload the app                                                                           | The glossary term and the `Roastery machine` type both survive. The canvas drafts do not (the GAP above) |
 
 **Explore from here**
 
@@ -119,14 +119,14 @@ glossary definition that is a single word.
 The idea: Weave is BYO-key, and the degraded state is a designed state, never
 a crash. Every AI surface must pause honestly while plain reads keep working.
 
-| #   | Do                                                             | Expect                                                                                                                                                    |
-| --- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `/ask`                                                    | A connect-key notice explains the AI half is paused and that reading, querying and hand-written proposals keep working                                     |
-| 2   | Click the `SELECT · table` example chip, press `Run`           | The raw SPARQL path works without any key. On the empty graph the result is an empty table, not an error                                                   |
-| 3   | Look at the ask bar's input and `Ask` button, tab to `Ask`      | Both carry `aria-disabled="true"` (never plain `disabled`, still in the tab order) and a visible note reads `This needs a model key — connect one in Settings → Models.` Typing and clicking do nothing |
-| 4   | Open `/interviews`, look at `New interview`                    | Same gated pattern: `aria-disabled`, reachable by keyboard, the same connect-a-key note beside it. Nothing POSTs                                          |
-| 5   | Open `/overview`, press `Check model health`                   | Stays live and runs: status reaches `Checked (contradiction check skipped — no model key)`. The deterministic checks ran, and the AI contradiction pass skipped and said so. This is a correct partial degradation, so the control is never gated |
-| 6   | Upload nothing yet, but note the Import first-run step         | Stays live (no `aria-disabled`). Uploading records the document even before a key exists; only the Interview step is gated                                |
+| #   | Do                                                         | Expect                                                                                                                                                                                                                                            |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/ask`                                                | A connect-key notice explains the AI half is paused and that reading, querying and hand-written proposals keep working                                                                                                                            |
+| 2   | Click the `SELECT · table` example chip, press `Run`       | The raw SPARQL path works without any key. On the empty graph the result is an empty table, not an error                                                                                                                                          |
+| 3   | Look at the ask bar's input and `Ask` button, tab to `Ask` | Both carry `aria-disabled="true"` (never plain `disabled`, still in the tab order) and a visible note reads `This needs a model key — connect one in Settings → Models.` Typing and clicking do nothing                                           |
+| 4   | Open `/interviews`, look at `New interview`                | Same gated pattern: `aria-disabled`, reachable by keyboard, the same connect-a-key note beside it. Nothing POSTs                                                                                                                                  |
+| 5   | Open `/overview`, press `Check model health`               | Stays live and runs: status reaches `Checked (contradiction check skipped — no model key)`. The deterministic checks ran, and the AI contradiction pass skipped and said so. This is a correct partial degradation, so the control is never gated |
+| 6   | Upload nothing yet, but note the Import first-run step     | Stays live (no `aria-disabled`). Uploading records the document even before a key exists; only the Interview step is gated                                                                                                                        |
 
 **Explore from here**
 
@@ -143,11 +143,11 @@ boolean` chip on an empty graph.
 The idea: one Owner action unpauses every AI surface. Settings → Models is
 the home for it.
 
-| #   | Do                                                                       | Expect                                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`. **GAP:** the drawer is demo state, it does not persist a key                                             |
-| 2   | Connect the key for real over the API (session cookie from the browser): | See the command below. Response: `{"provider":"Anthropic","status":"connected"}`                                                                                                       |
-| 3   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them)                                       |
+| #   | Do                                                                       | Expect                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`. **GAP:** the drawer is demo state, it does not persist a key                                                     |
+| 2   | Connect the key for real over the API (session cookie from the browser): | See the command below. Response: `{"provider":"Anthropic","status":"connected"}`                                                                                                                |
+| 3   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them) |
 
 ```bash
 # Sign in once with curl to capture a session cookie, then connect the key.
@@ -215,17 +215,17 @@ the tab mid-extraction and returning.
 The idea: humans accept or reject every change, SHACL rules give the model
 teeth, and a `Violation` blocks the write while a `Warning` only reports.
 
-| #   | Do                                                                                          | Expect                                                                                                                                                                 |
-| --- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Open `/versions`, open the ingest proposal                                                  | Status `open`, actions include `Approve`, `Request changes`, `Stage a change`, `Triple diff` and `Merge into main`                                                     |
-| 2   | Open `Triple diff`                                                                          | Added and removed triples render. This control is never role-gated: a diff is a read                                                                                   |
-| 3   | Accept one pending claim, reject another                                                    | Accept sticks immediately. Reject opens a dialog that demands a reason and refuses an empty one (Esc/Cancel closes with no write). Both persist across reload (these are real writes) |
-| 4   | Open `/governance`, tab `Rules`, press `New rule`                                           | The rule drawer opens with a plain-language box. **GAP:** the `Draft with AI` button is a canned heuristic keyed to the word `classification`, not a model call         |
-| 5   | Build a rule by hand: `Applies to` your ingested type, `Property path` `description`, `Constraint type` `required (sh:minCount 1)`, `Severity` `Violation`, and a message | The severity explainer reads `Violation blocks the write at save · Warning / Info only report to the health dashboard.` A `Generated SHACL` preview shows the shape     |
-| 6   | Commit the rule, then reload                                                                | The rule row expands to per-target results (`sh:ValidationResult` rows) or `✓ Conforms`. Verify it survives the reload: if it does not, that is the rules **GAP** to file |
-| 7   | Back on `/versions`, press `Merge into main` on the proposal that touches the ruled type     | If the target violates the rule, the merge is refused inline: `Merge refused — N rules would break` and each `resultMessage`, no error toast. It is a normal outcome, not a crash |
-| 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), press `Merge into main` again | Toast confirms the merge and the added/removed triple counts. Repeating it a third time answers 409 `already merged` |
-| 9   | Check `/overview`                                                                           | The model health card counts violations and warnings and reflects the merge                                                                                            |
+| #   | Do                                                                                                                                                                        | Expect                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Open `/versions`, open the ingest proposal                                                                                                                                | Status `open`, actions include `Approve`, `Request changes`, `Stage a change`, `Triple diff` and `Merge into main`                                                                    |
+| 2   | Open `Triple diff`                                                                                                                                                        | Added and removed triples render. This control is never role-gated: a diff is a read                                                                                                  |
+| 3   | Accept one pending claim, reject another                                                                                                                                  | Accept sticks immediately. Reject opens a dialog that demands a reason and refuses an empty one (Esc/Cancel closes with no write). Both persist across reload (these are real writes) |
+| 4   | Open `/governance`, tab `Rules`, press `New rule`                                                                                                                         | The rule drawer opens with a plain-language box. `Draft with AI` calls a real model and validates the shape it returns, so an invented prefix is refused rather than pasted in        |
+| 5   | Build a rule by hand: `Applies to` your ingested type, `Property path` `description`, `Constraint type` `required (sh:minCount 1)`, `Severity` `Violation`, and a message | The severity explainer reads `Violation blocks the write at save · Warning / Info only report to the health dashboard.` A `Generated SHACL` preview shows the shape                   |
+| 6   | Commit the rule, then reload                                                                                                                                              | The rule row expands to per-target results (`sh:ValidationResult` rows) or `✓ Conforms`. Verify it survives the reload: if it does not, that is the rules **GAP** to file             |
+| 7   | Back on `/versions`, press `Merge into main` on the proposal that touches the ruled type                                                                                  | If the target violates the rule, the merge is refused inline: `Merge refused — N rules would break` and each `resultMessage`, no error toast. It is a normal outcome, not a crash     |
+| 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), press `Merge into main` again                                                       | Toast confirms the merge and the added/removed triple counts. Repeating it a third time answers 409 `already merged`                                                                  |
+| 9   | Check `/overview`                                                                                                                                                         | The model health card counts violations and warnings and reflects the merge                                                                                                           |
 
 **Explore from here**
 
@@ -295,17 +295,17 @@ and the server enforces regardless.
 
 Use a private window (or second browser) for the second account.
 
-| #   | Do                                                                           | Expect                                                                                                                                              |
-| --- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Sign up a second account in the private window                               | It lands as **Reader** (only the first account bootstraps Owner)                                                                                    |
-| 2   | As the Reader, visit `/wiki`, `/glossary`, `/interviews`, `/versions`        | Controls are visible but blocked with reasons, for example `A Contributor edits the wiki — ask an Owner for the role.` Nothing is hidden            |
-| 3   | As the Reader, call a write API directly (see below)                         | 403 problem+json: `Your role does not carry the '<permission>' permission required by this action.`                                                 |
-| 4   | As the Owner, open `/settings/members`, change the Reader's role to **Contributor** | The role select is a real write and persists                                                                                                        |
-| 5   | As the (now) Contributor, open the merged proposal on `/versions`            | Staging works. `Merge into main` is blocked: `A Steward merges proposals — ask an Owner for the role.` Publish is blocked with the Steward reason too |
-| 6   | As the Contributor, open `/governance` rules and `/overview` health check    | Both blocked with `A Steward edits SHACL shapes — ask an Owner for the role.`                                                                       |
-| 7   | As the Owner, invite a third address at role **Contributor**, then check Mailpit | A mail titled "… invited you to … on Weave" arrives, with an `/accept-invite?id=…` link. The invite shows in the members table as **invited**, status `pending` |
-| 7b  | In the private window, sign up that third address, then open the accept link (or paste it in after sign-up) | Lands on "You're in", then **Members** shows them as **Contributor**, a real `member` row and not a local copy of it                            |
-| 8   | As the Owner, try to demote yourself while you are the last Owner            | Refused: the last Owner cannot be demoted                                                                                                           |
+| #   | Do                                                                                                          | Expect                                                                                                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Sign up a second account in the private window                                                              | It lands as **Reader** (only the first account bootstraps Owner)                                                                                                |
+| 2   | As the Reader, visit `/wiki`, `/glossary`, `/interviews`, `/versions`                                       | Controls are visible but blocked with reasons, for example `A Contributor edits the wiki — ask an Owner for the role.` Nothing is hidden                        |
+| 3   | As the Reader, call a write API directly (see below)                                                        | 403 problem+json: `Your role does not carry the '<permission>' permission required by this action.`                                                             |
+| 4   | As the Owner, open `/settings/members`, change the Reader's role to **Contributor**                         | The role select is a real write and persists                                                                                                                    |
+| 5   | As the (now) Contributor, open the merged proposal on `/versions`                                           | Staging works. `Merge into main` is blocked: `A Steward merges proposals — ask an Owner for the role.` Publish is blocked with the Steward reason too           |
+| 6   | As the Contributor, open `/governance` rules and `/overview` health check                                   | Both blocked with `A Steward edits SHACL shapes — ask an Owner for the role.`                                                                                   |
+| 7   | As the Owner, invite a third address at role **Contributor**, then check Mailpit                            | A mail titled "… invited you to … on Weave" arrives, with an `/accept-invite?id=…` link. The invite shows in the members table as **invited**, status `pending` |
+| 7b  | In the private window, sign up that third address, then open the accept link (or paste it in after sign-up) | Lands on "You're in", then **Members** shows them as **Contributor**, a real `member` row and not a local copy of it                                            |
+| 8   | As the Owner, try to demote yourself while you are the last Owner                                           | Refused: the last Owner cannot be demoted                                                                                                                       |
 
 ```bash
 curl -s -c /tmp/reader-cookies.txt -X POST \
@@ -382,19 +382,14 @@ Every **GAP** above is intended behaviour the current build fakes locally or
 lacks. They are tracked in `.TASKS.md` under the demo-local UI entry. The
 list, for orientation:
 
-| Surface                | Gap                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------- |
-| `/types`               | Type create and extend are UI-local, no write route                                   |
-| `/explore`, `/entities`| Entity and relationship drafts are client state, lost on reload                       |
-| `/settings/models`     | Provider drawer and `Test connection` are demo state, key connect is API-only         |
-| `/settings/models`     | Owner-only gating is server-side only, the screen renders for every role              |
-| `/import`              | The `Review queue` section is a canned fixture, the upload path is real               |
-| `/governance`          | `Draft with AI` in the rule drawer is a canned heuristic                              |
-| `/insights`            | The feed is a canned fixture, no reasoner slice yet                                   |
-| `/explore` Ask panel   | The answer is canned                                                                  |
-| `/notifications`       | `Mark all read` and read-state are UI-local                                           |
-| MCP `search`           | Keyword-only over unpopulated chunks, returns no hits                                 |
-| Agent tokens           | No settings screen, minting is API-only                                               |
+| Surface                 | Gap                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `/explore`, `/entities` | Entity and relationship drafts are client state, lost on reload               |
+| `/settings/models`      | Provider drawer and `Test connection` are demo state, key connect is API-only |
+| `/settings/models`      | Owner-only gating is server-side only, the screen renders for every role      |
+| `/explore` Ask panel    | The answer is canned                                                          |
+| MCP `search`            | Keyword-only over unpopulated chunks, returns no hits                         |
+| Agent tokens            | No settings screen, minting is API-only                                       |
 
 When you close one, delete its row here and its **GAP** marker above in the
 same change. The scenario step then stands as the regression test.

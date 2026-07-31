@@ -5,7 +5,6 @@ import { ChatBubble } from "./ChatBubble";
 import { ChatInput } from "./ChatInput";
 import { ChatThread } from "./ChatThread";
 import { DisclosureBanner } from "./DisclosureBanner";
-import { SuggestionChips } from "./SuggestionChips";
 
 /* The kitchen-prep laddering session from the mock (IV_SESSION excerpt). */
 const sessionMessages = (
@@ -85,12 +84,6 @@ export const FullInterviewSurface: Story = {
         </DisclosureBanner>
       </div>
       <ChatThread {...args} />
-      <div style={{ padding: "0 16px" }}>
-        <SuggestionChips
-          suggestions={["Counts always come first", "Depends on the day"]}
-          onPick={fn()}
-        />
-      </div>
       <div style={{ padding: "10px 16px 14px" }}>
         <ChatInput onSubmit={fn()} placeholder="Answer as Jordan…" />
       </div>
