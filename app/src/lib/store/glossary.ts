@@ -6,11 +6,18 @@
  * Coverage gaps are the entities NO concept describes — a NOT EXISTS over the same
  * quads, so the number can never disagree with the terms rendered beside it (§4).
  */
-import { addQuads, type Triple } from "../db/quads";
+import { addQuads, removeQuads, type Triple } from "../db/quads";
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { projectWrite } from "../sparql/sync";
 import type { GlossaryResponse, Term } from "../schemas/terms";
 import { GRAPH_PIVOT, MAIN_GRAPH, iri, lit, slug, B, RDF, SKOS, W } from "./triples";
+
+/** Editable term fields — everything PATCH may change. `term`/`status` are immutable
+ * here: renaming would move the term's IRI, and status only ever changes via confirm. */
+export type TermPatch = Pick<
+  Term,
+  "definition" | "aka" | "broader" | "narrower" | "related" | "entities"
+>;
 
 const TERMS = `
   tlink AS (
@@ -100,6 +107,30 @@ export function termTriples(term: Term): Triple[] {
   return triples;
 }
 
+const TERM_BY_NAME_SQL = `
+  WITH ${GRAPH_PIVOT}, ${TERMS}
+  SELECT term FROM terms WHERE name = $2`;
+
+/** One term by its `skos:prefLabel`, or `null` — the same shape `glossarySlice` rows. */
+export async function findTerm(
+  name: string,
+  x: Executor = getPool(),
+): Promise<Term | null> {
+  const { rows } = await x.query<{ term: Term }>(TERM_BY_NAME_SQL, [MAIN_GRAPH, name]);
+  return rows[0]?.term ?? null;
+}
+
+/** The `weave:describes` triples one term's entity links resolve to. */
+async function describesTriples(
+  tx: Executor,
+  name: string,
+  entities: readonly string[],
+): Promise<Triple[]> {
+  const linked = await tx.query<{ iri: string }>(NODE_IRIS_SQL, [MAIN_GRAPH, entities]);
+  const s = iri(`${B}term/${slug(name)}`);
+  return linked.rows.map((r) => ({ s, p: iri(`${W}describes`), o: iri(r.iri) }));
+}
+
 /**
  * Drafts a term. Returns `null` when one already exists under that label — the
  * route turns that into the 409 the contract promises.
@@ -128,4 +159,50 @@ export async function createTerm(term: Term): Promise<Term | null> {
   // a tick inside the transaction would publish quads a rollback could still take back.
   if (created !== null) await projectWrite();
   return created;
+}
+
+/**
+ * Updates a term's editable fields. `null` when no term named `name` exists — the
+ * route turns that into the 404 the contract promises.
+ *
+ * Full replace, not a diff: the old `termTriples` + `describes` set is removed and the
+ * merged term's set is added back, inside one transaction — so a crash mid-update never
+ * leaves half the old fact set and half the new one.
+ */
+export async function updateTerm(name: string, patch: TermPatch): Promise<Term | null> {
+  const updated = await withTransaction(async (tx) => {
+    const current = await findTerm(name, tx);
+    if (current === null) return null;
+    const merged: Term = { ...current, ...patch };
+    const [oldDescribes, newDescribes] = await Promise.all([
+      describesTriples(tx, name, current.entities),
+      describesTriples(tx, name, merged.entities),
+    ]);
+    await removeQuads(tx, MAIN_GRAPH, [...termTriples(current), ...oldDescribes]);
+    await addQuads(tx, MAIN_GRAPH, [...termTriples(merged), ...newDescribes]);
+    return merged;
+  });
+  if (updated !== null) await projectWrite();
+  return updated;
+}
+
+/**
+ * Deletes a term: its own SKOS triples plus its `weave:describes` links. `false` when
+ * no term named `name` exists.
+ *
+ * ponytail: leaves any OTHER term's `skos:broader/narrower/related` pointing at this
+ * name dangling (a chip with nothing behind it) rather than cascading the edit into
+ * every term that names it. Upgrade path if that shows up as confusing: sweep `terms`
+ * for a matching relation value in the same transaction.
+ */
+export async function deleteTerm(name: string): Promise<boolean> {
+  const deleted = await withTransaction(async (tx) => {
+    const current = await findTerm(name, tx);
+    if (current === null) return false;
+    const describes = await describesTriples(tx, name, current.entities);
+    await removeQuads(tx, MAIN_GRAPH, [...termTriples(current), ...describes]);
+    return true;
+  });
+  if (deleted) await projectWrite();
+  return deleted;
 }

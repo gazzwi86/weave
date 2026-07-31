@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@ui/atoms/Button";
 import { Chip } from "@ui/atoms/Chip";
 import { ConfidenceBar } from "@ui/atoms/ConfidenceBar";
+import { IconButton } from "@ui/atoms/IconButton";
 import { Icon } from "@ui/atoms/Icon";
 import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
 
@@ -16,14 +17,16 @@ import { TablePagination } from "@ui/molecules/data-table/TablePagination";
 import { FilterBar } from "@ui/molecules/filter-bar/FilterBar";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
+import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+import { PencilIcon, TrashIcon } from "@ui/molecules/mutation-card/icons";
 
 import type { Activity } from "@/lib/schemas/activity";
 import type { Claim } from "@/lib/schemas/interviews";
-import type { GlossaryResponse, NewTerm, Term } from "@/lib/schemas/terms";
+import type { GlossaryResponse, NewTerm, Term, UpdateTerm } from "@/lib/schemas/terms";
 
-import { NewTermDrawer } from "./NewTermDrawer";
+import { NewTermDrawer, type TermFormValues } from "./NewTermDrawer";
 import { confidenceFor, provenanceFor, type TermProvenance } from "./termProvenance";
 
 /**
@@ -52,6 +55,10 @@ export interface GlossaryTemplateProps {
   onViewGapsOnCanvas?: () => void;
   /** POST /api/v1/glossary/terms — rejects (ApiError) on validation/conflict. */
   onCreateTerm?: (input: NewTerm) => Promise<void>;
+  /** PATCH /api/v1/glossary/terms/\{id\} — rejects (ApiError) on validation/404. */
+  onUpdateTerm?: (name: string, input: UpdateTerm) => Promise<void>;
+  /** DELETE /api/v1/glossary/terms/\{id\} — rejects (ApiError) on 404. */
+  onDeleteTerm?: (name: string) => Promise<void>;
   /** PROV ledger rows — the sign-off evidence. Absent degrades to "no record". */
   activity?: readonly Activity[];
   /** Interview claims — the only place a term-level confidence score exists today. */
@@ -433,6 +440,8 @@ export function GlossaryTemplate({
   onOpenEntity,
   onViewGapsOnCanvas,
   onCreateTerm,
+  onUpdateTerm,
+  onDeleteTerm,
   activity = [],
   claims = [],
   onOpenProvenance,
@@ -445,27 +454,91 @@ export function GlossaryTemplate({
   const [openTerm, setOpenTerm] = useState<string | null>(null);
   // Session-local sign-offs — the BFF has no confirm endpoint (read-only slice).
   const [confirmedNames, setConfirmedNames] = useState<readonly string[]>([]);
-  const [newTermOpen, setNewTermOpen] = useState(false);
-  const [creatingTerm, setCreatingTerm] = useState(false);
+  // `token` bumps on every open so the keyed drawer remounts with fresh state
+  // (GoalDrawer's reset-with-a-key pattern) whether creating or editing.
+  const [drawer, setDrawer] = useState<{
+    open: boolean;
+    term: Term | null;
+    token: number;
+  }>({
+    open: false,
+    term: null,
+    token: 0,
+  });
+  const [savingTerm, setSavingTerm] = useState(false);
+  const [deleting, setDeleting] = useState<Term | null>(null);
 
-  const handleCreateTerm = (input: NewTerm) => {
+  const openDrawer = (term: Term | null) => {
+    setDrawer((cur) => ({ open: true, term, token: cur.token + 1 }));
+  };
+  const closeDrawer = () => {
+    setDrawer((cur) => ({ ...cur, open: false, term: null }));
+  };
+
+  const handleSaveTerm = (values: TermFormValues) => {
+    const editing = drawer.term;
+    if (editing !== null) {
+      if (onUpdateTerm === undefined) return;
+      setSavingTerm(true);
+      onUpdateTerm(editing.term, {
+        definition: values.definition,
+        aka: values.aka,
+        broader: values.broader,
+        narrower: values.narrower,
+        related: values.related,
+        entities: values.entities,
+      })
+        .then(() => {
+          closeDrawer();
+          toast("success", `“${editing.term}” updated.`);
+        })
+        .catch((err: unknown) => {
+          toast("error", err instanceof Error ? err.message : "Could not save the term.");
+        })
+        .finally(() => {
+          setSavingTerm(false);
+        });
+      return;
+    }
     if (onCreateTerm === undefined) return;
-    setCreatingTerm(true);
-    onCreateTerm(input)
+    setSavingTerm(true);
+    onCreateTerm(values)
       .then(() => {
-        setNewTermOpen(false);
+        closeDrawer();
         toast(
           "success",
-          `“${input.term}” created — unconfirmed until a steward signs off.`,
+          `“${values.term}” created — unconfirmed until a steward signs off.`,
         );
       })
       .catch((err: unknown) => {
         toast("error", err instanceof Error ? err.message : "Could not create the term.");
       })
       .finally(() => {
-        setCreatingTerm(false);
+        setSavingTerm(false);
       });
   };
+
+  const confirmDeleteTerm = () => {
+    const term = deleting;
+    if (term === null || onDeleteTerm === undefined) return;
+    onDeleteTerm(term.term)
+      .then(() => {
+        setDeleting(null);
+        if (openTerm === term.term) setOpenTerm(null);
+        toast("success", `“${term.term}” deleted.`);
+      })
+      .catch((err: unknown) => {
+        setDeleting(null);
+        toast("error", err instanceof Error ? err.message : "Could not delete the term.");
+      });
+  };
+
+  // Entities the linked-entities checkbox picker offers, grouped by kind — every
+  // entity the page knows the display meta for, not just today's gaps.
+  const entityOptions = Object.entries(entities)
+    .filter((entry): entry is [string, GlossaryEntityRef] => entry[1] !== undefined)
+    .map(([id, ref]) => ({ id, label: ref.label, kindLabel: ref.kindLabel ?? "Other" }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   const filtered = filterTerms(terms, search, alpha);
   const clampedPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
@@ -513,6 +586,41 @@ export function GlossaryTemplate({
         />
       ),
     },
+    {
+      id: "actions",
+      width: "72px",
+      // Always-visible pencil/trash IconButtons — the goals convention
+      // (GoalCard), not a hover reveal nobody discovers.
+      render: (t) => (
+        <span
+          className="flex justify-end gap-1"
+          onClick={(event) => {
+            event.stopPropagation();
+          }}
+        >
+          <IconButton
+            size="xs"
+            aria-label={`Edit term ${t.term}`}
+            {...gated(gates.glossary, GLOSSARY_NOTE)}
+            onClick={() => {
+              openDrawer(t);
+            }}
+          >
+            <PencilIcon size={12} />
+          </IconButton>
+          <IconButton
+            size="xs"
+            aria-label={`Delete term ${t.term}`}
+            {...gated(gates.glossary, GLOSSARY_NOTE)}
+            onClick={() => {
+              setDeleting(t);
+            }}
+          >
+            <TrashIcon size={12} />
+          </IconButton>
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -532,20 +640,22 @@ export function GlossaryTemplate({
                   size="sm"
                   {...gated(gates.glossary, GLOSSARY_NOTE)}
                   onClick={() => {
-                    setNewTermOpen(true);
+                    openDrawer(null);
                   }}
                 >
                   + New term
                 </Button>
                 <PermissionNote id={GLOSSARY_NOTE} reason={gates.glossary} />
               </div>
-              <a
-                href="#gloss-coverage"
-                className="inline-flex items-center gap-1.5 rounded-full border border-warn/45 bg-warn/10 px-3 py-1.5 text-sm text-warn no-underline hover:border-warn"
-              >
-                <Icon name="shield" size={12} />
-                {gaps.length} entities have no matching term — review
-              </a>
+              {gaps.length > 0 && (
+                <a
+                  href="#gloss-coverage"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-warn/45 bg-warn/10 px-3 py-1.5 text-sm text-warn no-underline hover:border-warn"
+                >
+                  <Icon name="shield" size={12} />
+                  {gaps.length} entities have no matching term — review
+                </a>
+              )}
             </>
           }
         />
@@ -616,13 +726,24 @@ export function GlossaryTemplate({
         }}
       />
       <NewTermDrawer
-        open={newTermOpen}
+        key={drawer.token}
+        open={drawer.open}
+        term={drawer.term}
         existingTerms={terms.map((t) => t.term)}
-        saving={creatingTerm}
+        entityOptions={entityOptions}
+        saving={savingTerm}
+        onClose={closeDrawer}
+        onSave={handleSaveTerm}
+      />
+      <ConfirmModal
+        open={deleting !== null}
+        title={`Delete term “${deleting?.term ?? ""}”?`}
+        body="The linked entities stay in the model — only the glossary term and its links are removed."
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteTerm}
         onClose={() => {
-          setNewTermOpen(false);
+          setDeleting(null);
         }}
-        onSave={handleCreateTerm}
       />
     </main>
   );

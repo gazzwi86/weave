@@ -220,6 +220,31 @@ export function createTerm(term: Term): Promise<Term | null> {
   return Promise.resolve(term);
 }
 
+export function findTerm(name: string): Promise<Term | null> {
+  return Promise.resolve(terms.find((t) => t.term === name) ?? null);
+}
+
+export function updateTerm(
+  name: string,
+  patch: Pick<
+    Term,
+    "definition" | "aka" | "broader" | "narrower" | "related" | "entities"
+  >,
+): Promise<Term | null> {
+  const index = terms.findIndex((t) => t.term === name);
+  if (index === -1) return Promise.resolve(null);
+  const merged: Term = { ...terms[index], ...patch };
+  terms[index] = merged;
+  return Promise.resolve(merged);
+}
+
+export function deleteTerm(name: string): Promise<boolean> {
+  const index = terms.findIndex((t) => t.term === name);
+  if (index === -1) return Promise.resolve(false);
+  terms.splice(index, 1);
+  return Promise.resolve(true);
+}
+
 // ── governance ─────────────────────────────────────────────────────────────
 
 export const governanceSlice = (): Promise<GovernanceResponse> =>

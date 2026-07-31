@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "../db/pool";
 import type { Term } from "../schemas/terms";
@@ -12,7 +12,8 @@ vi.mock("../db/pool", async (importOriginal) => {
 });
 vi.mock("../sparql/sync", () => ({ projectWrite }));
 
-const { createTerm, glossarySlice, termTriples } = await import("./glossary");
+const { createTerm, deleteTerm, findTerm, glossarySlice, termTriples, updateTerm } =
+  await import("./glossary");
 
 const SKOS = "http://www.w3.org/2004/02/skos/core#";
 const B = "https://ont.bellbird.coffee/";
@@ -27,6 +28,10 @@ const term = {
   entities: ["cmp-square"],
   status: "unconfirmed" as const,
 };
+
+beforeEach(() => {
+  projectWrite.mockClear();
+});
 
 describe("termTriples", () => {
   it("writes the same SKOS shape the seeder does, at the same slugged IRI", () => {
@@ -129,6 +134,80 @@ describe("createTerm", () => {
     );
     const result = await createTerm({ ...term, entities: ["cmp"] });
     expect(result).toEqual({ ...term, entities: ["cmp"] });
+    expect(projectWrite).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("findTerm", () => {
+  it("returns null when no term has that label", async () => {
+    const x = fakeExecutor([["SELECT term FROM terms", () => ({ rows: [] })]]);
+    await expect(findTerm("nope", x)).resolves.toBeNull();
+  });
+
+  it("returns the term row when found", async () => {
+    const x = fakeExecutor([["SELECT term FROM terms", () => ({ rows: [{ term }] })]]);
+    await expect(findTerm("Batch brew", x)).resolves.toEqual(term);
+  });
+});
+
+describe("updateTerm", () => {
+  it("returns null when no term named `name` exists, without projecting a write", async () => {
+    const tx = fakeExecutor([["SELECT term FROM terms", () => ({ rows: [] })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    await expect(updateTerm("nope", { ...term, definition: "x" })).resolves.toBeNull();
+    expect(projectWrite).not.toHaveBeenCalled();
+  });
+
+  it("merges the patch over the current term and projects the write on success", async () => {
+    const tx = fakeExecutor([
+      ["SELECT term FROM terms", () => ({ rows: [{ term }] })],
+      ["FROM quad qd", () => ({ rows: [] })],
+    ]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    const result = await updateTerm("Batch brew", {
+      definition: "Updated definition.",
+      aka: [],
+      broader: "",
+      narrower: [],
+      related: [],
+      entities: [],
+    });
+    expect(result).toEqual({
+      ...term,
+      definition: "Updated definition.",
+      aka: [],
+      broader: "",
+      narrower: [],
+      related: [],
+      entities: [],
+    });
+    expect(projectWrite).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("deleteTerm", () => {
+  it("returns false when no term named `name` exists, without projecting a write", async () => {
+    const tx = fakeExecutor([["SELECT term FROM terms", () => ({ rows: [] })]]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    await expect(deleteTerm("nope")).resolves.toBe(false);
+    expect(projectWrite).not.toHaveBeenCalled();
+  });
+
+  it("removes the term's triples + describes links and projects the write on success", async () => {
+    const tx = fakeExecutor([
+      ["SELECT term FROM terms", () => ({ rows: [{ term }] })],
+      ["FROM quad qd", () => ({ rows: [] })],
+    ]);
+    withTransaction.mockImplementationOnce((fn: (tx: Executor) => Promise<unknown>) =>
+      fn(tx),
+    );
+    await expect(deleteTerm("Batch brew")).resolves.toBe(true);
     expect(projectWrite).toHaveBeenCalledTimes(1);
   });
 });

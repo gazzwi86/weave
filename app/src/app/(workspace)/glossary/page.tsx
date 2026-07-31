@@ -27,7 +27,7 @@ import { api, toProblem } from "@/lib/api/client";
 import type { ActivityResponse } from "@/lib/schemas/activity";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
-import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
+import type { GlossaryResponse, NewTerm, UpdateTerm } from "@/lib/schemas/terms";
 
 import { useGates } from "../useGates";
 
@@ -43,6 +43,19 @@ export default function GlossaryPage() {
   const createTerm = useMutation({
     mutationFn: (body: NewTerm) =>
       api("/api/v1/glossary/terms", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
+  });
+  const updateTerm = useMutation({
+    mutationFn: ({ name, body }: { name: string; body: UpdateTerm }) =>
+      api(`/api/v1/glossary/terms/${encodeURIComponent(name)}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
+  });
+  const deleteTerm = useMutation({
+    mutationFn: (name: string) =>
+      api(`/api/v1/glossary/terms/${encodeURIComponent(name)}`, { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["glossary"] }),
   });
   const graphQuery = useQuery({
@@ -94,9 +107,13 @@ export default function GlossaryPage() {
         router.push(`/explore?select=${encodeURIComponent(id)}`);
       }}
       onViewGapsOnCanvas={() => {
-        router.push("/explore");
+        router.push("/explore?gaps=1");
       }}
       onCreateTerm={(input) => createTerm.mutateAsync(input).then(() => undefined)}
+      onUpdateTerm={(name, body) =>
+        updateTerm.mutateAsync({ name, body }).then(() => undefined)
+      }
+      onDeleteTerm={(name) => deleteTerm.mutateAsync(name).then(() => undefined)}
       activity={activityQuery.data?.data.items}
       claims={interviewsQuery.data?.data.results.claims}
       onOpenProvenance={() => {

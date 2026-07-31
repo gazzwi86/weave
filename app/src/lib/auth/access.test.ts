@@ -84,6 +84,8 @@ describe("routePermission", () => {
     ["GET", "/api/v1/proposals", null],
     ["HEAD", "/api/v1/members", null],
     ["POST", "/api/v1/glossary/terms", "glossary:create"],
+    ["PATCH", "/api/v1/glossary/terms/batch-brew", "glossary:create"],
+    ["DELETE", "/api/v1/glossary/terms/batch-brew", "glossary:create"],
     ["POST", "/api/v1/proposals/menu/changes", "graph:stage"],
     ["POST", "/api/v1/proposals/menu/merge", "graph:merge"],
     ["POST", "/api/v1/query", "graph:read"],
