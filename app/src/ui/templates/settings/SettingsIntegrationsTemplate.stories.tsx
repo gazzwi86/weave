@@ -25,7 +25,7 @@ const meta = {
       </ToastProvider>
     ),
   ],
-  args: { integrations: INTEGRATIONS },
+  args: { workspaceName: "Bellbird Coffee", integrations: INTEGRATIONS },
 } satisfies Meta<typeof SettingsIntegrationsTemplate>;
 
 export default meta;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import CodeMirror, { oneDark, oneDarkTheme } from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
@@ -11,13 +11,14 @@ import { Button } from "@ui/atoms/Button";
 import { SearchInput } from "@ui/atoms/SearchInput";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
+import { WikiPageRenderer } from "@ui/molecules/wiki-page/WikiPageRenderer";
 
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 
 import { slug } from "@/lib/iri";
 import type { WikiPage, WikiPageMeta } from "@/lib/schemas/wiki";
 
-import type { WikiEntityRef } from "./wikiParse";
+import { parseBody, type WikiEntityRef, type WikiStatementRef } from "./wikiParse";
 
 /**
  * EditorPane — the wiki's markdown-native editor. The source of truth is the raw
@@ -34,6 +35,8 @@ export interface EditorPaneProps {
   /** Link-search corpus (sibling pages). */
   pages: readonly WikiPageMeta[];
   entities: readonly WikiEntityRef[];
+  /** Extracted-statement lookup — the preview's annotation hover cards. */
+  statements?: ReadonlyMap<string, WikiStatementRef>;
   onCancel: () => void;
   onSave: () => void;
 }
@@ -112,10 +115,28 @@ function initialDoc(page: WikiPage, entities: readonly WikiEntityRef[]): string 
   return fm + "\n" + page.body.map(toMarkdown).join("\n\n") + "\n";
 }
 
+/** Strips the leading `---…---` YAML frontmatter block, if any. */
+function stripFrontmatter(doc: string): string {
+  if (!doc.startsWith("---")) return doc;
+  const end = doc.indexOf("\n---", 3);
+  return end < 0 ? doc : doc.slice(end + 4);
+}
+
+/** Live buffer → the same paragraph strings `wikiParse.parseBody` renders for
+ *  the read view — blank-line-separated, so the preview matches what Save
+ *  will actually persist (`WikiPage.body`'s shape). */
+function bodyOf(doc: string): string[] {
+  return stripFrontmatter(doc)
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
+}
+
 export function EditorPane({
   page,
   pages,
   entities,
+  statements,
   onCancel,
   onSave,
 }: Readonly<EditorPaneProps>) {
@@ -123,6 +144,17 @@ export function EditorPane({
   const [linkOpen, setLinkOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [doc] = useState(() => initialDoc(page, entities));
+  const [content, setContent] = useState(doc);
+
+  const entityMap = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
+  const previewBlocks = useMemo(
+    () =>
+      parseBody(bodyOf(content), {
+        entities: entityMap,
+        statements: statements ?? new Map(),
+      }),
+    [content, entityMap, statements],
+  );
 
   /** Wrap the current selection with a markdown marker (bold/italic). Undoable. */
   const wrap = (marker: string) => {
@@ -234,28 +266,52 @@ export function EditorPane({
           Markdown — source of truth
         </span>
       </div>
-      <div
-        className="overflow-hidden rounded-lg border border-border-strong text-md"
-        aria-label="Page body"
-      >
-        <CodeMirror
-          value={doc}
-          theme="none"
-          height="360px"
-          // CodeMirror gotcha: indentWithTab is a top-level <CodeMirror> prop in
-          // @uiw/react-codemirror, NOT a basicSetup key — basicSetup={{ indentWithTab: false }}
-          // type-checks but silently does nothing, and Tab re-traps focus (keyboard trap).
-          indentWithTab={false}
-          extensions={[markdown(), EditorView.lineWrapping, syntaxHighlight, editorTheme]}
-          basicSetup={{
-            lineNumbers: false,
-            foldGutter: false,
-            highlightActiveLine: false,
-          }}
-          onCreateEditor={(view) => {
-            viewRef.current = view;
-          }}
-        />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div
+          className="overflow-hidden rounded-lg border border-border-strong text-md"
+          aria-label="Page body"
+        >
+          <CodeMirror
+            value={doc}
+            theme="none"
+            height="360px"
+            // CodeMirror gotcha: indentWithTab is a top-level <CodeMirror> prop in
+            // @uiw/react-codemirror, NOT a basicSetup key — basicSetup={{ indentWithTab: false }}
+            // type-checks but silently does nothing, and Tab re-traps focus (keyboard trap).
+            indentWithTab={false}
+            extensions={[
+              markdown(),
+              EditorView.lineWrapping,
+              syntaxHighlight,
+              editorTheme,
+            ]}
+            basicSetup={{
+              lineNumbers: false,
+              foldGutter: false,
+              highlightActiveLine: false,
+            }}
+            onCreateEditor={(view) => {
+              viewRef.current = view;
+            }}
+            onChange={(value) => {
+              setContent(value);
+            }}
+          />
+        </div>
+        {/* Live preview — the same WikiPageRenderer the read view uses, fed by
+            the CM buffer through wikiParse, so what's typed here is exactly
+            what Save will render once it's the confirmed page body. */}
+        <div
+          className="overflow-y-auto rounded-lg border border-border-strong p-3 text-md"
+          style={{ height: "360px" }}
+          aria-label="Live preview"
+        >
+          <WikiPageRenderer
+            blocks={previewBlocks}
+            onWikilink={() => undefined}
+            onEntity={() => undefined}
+          />
+        </div>
       </div>
       <Drawer
         open={linkOpen}

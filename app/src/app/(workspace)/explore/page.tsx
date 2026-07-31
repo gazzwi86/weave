@@ -33,6 +33,7 @@ import {
 import { FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
 import { withKeyGate } from "@ui/templates/permissions";
 import { useReportExploreStats } from "@ui/templates/workspace-shell/ExploreStatsBridge";
+import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { AskResponse } from "@/lib/schemas/ask";
@@ -115,6 +116,7 @@ function ExploreContainer() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
+  const workspaceName = useWorkspaceNameOrFallback();
   // ?select=<node id> — entity jumps from other screens land selected, inspector open.
   const selectParam = searchParams.get("select");
   // ?newEntity=/?newRelationship=<token> — the Topbar's New-entity control (and the
@@ -199,7 +201,7 @@ function ExploreContainer() {
   if (graphQuery.data.data.stats.entities === 0 && !manualStarted) {
     return (
       <FirstRunTemplate
-        workspaceName="This workspace"
+        workspaceName={workspaceName}
         aiDisabled={keyMissing === true}
         onConnectKey={() => {
           router.push("/settings/models");

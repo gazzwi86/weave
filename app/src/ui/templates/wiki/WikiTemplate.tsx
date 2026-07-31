@@ -40,8 +40,9 @@ import { buildWikiTree } from "./wikiTree";
 /**
  * WikiTemplate — the mock's `#sub-wiki` three-pane screen: document NavTree |
  * page body (`WikiPageRenderer`, annotation hover cards) | frontmatter panel.
- * Edit mode is the contenteditable-lite `EditorPane` (Save → PAGE-change
- * toast), History is a Drawer of the PROV revision chain, Delete confirms and
+ * Edit mode is `EditorPane` — a CodeMirror markdown source pane with a live
+ * rendered preview alongside it (Save → PAGE-change toast) — History is a
+ * Drawer of the PROV revision chain, Delete confirms and
  * offers an undo toast, and the home view carries the Coverage side card
  * (entities without pages, scaffold action). All display data is derived from
  * the wiki / graph / governance slices via props.
@@ -50,6 +51,8 @@ import { buildWikiTree } from "./wikiTree";
 const WIKI_NOTE = "gate-wiki-edit";
 
 export interface WikiTemplateProps {
+  /** Workspace display name — Better Auth's `organization.name`, fetched once by the shell. */
+  workspaceName: string;
   pages: readonly WikiPageMeta[];
   sections: Readonly<Record<string, string>>;
   /** Every graph node — coverage, entity chips and the link search. */
@@ -165,9 +168,11 @@ function CoverageCard({
 }
 
 function HomePane({
+  workspaceName,
   pages,
   onSelectPage,
 }: Readonly<{
+  workspaceName: string;
   pages: readonly WikiPageMeta[];
   onSelectPage: (id: string | null) => void;
 }>) {
@@ -175,7 +180,7 @@ function HomePane({
   return (
     <div>
       <h2 className="mb-2 text-[22px] font-bold tracking-[-0.01em] text-text">
-        Bellbird Coffee wiki
+        {workspaceName} wiki
       </h2>
       <p className="mb-4 max-w-[680px] text-md leading-[1.75] text-text-muted">
         The model captures the rules; the wiki captures the{" "}
@@ -320,12 +325,15 @@ function PageView({
 }
 
 interface MainPaneProps extends Omit<PageViewProps, "page"> {
+  workspaceName: string;
   activeId: string | null;
   current?: WikiPage;
   pageLoading: boolean;
   editing: boolean;
   visiblePages: readonly WikiPageMeta[];
   entities: readonly WikiEntityRef[];
+  /** Extracted-statement lookup — EditorPane's live preview reuses the read view's annotations. */
+  statements: ReadonlyMap<string, WikiStatementRef>;
   onCancelEdit: () => void;
   onSave: () => void;
 }
@@ -333,7 +341,13 @@ interface MainPaneProps extends Omit<PageViewProps, "page"> {
 function MainPane(props: Readonly<MainPaneProps>) {
   const { activeId, current, pageLoading, editing } = props;
   if (activeId === null)
-    return <HomePane pages={props.visiblePages} onSelectPage={props.onSelectPage} />;
+    return (
+      <HomePane
+        workspaceName={props.workspaceName}
+        pages={props.visiblePages}
+        onSelectPage={props.onSelectPage}
+      />
+    );
   if (current === undefined || pageLoading)
     return (
       <div className="flex flex-col gap-3 py-2">
@@ -349,6 +363,7 @@ function MainPane(props: Readonly<MainPaneProps>) {
         page={current}
         pages={props.visiblePages.filter((p) => p.id !== current.id)}
         entities={props.entities}
+        statements={props.statements}
         onCancel={props.onCancelEdit}
         onSave={props.onSave}
       />
@@ -530,6 +545,7 @@ function NewPageDrawer({
 }
 
 export function WikiTemplate({
+  workspaceName,
   pages,
   sections,
   entities,
@@ -794,6 +810,7 @@ export function WikiTemplate({
         </aside>
         <div className="min-w-0">
           <MainPane
+            workspaceName={workspaceName}
             activeId={activeId}
             current={current}
             pageLoading={pageLoading}
@@ -801,6 +818,7 @@ export function WikiTemplate({
             blocks={blocks}
             visiblePages={visiblePages}
             entities={entities}
+            statements={statementMap}
             onSelectPage={onSelectPage}
             onEntity={openEntity}
             onEdit={() => {

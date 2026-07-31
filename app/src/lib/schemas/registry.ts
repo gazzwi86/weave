@@ -644,7 +644,7 @@ const ROUTES_RAW: RouteDef[] = [
     method: "patch",
     path: "/api/v1/settings/workspace",
     tag: "Settings",
-    summary: "Edit workspace identity (name, description, region)",
+    summary: "Edit workspace identity (name, description)",
     description:
       "Owner-only (settings:manage) — same tier as model keys and integrations.",
     body: PatchWorkspaceSchema,

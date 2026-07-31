@@ -65,6 +65,8 @@ export interface OverviewDriftFinding {
 export type DriftRunState = "idle" | "running" | "done" | "degraded";
 
 export interface OverviewTemplateProps {
+  /** Workspace display name — Better Auth's `organization.name`, fetched once by the shell. */
+  workspaceName: string;
   entityCount: number;
   kindCount: number;
   currentVersion: string;
@@ -131,6 +133,7 @@ const DRIFT_STATUS_LABEL: Record<DriftRunState, string> = {
 };
 
 export function OverviewTemplate({
+  workspaceName,
   entityCount,
   kindCount,
   currentVersion,
@@ -152,7 +155,7 @@ export function OverviewTemplate({
           title="Overview"
           sub={
             <>
-              The living model of how Bellbird Coffee runs — {entityCount} entities across{" "}
+              The living model of how {workspaceName} runs — {entityCount} entities across{" "}
               {kindCount} types in four strata, published {currentVersion}.
             </>
           }

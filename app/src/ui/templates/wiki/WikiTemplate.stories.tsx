@@ -56,6 +56,7 @@ function WikiHost({
   const [activeId, setActiveId] = useState<string | null>(initialId);
   return (
     <WikiTemplate
+      workspaceName="Bellbird Coffee"
       pages={PAGES}
       sections={SECTIONS}
       entities={ENTITIES}

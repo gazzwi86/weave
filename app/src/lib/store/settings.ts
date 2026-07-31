@@ -152,16 +152,13 @@ export async function modelsSlice(x: Executor = getPool()): Promise<ModelsConfig
  * any /api/v1 route to be reachable (every route requires a session, and a
  * session implies a completed sign-up).
  *
- * `description`/`region` are not Better Auth columns — they live in `metadata`
- * (TEXT, CLI-generated, free-form), the same column Better Auth ships for exactly
- * this rather than a hand-added migration on a table 0002's own header says to
+ * `description` is not a Better Auth column — it lives in `metadata` (TEXT,
+ * CLI-generated, free-form), the same column Better Auth ships for exactly this
+ * rather than a hand-added migration on a table 0002's own header says to
  * regenerate, not patch.
  */
-const DEFAULT_REGION = "Australia (ap-southeast-2)";
-
 interface OrganizationMetadata {
   description?: string;
-  region?: string;
 }
 
 const WORKSPACE_SQL = `
@@ -178,7 +175,6 @@ export async function workspaceSlice(x: Executor = getPool()): Promise<Workspace
   return {
     name: row.name,
     description: meta.description ?? "",
-    region: meta.region ?? DEFAULT_REGION,
   };
 }
 
@@ -192,7 +188,6 @@ export async function updateWorkspace(
 ): Promise<Workspace> {
   const metadata: OrganizationMetadata = {
     description: next.description,
-    region: next.region,
   };
   await x.query(UPDATE_WORKSPACE_SQL, [next.name, JSON.stringify(metadata)]);
   return next;

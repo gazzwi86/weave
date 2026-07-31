@@ -122,3 +122,31 @@ export const Filters: Story = {
 export const GatedForNonOwner: Story = {
   args: { gates: { members: GATE_REASONS.members } },
 };
+
+/**
+ * Sole-Owner guard (client-side mirror of the BFF's last-owner guard,
+ * src/lib/store/members.ts's UPDATE_ROLE_SQL): the seed's only Owner is
+ * Gareth ("you"), so every non-owner option in his row is disabled — the
+ * select can't be driven to a demotion the server would refuse anyway.
+ */
+export const SoleOwnerCannotDemoteSelf: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const select = canvas.getByLabelText("Role of Gareth Williams");
+    const options = within(select).getAllByRole<HTMLOptionElement>("option");
+    for (const option of options) {
+      if (option.value === "owner") {
+        await expect(option.disabled).toBe(false);
+      } else {
+        await expect(option.disabled).toBe(true);
+      }
+    }
+    // Any other Owner row (there is none in the seed, so a non-Owner's own
+    // select stays fully enabled) is unaffected — spot-check Matty's.
+    const otherSelect = canvas.getByLabelText("Role of Matty Young");
+    const otherOptions = within(otherSelect).getAllByRole<HTMLOptionElement>("option");
+    for (const option of otherOptions) {
+      await expect(option.disabled).toBe(false);
+    }
+  },
+};

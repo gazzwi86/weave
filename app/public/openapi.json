@@ -5642,15 +5642,11 @@
                     },
                     "description": {
                       "type": "string"
-                    },
-                    "region": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "name",
-                    "description",
-                    "region"
+                    "description"
                   ],
                   "additionalProperties": false
                 }
@@ -5683,7 +5679,7 @@
         "tags": [
           "Settings"
         ],
-        "summary": "Edit workspace identity (name, description, region)",
+        "summary": "Edit workspace identity (name, description)",
         "operationId": "patch-settings-workspace",
         "responses": {
           "200": {
@@ -5699,15 +5695,11 @@
                     },
                     "description": {
                       "type": "string"
-                    },
-                    "region": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "name",
-                    "description",
-                    "region"
+                    "description"
                   ],
                   "additionalProperties": false
                 }
@@ -5769,15 +5761,11 @@
                   },
                   "description": {
                     "type": "string"
-                  },
-                  "region": {
-                    "type": "string"
                   }
                 },
                 "required": [
                   "name",
-                  "description",
-                  "region"
+                  "description"
                 ]
               }
             }

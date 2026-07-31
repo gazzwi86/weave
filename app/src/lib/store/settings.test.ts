@@ -61,7 +61,7 @@ describe("workspaceSlice", () => {
     await expect(workspaceSlice(x)).rejects.toThrow(/bootstrap hook has not run/);
   });
 
-  it("defaults description and region when metadata is null", async () => {
+  it("defaults description when metadata is null", async () => {
     const x = fakeExecutor([
       [
         "FROM organization",
@@ -71,7 +71,6 @@ describe("workspaceSlice", () => {
     await expect(workspaceSlice(x)).resolves.toEqual({
       name: "Bellbird",
       description: "",
-      region: "Australia (ap-southeast-2)",
     });
   });
 
@@ -90,7 +89,6 @@ describe("workspaceSlice", () => {
     await expect(workspaceSlice(x)).resolves.toEqual({
       name: "Bellbird",
       description: "Coffee co.",
-      region: "Australia (ap-southeast-2)",
     });
   });
 });
@@ -98,17 +96,14 @@ describe("workspaceSlice", () => {
 describe("updateWorkspace", () => {
   it("writes name + metadata and echoes back what was asked", async () => {
     const x = fakeExecutor();
-    const next = { name: "New name", description: "d", region: "r" };
+    const next = { name: "New name", description: "d" };
     await expect(updateWorkspace(next, x)).resolves.toBe(next);
     const [sql, params] = (x.query as ReturnType<typeof vi.fn>).mock.calls[0] as [
       string,
       unknown[],
     ];
     expect(sql).toContain("UPDATE organization");
-    expect(params).toEqual([
-      "New name",
-      JSON.stringify({ description: "d", region: "r" }),
-    ]);
+    expect(params).toEqual(["New name", JSON.stringify({ description: "d" })]);
   });
 });
 

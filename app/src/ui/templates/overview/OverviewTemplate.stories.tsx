@@ -79,6 +79,7 @@ const meta = {
     ),
   ],
   args: {
+    workspaceName: "Bellbird Coffee",
     entityCount: 43,
     kindCount: 17,
     currentVersion: "v14",
