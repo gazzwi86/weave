@@ -31,4 +31,5 @@ export {
 export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
 export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
 export { integrationsSlice, modelsSlice, notificationsSlice } from "./settings";
+export { createType, extendType, typeById } from "./types";
 export { wikiList, wikiPage } from "./wiki";

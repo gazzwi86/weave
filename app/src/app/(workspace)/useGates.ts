@@ -26,6 +26,7 @@ const PERMISSION_OF: Record<Capability, Permission> = {
   glossary: "glossary:create",
   interview: "interview:run",
   members: "member:update",
+  types: "governance:shape",
 };
 
 const CAPABILITIES = Object.keys(PERMISSION_OF) as Capability[];

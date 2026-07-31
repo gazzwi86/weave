@@ -26,6 +26,9 @@
       "name": "Glossary"
     },
     {
+      "name": "Types"
+    },
+    {
       "name": "Query"
     },
     {
@@ -242,6 +245,10 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "custom": {
+                            "description": "True for a workspace-created type — drives the register's Origin pill",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -921,6 +928,10 @@
                             "additionalProperties": false
                           }
                         },
+                        "custom": {
+                          "description": "True for a workspace-created type — drives the register's Origin pill",
+                          "type": "boolean"
+                        },
                         "id": {
                           "type": "string",
                           "enum": [
@@ -1453,6 +1464,499 @@
                 "required": [
                   "term",
                   "definition"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/types": {
+      "post": {
+        "tags": [
+          "Types"
+        ],
+        "summary": "Create a custom type (Steward/Owner only)",
+        "operationId": "post-types",
+        "responses": {
+          "201": {
+            "description": "Created type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "stratum": {
+                      "type": "string",
+                      "enum": [
+                        "generics",
+                        "triggers",
+                        "technology",
+                        "data"
+                      ]
+                    },
+                    "color": {
+                      "type": "string",
+                      "description": "Hex color used on the canvas and legend"
+                    },
+                    "shape": {
+                      "type": "string",
+                      "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
+                    },
+                    "solid": {
+                      "type": "string",
+                      "enum": [
+                        "sphere",
+                        "cube",
+                        "cylinder",
+                        "octa",
+                        "icosa",
+                        "tetra"
+                      ],
+                      "description": "3D node solid — shape is type identity"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "properties": {
+                      "description": "Custom-property definitions carried by entities of this type",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Machine key, stored on entity `values`"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "number",
+                              "enum",
+                              "boolean",
+                              "date"
+                            ]
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "options": {
+                            "description": "Choices for `enum` kind",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "kind",
+                          "required"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "custom": {
+                      "description": "True for a workspace-created type — drives the register's Origin pill",
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "stratum",
+                    "color",
+                    "shape",
+                    "solid",
+                    "description",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A type with this name already exists (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "A type is TBox content — an `owl:Class`/`skos:Concept`-punned individual, written straight into the published graph (no draft/confirm step), so it costs what a SHACL-shape edit costs: `governance:shape`, Steward or Owner.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "stratum": {
+                    "type": "string",
+                    "enum": [
+                      "generics",
+                      "triggers",
+                      "technology",
+                      "data"
+                    ]
+                  },
+                  "solid": {
+                    "type": "string",
+                    "enum": [
+                      "sphere",
+                      "cube",
+                      "cylinder",
+                      "octa",
+                      "icosa",
+                      "tetra"
+                    ]
+                  },
+                  "description": {
+                    "default": "",
+                    "type": "string"
+                  },
+                  "properties": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "Machine key, stored on entity `values`"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "number",
+                            "enum",
+                            "boolean",
+                            "date"
+                          ]
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "options": {
+                          "description": "Choices for `enum` kind",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "required"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "label",
+                  "stratum",
+                  "solid"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/types/{id}": {
+      "patch": {
+        "tags": [
+          "Types"
+        ],
+        "summary": "Extend a type with custom properties (Steward/Owner only)",
+        "operationId": "patch-types-id",
+        "responses": {
+          "200": {
+            "description": "Updated type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "stratum": {
+                      "type": "string",
+                      "enum": [
+                        "generics",
+                        "triggers",
+                        "technology",
+                        "data"
+                      ]
+                    },
+                    "color": {
+                      "type": "string",
+                      "description": "Hex color used on the canvas and legend"
+                    },
+                    "shape": {
+                      "type": "string",
+                      "description": "Canvas glyph id (BPMN / ArchiMate flavoured)"
+                    },
+                    "solid": {
+                      "type": "string",
+                      "enum": [
+                        "sphere",
+                        "cube",
+                        "cylinder",
+                        "octa",
+                        "icosa",
+                        "tetra"
+                      ],
+                      "description": "3D node solid — shape is type identity"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "properties": {
+                      "description": "Custom-property definitions carried by entities of this type",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "description": "Machine key, stored on entity `values`"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "text",
+                              "number",
+                              "enum",
+                              "boolean",
+                              "date"
+                            ]
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "options": {
+                            "description": "Choices for `enum` kind",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "kind",
+                          "required"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "custom": {
+                      "description": "True for a workspace-created type — drives the register's Origin pill",
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "stratum",
+                    "color",
+                    "shape",
+                    "solid",
+                    "description",
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Works on a built-in or a previously created custom type.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Type (kind) id, e.g. roasteryMachine",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "properties": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "Machine key, stored on entity `values`"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "number",
+                            "enum",
+                            "boolean",
+                            "date"
+                          ]
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "options": {
+                          "description": "Choices for `enum` kind",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "kind",
+                        "required"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "properties"
                 ]
               }
             }

@@ -8,7 +8,7 @@
  * search state held here.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
@@ -19,14 +19,19 @@ import type {
   TypeRow,
   TypesFilterChip,
 } from "@ui/templates/types/TypesTemplate";
+import type { TypeDraft } from "@ui/templates/types/TypeFormDrawer";
 
 import { api, toProblem } from "@/lib/api/client";
 import type {
   ConnectorId,
   ExploreGraphResponse,
   KindId,
+  SolidId,
   StratumId,
 } from "@/lib/schemas/graph";
+import type { NewType, TypeRecord } from "@/lib/schemas/types";
+
+import { useGates } from "../useGates";
 
 const PAGE_SIZE = 20;
 const STRATUM_ORDER: readonly StratumId[] = [
@@ -53,9 +58,10 @@ function deriveTypeRows(
         stratumColor: `var(--color-stratum-${stratumId})`,
         description: graph.kinds[kindId].description,
         count: graph.nodes.filter((node) => node.kind === kindId).length,
-        // ponytail: schema has no ext flag yet — all shipped kinds are Built-in
-        // (wave-7: no faked 18th kind; flip to "custom" when the flag lands).
-        origin: "built-in" as const,
+        origin:
+          graph.kinds[kindId].custom === true
+            ? ("custom" as const)
+            : ("built-in" as const),
       })),
   );
 }
@@ -99,6 +105,8 @@ function strataChips(
 }
 
 export default function TypesPage() {
+  const gates = useGates();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [page, setPage] = useState(1);
@@ -106,6 +114,27 @@ export default function TypesPage() {
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
+  });
+  const invalidateGraph = () =>
+    void queryClient.invalidateQueries({ queryKey: ["explore-graph"] });
+  const createType = useMutation({
+    mutationFn: (body: NewType) =>
+      api<TypeRecord>("/api/v1/types", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: invalidateGraph,
+  });
+  const extendType = useMutation({
+    mutationFn: ({
+      id,
+      properties,
+    }: {
+      id: string;
+      properties: TypeDraft["properties"];
+    }) =>
+      api<TypeRecord>(`/api/v1/types/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ properties }),
+      }),
+    onSuccess: invalidateGraph,
   });
 
   if (graphQuery.isPending) return <LoadingPane label="Loading the types" />;
@@ -129,6 +158,7 @@ export default function TypesPage() {
 
   return (
     <TypesTemplate
+      gates={gates}
       kindCount={Object.keys(graph.kinds).length}
       connectorCount={Object.keys(graph.connectors).length}
       searchValue={search}
@@ -147,6 +177,18 @@ export default function TypesPage() {
       pageSize={PAGE_SIZE}
       onPageChange={setPage}
       connectorRows={connectorRows}
+      onCreateType={(draft) => {
+        void createType.mutateAsync({
+          label: draft.name,
+          stratum: draft.stratum as StratumId,
+          solid: draft.solid as SolidId,
+          description: draft.description,
+          properties: draft.properties,
+        });
+      }}
+      onExtendType={(typeId, draft) => {
+        void extendType.mutateAsync({ id: typeId, properties: draft.properties });
+      }}
     />
   );
 }

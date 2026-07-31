@@ -19,6 +19,26 @@ export const B = "https://ont.bellbird.coffee/";
 export const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 export const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 export const SKOS = "http://www.w3.org/2004/02/skos/core#";
+export const OWL = "http://www.w3.org/2002/07/owl#";
+
+/** The meta-model's own SKOS scheme — every kind (built-in or custom) is `inScheme` it. */
+export const META_SCHEME = `${W}MetaModelScheme`;
+
+/** kind id -\> its class IRI: `task` -\> `weave:Task`. Mirrors scripts/graph-triples.mjs. */
+export const kindIri = (id: string): string => `${W}${id[0].toUpperCase()}${id.slice(1)}`;
+
+/**
+ * Stratum id -\> the abstract class its kinds subclass (scripts/seed.mjs's `graph.json`
+ * `strata[id].class`). Hardcoded rather than read back from the graph because a new
+ * custom type is written in the same transaction that creates it — there is no row to
+ * join against yet, and the four strata are fixed (§7, no stratum-authoring surface).
+ */
+export const STRATUM_CLASS: Record<string, string> = {
+  generics: "GenericsElement",
+  triggers: "TriggerElement",
+  technology: "TechnologyElement",
+  data: "DataElement",
+};
 
 // Narrowed deliberately: these always construct one member of the union, and typing
 // them as the whole `Term` threw that away at every call site — which is what made
@@ -130,7 +150,8 @@ const KINDS = `
              'shape', pr.pv->>'shape',
              'solid', pr.pv->>'solid',
              'description', sj.v->>'${RDFS}comment',
-             'properties', kp.props
+             'properties', kp.props,
+             'custom', CASE WHEN sj.v ? '${W}custom' THEN true ELSE null END
            )) AS kind
     FROM subj sj
     LEFT JOIN kprops kp ON kp.kind_iri = sj.s

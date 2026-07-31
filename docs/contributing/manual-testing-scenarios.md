@@ -96,14 +96,14 @@ the glossary is the one hand-authoring path that persists today.
 | #   | Do                                                                                             | Expect                                                                                                                                                       |
 | --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Open `/types`, press `New custom type`                                                         | Drawer with `Type name *`, `Stratum`, `Description`, a solid picker and a `Custom properties` block                                                          |
-| 2   | Create type `Roastery machine` with a required `text` property `serial`                        | Type appears in the register with a `Custom` pill. **GAP:** reload the page; the type vanishes. Type creation is UI-local, there is no types write route      |
+| 2   | Create type `Roastery machine` with a required `text` property `serial`                        | Type appears in the register with a `Custom` pill                                                                                                             |
 | 3   | Open `/explore`, press `New entity` in the dock                                                | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Description`                                                                                 |
 | 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                          | Toast confirms, node lands on the canvas as a draft. **GAP:** client-only state, a reload discards it                                                        |
 | 5   | Dock chevron, `New relationship`, connect two draft entities                                   | `Add to draft` stages the edge, toast names source, connector and target. Same **GAP**                                                                       |
 | 6   | Pick the same entity as source and target                                                      | Error: `Pick two different entities to connect.`                                                                                                             |
 | 7   | Open `/glossary`, press `+ New term`, create `Batch brew` with a one-sentence definition       | Term appears with an unconfirmed status. This write is real: it persists as SKOS quads                                                                        |
 | 8   | Create `Batch brew` again                                                                      | Conflict surfaces: the API answers 409 `A term named 'Batch brew' already exists.`                                                                           |
-| 9   | Reload the app                                                                                 | The glossary term survives. The type and canvas drafts do not (the GAP above)                                                                                |
+| 9   | Reload the app                                                                                 | The glossary term and the `Roastery machine` type both survive. The canvas drafts do not (the GAP above)                                                     |
 
 **Explore from here**
 
@@ -390,7 +390,6 @@ list, for orientation:
 
 | Surface                | Gap                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------- |
-| `/types`               | Type create and extend are UI-local, no write route                                   |
 | `/explore`, `/entities`| Entity and relationship drafts are client state, lost on reload                       |
 | `/versions`            | Proposal create, `Merge into main` and publish buttons are local overlays, API is real |
 | `/versions`            | Reject reason uses a bare browser prompt                                              |

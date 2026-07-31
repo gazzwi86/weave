@@ -7,7 +7,15 @@
  */
 /** The capabilities the interface gates on — the write rows of the role matrix. */
 export type Capability =
-  "stage" | "merge" | "publish" | "shape" | "wiki" | "glossary" | "interview" | "members";
+  | "stage"
+  | "merge"
+  | "publish"
+  | "shape"
+  | "wiki"
+  | "glossary"
+  | "interview"
+  | "members"
+  | "types";
 
 /**
  * Why the current role cannot do each thing. A key present means BLOCKED and
@@ -30,4 +38,5 @@ export const GATE_REASONS: Record<Capability, string> = {
   glossary: "A Contributor creates glossary terms — ask an Owner for the role.",
   interview: "A Contributor runs interviews — ask an Owner for the role.",
   members: "An Owner manages members and their roles.",
+  types: "A Steward creates and extends types — ask an Owner for the role.",
 };
