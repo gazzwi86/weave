@@ -11,10 +11,20 @@
  * the LAST test in this file asserts the real, current 403 so the gap stays visible
  * rather than silently masked.
  */
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRole, ctx, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { ProposalChange } from "@/lib/schemas/proposals";
+
+import {
+  addProposalChange,
+  createProposal,
+  createdNotifications,
+  resetNotificationPreferences,
+  resetNotifications,
+  resetProposals,
+  setNotificationPreference,
+} from "@/../test/store-fixture";
 
 vi.mock("@/lib/auth/access", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/auth/access")>();
@@ -36,6 +46,53 @@ const patch = (id: string, seq: number, body: unknown, headers = AS_STEWARD) =>
     jsonReq(`/api/v1/proposals/${id}/changes/${String(seq)}`, "PATCH", body, headers),
     ctx({ id, seq: String(seq) }),
   );
+
+beforeEach(() => {
+  resetProposals();
+  resetNotifications();
+  resetNotificationPreferences();
+});
+
+describe("PATCH /api/v1/proposals/{id}/changes/{seq} — notifications", () => {
+  // The fixture session is always "Gareth Williams" (test/auth-fixture.ts); the
+  // seeded "menu" proposal is owned by "Shelley Hamer" — a different person, so
+  // a review notification is expected.
+
+  it("no notification before the review; one after an accept", async () => {
+    expect(createdNotifications()).toHaveLength(0);
+    const res = await patch("menu", 0, { status: "accepted" });
+    expect(res.status).toBe(200);
+    expect(createdNotifications()).toHaveLength(1);
+    expect(createdNotifications()[0].title).toContain("accepted");
+  });
+
+  it("a rejection's notification carries the review note, worded actionably", async () => {
+    await patch("menu", 0, { status: "rejected", reviewNote: "Not evidenced." });
+    expect(createdNotifications()).toHaveLength(1);
+    const n = createdNotifications()[0];
+    expect(n.title).toContain("rejected");
+    expect(n.body).toContain("Not evidenced.");
+    expect(n.body).toContain("Revise and resubmit.");
+  });
+
+  it("no notification when the reviewer turned proposal-reviews off", async () => {
+    await setNotificationPreference("gareth", "proposal-reviews", false);
+    await patch("menu", 0, { status: "accepted" });
+    expect(createdNotifications()).toHaveLength(0);
+  });
+
+  it("no self-notification when the reviewer is the proposal's own author", async () => {
+    const own = await createProposal("Own proposal", "Prove it.", "Gareth Williams");
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await patch(own.id, 0, { status: "accepted" });
+    expect(createdNotifications()).toHaveLength(0);
+  });
+});
 
 describe("PATCH /api/v1/proposals/{id}/changes/{seq}", () => {
   it("accepts a change (200), status carried on the returned change", async () => {

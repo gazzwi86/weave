@@ -28,6 +28,7 @@ import { getPool, withTransaction, type Executor } from "../db/pool";
 import { internTerm } from "../db/terms";
 import type { ModelVersion } from "../schemas/graph";
 
+import { createNotification, type NewNotification } from "./notifications";
 import { recordActivity } from "./provenance";
 import { iri, MAIN_GRAPH } from "./triples";
 
@@ -36,6 +37,21 @@ import { iri, MAIN_GRAPH } from "./triples";
 function nextVersionId(currentVersion: string): string {
   const n = Number.parseInt(currentVersion.replace(/^v/, ""), 10);
   return Number.isNaN(n) ? "next" : `v${String(n + 1)}`;
+}
+
+/** The "a version you contributed to published" notification (2026-07-31). */
+export function publishNotification(
+  nextId: string,
+  releaseNote: string,
+): NewNotification {
+  return {
+    category: "system",
+    title: `${nextId} published`,
+    body: releaseNote,
+    context: "Model",
+    when: "Just now",
+    link: { section: "constitution", sub: "versions" },
+  };
 }
 
 async function runPublish(
@@ -59,11 +75,24 @@ async function runPublish(
   // stamped. Same transaction as the version row on purpose (migrations/0020) — a
   // version that existed for one instant without its proposals would make the drawer
   // re-offer changes it had just frozen.
-  await x.query(
+  const { rows: stamped } = await x.query<{ author_id: string }>(
     `UPDATE proposal SET published_in_version_id = $1
-     WHERE status = 'merged' AND published_in_version_id IS NULL`,
+     WHERE status = 'merged' AND published_in_version_id IS NULL
+     RETURNING author_id`,
     [nextId],
   );
+  // One notification per author, not per proposal — publishing three of one
+  // person's proposals in the same version tells them once, not three times.
+  const authors = new Set(stamped.map((r) => r.author_id));
+  authors.delete(actor);
+  for (const author of authors) {
+    await createNotification(
+      author,
+      "version-published",
+      publishNotification(nextId, releaseNote),
+      x,
+    );
+  }
   await recordActivity(x, {
     actorId: actor,
     activity: "publish",

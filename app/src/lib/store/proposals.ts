@@ -51,6 +51,7 @@ import type {
 import { delGraph } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
 
+import { createNotification, type NewNotification } from "./notifications";
 import { recordActivity } from "./provenance";
 import {
   iri,
@@ -392,12 +393,48 @@ async function stage(
  * — those were written when it was staged, and un-staging is `POST .../merge`'s
  * SHACL gate refusing the whole proposal or a future DEL, not this endpoint's job.
  * `null` when there is no such (proposal, seq) pair.
+ *
+ * NOTIFIES THE PROPOSAL'S AUTHOR (2026-07-31 — Notifications write side, .SPEC.md
+ * §11): "your change was reviewed" is exactly the review record this writes, so it
+ * fires right after, in the same call, off the same row. Skipped when `actor` IS the
+ * author — reviewing your own change tells you nothing you don't already know — and
+ * gated on the author's own `notification_preference` (`createNotification`, which
+ * looks that up).
  */
+export function reviewNotification(
+  proposalTitle: string,
+  change: ProposalChange,
+  status: "accepted" | "rejected",
+  actor: string,
+  reviewNote: string | undefined,
+): NewNotification {
+  const link = { section: "constitution", sub: "versions" };
+  if (status === "accepted") {
+    return {
+      category: "approval",
+      title: `Your change “${change.entity}” was accepted`,
+      body: `${actor} accepted it in “${proposalTitle}”.`,
+      context: "Versions",
+      when: "Just now",
+      link,
+    };
+  }
+  return {
+    category: "approval",
+    title: `Your change “${change.entity}” was rejected`,
+    body: `${actor} rejected it in “${proposalTitle}”: ${reviewNote ?? "no reason given"}. Revise and resubmit.`,
+    context: "Versions",
+    when: "Just now",
+    link,
+  };
+}
+
 export async function setChangeStatus(
   proposalId: string,
   seq: number,
   status: "accepted" | "rejected",
   reviewNote: string | undefined,
+  actor: string,
   x: Executor = getPool(),
 ): Promise<ProposalChange | null> {
   const { rows } = await x.query<{ change: ProposalChange }>(
@@ -406,7 +443,22 @@ export async function setChangeStatus(
      RETURNING ${CHANGE_JSON} AS change`,
     [proposalId, seq, status, reviewNote ?? null],
   );
-  return rows.at(0)?.change ?? null;
+  const change = rows.at(0)?.change ?? null;
+  if (change === null) return null;
+  const { rows: propRows } = await x.query<{ author_id: string; title: string }>(
+    `SELECT author_id, title FROM proposal WHERE id = $1`,
+    [proposalId],
+  );
+  const proposal = propRows.at(0);
+  if (proposal !== undefined && actor !== proposal.author_id) {
+    await createNotification(
+      proposal.author_id,
+      "proposal-reviews",
+      reviewNotification(proposal.title, change, status, actor, reviewNote),
+      x,
+    );
+  }
+  return change;
 }
 
 /**

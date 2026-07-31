@@ -11,9 +11,11 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 /**
  * SettingsNotificationsTemplate — the mock's `#sub-set-notifications`:
  * notification preference toggles, grouped Model / Governance / Automations.
- * Toggles save on click (success toast, or optimistic flip + revert with an
- * error toast — the mock's standing failure demo on "Version published", left
- * untouched: it never calls `onToggle`, so it can't reach the real store).
+ * Toggles save on click (success toast). "Version published" used to be a
+ * standing save-failure demo that never reached the real store — removed
+ * 2026-07-31 now that publishing actually writes a notification (`createNotification`
+ * in `src/lib/store/versions.ts`) gated on this same preference, so a toggle that
+ * silently failed to save would be lying about what the row controls.
  *
  * `prefs` holds only the OVERRIDES a member has saved (GET
  * /api/v1/settings/notification-preferences — migrations/0015, sparse by
@@ -26,8 +28,6 @@ interface PrefRow {
   name: string;
   description: string;
   defaultOn: boolean;
-  /** Standing save-failure demo: optimistic flip, then revert + error toast. */
-  failDemo?: boolean;
   onMessage?: string;
   offMessage?: string;
 }
@@ -49,7 +49,6 @@ const GROUPS: readonly PrefGroup[] = [
         name: "Version published",
         description: "Someone publishes the model — batched per session.",
         defaultOn: true,
-        failDemo: true, // the mock's standing revert-error demo — do not "fix"
       },
       {
         id: "rule-violations",
@@ -103,12 +102,10 @@ const GROUPS: readonly PrefGroup[] = [
   },
 ];
 
-const REVERT_DELAY_MS = 600;
-
 export interface SettingsNotificationsTemplateProps {
   /** Saved overrides only — a missing id means `row.defaultOn` applies. */
   prefs?: Partial<Record<string, boolean>>;
-  /** Persists a real (non-demo) toggle; not called for the failDemo row. */
+  /** Persists a toggle. */
   onToggle?: (id: string, enabled: boolean) => void;
 }
 
@@ -117,21 +114,13 @@ export function SettingsNotificationsTemplate({
   onToggle,
 }: Readonly<SettingsNotificationsTemplateProps>) {
   const { toast } = useToast();
-  // Local state seeds from `prefs` and layers the failDemo's optimistic
-  // flip/revert on top — the demo never reaches `prefs`/`onToggle`.
+  // Local state seeds from `prefs`; every toggle is optimistic-and-persisted, no
+  // revert path left to model.
   const [on, setOn] = useState<Partial<Record<string, boolean>>>(prefs);
 
   const flip = (row: PrefRow) => {
     const next = !(on[row.id] ?? prefs[row.id] ?? row.defaultOn);
     setOn((s) => ({ ...s, [row.id]: next }));
-    if (row.failDemo === true) {
-      // Failure path demo: optimistic flip, then revert + error toast.
-      setTimeout(() => {
-        setOn((s) => ({ ...s, [row.id]: !next }));
-        toast("error", `Couldn’t save “${row.name} notifications” — try again.`);
-      }, REVERT_DELAY_MS);
-      return;
-    }
     onToggle?.(row.id, next);
     const custom = next ? row.onMessage : row.offMessage;
     toast("success", custom ?? `${row.name} ${next ? "enabled" : "disabled"}.`);

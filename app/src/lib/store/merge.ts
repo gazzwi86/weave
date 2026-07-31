@@ -110,6 +110,7 @@ import {
 import { loadDeltaView } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
 
+import { createNotification, type NewNotification } from "./notifications";
 import { createProposal, writeDelta } from "./proposals";
 import { recordActivity } from "./provenance";
 import { MAIN_GRAPH, toTriple } from "./triples";
@@ -315,6 +316,29 @@ async function carryToFollowUp(
   return followUp.id;
 }
 
+/**
+ * The proposal author's "your proposal merged" notification (Notifications write
+ * side, 2026-07-31). Names the follow-up when the merge left changes behind — that
+ * is the one fact `left the rest to review somewhere else` the author needs to go
+ * find it.
+ */
+export function mergeNotification(
+  title: string,
+  followUpTitle?: string,
+): NewNotification {
+  return {
+    category: "approval",
+    title: `“${title}” merged into main`,
+    body:
+      followUpTitle === undefined
+        ? `Merged into main.`
+        : `Merged into main. Changes left behind moved to “${followUpTitle}”.`,
+    context: "Versions",
+    when: "Just now",
+    link: { section: "constitution", sub: "versions" },
+  };
+}
+
 async function replay(
   x: Executor,
   id: string,
@@ -346,6 +370,17 @@ async function replay(
     // No prov:actedOnBehalfOf: a merge is a person's own act, never delegated (§4).
     plan: row.intent,
   });
+  if (actor !== row.author_id) {
+    await createNotification(
+      row.author_id,
+      "proposal-reviews",
+      mergeNotification(
+        row.title,
+        followUpId === undefined ? undefined : `${row.title} — follow-up`,
+      ),
+      x,
+    );
+  }
   return {
     merged: true,
     report,

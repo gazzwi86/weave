@@ -10,6 +10,14 @@ import type {
   ProposalsResponse,
 } from "@/lib/schemas/proposals";
 
+import {
+  addProposalChange,
+  createProposal,
+  createdNotifications,
+  resetNotifications,
+  setChangeStatus,
+} from "@/../test/store-fixture";
+
 import { POST as postChange } from "./[id]/changes/route";
 import { POST as postMerge } from "./[id]/merge/route";
 import { GET as getOne } from "./[id]/route";
@@ -198,6 +206,62 @@ describe("POST /api/v1/proposals/{id}/merge", () => {
     expect(body.movedToFollowUp).toBe(3);
     expect(body.rejected).toBe(0);
     expect(body.followUpId).toBeTruthy();
+  });
+
+  it("notifies the proposal's author (not the merging actor) once merged", async () => {
+    resetNotifications();
+    const own = await createProposal("Own to merge", "Prove it.", "Priya Osei");
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await setChangeStatus(own.id, 0, "accepted");
+    expect(createdNotifications()).toHaveLength(0);
+    const body = await jsonOf<MergeResponse>(await mergeReq(own.id));
+    expect(body.merged).toBe(true);
+    expect(createdNotifications()).toHaveLength(1);
+    expect(createdNotifications()[0].title).toContain("merged into main");
+  });
+
+  it("names the follow-up proposal in the notification when changes are carried", async () => {
+    resetNotifications();
+    const own = await createProposal("Own with leftovers", "Prove it.", "Priya Osei");
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await addProposalChange(own.id, {
+      entity: "y",
+      kind: "system",
+      tag: "ADD",
+      note: "n2",
+    });
+    await setChangeStatus(own.id, 0, "accepted");
+    const body = await jsonOf<MergeResponse>(await mergeReq(own.id));
+    expect(body.followUpId).toBeTruthy();
+    expect(createdNotifications()[0].body).toContain("follow-up");
+  });
+
+  it("no self-notification when the merging actor is the proposal's own author", async () => {
+    resetNotifications();
+    const own = await createProposal(
+      "Merged by its own author",
+      "Prove it.",
+      "Gareth Williams",
+    );
+    await addProposalChange(own.id, {
+      entity: "x",
+      kind: "system",
+      tag: "ADD",
+      note: "n",
+    });
+    await setChangeStatus(own.id, 0, "accepted");
+    await mergeReq(own.id);
+    expect(createdNotifications()).toHaveLength(0);
   });
 
   it("409 problem+json when no change has been accepted — nothing to merge", async () => {

@@ -35,9 +35,16 @@ export {
   createProposal,
   findProposal,
   proposalsSlice,
+  reviewNotification,
   setChangeStatus,
 } from "./proposals";
-export { blockingViolations, mergeProposal, type MergeResult } from "./merge";
+export { createNotification, type NewNotification } from "./notifications";
+export {
+  blockingViolations,
+  mergeNotification,
+  mergeProposal,
+  type MergeResult,
+} from "./merge";
 export { projectProvenance, recordActivity, PROV_GRAPH } from "./provenance";
 export {
   integrationsSlice,
@@ -51,5 +58,5 @@ export {
   workspaceSlice,
 } from "./settings";
 export { createType, extendType, typeById } from "./types";
-export { publishVersion } from "./versions";
+export { publishNotification, publishVersion } from "./versions";
 export { wikiList, wikiPage } from "./wiki";

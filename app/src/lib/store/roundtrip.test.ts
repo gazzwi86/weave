@@ -114,7 +114,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     // A merge replays the ACCEPTED changes and nothing else (store/merge.ts), so the
     // round trip has to review its own change before it can merge it. Everything below
     // this line is about the branch, not about review — this is the one line of review.
-    await setChangeStatus(ID, 0, "accepted", undefined, tx);
+    await setChangeStatus(ID, 0, "accepted", undefined, "Rod Sampera", tx);
     probe = iri(
       `https://ont.bellbird.coffee/${gateShape.targetKind}/round-trip-probe-entity`,
     );
@@ -229,7 +229,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
       },
       tx,
     );
-    await setChangeStatus(ID, 1, "accepted", undefined, tx);
+    await setChangeStatus(ID, 1, "accepted", undefined, "Rod Sampera", tx);
     log(`\n[7] staged the fix: ${fix.s.value} ${fix.p.value} ${fix.o.value}`);
 
     // ------------------------------------------------------------------------- merge
@@ -372,7 +372,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
       },
       tx,
     );
-    await setChangeStatus(id, 0, "accepted", undefined, tx);
+    await setChangeStatus(id, 0, "accepted", undefined, "Rod Sampera", tx);
     const tombstones = await matchQuads(tx, { g: iri(delGraph(branch)) }, ALL);
     const hidden =
       query(

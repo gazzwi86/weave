@@ -1,3 +1,4 @@
+import { sessionActor } from "@/lib/api/handler";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { ChangeReviewSchema } from "@/lib/schemas/proposals";
@@ -49,6 +50,7 @@ export const PATCH = withChaos(async (req: Request, ctx: Ctx): Promise<Response>
     seq,
     parsed.data.status,
     parsed.data.reviewNote,
+    await sessionActor(req),
   );
   if (change === null) {
     return problem("notFound", {

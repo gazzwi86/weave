@@ -20,7 +20,7 @@ vi.mock("./provenance", () => ({ recordActivity }));
 const withTransaction = vi.hoisted(() => vi.fn());
 vi.mock("../db/pool", () => ({ getPool: () => ({}), withTransaction }));
 
-const { publishVersion } = await import("./versions");
+const { publishNotification, publishVersion } = await import("./versions");
 
 type Handler = (params: readonly unknown[]) => { rows: unknown[] };
 
@@ -33,6 +33,15 @@ function fakeExecutor(overrides: [string, Handler][] = []): Executor {
   });
   return { query } as unknown as Executor;
 }
+
+describe("publishNotification", () => {
+  it("titles on the new version id and bodies on the release note verbatim", () => {
+    const n = publishNotification("v15", "Allergen matrix fixes.");
+    expect(n.title).toBe("v15 published");
+    expect(n.body).toBe("Allergen matrix fixes.");
+    expect(n.category).toBe("system");
+  });
+});
 
 describe("publishVersion", () => {
   it("mints v(n+1) off the current version, flips is_current, and records the activity", async () => {
@@ -74,6 +83,31 @@ describe("publishVersion", () => {
     ]);
     const version = await publishVersion("Odd seed row.", "Owner", x);
     expect(version.id).toBe("next");
+  });
+
+  it("notifies each stamped proposal's author once, skipping the publishing actor", async () => {
+    const x = fakeExecutor([
+      ["SELECT id FROM model_version", () => ({ rows: [{ id: "v14" }] })],
+      [
+        "UPDATE proposal SET published_in_version_id",
+        () => ({
+          rows: [{ author_id: "Alice" }, { author_id: "Bob" }, { author_id: "Bob" }],
+        }),
+      ],
+    ]);
+    await publishVersion("Allergen matrix fixes.", "Bob", x);
+    const calls = (x.query as ReturnType<typeof vi.fn>).mock.calls as [
+      string,
+      unknown[],
+    ][];
+    const prefLookups = calls
+      .filter(([sql]) => sql.includes("notification_preference"))
+      .map(([, params]) => params[0]);
+    // Bob is the publishing actor (self) and is excluded even though two of the
+    // stamped proposals are his; Alice is notified exactly once.
+    expect(prefLookups).toEqual(["Alice"]);
+    const inserted = calls.filter(([sql]) => sql.includes("INSERT INTO notification"));
+    expect(inserted).toHaveLength(1);
   });
 
   it("without a caller-supplied executor, opens its own transaction over the pool", async () => {

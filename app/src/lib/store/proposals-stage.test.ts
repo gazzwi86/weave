@@ -171,11 +171,19 @@ describe("setChangeStatus (fake Executor)", () => {
     const row = { entity: "x", kind: "system", tag: "ADD", note: "n" };
     const query = vi
       .fn()
+      // call 1: the UPDATE, then the proposal lookup for the notification check.
+      // Actor matches the row's own author, so no notification query follows.
       .mockResolvedValueOnce({ rows: [{ change: row }] })
+      .mockResolvedValueOnce({ rows: [{ author_id: "actor-x", title: "T" }] })
+      // call 2: no row matched — returns null before any proposal lookup.
       .mockResolvedValueOnce({ rows: [] });
     const x = { query } as unknown as Executor;
-    await expect(setChangeStatus("p1", 1, "accepted", undefined, x)).resolves.toBe(row);
-    await expect(setChangeStatus("p1", 99, "rejected", "why", x)).resolves.toBeNull();
+    await expect(
+      setChangeStatus("p1", 1, "accepted", undefined, "actor-x", x),
+    ).resolves.toBe(row);
+    await expect(
+      setChangeStatus("p1", 99, "rejected", "why", "someone", x),
+    ).resolves.toBeNull();
     expect(query).toHaveBeenLastCalledWith(
       expect.stringContaining("UPDATE proposal_change"),
       ["p1", 99, "rejected", "why"],
