@@ -29,11 +29,16 @@ import {
   type NewEntityInput,
   type NewRelationshipInput,
 } from "@ui/templates/explore/ExploreTemplate";
+import { FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
+import { useReportExploreStats } from "@ui/templates/workspace-shell/ExploreStatsBridge";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { ExploreGraphResponse, GraphEdge, GraphNode } from "@/lib/schemas/graph";
 import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
+
+import { firstRunSteps } from "../firstRunSteps";
+import { useAiKeyMissing, useGates } from "../useGates";
 
 const slug = (s: string): string =>
   s
@@ -99,8 +104,14 @@ function draftTermBody(node: GraphNode): NewTerm {
 function ExploreContainer() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   // ?select=<node id> — entity jumps from other screens land selected, inspector open.
-  const selectParam = useSearchParams().get("select");
+  const selectParam = searchParams.get("select");
+  // ?newEntity=/?newRelationship=<token> — the Topbar's New-entity control (and the
+  // palette's matching actions) fire these; ExploreTemplate opens the drawer whenever
+  // the token changes, including on a fresh mount (see ExploreTemplate.tsx).
+  const newEntityToken = searchParams.get("newEntity") ?? undefined;
+  const newRelationshipToken = searchParams.get("newRelationship") ?? undefined;
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
@@ -115,6 +126,17 @@ function ExploreContainer() {
     queryKey: ["wiki"],
     queryFn: () => api<WikiListResponse>("/api/v1/wiki"),
   });
+  // .SPEC.md §7 connect-key state + role gates, same hooks Overview's own
+  // FirstRunTemplate call uses.
+  const gates = useGates();
+  const keyMissing = useAiKeyMissing();
+
+  // A brand new workspace lands here now that Explore is the default route
+  // (not Overview) — without this, "no entities yet" reads as a blank canvas
+  // instead of the way in (council review item 22). "Add the first entity by
+  // hand" can't route to `/explore` to escape this guard the way Overview's
+  // copy of the same step does, so it dismisses this view locally instead.
+  const [manualStarted, setManualStarted] = useState(false);
 
   const [added, setAdded] = useState<{
     nodes: readonly GraphNode[];
@@ -133,6 +155,20 @@ function ExploreContainer() {
     setDraftedTermIds((ids) => ids.filter((id) => id !== nodeId));
   };
 
+  // Reported up to the Topbar (a sibling of this route, not a descendant — see
+  // ExploreStatsBridge.tsx) unconditionally, so it clears itself while loading/erroring
+  // too rather than showing stale numbers from a previous visit.
+  useReportExploreStats(
+    graphQuery.data
+      ? {
+          entities: graphQuery.data.data.nodes.length + added.nodes.length,
+          relations: graphQuery.data.data.edges.length + added.edges.length,
+          violations: graphQuery.data.data.stats.violations,
+          warnings: graphQuery.data.data.stats.warnings,
+        }
+      : undefined,
+  );
+
   if (graphQuery.isPending) return <LoadingPane label="Loading the graph" />;
   if (graphQuery.isError)
     return (
@@ -141,6 +177,28 @@ function ExploreContainer() {
         onRetry={() => void graphQuery.refetch()}
       />
     );
+
+  if (graphQuery.data.data.stats.entities === 0 && !manualStarted) {
+    return (
+      <FirstRunTemplate
+        workspaceName="This workspace"
+        aiDisabled={keyMissing === true}
+        onConnectKey={() => {
+          router.push("/settings/models");
+        }}
+        steps={firstRunSteps({
+          push: (href) => {
+            router.push(href);
+          },
+          gates,
+          keyMissing,
+          onManualAction: () => {
+            setManualStarted(true);
+          },
+        })}
+      />
+    );
+  }
 
   const response = graphQuery.data.data;
   const nodes = [...response.nodes, ...added.nodes];
@@ -153,14 +211,6 @@ function ExploreContainer() {
     edges,
   };
 
-  // Everything displayed is DERIVED: KPI numbers recount the (optimistic)
-  // node/edge lists; violations/warnings come from the BFF's SHACL tallies.
-  const stats = {
-    entities: nodes.length,
-    relations: edges.length,
-    violations: response.stats.violations,
-    warnings: response.stats.warnings,
-  };
   const termTips = {
     ...termTipsFrom(glossaryQuery.data?.data.terms ?? []),
     ...Object.fromEntries(
@@ -179,7 +229,6 @@ function ExploreContainer() {
       graph={graph}
       versions={response.versions}
       currentVersion={response.currentVersion}
-      stats={stats}
       termTips={termTips}
       wikiPages={wikiIndexFrom(wikiQuery.data?.data.pages ?? [])}
       inferredEdges={inferredEdgesFrom(edges)}
@@ -190,8 +239,13 @@ function ExploreContainer() {
           ? selectParam
           : undefined
       }
+      openNewEntityToken={newEntityToken}
+      openNewRelationshipToken={newRelationshipToken}
       onOpenVersions={() => {
         router.push("/versions");
+      }}
+      onOpenActivityHistory={() => {
+        router.push("/activity/history");
       }}
       onOpenWikiPage={(pageId) => {
         router.push(`/wiki?page=${encodeURIComponent(pageId)}`);

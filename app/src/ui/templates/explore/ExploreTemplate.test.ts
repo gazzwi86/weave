@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CanvasEdge } from "@ui/organisms/graph-canvas/model";
 
-import { expandAround } from "./ExploreTemplate";
+import { expandAround, isolateToggle } from "./ExploreTemplate";
 
 const EDGES: CanvasEdge[] = [
   { source: "a", target: "b", connector: "serving" },
@@ -72,5 +72,34 @@ describe("expandAround", () => {
       "d",
     ]);
     expect(second.labels).toEqual(["Serving", "Manages"]);
+  });
+});
+
+describe("isolateToggle", () => {
+  const ALL = ["driver", "capability", "constraint", "outcome"];
+
+  it("isolating a kind hides everything else", () => {
+    const hidden = isolateToggle([], ALL, "driver");
+    expect([...hidden].sort((a, b) => a.localeCompare(b))).toEqual([
+      "capability",
+      "constraint",
+      "outcome",
+    ]);
+  });
+
+  it("isolating the same kind again clears the hidden list instead of a no-op re-set", () => {
+    const once = isolateToggle([], ALL, "driver");
+    const twice = isolateToggle(once, ALL, "driver");
+    expect(twice).toEqual([]);
+  });
+
+  it("isolating a different kind while one is already isolated switches to the new one", () => {
+    const first = isolateToggle([], ALL, "driver");
+    const switched = isolateToggle(first, ALL, "capability");
+    expect([...switched].sort((a, b) => a.localeCompare(b))).toEqual([
+      "constraint",
+      "driver",
+      "outcome",
+    ]);
   });
 });

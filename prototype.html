@@ -1151,34 +1151,49 @@
   .prov-row{display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border-soft); font-size:13.5px;}
   .prov-row:last-child{border-bottom:none;}
 
-  /* ============ refit: canvas-first shell ============
+  /* ============ impl-sync 2026-07-31: canvas-first shell ============
      Explore is home; app chrome is stripped back so the graph is the product.
      Every rule below is additive and tagged — delete this block to restore the
-     previous shell exactly. Paired JS edits carry the same "refit" tag. */
+     previous shell exactly. Paired JS edits carry the same tag. Shipped as
+     Topbar (app/src/ui/organisms/topbar/Topbar.tsx), CanvasDock trimmed of the
+     New-entity control (app/src/ui/templates/explore/CanvasDock.tsx) and
+     Graph3D as the only canvas mode (app/src/ui/organisms/graph-canvas/Graph3D.tsx). */
 
-  /* refit: the topbar jump bar folds into the Explore ask bar (openPalette) */
+  /* mock-ahead: the topbar's ⌘K trigger and the Explore ask bar are still two separate
+     surfaces in app — Topbar.tsx always renders its own search button; nothing folds it
+     away in favour of AskPanel.tsx's pill. */
   .cmdbar-wrap{display:none;}
 
-  /* refit: canvas chrome — control dock, canvas KPI strip, 2D|3D switcher, legend footer */
+  /* impl-sync 2026-07-31: canvas chrome trimmed — control dock lost its New-entity button
+     (CanvasDock.tsx), KPI counts moved into the topbar (Topbar.tsx's ExploreCounts), and
+     there is no 2D|3D switcher — Graph3D.tsx is the only canvas
+     (app/src/ui/organisms/graph-canvas/Graph3D.tsx). Legend's own footer (custom filter +
+     meta) is unrelated and still renders, see LegendPanel.tsx. */
   .exp-canvas .dock,
   .exp-canvas .kpi-strip,
   .exp-canvas .view-seg,
   .legend .lg-foot{display:none;}
-  /* refit: one-way 3D — the inspector's 2D escape goes with the switcher.
-     Note: the automatic 2D fallback in toggle3D() stays. It is degradation for a
-     failed CDN load, not a user-facing view, so nothing can strand on a blank canvas. */
+  /* impl-sync 2026-07-31: one-way 3D — there is no 2D inspector escape route in
+     InspectorPanel.tsx (app/src/ui/templates/explore/InspectorPanel.tsx); Graph3D.tsx is
+     the only view, no automatic fallback UI to gate. */
   .exp-canvas.mode3d #ins-2d{display:none;}
-  /* refit: assistant is reached from the palette now, not a fixed edge tab */
+  /* mock-ahead: no palette entry opens an Assistant/chat surface in app (checked
+     app/src/ui/organisms/command-palette/paletteItems.ts) — there is no fixed edge tab to
+     replace either. */
   .assistant-tab{display:none;}
 
-  /* refit: the ask bar is a palette trigger, so the input reads as a button */
+  /* mock-ahead: AskPanel's input (app/src/ui/templates/explore/AskPanel.tsx) is a live,
+     directly-editable field with its own submit button — not a readonly pill that reads as
+     a button and opens the palette. */
   #ask-input{cursor:pointer;}
 
-  /* refit: the workspace name anchors the left, the action group anchors the right,
-     and the gap between them is the spacer (margin-right:auto on the left group). */
+  /* impl-sync 2026-07-31: the workspace name anchors the left, the action group anchors the
+     right, and the gap between them is the spacer — matches Topbar.tsx's `w-80` left slot
+     plus the flex-1 centred search button (app/src/ui/organisms/topbar/Topbar.tsx). */
   .topbar-left{width:auto; min-width:0; margin-right:auto; gap:var(--sp-3); flex:0 1 auto; overflow:hidden;}
-  /* refit: the action group never shrinks — when the bar runs out of room the counts give way,
-     because New/notifications/profile are things you press and counts are things you read. */
+  /* impl-sync 2026-07-31: the action group never shrinks — Topbar.tsx's right slot is
+     `w-fit min-w-80 shrink-0`, so New entity/notifications/profile stay fixed while
+     ExploreCounts is what gives way (app/src/ui/organisms/topbar/Topbar.tsx). */
   .top-actions{width:auto; gap:var(--sp-3); flex:0 0 auto;}
   .workspace-name{
     background:none; border:none; padding:0; font-family:inherit; font-size:14px; font-weight:600;
@@ -1186,9 +1201,10 @@
   }
   .workspace-name:hover{color:var(--accent);}
 
-  /* refit: counts sit left, next to the workspace, separated by a full-height rule so the
-     name and the numbers read as two things. The stats then get their own hairlines —
-     shorter and softer, because they divide within a group rather than between groups. */
+  /* impl-sync 2026-07-31: counts sit left, next to the workspace, separated by a full-height
+     rule so the name and the numbers read as two things — matches Topbar.tsx's ExploreCounts
+     (`border-r border-border-strong`), each stat then getting its own softer hairline
+     (app/src/ui/organisms/topbar/Topbar.tsx). */
   #topbar-model{display:none; align-items:center; min-width:0;}
   #topbar-model .tk-rule{
     width:1px; height:20px; background:var(--border-strong); flex:0 0 auto; margin:0 7px 0 1px;
@@ -1200,34 +1216,41 @@
   body.on-explore .top-actions .tk-new{display:block; animation:fadeIn .2s var(--ease-out);}
   body.on-explore #topbar-model{display:flex; animation:fadeIn .2s var(--ease-out);}
   body.on-explore #breadcrumb{display:none;}
-  #topbar-model .tk-counts{display:flex; align-items:center; gap:0;} /* refit: .tk-sep carries the spacing */
+  #topbar-model .tk-counts{display:flex; align-items:center; gap:0;} /* impl-sync 2026-07-31: .tk-sep carries the spacing, matching the `gap-3.5` between ExploreCounts spans in Topbar.tsx (app/src/ui/organisms/topbar/Topbar.tsx) */
   #topbar-model .tk{display:flex; align-items:baseline; gap:5px; white-space:nowrap;}
   #topbar-model .tk .v{font-family:var(--font-mono); font-variant-numeric:tabular-nums; font-size:14px; font-weight:600; color:var(--text);}
   #topbar-model .tk .l{font-size:10.5px; color:var(--text-subtle); letter-spacing:.04em; text-transform:uppercase;}
   .top-actions .tk-new{position:relative; flex:0 0 auto;}
   .top-actions .split-btn{margin:0;}
-  /* refit: fixed to the viewport and anchored in JS from the button's rect — see positionNewMenu() */
+  /* mock-ahead: Topbar's NewEntityMenu (app/src/ui/organisms/topbar/Topbar.tsx) renders an
+     ordinary absolutely-positioned dropdown inside its own relative wrapper — no fixed,
+     document-level menu anchored by JS rect math like positionNewMenu() below. */
   .new-menu{position:fixed; top:auto; left:auto; right:auto; z-index:200;}
 
-  /* refit: the rail owns the sidebar toggle now, pinned below the spacer, and it works both
-     ways — the glyph flips rather than the button moving to the sidebar's head when open. */
+  /* mock-ahead: the sidebar-collapse toggle lives in Topbar's `leading` slot in app (shown
+     only while the sidebar is collapsed), not pinned to the rail's foot — Rail.tsx has no
+     toggle button or glyph-flip state (app/src/ui/organisms/rail/Rail.tsx,
+     app/src/ui/templates/workspace-shell/WorkspaceShell.tsx). */
   #sidebar-expand-btn{display:none; margin-bottom:0;}
   #sidebar-expand-btn.show{display:flex;}
   #sidebar-expand-btn .sb-ico-close{display:none;}
   body.sidebar-open #sidebar-expand-btn .sb-ico-open{display:none;}
   body.sidebar-open #sidebar-expand-btn .sb-ico-close{display:block;}
   body.sidebar-open #sidebar-expand-btn{background:var(--accent-soft); color:var(--accent);}
-  /* refit: a rail click peeks a section's nav without moving the content, so the rail needs
-     two states — where you are (.active) and whose nav you are reading (.peek). */
+  /* mock-ahead: Rail.tsx has no "peek" state — a rail click calls onNavigateSection directly
+     and WorkspaceShell.tsx swaps the active section immediately, so there is no way to read
+     another section's nav without actually moving there
+     (app/src/ui/organisms/rail/Rail.tsx, app/src/ui/templates/workspace-shell/WorkspaceShell.tsx). */
   .rail-item.peek{background:var(--hover); color:var(--text);}
   .rail-item.peek::before{top:14px; height:12px; background:var(--text-subtle);}
 
-  /* refit: the inspector's resting state — same slot, same plate, so selecting a node
-     replaces the panel rather than conjuring one. Hidden the moment .show lands. */
-  /* ============ refit: one panel head ============
-     Legend & filters and the node inspector are the same kind of object, so they get the
-     same head — matched to the strata segmented control's 33px so the three floating
-     controls on the canvas sit on one rhythm instead of three near-misses. */
+  /* mock-ahead: InspectorPanel (app/src/ui/templates/explore/InspectorPanel.tsx) only mounts
+     once a node is selected — ExploreTemplate.tsx has no placeholder panel holding the slot
+     beforehand, so there is nothing for a selection to "replace" in place. */
+  /* ============ mock-ahead: one panel head ============
+     LegendPanel.tsx keeps its own fold/collapse head (app/src/ui/organisms/graph-canvas/LegendPanel.tsx),
+     but InspectorPanel.tsx has no matching collapsible head — just a close (x) button, no
+     chevron-fold — so the two don't share one panel-head gesture in app. */
   .legend .lg-head,
   .exp-inspector-empty .panel-head{
     height:33px; min-height:33px; flex:0 0 33px; box-sizing:border-box;
@@ -1249,7 +1272,8 @@
   .legend.folded .lg-head,
   .exp-inspector-empty.folded .panel-head{border-bottom:none;}
 
-  /* refit: the inspector's resting state — a panel, not a poster. Expanded by default. */
+  /* mock-ahead: no resting/placeholder inspector state exists in app — InspectorPanel.tsx
+     only renders once a node is selected (app/src/ui/templates/explore/InspectorPanel.tsx). */
   .exp-inspector-empty{
     position:absolute; top:16px; right:16px; width:238px; padding:0; z-index:25;
     display:flex; flex-direction:column; overflow:hidden;
@@ -1258,17 +1282,22 @@
   .exp-inspector-empty .panel-body{padding:12px 14px 14px;}
   .exp-inspector-empty.folded .panel-body{display:none;}
   .exp-inspector-empty p{margin:0; font-size:13px; line-height:1.5; color:var(--text-muted);}
-  /* refit: the placeholder says this already — one voice, not two */
+  /* mock-ahead: no dual 2D/3D hint text to reconcile — Graph3D.tsx is the only mode in app,
+     so there's no second "voice" this would need to defer to
+     (app/src/ui/organisms/graph-canvas/Graph3D.tsx). */
   .exp-canvas.mode3d .hint-3d{display:none;}
 
-  /* refit: legend moves to the top-left, leaving the bottom of the canvas to the ask bar */
+  /* mock-ahead: ExploreTemplate.tsx keeps LegendPanel bottom-left (`absolute bottom-4
+     left-4`), not top-left — the ask bar/legend swap this comment describes never landed
+     (app/src/ui/templates/explore/ExploreTemplate.tsx). */
   .legend{top:16px; bottom:auto; max-height:calc(100vh - 140px);}
 
-  /* ============ refit: one surface, two sizes ============
-     The ask bar and the palette are the same object. Shorter copy means a smaller pill;
-     no submit arrow, because it opens a sheet rather than submitting. The pill is centred
-     on the *viewport*, not the canvas, so it sits exactly where the sheet will open —
-     that shared centre line is what makes the morph land instead of slide sideways. */
+  /* ============ mock-ahead: one surface, two sizes ============
+     Not built. The ask bar (AskPanel.tsx) is a real editable input with a submit button,
+     and the palette (CommandPalette.tsx) is a separate ⌘K jump/search sheet — neither grows
+     into the other. paletteItems.ts calls this out explicitly: "no Ask-morph row (a
+     different, unbuilt feature ... left mock-ahead)"
+     (app/src/ui/organisms/command-palette/paletteItems.ts). */
   .ask-bar{position:fixed; left:50%; bottom:22px; width:420px; max-width:calc(100vw - 48px); cursor:pointer;}
   .ask-bar .ask-go{display:none;}
   .ask-pill{padding:10px 18px;}
@@ -1277,8 +1306,9 @@
   /* the pill steps aside while its own sheet is open */
   body.pal-open .ask-bar{opacity:0; transition:opacity .12s var(--ease-out);}
 
-  /* refit: the sheet wears the pill's rainbow edge and a larger radius, so growing one into
-     the other is a change of size, not of identity. */
+  /* mock-ahead: the sheet-wears-the-pill's-edge morph styling has no app equivalent —
+     CommandPalette.tsx's dialog has its own static styling, unrelated to AskPanel.tsx's pill
+     (app/src/ui/organisms/command-palette/CommandPalette.tsx). */
   .palette{
     border-radius:20px; animation:none;
     background-image:linear-gradient(rgba(19,26,40,.94),rgba(19,26,40,.94)), var(--gradient-brand);
@@ -1289,9 +1319,9 @@
   .palette-input-row{border-bottom-color:var(--border-soft);}
   .pal-spark{color:var(--accent); display:flex; flex:0 0 auto;}
 
-  /* refit: the morph. The sheet is pinned to the pill's exact box, then animated to its own —
-     position, size and radius together, so it reads as the pill opening rather than a new
-     panel appearing. Only the results and hints cross-fade; the input row is continuous. */
+  /* mock-ahead: this FLIP morph animation isn't built — CommandPalette.tsx just opens as a
+     plain native <dialog> (app/src/ui/organisms/command-palette/CommandPalette.tsx), no pill
+     to pin to or animate from. */
   .palette.morph{position:fixed; margin:0; animation:none; overflow:hidden;}
   /* the start frame must land instantly — .open is added after the reflow, so the transition
      only exists on the way *in*. Declaring it on .morph would make the 0 state transition too,
@@ -1305,9 +1335,10 @@
   @media (prefers-reduced-motion:reduce){
     .palette.morph{transition:none !important;}
   }
-  /* refit: tighten, never strip — "43 60 2 v14" without labels is not a number, it's noise.
-     Past the point where tightening stops working, drop the counts whole rather than clip
-     them mid-word; they still live on Overview and Governance. */
+  /* impl-sync 2026-07-31: same responsive intent as Topbar.tsx's ExploreCounts — the counts
+     tighten and eventually the whole group is squeezed by the flex layout rather than
+     clipping mid-word (app/src/ui/organisms/topbar/Topbar.tsx). App uses Tailwind's
+     responsive layout instead of these exact breakpoints/rules. */
   @media (max-width:1180px){
     #topbar-model .tk-sep{margin:0 9px;}
     #topbar-model .tk{gap:3px;}
@@ -1369,7 +1400,8 @@
 
   <!-- PRIMARY NAV: icon rail -->
   <nav class="icon-rail" aria-label="Primary">
-    <!-- refit: the logo is home, and home is the Explore canvas -->
+    <!-- mock-ahead: Rail.tsx's `logo` slot (app/src/ui/organisms/rail/Rail.tsx) is a plain
+         decorative div with no onClick — clicking the WeaveMark doesn't navigate home. -->
     <button class="rail-logo" title="Weave — home" onclick="goHome()" aria-label="Weave — home"
             style="background:none; border:none; padding:0;">
       <svg viewBox="0 0 64 64" width="26" height="26" fill="none" role="img" aria-label="Weave">
@@ -1412,7 +1444,9 @@
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-gear"/></svg>
       <span class="tip">Settings</span></button>
     <div class="rail-spacer"></div>
-    <!-- refit: one toggle, one place. Opens and closes the sidebar from the foot of the rail. -->
+    <!-- mock-ahead: the sidebar toggle isn't on the rail in app — it's Topbar's `leading` slot,
+         shown only while collapsed (app/src/ui/organisms/topbar/Topbar.tsx,
+         app/src/ui/templates/workspace-shell/WorkspaceShell.tsx). -->
     <button class="rail-item" id="sidebar-expand-btn" onclick="toggleSidebar()" aria-label="Show sidebar">
       <svg class="sb-ico-open" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-open"/></svg>
       <svg class="sb-ico-close" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-panel-close"/></svg>
@@ -1426,11 +1460,16 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-left">
-        <!-- refit: the workspace takes the slot the sidebar toggle used to hold -->
+        <!-- impl-sync 2026-07-31: matches Topbar.tsx's left slot — the sidebar-toggle
+             IconButton renders in `leading` only while collapsed, otherwise the breadcrumb
+             (workspace/section) starts right at the edge (app/src/ui/organisms/topbar/Topbar.tsx). -->
         <button class="workspace-name" onclick="goHome()" title="Bellbird Coffee — home">Bellbird Coffee</button>
         <div class="breadcrumb" id="breadcrumb"></div>
-        <!-- refit: on Explore the breadcrumb yields to the model counts + New entity.
-             Counts are written by fillTopKpis() from NODES/EDGES/RULES — never hand-typed. -->
+        <!-- impl-sync 2026-07-31 (partial): the counts + New entity landed in Topbar.tsx's
+             right slot, live-derived from ExploreStats (app/src/app/(workspace)/layout.tsx's
+             buildExploreControls + ExploreStatsBridge.tsx) — never hand-typed, same as
+             fillTopKpis() below. The "yields to" framing didn't: breadcrumbFor() still renders
+             the breadcrumb on Explore too, it isn't hidden. -->
         <div id="topbar-model">
           <span class="tk-rule"></span>
           <div class="tk-counts" id="topbar-counts"></div>
@@ -1444,7 +1483,8 @@
         </button>
       </div>
       <div class="top-actions">
-        <!-- refit: New entity joins notifications + profile as one right-aligned action group -->
+        <!-- impl-sync 2026-07-31: Topbar.tsx's right slot renders ExploreCounts + NewEntityMenu
+             + the notification bell + avatar together (app/src/ui/organisms/topbar/Topbar.tsx). -->
         <div class="tk-new">
           <div class="split-btn" title="Add to the model">
             <button class="main-action" onclick="canvasNewEntity()">
@@ -1527,7 +1567,7 @@
       <section class="screen active" id="screen-constitution">
 
         <!-- EXPLORE (canvas) -->
-        <!-- refit: Explore is the landing surface -->
+        <!-- impl-sync 2026-07-31: app/src/app/page.tsx redirects straight to /explore. -->
         <div class="subscreen active" id="sub-explore">
           <div class="exp-canvas">
             <svg class="graph" id="graph" viewBox="0 0 1240 800" preserveAspectRatio="xMidYMid meet"></svg>
@@ -1588,11 +1628,10 @@
             <!-- KPI strip (computed from the model — see fillKpis) -->
             <div class="glass kpi-strip" id="kpi-strip"></div>
 
-            <!-- refit: the inspector's resting state — the slot is occupied before anything is
-                 selected, so the panel arrives in place instead of appearing from nowhere.
-                 Kept as a separate element so .show still means "a node is selected" for
-                 w4cSelId() and the assistant's context header. Same head, same collapse
-                 behaviour as Legend & filters — two panels on one canvas, one grammar. -->
+            <!-- mock-ahead: no placeholder inspector element in app — InspectorPanel.tsx
+                 (app/src/ui/templates/explore/InspectorPanel.tsx) only mounts once
+                 ExploreTemplate.tsx's `selectedNode` is set, and has no fold/collapse head
+                 to share with LegendPanel.tsx. -->
             <div class="glass exp-inspector-empty" id="exp-inspector-empty">
               <div class="panel-head" onclick="togglePanel('exp-inspector-empty')">
                 <h5>Node inspector</h5>
@@ -1627,7 +1666,9 @@
 
             <!-- legend = filter controller (Bloom pattern): kinds by stratum + connector types + property filter -->
             <div class="glass legend" id="legend-panel">
-              <!-- refit: shares .panel-head with the node inspector — one head, one height, one gesture -->
+              <!-- mock-ahead: LegendPanel.tsx's fold head is its own thing — InspectorPanel.tsx
+                   (app/src/ui/templates/explore/InspectorPanel.tsx) has no matching collapsible
+                   head, so they don't share one component/gesture. -->
               <div class="lg-head panel-head" onclick="togglePanel('legend-panel')">
                 <h5>Legend &amp; filters<span data-qt="canvas" data-up="1"></span></h5>
                 <button class="lg-reset" id="lg-reset" onclick="event.stopPropagation();resetLegendFilters()">reset</button>
@@ -1691,9 +1732,9 @@
   }
 }</pre>
             </div>
-            <!-- refit: the app's one search surface. No submit arrow — it opens a sheet, it does
-                 not submit; the whole pill is the target. Its copy, icon and position match the
-                 sheet's input row exactly, which is what lets one morph into the other. -->
+            <!-- mock-ahead: AskPanel.tsx's pill (app/src/ui/templates/explore/AskPanel.tsx) is a
+                 real editable input with its own submit IconButton — it doesn't open a sheet,
+                 and there's no shared surface with CommandPalette.tsx to morph into. -->
             <div class="ask-bar" onclick="openPalette()">
               <div class="ask-pill">
                 <span class="spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
@@ -3309,9 +3350,11 @@
 <div class="palette-backdrop" id="palette-backdrop">
   <div class="palette glass">
     <div class="palette-input-row">
-      <!-- refit: the pill's sparkle, not a magnifier — the same glyph has to survive the morph -->
+      <!-- mock-ahead: CommandPalette.tsx uses a search icon, not the sparkle — there's no pill
+           to morph from (app/src/ui/organisms/command-palette/CommandPalette.tsx). -->
       <span class="pal-spark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg></span>
-      <!-- refit: same words as the ask bar, so the morph reads as one surface opening -->
+      <!-- mock-ahead: CommandPalette.tsx's placeholder ("Search pages, actions and entities…")
+           doesn't match AskPanel.tsx's ("Ask the model — …") — they're unrelated inputs. -->
       <input class="palette-input" id="palette-input" placeholder="Ask anything or jump anywhere" autocomplete="off">
       <div class="palette-esc">ESC</div>
     </div>
@@ -3322,10 +3365,9 @@
   </div>
 </div>
 
-<!-- refit: the New-entity menu lives at document level, not inside .topbar. Nested in the
-     topbar it inherited that element's z-index:60 stacking context, so anything outside it —
-     the WebGL canvas being the live risk — could composite over the top. At body level with
-     position:fixed there is no ancestor context to be trapped by and nothing to clip it. -->
+<!-- mock-ahead: Topbar.tsx's NewEntityMenu (app/src/ui/organisms/topbar/Topbar.tsx) renders
+     its dropdown nested inside a `relative` wrapper within the header, not hoisted to document
+     level — no z-index/stacking-context escape trick like this one. -->
 <div class="glass new-menu" id="new-menu"></div>
 
 <!-- BADGE HOVER TIP (glossary badges on the canvas) -->
@@ -3403,8 +3445,8 @@
 <script>
   /* ---------- sidebar content per section ---------- */
   const ICON = n => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#${n}"/></svg>`;
-  /* refit: no in-sidebar collapse button. The rail toggle opens *and* closes, staying in one
-     place rather than hopping from the rail's foot to the sidebar's head and back. */
+  /* mock-ahead: Sidebar.tsx keeps its own in-head collapse IconButton ("Hide sidebar")
+     (app/src/ui/organisms/sidebar/Sidebar.tsx) — app didn't move to a single rail-foot toggle. */
   const collapseBtn = '';
   const item = (icon, label, extra='', cls='', sub='') =>
     `<div class="sb-item ${cls}" ${sub ? `data-sub="${sub}"` : ''}>${ICON(icon)}<span class="grow">${label}</span>${extra}</div>`;
@@ -3419,7 +3461,7 @@
       <div class="sidebar-head"><div class="sidebar-title">Constitution</div>${collapseBtn}</div>
       <div class="sb-group"><div class="sb-group-label">Model</div>
         ${item('i-home','Overview','', '','overview')}
-        ${item('i-graph','Explore','','active','explore')}  <!-- refit: Explore is home -->
+        ${item('i-graph','Explore','','active','explore')}  <!-- impl-sync 2026-07-31: app/src/app/page.tsx redirects to /explore -->
 
         ${item('i-tag','Types','','','types')}
         ${item('i-table','Entities','','','instances')}
@@ -3463,12 +3505,12 @@
       </div>`,
   };
   const SECTION_LABEL = { notifications:'Notifications', constitution:'Constitution', audit:'Activity', settings:'Settings' };
-  const SUB_LABEL = { notifications:'All', constitution:'Explore', audit:'Overview', settings:'General' }; /* refit: Explore is home */
+  const SUB_LABEL = { notifications:'All', constitution:'Explore', audit:'Overview', settings:'General' }; /* impl-sync 2026-07-31: app/src/app/page.tsx redirects to /explore */
 
   let currentSection = 'constitution';
-  /* refit: the section whose nav the sidebar is showing. Usually the same as currentSection,
-     but a rail click "peeks" another section's nav without moving the content — so you can
-     read where Settings goes while still standing on the canvas. Committed on item click. */
+  /* mock-ahead: WorkspaceShell.tsx's Rail has no "peek" state — a rail click calls
+     onNavigateSection directly and the section changes immediately
+     (app/src/ui/templates/workspace-shell/WorkspaceShell.tsx). */
   let sidebarSection = 'constitution';
   const sidebarEl = document.getElementById('sidebar');
 
@@ -3482,7 +3524,9 @@
     sidebarEl.innerHTML = sb || '';
     const open = !!sb && !sidebarCollapsed;
     sidebarEl.classList.toggle('collapsed', !open);
-    /* refit: the toggle is present whenever the section has a sidebar, open or closed */
+    /* mock-ahead: in app the sidebar-toggle button (Topbar's `leading` slot) only renders while
+       the sidebar is collapsed, not "whenever the section has a sidebar" regardless of open
+       state (app/src/ui/organisms/topbar/Topbar.tsx). */
     const tog = document.getElementById('sidebar-expand-btn');
     tog.classList.toggle('show', !!sb);
     document.body.classList.toggle('sidebar-open', open);
@@ -3493,12 +3537,12 @@
     document.getElementById('breadcrumb').innerHTML =
       `<b>${SECTION_LABEL[currentSection]}</b>` +
       (SUB_LABEL[currentSection] ? `<span class="sep">/</span><span>${SUB_LABEL[currentSection]}</span>` : '');
-    /* refit: while peeking, no item is "where you are" — nothing in this nav is active yet */
+    /* mock-ahead: no peek state in app's Rail/Sidebar — see the peek comment above. */
     if (peeking) sidebarEl.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
     sidebarEl.querySelectorAll('.sb-item:not(.disabled)').forEach(el => {
       el.addEventListener('click', () => {
         const sub = el.dataset.sub, label = el.querySelector('.grow').textContent;
-        /* refit: picking an item is what commits a peek — this is the navigation gesture */
+        /* mock-ahead: no peek-to-commit gesture in app — Rail clicks navigate immediately. */
         if (currentSection !== sidebarSection){ switchSection(sidebarSection); }
         else { sidebarEl.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active')); el.classList.add('active'); }
         document.getElementById('breadcrumb').innerHTML =
@@ -3510,8 +3554,8 @@
   }
   function switchSection(sec){ currentSection = sec; sidebarSection = sec; renderSection(); }
 
-  /* refit: a rail click reveals that section's nav; it does not navigate. Clicking the rail
-     item whose nav is already open closes the sidebar again, so the button is never dead. */
+  /* mock-ahead: no reveal-without-navigate behaviour in app — Rail.tsx's onNavigate always
+     navigates (app/src/ui/organisms/rail/Rail.tsx). */
   function peekSection(sec){
     if (!sidebarCollapsed && sidebarSection === sec){ sidebarCollapsed = true; sidebarSection = currentSection; renderSection(); return; }
     sidebarSection = sec;
@@ -3519,19 +3563,22 @@
     renderSection();
   }
 
-  /* ============ refit: Explore is home ============
-     The logo and the workspace name both land here. Overview keeps its sidebar
-     entry and palette row — it is a page now, not the front door. */
+  /* ============ impl-sync 2026-07-31: Explore is home ============
+     app/src/app/page.tsx redirects straight to /explore; Overview is a regular sidebar page,
+     not the front door — matches this. The logo click-to-home part is mock-ahead (Rail.tsx's
+     logo slot has no onClick, app/src/ui/organisms/rail/Rail.tsx). */
   function goHome(){
     switchSection('constitution');
     showSub('explore', 'Explore');
   }
-  /* refit: canvas panels collapse the same way — Legend & filters and the node inspector
-     share this, so there is one gesture to learn rather than one per panel. */
+  /* mock-ahead: LegendPanel.tsx folds itself via local state
+     (app/src/ui/organisms/graph-canvas/LegendPanel.tsx); InspectorPanel.tsx has no fold at
+     all, so there's no one shared collapse gesture between the two in app. */
   function togglePanel(id){ document.getElementById(id).classList.toggle('folded'); }
 
-  /* refit: on Explore the topbar carries the model (counts + New entity) instead of a
-     breadcrumb — one line of chrome doing the job of two plates on the canvas. */
+  /* impl-sync 2026-07-31 (partial): Topbar.tsx's right slot carries the model (counts + New
+     entity) on Explore (app/src/ui/organisms/topbar/Topbar.tsx), but not "instead of" — the
+     breadcrumb still renders too, see breadcrumbFor() in app/src/app/(workspace)/layout.tsx. */
   function syncTopbar(){
     const onExplore = currentSection === 'constitution'
       && !!document.querySelector('#sub-explore.active');
@@ -4023,8 +4070,25 @@
   }
   function toggleKind(id){ kindFilter.has(id) ? kindFilter.delete(id) : kindFilter.add(id); buildLegend(); applyGraphFilters(); }
   function toggleConn(id){ connFilter.has(id) ? connFilter.delete(id) : connFilter.add(id); buildLegend(); applyGraphFilters(); }
-  function isolateKind(id){ Object.keys(KINDS).forEach(k => k===id ? kindFilter.delete(k) : kindFilter.add(k)); buildLegend(); applyGraphFilters(); }
-  function isolateConn(id){ Object.keys(CONNECTORS).forEach(c => c===id ? connFilter.delete(c) : connFilter.add(c)); buildLegend(); applyGraphFilters(); }
+  /* impl-sync 2026-07-31: isolateKind/isolateConn toggle now — a second "only" click on an
+     already-isolated row clears the hidden set instead of re-adding the same others, matching
+     ExploreTemplate.tsx's isolateToggle() / onIsolateKind/onIsolateConnector
+     (app/src/ui/templates/explore/ExploreTemplate.tsx). The one-way version this replaced left
+     no per-row way back short of the global reset. */
+  function isolateKind(id){
+    const others = Object.keys(KINDS).filter(k => k!==id);
+    const alreadyIsolated = others.every(k => kindFilter.has(k));
+    kindFilter.clear();
+    if (!alreadyIsolated) others.forEach(k => kindFilter.add(k));
+    buildLegend(); applyGraphFilters();
+  }
+  function isolateConn(id){
+    const others = Object.keys(CONNECTORS).filter(c => c!==id);
+    const alreadyIsolated = others.every(c => connFilter.has(c));
+    connFilter.clear();
+    if (!alreadyIsolated) others.forEach(c => connFilter.add(c));
+    buildLegend(); applyGraphFilters();
+  }
   function resetLegendFilters(){ kindFilter.clear(); connFilter.clear(); setStratum('all'); }
   function addPropFilter(){
     const p = document.getElementById('pf-path'), v = document.getElementById('pf-val');

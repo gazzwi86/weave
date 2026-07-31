@@ -11,29 +11,29 @@ import { Toggle } from "@ui/atoms/Toggle";
 import type { ExploreVersion } from "./types";
 
 /**
- * CanvasDock — the mock's top-left control stack: the New-entity split button
- * (+ caret menu), the Layers/Overlays/Versions tabs and the single open panel
- * (panels are a stack, so asides can never overlap). Kept deliberately thin —
- * the deep versions/overlay experiences live on their own screens.
+ * CanvasDock — the mock's top-left control stack: the Layers/Overlays/Versions
+ * tabs and the single open panel (panels are a stack, so asides can never
+ * overlap). Kept deliberately thin — the deep versions/overlay experiences
+ * live on their own screens.
+ *
+ * The New-entity split button that used to live here moved to Topbar.tsx in
+ * the header refit (impl-sync 2026-07-31: Topbar, src/ui/organisms/topbar/Topbar.tsx)
+ * — it is now a chrome-level control, reachable from every screen, not just Explore.
  */
 export type DockPanelId = "layers" | "overlays" | "versions";
 
 export interface CanvasDockProps {
   openPanel: DockPanelId | null;
   onTogglePanel: (panel: DockPanelId) => void;
-  newMenuOpen: boolean;
-  onToggleNewMenu: () => void;
-  onNewEntity: () => void;
-  onNewRelationship: () => void;
   /** Layers panel — governance layer count derives from the node list. */
   govOn: boolean;
   govCount: number;
   onToggleGov: (on: boolean) => void;
-  onProvenanceInfo: () => void;
+  /** Layers panel — provenance has its own screen now (see below), not a toggle. */
+  onOpenActivityHistory?: () => void;
   /** Overlays panel. */
   impactOn: boolean;
   onToggleImpact: (on: boolean) => void;
-  onDiffInfo: () => void;
   /** Versions panel. */
   versions: readonly ExploreVersion[];
   onOpenVersions?: () => void;
@@ -65,89 +65,38 @@ function PanelTitle({ children }: Readonly<{ children: string }>): JSX.Element {
   );
 }
 
+/** Navigate-out row — the pattern the Versions panel already used for its own
+ *  screen, now shared by Layers/Overlays for the screens their old dead
+ *  toggles used to fake (impl-sync 2026-07-31: dead-toggle removal). */
+function DockLinkButton({
+  onClick,
+  children,
+}: Readonly<{ onClick: () => void; children: string }>): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="mt-2.5 w-full cursor-pointer rounded-md border border-border-strong px-3 py-1.5 text-md font-semibold text-text-muted transition-colors hover:border-accent hover:text-text"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function CanvasDock({
   openPanel,
   onTogglePanel,
-  newMenuOpen,
-  onToggleNewMenu,
-  onNewEntity,
-  onNewRelationship,
   govOn,
   govCount,
   onToggleGov,
-  onProvenanceInfo,
+  onOpenActivityHistory,
   impactOn,
   onToggleImpact,
-  onDiffInfo,
   versions,
   onOpenVersions,
 }: Readonly<CanvasDockProps>) {
   return (
     <div className="absolute top-4 left-4 z-[24] flex w-[270px] flex-col gap-2">
-      <div className="glass flex p-[3px]">
-        <div className="flex h-[30px] flex-1">
-          <button
-            type="button"
-            className="bg-accent-gradient flex h-full flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-l-[9px] text-md font-semibold text-on-accent transition-[filter] hover:brightness-110"
-            onClick={onNewEntity}
-          >
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              aria-hidden
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New entity
-          </button>
-          <button
-            type="button"
-            aria-label="New — more options"
-            aria-expanded={newMenuOpen}
-            className="bg-accent-gradient ml-px flex h-full w-7 cursor-pointer items-center justify-center rounded-r-[9px] text-on-accent transition-[filter] hover:brightness-110"
-            onClick={onToggleNewMenu}
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-        </div>
-      </div>
-      {newMenuOpen && (
-        <div className="glass absolute top-[42px] left-0 z-[26] w-[250px] py-1.5">
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-[7px] text-left text-md text-text-muted transition-colors hover:bg-hover hover:text-text"
-            onClick={onNewEntity}
-          >
-            <Icon name="graph" size={13} />
-            New entity
-          </button>
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-[7px] text-left text-md text-text-muted transition-colors hover:bg-hover hover:text-text"
-            onClick={onNewRelationship}
-          >
-            <Icon name="git" size={13} />
-            New relationship
-          </button>
-        </div>
-      )}
       <div className="glass flex gap-1 p-1">
         {TABS.map((tab) => (
           <button
@@ -186,13 +135,11 @@ export function CanvasDock({
               aria-label="Constraints & drivers layer"
             />
           </DockRow>
-          <DockRow label="Provenance trails">
-            <Toggle
-              checked={false}
-              onChange={onProvenanceInfo}
-              aria-label="Provenance trails layer"
-            />
-          </DockRow>
+          {onOpenActivityHistory !== undefined && (
+            <DockLinkButton onClick={onOpenActivityHistory}>
+              Open provenance trails (Activity)
+            </DockLinkButton>
+          )}
         </div>
       )}
       {openPanel === "overlays" && (
@@ -205,13 +152,11 @@ export function CanvasDock({
               aria-label="Impact of selection overlay"
             />
           </DockRow>
-          <DockRow label="Version diff">
-            <Toggle
-              checked={false}
-              onChange={onDiffInfo}
-              aria-label="Version diff overlay"
-            />
-          </DockRow>
+          {onOpenVersions !== undefined && (
+            <DockLinkButton onClick={onOpenVersions}>
+              Open version diff (Versions)
+            </DockLinkButton>
+          )}
         </div>
       )}
       {openPanel === "versions" && (
@@ -237,13 +182,7 @@ export function CanvasDock({
             </div>
           ))}
           {onOpenVersions !== undefined && (
-            <button
-              type="button"
-              className="mt-2.5 w-full cursor-pointer rounded-md border border-border-strong px-3 py-1.5 text-md font-semibold text-text-muted transition-colors hover:border-accent hover:text-text"
-              onClick={onOpenVersions}
-            >
-              Open versions page
-            </button>
+            <DockLinkButton onClick={onOpenVersions}>Open versions page</DockLinkButton>
           )}
         </div>
       )}

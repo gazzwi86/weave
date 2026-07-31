@@ -44,12 +44,6 @@ const meta = {
     graph: GRAPH,
     versions: graph.versions,
     currentVersion: graph.currentVersion,
-    stats: {
-      entities: graph.nodes.length,
-      relations: graph.edges.length,
-      violations: 2,
-      warnings: 3,
-    },
     termTips: termTipsFrom(terms),
     wikiPages: wikiIndexFrom(wiki.pages),
     inferredEdges: inferredEdgesFrom(graph.edges),
@@ -102,8 +96,13 @@ export const LegendFilterToggles: Story = {
 };
 
 export const NewEntityFlow: Story = {
+  // The "New entity" button moved to Topbar in the header refit (impl-sync
+  // 2026-07-31: Topbar, src/ui/organisms/topbar/Topbar.tsx) — it's a sibling of
+  // this template now, not a descendant, so this story drives the drawer the
+  // way Topbar's click actually does: via `openNewEntityToken`, the same
+  // `?newEntity=` query token WorkspaceChrome bumps on every click.
+  args: { openNewEntityToken: "story-open" },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "New entity" }));
     const dialog = await canvas.findByRole("dialog");
     // Validation blocks an empty save with inline messages.
     await userEvent.click(canvas.getByRole("button", { name: "Add to draft" }));
@@ -196,7 +195,6 @@ export const SearchAroundPivot: Story = {
 export const EmptyGraph: Story = {
   args: {
     graph: { ...GRAPH, nodes: [], edges: [] },
-    stats: { entities: 0, relations: 0, violations: 0, warnings: 0 },
     inferredEdges: [],
   },
   play: async ({ canvas }) => {
