@@ -33,7 +33,13 @@ import { deriveDrivers, GoalSchema, type DriversResponse } from "@/lib/schemas/d
 import { GovDocumentSchema, RuleSchema, StatementSchema } from "@/lib/schemas/governance";
 import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
-import type { EntityDetail, ExploreGraphResponse, GraphNode } from "@/lib/schemas/graph";
+import type {
+  EntityDetail,
+  ExploreGraphResponse,
+  GraphNode,
+  Kind,
+} from "@/lib/schemas/graph";
+import type { ExtendType, NewType, TypeRecord } from "@/lib/schemas/types";
 import { IntegrationSchema } from "@/lib/schemas/integrations";
 import { InterviewsResponseSchema } from "@/lib/schemas/interviews";
 import { MemberSchema, type Member } from "@/lib/schemas/members";
@@ -46,6 +52,9 @@ import type {
   ProposalsResponse,
 } from "@/lib/schemas/proposals";
 import type { MergeResult } from "@/lib/store/merge";
+// Pure id-derivation, real module (not aliased) — one algorithm, not a second
+// hand-written copy that could drift from what the real store computes.
+import { typeId } from "@/lib/store/types";
 import { TermSchema, type GlossaryResponse, type Term } from "@/lib/schemas/terms";
 import { WikiPageSchema, WikiPageTypeSchema } from "@/lib/schemas/wiki";
 import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
@@ -156,6 +165,39 @@ export function entityDetail(id: string): Promise<EntityDetail | null> {
       .map((t) => ({ term: t.term, definition: t.definition, status: t.status })),
     wikiPage: page ? { id: page.id, title: page.title } : null,
   });
+}
+
+/** `createType`/`extendType` mutate `graph.kinds` in place — a test that adds a
+ * custom type changes what the next test's register looks like, same story as
+ * `resetMembers()`. */
+export function resetTypes(): void {
+  graph.kinds = GraphSchema.parse(graphJson).kinds;
+}
+
+export function createType(input: NewType): Promise<TypeRecord | null> {
+  const id = typeId(input.label);
+  const kinds = graph.kinds as Record<string, Kind>;
+  if (id in kinds) return Promise.resolve(null);
+  const kind: Kind = {
+    label: input.label,
+    stratum: input.stratum,
+    color: "#22d3ee",
+    shape: "roundsquare",
+    solid: input.solid,
+    description: input.description,
+    properties: input.properties,
+    custom: true,
+  };
+  kinds[id] = kind;
+  return Promise.resolve({ id, ...kind });
+}
+
+export function extendType(id: string, input: ExtendType): Promise<TypeRecord | null> {
+  const kinds = graph.kinds as Record<string, Kind>;
+  const kind = kinds[id];
+  if (!kind) return Promise.resolve(null);
+  kind.properties = [...(kind.properties ?? []), ...input.properties];
+  return Promise.resolve({ id, ...kind });
 }
 
 // ── glossary ───────────────────────────────────────────────────────────────

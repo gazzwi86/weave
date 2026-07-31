@@ -41,4 +41,5 @@ export {
   updateWorkspace,
   workspaceSlice,
 } from "./settings";
+export { createType, extendType, typeById } from "./types";
 export { wikiList, wikiPage } from "./wiki";

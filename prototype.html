@@ -1812,6 +1812,11 @@
         </div>
 
         <!-- ONTOLOGY / TYPES (defines the shared filter-bar + table + pagination pattern) -->
+        <!-- impl-sync 2026-07-31: TypesTemplate.tsx / types/page.tsx — "New custom type" and per-row
+             "+ property" now POST /api/v1/types and PATCH /api/v1/types/{id} (src/lib/store/types.ts),
+             so a created type is a real owl:Class/skos:Concept individual and survives reload. Both
+             writes are gated `governance:shape` (Steward/Owner) via gated()/PermissionNote — the
+             mock below has no role gate on these buttons, that gap is server-enforced today. -->
         <div class="subscreen content-page" id="sub-types">
           <div class="content-inner">
             <div class="page-eyebrow">Constitution</div>

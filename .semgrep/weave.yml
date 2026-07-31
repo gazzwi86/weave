@@ -5,8 +5,9 @@ rules:
     message: >-
       .SPEC.md §4 (one mutation grammar): the published graph urn:weave:graph:main
       is written only through the sanctioned paths — the proposal merge
-      (src/lib/store/merge.ts) and glossary term drafting (src/lib/store/glossary.ts).
-      Route this write through a proposal + merge instead.
+      (src/lib/store/merge.ts), glossary term drafting (src/lib/store/glossary.ts),
+      and type/property creation (src/lib/store/types.ts). Route this write through
+      a proposal + merge instead.
     severity: ERROR
     languages: [typescript]
     patterns:
@@ -22,6 +23,10 @@ rules:
       exclude:
         - src/lib/store/merge.ts
         - src/lib/store/glossary.ts
+        # A type is TBox content with no draft/confirm step (unlike a proposal) —
+        # same direct-write tier as glossary.ts's term drafting, gated
+        # governance:shape server-side instead of going through merge.ts.
+        - src/lib/store/types.ts
         - "*.test.ts"
 
   - id: no-sparql-interpolation

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
+import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
 import { Tooltip } from "@ui/atoms/Tooltip";
 import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
@@ -11,7 +12,11 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { FilterBar, type FilterBarChip } from "@ui/molecules/filter-bar/FilterBar";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 
+import type { Gates } from "../permissions";
 import { TypeFormDrawer, type TypeDraft } from "./TypeFormDrawer";
+
+/** Literal id — this template renders once per page, so it cannot collide. */
+const TYPES_NOTE = "gate-types-write";
 
 /**
  * TypesTemplate — the mock's `#sub-types`: the built-in type table (origin
@@ -68,6 +73,8 @@ export interface TypesTemplateProps {
   onCreateType?: (draft: TypeDraft) => void;
   /** Attach custom properties to an existing type (built-in included). */
   onExtendType?: (typeId: string, draft: TypeDraft) => void;
+  /** Reasons the signed-in role may not create/extend types; `{}` = it may. */
+  gates?: Gates;
 }
 
 /** The mock's `connSampleSVG` — a notation sample line built from the connector meta. */
@@ -231,6 +238,7 @@ export function TypesTemplate({
   connectorRows,
   onCreateType,
   onExtendType,
+  gates = {},
 }: Readonly<TypesTemplateProps>) {
   const [drawer, setDrawer] = useState<
     { mode: "create" } | { mode: "extend"; typeId: string; label: string } | null
@@ -251,6 +259,7 @@ export function TypesTemplate({
         <Button
           variant="ghost"
           size="sm"
+          {...gated(gates.types, TYPES_NOTE)}
           onClick={() => {
             setDrawer({ mode: "extend", typeId: row.id, label: row.label });
           }}
@@ -274,15 +283,19 @@ export function TypesTemplate({
           eyebrow="Constitution"
           title="Types"
           actions={
-            <Button
-              variant="gradient"
-              size="sm"
-              onClick={() => {
-                setDrawer({ mode: "create" });
-              }}
-            >
-              New custom type
-            </Button>
+            <div className="flex max-w-[260px] flex-col items-end gap-1.5">
+              <Button
+                variant="gradient"
+                size="sm"
+                {...gated(gates.types, TYPES_NOTE)}
+                onClick={() => {
+                  setDrawer({ mode: "create" });
+                }}
+              >
+                New custom type
+              </Button>
+              <PermissionNote id={TYPES_NOTE} reason={gates.types} />
+            </div>
           }
           tooltip={
             <Tooltip

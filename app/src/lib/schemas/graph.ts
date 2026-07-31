@@ -77,7 +77,12 @@ export const KindSchema = z.object({
     .array(PropertyDefSchema)
     .optional()
     .describe("Custom-property definitions carried by entities of this type"),
+  custom: z
+    .boolean()
+    .optional()
+    .describe("True for a workspace-created type — drives the register's Origin pill"),
 });
+export type Kind = z.infer<typeof KindSchema>;
 
 export const ConnectorSchema = z.object({
   label: z.string(),

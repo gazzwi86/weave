@@ -70,6 +70,7 @@ import {
 } from "./ask.ts";
 import { QueryRequestSchema, QueryResponseSchema } from "./query.ts";
 import { GlossaryResponseSchema, NewTermSchema, TermSchema } from "./terms.ts";
+import { ExtendTypeSchema, NewTypeSchema, TypeRecordSchema } from "./types.ts";
 import { WikiListResponseSchema, WikiPageSchema } from "./wiki.ts";
 
 export interface RouteResponse {
@@ -228,6 +229,42 @@ const ROUTES_RAW: RouteDef[] = [
         description: "Term already exists (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/types",
+    tag: "Types",
+    summary: "Create a custom type (Steward/Owner only)",
+    description:
+      "A type is TBox content — an `owl:Class`/`skos:Concept`-punned individual, " +
+      "written straight into the published graph (no draft/confirm step), so it costs " +
+      "what a SHACL-shape edit costs: `governance:shape`, Steward or Owner.",
+    body: NewTypeSchema,
+    responses: [
+      { status: 201, description: "Created type", schema: TypeRecordSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      {
+        status: 409,
+        description: "A type with this name already exists (application/problem+json)",
+        problem: true,
+      },
+    ],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/types/{id}",
+    tag: "Types",
+    summary: "Extend a type with custom properties (Steward/Owner only)",
+    description: "Works on a built-in or a previously created custom type.",
+    params: [{ name: "id", description: "Type (kind) id, e.g. roasteryMachine" }],
+    body: ExtendTypeSchema,
+    responses: [
+      { status: 200, description: "Updated type", schema: TypeRecordSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
     ],
   },
   {

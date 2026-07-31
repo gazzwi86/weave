@@ -15,7 +15,8 @@ export type Capability =
   | "glossary"
   | "interview"
   | "members"
-  | "workspace";
+  | "workspace"
+  | "types";
 
 /**
  * Why the current role cannot do each thing. A key present means BLOCKED and
@@ -39,4 +40,5 @@ export const GATE_REASONS: Record<Capability, string> = {
   interview: "A Contributor runs interviews — ask an Owner for the role.",
   members: "An Owner manages members and their roles.",
   workspace: "An Owner edits workspace identity — ask an Owner for the role.",
+  types: "A Steward creates and extends types — ask an Owner for the role.",
 };
