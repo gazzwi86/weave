@@ -163,7 +163,7 @@ function persona(page: Page, label: string, email: string): Persona {
       await page.getByLabel("Work email").fill(email);
       await page.getByLabel("Password").fill(PERSONA_PASSWORD);
       await page.getByRole("button", { name: "Sign in" }).click();
-      await expect(page).toHaveURL(/\/overview$/);
+      await expect(page).toHaveURL(/\/explore$/);
     },
 
     // Jumping to a URL is what a signed-in person with a bookmark does, so this
