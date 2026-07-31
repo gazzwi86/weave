@@ -145,31 +145,26 @@ the home for it.
 
 | #   | Do                                                                       | Expect                                                                                                                                                                                 |
 | --- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`. **GAP:** the drawer is demo state, it does not persist a key                                             |
-| 2   | Connect the key for real over the API (session cookie from the browser): | See the command below. Response: `{"provider":"Anthropic","status":"connected"}`                                                                                                       |
-| 3   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them)                                       |
+| 1   | Open `/settings/models`, press `Add provider`                            | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`.                                                                                                          |
+| 2   | Pick `Anthropic`, paste a real key, press `Test connection`              | A real `POST /api/v1/models-config/test` call: a genuine key shows "Anthropic accepted the key.", a stale/revoked one shows the 401 rejection detail. Nothing is saved by this step.    |
+| 3   | Pick a provider other than `Anthropic` (e.g. `Google`)                   | `Test connection` is `aria-disabled` with the reason `Weave cannot test Google live yet — Add provider still saves the key untested.` No fake pass, no fake fail.                       |
+| 4   | Back on `Anthropic` with the same key, press `Add provider`              | Drawer closes, toast confirms, the row shows `Connected`. `POST /api/v1/models-config/key` persisted it for real.                                                                       |
+| 5   | Reload `/ask` and `/overview`                                            | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them)                                       |
 
-```bash
-# Sign in once with curl to capture a session cookie, then connect the key.
-curl -s -c /tmp/weave-cookies.txt -X POST \
-  http://localhost:3001/api/auth/sign-in/email \
-  -H 'content-type: application/json' \
-  -d '{"email":"you@example.com","password":"your-password"}'
-curl -s -b /tmp/weave-cookies.txt -X POST \
-  http://localhost:3001/api/v1/models-config/key \
-  -H 'content-type: application/json' \
-  -d '{"provider":"Anthropic","apiKey":"sk-ant-YOUR-KEY"}'
-```
-
-The key is encrypted at rest and never echoed back. Only an Owner may set it:
-the route sits behind `settings:manage`.
+The key is encrypted at rest and never echoed back by either route. Only an
+Owner may add, test or remove a provider: both routes sit behind
+`settings:manage`, and a non-Owner sees every control in this card
+`aria-disabled` with the same reason stated as text, not hidden.
 
 **Explore from here**
 
-- Send `{"apiKey": null}` to disconnect. Do the notices return everywhere?
-- Send a nonsense provider name. Expect 404 naming the provider.
-- **GAP:** the drawer's `Test connection` is a simulation (the OpenAI option
-  is a standing failure demo). Note how convincing it looks.
+- Press the `×` next to a configured provider to remove it (`apiKey: null`
+  under the hood). Do the connect-key notices return everywhere?
+- Try to add a provider with a key under 8 characters. Expect the inline
+  validation error, no request sent.
+- Sign in as a non-Owner (Scenario 9) and revisit this screen: `Add provider`,
+  `Test connection`, `fix` and the row's `×` are all disabled with a stated
+  reason, still reachable by keyboard/screen reader.
 
 ## Scenario 5: document ingest (7 min)
 
@@ -322,8 +317,10 @@ curl -s -b /tmp/reader-cookies.txt -X POST \
 
 - Tab through a blocked control with the keyboard. The reason should be
   reachable by screen reader (`aria-disabled`, not `disabled`).
-- `/settings/models` renders its controls for every role. Server-side the
-  writes are Owner-only. Decide how you feel about that gap (it is filed).
+- Sign in as a non-Owner and open `/settings/models`. `Add provider`,
+  `Test connection`, `fix` and each row's remove button are `aria-disabled`
+  with `An Owner manages provider keys — ask an Owner for the role.` This is
+  the same reason the server enforces, stated rather than hidden.
 - Remove the second member, then check `/activity`: their past actions must
   survive removal.
 
@@ -386,8 +383,6 @@ list, for orientation:
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `/types`               | Type create and extend are UI-local, no write route                                   |
 | `/explore`, `/entities`| Entity and relationship drafts are client state, lost on reload                       |
-| `/settings/models`     | Provider drawer and `Test connection` are demo state, key connect is API-only         |
-| `/settings/models`     | Owner-only gating is server-side only, the screen renders for every role              |
 | `/import`              | The `Review queue` section is a canned fixture, the upload path is real               |
 | `/governance`          | `Draft with AI` in the rule drawer is a canned heuristic                              |
 | `/insights`            | The feed is a canned fixture, no reasoner slice yet                                   |

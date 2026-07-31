@@ -73,6 +73,8 @@ import {
   AskResponseSchema,
   SetKeyRequestSchema,
   SetKeyResponseSchema,
+  TestKeyRequestSchema,
+  TestKeyResponseSchema,
 } from "./ask.ts";
 import { QueryRequestSchema, QueryResponseSchema } from "./query.ts";
 import { GlossaryResponseSchema, NewTermSchema, TermSchema } from "./terms.ts";
@@ -366,6 +368,23 @@ const ROUTES_RAW: RouteDef[] = [
         description: "Unknown provider (application/problem+json)",
         problem: true,
       },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/models-config/test",
+    tag: "Models & AI",
+    summary: "Test a provider key without saving it",
+    description:
+      "Owner-only (settings:manage), same tier as POST .../key. Probes the supplied " +
+      "key against the live provider and persists nothing; POST .../key remains the " +
+      "only key-storage path. Providers with no wired probe return status " +
+      "'not-wired' rather than a faked result.",
+    body: TestKeyRequestSchema,
+    responses: [
+      { status: 200, description: "Probe outcome", schema: TestKeyResponseSchema },
+      PROBLEM_400,
+      PROBLEM_403,
     ],
   },
   {

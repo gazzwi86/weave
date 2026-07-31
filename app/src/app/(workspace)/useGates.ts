@@ -33,6 +33,7 @@ const PERMISSION_OF: Record<Capability, Permission> = {
   interview: "interview:run",
   members: "member:update",
   workspace: "settings:manage",
+  models: "settings:manage",
   types: "governance:shape",
   // Every role that can sign in holds graph:read (Reader), so this entry never
   // actually gates anything — see Capability["ask"]'s doc comment.

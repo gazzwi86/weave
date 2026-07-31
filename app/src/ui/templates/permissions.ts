@@ -22,6 +22,7 @@ export type Capability =
   | "interview"
   | "members"
   | "workspace"
+  | "models"
   | "types"
   // ponytail: no role in the current rank blocks a read (MIN_RANK grants
   // graph:read at Reader), so GATE_REASONS.ask never renders today. It exists
@@ -51,6 +52,7 @@ export const GATE_REASONS: Record<Capability, string> = {
   interview: "A Contributor runs interviews — ask an Owner for the role.",
   members: "An Owner manages members and their roles.",
   workspace: "An Owner edits workspace identity — ask an Owner for the role.",
+  models: "An Owner manages provider keys — ask an Owner for the role.",
   types: "A Steward creates and extends types — ask an Owner for the role.",
   ask: "Every signed-in role can ask — ask an Owner if this reason ever shows.",
 };
