@@ -31,25 +31,30 @@ export type StagedTriple = z.infer<typeof StagedTripleSchema>;
  * exactly what they were, so an existing caller sees the same object it always did.
  * Manual changes simply never carry the three new members.
  *
- * `triples` is ADDITIVE (2026-07-31) and is the delta EXACTLY as the caller stated
- * it — echoed back so a reader can rebuild the staged fact rather than re-parse the
- * prose in `note`. The Explore canvas renders unmerged changes as drafts off it,
- * which is what makes a drafted relationship survive a reload; a change whose delta
- * was derived server-side (the original four-string form grammar) has no `triples`.
+ * `triples` is THE DELTA THIS CHANGE STAGES — stated verbatim when the caller supplied
+ * it, and (since 2026-07-31) recorded by the store when it derived one instead. It is
+ * echoed back so a reader can rebuild the staged fact rather than re-parse the prose in
+ * `note`; the Explore canvas renders unmerged changes as drafts off it, which is what
+ * makes a drafted relationship survive a reload. It is also what MERGE replays: a change
+ * with no `triples` (a PAGE edit, a pre-scored rejection, a row staged before this
+ * existed) contributes no quads to main.
+ *
+ * `reviewed` is GONE (2026-07-31, migrations/0020). It was a tick box meaning "someone
+ * looked" beside a `status` meaning "someone decided", it was never persisted, and
+ * review progress is now (accepted + rejected) / total off `status` alone.
  */
 export const ProposalChangeSchema = z.object({
   entity: z.string(),
   kind: z.string().describe("Kind label (or 'Wiki page' for PAGE changes)"),
   tag: ChangeTagSchema,
   note: z.string(),
-  reviewed: z.boolean(),
   quote: z.string().optional().describe("Verbatim source passage (AI-derived changes)"),
   confidence: z.number().min(0).max(1).optional(),
   status: ChangeStatusSchema.optional(),
   triples: z
     .array(StagedTripleSchema)
     .optional()
-    .describe("The stated delta, verbatim — absent when the store derived it"),
+    .describe("The delta this change stages — absent when it stages no quads"),
 });
 export type ProposalChange = z.infer<typeof ProposalChangeSchema>;
 
@@ -70,6 +75,12 @@ export const ProposalSchema = z.object({
   approvals: z.number().int(),
   changes: z.array(ProposalChangeSchema),
   conflicts: z.array(ProposalConflictSchema),
+  /**
+   * The version that published this proposal (migrations/0020). Absent means it is
+   * still on THE CHANGESET — the pool of merged-but-unpublished changes — which is
+   * exactly `status === "merged" && publishedInVersionId === undefined`.
+   */
+  publishedInVersionId: z.string().optional(),
 });
 export type Proposal = z.infer<typeof ProposalSchema>;
 
@@ -111,6 +122,24 @@ export const MergeBlockerSchema = z.object({
 });
 export type MergeBlocker = z.infer<typeof MergeBlockerSchema>;
 
+/**
+ * POST /proposals/\{id\}/merge body (2026-07-31). A merge takes ONLY the accepted
+ * changes, so the request has to say what becomes of the rest: every seq named in
+ * `reject` is rejected in place (the "reject without feedback" choice in the pre-merge
+ * modal — no `reviewNote`, which is why this is not `PATCH .../changes/{seq}`), and
+ * every other non-accepted change moves to an auto-created follow-up proposal.
+ *
+ * Absent, the body is `{}` and everything non-accepted moves. That default is the safe
+ * one: nothing is silently dropped, and the follow-up is a proposal a human can open.
+ */
+export const MergeRequestSchema = z.object({
+  reject: z
+    .array(z.number().int().nonnegative())
+    .optional()
+    .describe("Seqs to reject outright rather than carry to the follow-up proposal"),
+});
+export type MergeRequest = z.infer<typeof MergeRequestSchema>;
+
 /** POST /proposals/\{id\}/merge response — see the route for why a refusal is a 200. */
 export const MergeResponseSchema = z.object({
   merged: z.boolean().describe("false = the SHACL gate refused; nothing was written"),
@@ -119,6 +148,12 @@ export const MergeResponseSchema = z.object({
     .describe("The violations that refused it. Empty on a merge that went through."),
   added: z.number().int().describe("Triples added to main"),
   removed: z.number().int().describe("Triples removed from main"),
+  followUpId: z
+    .string()
+    .optional()
+    .describe("The follow-up proposal the non-accepted changes moved to, if any"),
+  movedToFollowUp: z.number().int().describe("Changes carried to the follow-up proposal"),
+  rejected: z.number().int().describe("Changes rejected in place by this merge"),
 });
 export type MergeResponse = z.infer<typeof MergeResponseSchema>;
 

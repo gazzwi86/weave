@@ -94,7 +94,6 @@ const STAGED = {
     domain: "Company-wide",
     description: "Balances by card.",
   }),
-  reviewed: false,
 };
 
 describe("useCanvasDrafts", () => {

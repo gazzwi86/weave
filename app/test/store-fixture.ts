@@ -411,6 +411,11 @@ export function publishVersion(
   };
   graph.versions.unshift(version);
   graph.currentVersion = nextId;
+  // Stamps the changeset, same transaction as the real store (migrations/0020): every
+  // merged-and-unpublished proposal is what this version publishes.
+  for (const [i, p] of proposals.proposals.entries())
+    if (p.status === "merged" && p.publishedInVersionId === undefined)
+      proposals.proposals[i] = { ...p, publishedInVersionId: nextId };
   return Promise.resolve(version);
 }
 
@@ -428,7 +433,11 @@ export function publishVersion(
  * this one has no ledger to record anything in, so it does not declare the parameter —
  * the route passes it and JS drops it.
  */
-export function mergeProposal(id: string): Promise<MergeResult | null> {
+export function mergeProposal(
+  id: string,
+  _actor?: string,
+  how: { reject?: readonly number[] } = {},
+): Promise<MergeResult | null> {
   const proposal = proposals.proposals.find((p) => p.id === id);
   if (!proposal) return Promise.resolve(null);
   const blocking: MergeResult["blocking"] = proposal.conflicts
@@ -451,18 +460,67 @@ export function mergeProposal(id: string): Promise<MergeResult | null> {
     stats: { shapes: 0, violations: blocking.length, warnings: 0, info: 0 },
   };
   if (blocking.length > 0)
-    return Promise.resolve({ merged: false, report, blocking, added: 0, removed: 0 });
+    return Promise.resolve({
+      merged: false,
+      report,
+      blocking,
+      added: 0,
+      removed: 0,
+      movedToFollowUp: 0,
+      rejected: 0,
+    });
+  // The disposition of the non-accepted changes, mirroring `store/merge.ts`: named
+  // seqs rejected in place, the rest carried to a follow-up proposal that really is
+  // appended to the fixture — the route's `followUpId` has to point at something.
+  const named = new Set(how.reject ?? []);
+  const left = proposal.changes
+    .map((c, seq) => ({ c, seq }))
+    .filter(({ c }) => c.status !== "accepted");
+  const rejected = left.filter(({ seq }) => named.has(seq));
+  const carried = left.filter(({ seq }) => !named.has(seq));
+  for (const { seq } of rejected)
+    proposal.changes[seq] = { ...proposal.changes[seq], status: "rejected" };
+  let followUpId: string | undefined;
+  if (carried.length > 0) {
+    const followUp: Proposal = {
+      id: randomUUID(),
+      name: `${proposal.name} — follow-up`,
+      status: "open",
+      owner: proposal.owner,
+      opened: "Just now",
+      intent: `Changes left behind when “${proposal.name}” merged — still to review.`,
+      approvals: 0,
+      changes: carried.map(({ c }) => c),
+      conflicts: [],
+    };
+    proposals.proposals.unshift(followUp);
+    followUpId = followUp.id;
+  }
+  proposal.changes = proposal.changes.filter(
+    (_, seq) => !carried.some((m) => m.seq === seq),
+  );
   proposal.status = "merged";
-  return Promise.resolve({ merged: true, report, blocking: [], added: 1, removed: 0 });
+  return Promise.resolve({
+    merged: true,
+    report,
+    blocking: [],
+    added: 1,
+    removed: 0,
+    followUpId,
+    movedToFollowUp: carried.length,
+    rejected: rejected.length,
+  });
 }
 
 export function addProposalChange(
   id: string,
-  change: Omit<ProposalChange, "reviewed">,
+  change: ProposalChange,
 ): Promise<ProposalChange | null> {
   const proposal = proposals.proposals.find((p) => p.id === id);
   if (!proposal) return Promise.resolve(null);
-  const staged: ProposalChange = { ...change, reviewed: false };
+  // `COALESCE($7, 'pending')` in the real ADD_CHANGE_SQL — a staged change is
+  // pending review until someone decides, and merge counts on that being explicit.
+  const staged: ProposalChange = { ...change, status: change.status ?? "pending" };
   proposal.changes.push(staged);
   return Promise.resolve(staged);
 }

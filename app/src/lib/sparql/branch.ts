@@ -42,6 +42,7 @@ import { Store } from "oxigraph";
 import type { Quad } from "oxigraph";
 
 import type { Executor } from "../db/pool";
+import type { Triple } from "../db/quads";
 import { MAIN_GRAPH } from "../store/triples";
 
 import { QUAD_TERMS, TERM_JOINS } from "./projection";
@@ -113,6 +114,58 @@ export async function loadBranchView(
   ]);
   const store = new Store();
   for (const q of unionQuads(rows, branch, as)) store.add(q);
+  return store;
+}
+
+/**
+ * The graph IRI the in-memory delta below is tagged with before `unionQuads` sees it.
+ * It is never written and never read from Postgres — the rows carrying it are built in
+ * this process, in `loadDeltaView`, and thrown away with the store.
+ */
+const DELTA_GRAPH = "urn:weave:delta";
+
+/** The dictionary's own kind column: 0 iri, 1 bnode, 2 literal (db/terms.ts). */
+const termKind = (kind: "iri" | "bnode" | "literal"): number =>
+  ({ iri: 0, bnode: 1, literal: 2 })[kind];
+
+const asRow = (t: Triple, graph: string): ProjectedQuadRow => ({
+  g_kind: 0,
+  g_lexical: graph,
+  s_kind: termKind(t.s.kind),
+  s_lexical: t.s.value,
+  p_lexical: t.p.value,
+  o_kind: termKind(t.o.kind),
+  o_lexical: t.o.value,
+  o_datatype: (t.o.kind === "literal" ? t.o.datatype : undefined) ?? null,
+  o_lang: (t.o.kind === "literal" ? t.o.lang : undefined) ?? null,
+});
+
+/**
+ * `read(main ∪ adds \ dels)` for a delta held in MEMORY rather than in a branch graph.
+ *
+ * MERGE NEEDS THIS AND `loadBranchView` CANNOT GIVE IT (2026-07-31). A merge replays only
+ * the ACCEPTED changes, which is a subset of the branch — so the graph the SHACL gate
+ * must validate is main plus that subset, and the branch graph (which holds the rejected
+ * and pending quads too) is the wrong input. Validating the whole branch would refuse a
+ * merge over a violation only a change the merge is leaving behind introduces, and pass
+ * one whose accepted half is unclean on its own.
+ *
+ * Same union rule, same store, same `as` argument as `loadBranchView`; the only
+ * difference is where the delta comes from. An empty delta makes this `main` exactly,
+ * which is the pre-merge side of the gate's diff.
+ */
+export async function loadDeltaView(
+  x: Executor,
+  delta: { adds: readonly Triple[]; dels: readonly Triple[] },
+  as: string,
+): Promise<Store> {
+  const { rows } = await x.query<ProjectedQuadRow>(SELECT_VIEW, [[MAIN_GRAPH]]);
+  const staged = [
+    ...delta.adds.map((t) => asRow(t, DELTA_GRAPH)),
+    ...delta.dels.map((t) => asRow(t, delGraph(DELTA_GRAPH))),
+  ];
+  const store = new Store();
+  for (const q of unionQuads([...rows, ...staged], DELTA_GRAPH, as)) store.add(q);
   return store;
 }
 

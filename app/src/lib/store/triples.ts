@@ -10,8 +10,10 @@
  * Every IRI below is a module constant interpolated into the statement text; caller
  * values are always parameters. `$1` is the named graph (a graph IS a branch, §7).
  */
+import type { Triple } from "../db/quads";
 import type { Term } from "../db/terms";
 import { B, RDF, RDFS, W } from "../iri";
+import type { StagedTriple } from "../schemas/proposals";
 
 /* The prefixes, the slug and the kind-class mint moved to `../iri` when the
  * Explore canvas started staging drafts through the same grammar (2026-07-31) —
@@ -50,6 +52,34 @@ export const iri = (value: string): Extract<Term, { kind: "iri" }> => ({
 export const lit = (value: string): Extract<Term, { kind: "literal" }> => ({
   kind: "literal",
   value,
+});
+
+/**
+ * WIRE ⇄ STORE for one staged triple. `StagedTriple` is what `proposal_change.payload`
+ * records and what the API echoes; `Triple` is what `db/quads.ts` writes. Staging
+ * derives the first from the second, and merge replays the second from the first, so
+ * the pair lives here rather than in either caller.
+ *
+ * ponytail: a bnode serialises as an IRI — `StagedTermSchema` has two facets and main
+ * holds no blank nodes. Ceiling: the day it does, this records the label, not the node.
+ */
+export const toStagedTriple = (op: "add" | "del", t: Triple): StagedTriple => ({
+  op,
+  s: t.s.value,
+  p: t.p.value,
+  o:
+    t.o.kind === "literal"
+      ? { type: "literal", value: t.o.value, datatype: t.o.datatype, lang: t.o.lang }
+      : { type: "iri", value: t.o.value },
+});
+
+export const toTriple = (t: StagedTriple): Triple => ({
+  s: iri(t.s),
+  p: iri(t.p),
+  o:
+    t.o.type === "iri"
+      ? iri(t.o.value)
+      : { kind: "literal", value: t.o.value, datatype: t.o.datatype, lang: t.o.lang },
 });
 
 /** 1-based cut point that turns a full IRI back into its CURIE local part. */

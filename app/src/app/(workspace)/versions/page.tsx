@@ -83,9 +83,16 @@ export default function VersionsPage() {
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
   });
+  // The body carries the disposition of the changes the merge is NOT taking: the seqs
+  // the pre-merge modal marked "reject without feedback". Everything else non-accepted
+  // is carried to a follow-up proposal server-side — which is why the invalidate below
+  // matters more than it used to: a merge can now CREATE a proposal.
   const mergeProposal = useMutation({
-    mutationFn: (id: string) =>
-      api<MergeResponse>(`/api/v1/proposals/${id}/merge`, { method: "POST" }),
+    mutationFn: ({ id, reject }: { id: string; reject: readonly number[] }) =>
+      api<MergeResponse>(`/api/v1/proposals/${id}/merge`, {
+        method: "POST",
+        body: JSON.stringify({ reject }),
+      }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["proposals"] }),
   });
   const publishVersion = useMutation({
@@ -128,7 +135,9 @@ export default function VersionsPage() {
       onCreateProposal={async (proposal) =>
         (await createProposal.mutateAsync(proposal)).data
       }
-      onMerge={async (id) => (await mergeProposal.mutateAsync(id)).data}
+      onMerge={async (id, reject) =>
+        (await mergeProposal.mutateAsync({ id, reject })).data
+      }
       onPublish={async (releaseNote) => {
         await publishVersion.mutateAsync(releaseNote);
       }}

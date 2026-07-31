@@ -12,6 +12,12 @@
  * change_log row: two writes that must not be separable belong in one transaction, not
  * in caller discipline.
  *
+ * AND IT RECORDS THE DELTA ON THE ROW (2026-07-31, `payload.triples`). The branch graph
+ * is a bag of quads with nothing saying which change wrote which quad, and merge now
+ * replays ONLY the accepted changes — so the attribution has to exist somewhere. It
+ * lives on the row, in the same wire shape the P5 grammar already used for a
+ * caller-stated delta. See `deriveDelta`.
+ *
  * WHAT A CHANGE BECOMES, and why it is inferred rather than supplied. The request body
  * is `{entity, kind, tag, note}` — four display strings, fixed by `public/openapi.json`,
  * which is a contract and is not being changed here. So the triples are DERIVED:
@@ -40,23 +46,33 @@ import type {
   Proposal,
   ProposalChange,
   ProposalsResponse,
-  StagedTerm,
+  StagedTriple,
 } from "../schemas/proposals";
 import { delGraph } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
 
 import { recordActivity } from "./provenance";
-import { iri, lit, slug, B, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
+import {
+  iri,
+  lit,
+  slug,
+  toStagedTriple,
+  toTriple,
+  B,
+  MAIN_GRAPH,
+  RDF,
+  RDFS,
+  W,
+} from "./triples";
 
 // quote/confidence/status are P5-additive: jsonb_strip_nulls drops them when a
 // manual change never set them, so ProposalChangeSchema's frozen fields are the
-// whole object for every change that predates Ingest. `triples` is additive the
-// same way (2026-07-31): `payload->'triples'` is SQL NULL when the delta was
-// derived rather than stated, so the strip drops it and the object is unchanged.
+// whole object for every change that predates Ingest. `triples` is dropped the same
+// way when the change stages no quads at all (a PAGE edit, a pre-scored rejection).
 const CHANGES = `(
   SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
            'entity', c.payload->>'entity', 'kind', c.payload->>'kind',
-           'tag', c.payload->>'tag', 'note', c.payload->>'note', 'reviewed', c.reviewed,
+           'tag', c.payload->>'tag', 'note', c.payload->>'note',
            'quote', c.payload->>'quote',
            'confidence', (c.payload->>'confidence')::float8,
            'status', c.status,
@@ -80,7 +96,8 @@ const CONFLICTS = `(
 const PROPOSAL = `jsonb_strip_nulls(jsonb_build_object(
     'id', p.id, 'name', p.title, 'status', p.status, 'owner', p.author_id,
     'opened', p.opened_label, 'mergedOn', p.merged_label, 'intent', p.intent,
-    'approvals', p.reported_approvals
+    'approvals', p.reported_approvals,
+    'publishedInVersionId', p.published_in_version_id
   )) || jsonb_build_object(
     'changes', COALESCE(${CHANGES}, '[]'::jsonb),
     'conflicts', COALESCE(${CONFLICTS}, '[]'::jsonb)
@@ -106,9 +123,10 @@ const DIFFS = `(
 const PROPOSALS_SQL = `
   SELECT jsonb_build_object(
     'currentVersion', (SELECT id FROM model_version WHERE is_current),
-    'versions', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'versions', COALESCE((SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                    'id', id, 'publishedAt', published_at_label,
-                   'by', published_by, 'current', is_current) ORDER BY id DESC)
+                   'by', published_by, 'current', is_current,
+                   'releaseNote', release_note)) ORDER BY id DESC)
                  FROM model_version), '[]'::jsonb),
     'proposals', COALESCE((SELECT jsonb_agg(${PROPOSAL} ORDER BY p.created_at DESC, p.id)
                  FROM proposal p), '[]'::jsonb),
@@ -136,9 +154,9 @@ export async function findProposal(
 /**
  * "Start a change proposal" — mints the branch graph term and the `proposal` row, same
  * shape as `openIngestProposal` (store/ingest.ts), the only other caller that mints one.
- * The id is server-generated (`randomUUID`, never caller-supplied), which is what keeps
- * this safe next to `merge.ts`'s `NO_BRANCH` sentinel: nothing here can mint the literal
- * branch `urn:weave:branch:none`.
+ * The id is server-generated (`randomUUID`, never caller-supplied). `store/merge.ts`
+ * calls this too, to mint the follow-up proposal a merge carries its non-accepted
+ * changes to.
  *
  * Given an `x` this runs in the caller's transaction; without one it opens its own —
  * the term intern and the proposal insert are two statements that must land together.
@@ -172,6 +190,13 @@ export async function createProposal(
   return withTransaction((tx) => insertProposal(tx, name, intent, author));
 }
 
+/** One `proposal_change` row as `ProposalChangeSchema` — the shape both writers return. */
+const CHANGE_JSON = `jsonb_strip_nulls(jsonb_build_object(
+    'entity', payload->>'entity', 'kind', payload->>'kind',
+    'tag', payload->>'tag', 'note', payload->>'note',
+    'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
+    'status', status, 'triples', payload->'triples'))`;
+
 // seq is (proposal_id, seq) UNIQUE, so the next one comes off the rows themselves —
 // a stored counter would be a second source of truth for "how many changes" (§4).
 //
@@ -179,8 +204,12 @@ export async function createProposal(
 // existing caller passes them as null, COALESCE(status, 'pending') matches the
 // column default, and the extra payload members are omitted (not merged as JSON
 // null) so a manual change's payload is byte-identical to before.
+//
+// $6 `triples` is now THE DELTA THIS ROW STAGES, derived or stated (2026-07-31) —
+// merge replays it, so a change that stages quads must record them here or they
+// cannot be attributed to it. NULL when the change stages nothing.
 const ADD_CHANGE_SQL = `
-  INSERT INTO proposal_change (proposal_id, seq, actor_id, kind, payload, reviewed, status, review_note)
+  INSERT INTO proposal_change (proposal_id, seq, actor_id, kind, payload, status, review_note)
   SELECT p.id,
          COALESCE((SELECT max(c.seq) + 1 FROM proposal_change c WHERE c.proposal_id = p.id), 0),
          p.author_id,
@@ -191,15 +220,10 @@ const ADD_CHANGE_SQL = `
            || CASE WHEN $9::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('quote', $9::text) END
            || CASE WHEN $10::float8 IS NULL THEN '{}'::jsonb
                    ELSE jsonb_build_object('confidence', $10::float8) END,
-         false,
          COALESCE($7::text, 'pending'),
          $8::text
   FROM proposal p WHERE p.id = $1
-  RETURNING jsonb_strip_nulls(jsonb_build_object(
-    'entity', payload->>'entity', 'kind', payload->>'kind',
-    'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
-    'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
-    'status', status, 'triples', payload->'triples')) AS change`;
+  RETURNING ${CHANGE_JSON} AS change`;
 
 /** The software agent staging on a person's behalf — `prov:actedOnBehalfOf`. */
 const STAGING_AGENT = "Weave agent";
@@ -253,41 +277,22 @@ async function resolveSubject(x: Executor, change: NewChange): Promise<Term> {
   return iri(found ?? `${B}${slug(change.kind)}/${slug(change.entity)}`);
 }
 
-const asTerm = (o: StagedTerm): Term =>
-  o.type === "iri"
-    ? iri(o.value)
-    : { kind: "literal", value: o.value, datatype: o.datatype, lang: o.lang };
-
 /**
- * The P5 grammar: the caller stated the exact delta, so it is written verbatim —
- * adds into the branch, dels into its tombstone graph — with no derivation. The
- * subject returned (for prov:used) is the first triple's, which per-source batching
- * makes the claim's own subject in practice.
+ * THE DELTA A CHANGE STAGES, in the wire form the payload records — the P5 grammar's
+ * verbatim triples when the caller stated them, the derived label/type/comment (or the
+ * main quads a DEL retracts) when it did not. Recording it is what lets MERGE replay one
+ * change and not another: the branch graph is a bag of quads with no column saying which
+ * `proposal_change` row put them there, and merge now needs exactly that attribution.
+ *
+ * The subject returned is the activity's `prov:used` target — for an explicit delta it is
+ * the first triple's, which per-source batching makes the claim's own subject in practice.
  */
-async function stageExplicit(
+async function deriveDelta(
   x: Executor,
-  branch: string,
-  triples: NonNullable<NewChange["triples"]>,
-): Promise<Term> {
-  const delta = triples.map((t) => ({
-    op: t.op,
-    s: iri(t.s),
-    p: iri(t.p),
-    o: asTerm(t.o),
-  }));
-  const adds = delta.filter((t) => t.op === "add");
-  const dels = delta.filter((t) => t.op === "del");
-  if (adds.length > 0) await addQuads(x, branch, adds);
-  if (dels.length > 0) await addQuads(x, delGraph(branch), dels);
-  return delta[0].s;
-}
-
-/**
- * Writes the change's quads into the branch (or its tombstone graph) and returns the
- * subject they are about — which is the activity's `prov:used` target.
- */
-async function stageQuads(x: Executor, branch: string, change: NewChange): Promise<Term> {
-  if (change.triples !== undefined) return stageExplicit(x, branch, change.triples);
+  change: NewChange,
+): Promise<{ subject: Term; triples: StagedTriple[] }> {
+  if (change.triples !== undefined)
+    return { subject: iri(change.triples[0].s), triples: [...change.triples] };
   const subject = await resolveSubject(x, change);
   if (change.tag === "DEL") {
     const main = await matchQuads(
@@ -295,47 +300,76 @@ async function stageQuads(x: Executor, branch: string, change: NewChange): Promi
       { g: iri(MAIN_GRAPH), s: subject },
       { limit: 1000, offset: 0 },
     );
-    await addQuads(
-      x,
-      delGraph(branch),
-      main.rows.map(({ s, p, o }) => ({ s, p, o })),
-    );
-  } else {
-    const cls = await lookup(x, KIND_CLASS_SQL, slug(change.kind));
-    await addQuads(x, branch, changeTriples(change, subject, cls));
+    return { subject, triples: main.rows.map((q) => toStagedTriple("del", q)) };
   }
-  return subject;
+  const cls = await lookup(x, KIND_CLASS_SQL, slug(change.kind));
+  return {
+    subject,
+    triples: changeTriples(change, subject, cls).map((t) => toStagedTriple("add", t)),
+  };
 }
 
-async function stage(
+/**
+ * Writes a staged delta into a branch: adds into the branch graph, dels into its
+ * tombstone graph (sparql/branch.ts's union rule read backwards). Shared with
+ * `store/merge.ts`, which replays a follow-up proposal's carried changes onto the
+ * branch it mints for them.
+ */
+export async function writeDelta(
+  x: Executor,
+  branch: string,
+  triples: readonly StagedTriple[],
+): Promise<void> {
+  const adds = triples.filter((t) => t.op === "add").map(toTriple);
+  const dels = triples.filter((t) => t.op === "del").map(toTriple);
+  if (adds.length > 0) await addQuads(x, branch, adds);
+  if (dels.length > 0) await addQuads(x, delGraph(branch), dels);
+}
+
+const insertChange = async (
   x: Executor,
   id: string,
   change: NewChange,
-): Promise<ProposalChange | null> {
+  triples: readonly StagedTriple[] | null,
+): Promise<ProposalChange | null> => {
   const { rows } = await x.query<{ change: ProposalChange }>(ADD_CHANGE_SQL, [
     id,
     change.tag,
     change.entity,
     change.kind,
     change.note,
-    change.triples === undefined ? null : JSON.stringify(change.triples),
+    triples === null || triples.length === 0 ? null : JSON.stringify(triples),
     change.status ?? null,
     change.reviewNote ?? null,
     change.quote ?? null,
     change.confidence ?? null,
   ]);
-  const staged = rows.at(0)?.change;
-  if (staged === undefined) return null;
+  return rows.at(0)?.change ?? null;
+};
+
+async function stage(
+  x: Executor,
+  id: string,
+  change: NewChange,
+): Promise<ProposalChange | null> {
   // A candidate pre-scored 'rejected' at staging time (references a kind/connector
   // the ontology does not define) is recorded as a reviewable "no" — ABSOLUTE RULE:
   // nothing an AI extracts is ever applied to the graph, so a rejected claim writes
-  // no branch quads and no PROV-O activity (there is no fact to attribute).
-  if (change.status === "rejected") return staged;
-  // Not optional: ADD_CHANGE_SQL selected FROM proposal, so a returned change row is
-  // proof the proposal exists in this transaction.
+  // no branch quads and no PROV-O activity (there is no fact to attribute). Its delta
+  // is not derived either: deriving one would mint an IRI for a claim being refused.
+  if (change.status === "rejected")
+    return insertChange(x, id, change, change.triples ?? null);
+  // The branch lookup comes first now that the row records its own delta: a proposal
+  // that has vanished has no branch, and returning null here is the same answer the
+  // insert's `FROM proposal p WHERE p.id = $1` used to give.
   const meta = await x.query<BranchRow>(BRANCH_SQL, [id]);
-  const { branch, author_id: author, intent } = meta.rows[0];
-  const subject = await stageQuads(x, branch, change);
+  const row = meta.rows.at(0);
+  if (row === undefined) return null;
+  const { branch, author_id: author, intent } = row;
+  const { subject, triples } = await deriveDelta(x, change);
+  const staged = await insertChange(x, id, change, triples);
+  if (staged === null) return null;
+  await writeDelta(x, branch, triples);
   await recordActivity(x, {
     actorId: STAGING_AGENT,
     activity: "edit",
@@ -369,11 +403,7 @@ export async function setChangeStatus(
   const { rows } = await x.query<{ change: ProposalChange }>(
     `UPDATE proposal_change SET status = $3, review_note = COALESCE($4, review_note)
      WHERE proposal_id = $1 AND seq = $2
-     RETURNING jsonb_strip_nulls(jsonb_build_object(
-       'entity', payload->>'entity', 'kind', payload->>'kind',
-       'tag', payload->>'tag', 'note', payload->>'note', 'reviewed', reviewed,
-       'quote', payload->>'quote', 'confidence', (payload->>'confidence')::float8,
-       'status', status, 'triples', payload->'triples')) AS change`,
+     RETURNING ${CHANGE_JSON} AS change`,
     [proposalId, seq, status, reviewNote ?? null],
   );
   return rows.at(0)?.change ?? null;

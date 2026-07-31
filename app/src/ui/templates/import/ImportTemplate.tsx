@@ -8,6 +8,7 @@ import { Icon } from "@ui/atoms/Icon";
 import { readableOn } from "@ui/atoms/readableOn";
 import { Pill } from "@ui/atoms/Pill";
 import { ChangeRow } from "@ui/molecules/change-row/ChangeRow";
+import { RejectReasonModal } from "@ui/templates/versions/RejectReasonModal";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
@@ -224,9 +225,13 @@ export function ImportTemplate({
   const { toast } = useToast();
   const uploadInputId = useId();
   const [source, setSource] = useState(sources[0]?.name ?? "");
-  // Local only, mirroring Versions & changes' own reviewed checkbox (VersionsTemplate
-  // `toggleReviewed`): a per-session read/unread mark, never persisted.
-  const [reviewedRows, setReviewedRows] = useState<ReadonlySet<string>>(new Set());
+  // The row being rejected, and the sentence the modal names it by. Rejecting requires
+  // a reason, so the modal collects it — `window.prompt` used to, which is neither
+  // focus-trapped, styleable, nor available to a screen reader on the same terms.
+  const [rejecting, setRejecting] = useState<{
+    item: ImportQueueItem;
+    subject: string;
+  } | null>(null);
 
   const scan = () => {
     toast(
@@ -368,15 +373,6 @@ export function ImportTemplate({
                     kind={item.kind}
                     tag={item.tag}
                     note={item.note}
-                    reviewed={reviewedRows.has(rowKey(item))}
-                    onReviewedChange={(next) => {
-                      setReviewedRows((cur) => {
-                        const nextSet = new Set(cur);
-                        if (next) nextSet.add(rowKey(item));
-                        else nextSet.delete(rowKey(item));
-                        return nextSet;
-                      });
-                    }}
                     quote={item.quote}
                     confidence={item.confidence}
                     status={item.status}
@@ -391,17 +387,10 @@ export function ImportTemplate({
                       onReviewChange === undefined
                         ? undefined
                         : () => {
-                            const reason = window.prompt(
-                              `Why is "${item.entity} — ${item.note}" rejected? (required)`,
-                            );
-                            if (reason !== null && reason.trim() !== "") {
-                              onReviewChange(
-                                item.proposalId,
-                                item.seq,
-                                "rejected",
-                                reason.trim(),
-                              );
-                            }
+                            setRejecting({
+                              item,
+                              subject: `${item.entity} — ${item.note}`,
+                            });
                           }
                     }
                   />
@@ -410,6 +399,22 @@ export function ImportTemplate({
             </div>
           )}
         </div>
+        <RejectReasonModal
+          open={rejecting !== null}
+          subject={rejecting?.subject ?? ""}
+          onClose={() => {
+            setRejecting(null);
+          }}
+          onConfirm={(reason) => {
+            if (rejecting !== null)
+              onReviewChange?.(
+                rejecting.item.proposalId,
+                rejecting.item.seq,
+                "rejected",
+                reason,
+              );
+          }}
+        />
       </section>
       {documents.length > 0 && (
         <>

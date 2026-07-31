@@ -11,18 +11,26 @@ import { Drawer } from "@ui/organisms/feedback/Drawer";
 
 /**
  * PublishDrawer — the mock's `#publish-drawer` (Q7D compliance snapshot lives
- * here): draft change summary, pre-publish checks (SHACL / provenance)
- * and the REQUIRED release note with a real validation error state. When
- * nothing has merged onto the draft yet, publishing is blocked with an empty
- * state instead of canned rows.
+ * here): the changeset summary, pre-publish checks (SHACL / provenance) and the
+ * REQUIRED release note with a real validation error state. When nothing has merged
+ * onto the changeset yet, publishing is blocked with an empty state instead of
+ * canned rows.
+ *
+ * GROUPED BY SOURCE PROPOSAL (2026-07-31). It used to be a flat list of at most three
+ * rows whose attribution line read the literal words "via proposal" — every group
+ * after the first was invisible, and no row said which proposal it came from or why.
+ * A group is now a header naming the proposal and its owner, the proposal's intent
+ * underneath, and every group is shown. Rows WITHIN a group still truncate: a group is
+ * a unit of provenance and dropping one loses a source, whereas the twentieth row of
+ * one proposal is detail the Advanced diff holds.
  */
-export interface DraftChange {
-  entity: string;
-  note: string;
-  /** Attribution line, e.g. "Shelley · via proposal". */
-  who: string;
-  /** Dot hue (stratum/kind color). */
-  color?: string;
+export interface ChangeGroup {
+  /** Source proposal's name — the group header, and the "via …" attribution. */
+  proposal: string;
+  owner: string;
+  /** prov:hadPlan — why this proposal exists. */
+  intent: string;
+  changes: readonly { entity: string; note: string; color?: string }[];
 }
 
 export interface PublishDrawerProps {
@@ -30,15 +38,13 @@ export interface PublishDrawerProps {
   currentVersion: string;
   nextVersion: string;
   warningCount: number;
-  /** Draft rows — changes merged from proposals this session. */
-  changes: readonly DraftChange[];
-  /** Name of the proposal the draft was merged from. */
-  mergedFrom?: string;
+  /** The changeset, one group per proposal merged since the last publish. */
+  groups: readonly ChangeGroup[];
   onClose: () => void;
   onPublish: (releaseNote: string) => void;
 }
 
-const SHOWN_CHANGES = 3;
+const SHOWN_CHANGES = 6;
 
 function PreflightRow({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -51,19 +57,62 @@ function PreflightRow({ children }: Readonly<{ children: React.ReactNode }>) {
   );
 }
 
+/** One source proposal's changes, headed by who staged them and why. */
+function Group({ group }: Readonly<{ group: ChangeGroup }>) {
+  const hidden = group.changes.length - SHOWN_CHANGES;
+  return (
+    <div className="mb-3 last:mb-0">
+      <span className="block text-md font-semibold text-text">
+        “{group.proposal}” — {group.owner} · via “{group.proposal}”
+      </span>
+      <span className="mb-1 block text-sm leading-relaxed text-text-subtle">
+        {group.intent}
+      </span>
+      {group.changes.slice(0, SHOWN_CHANGES).map((c) => (
+        <div
+          key={c.entity}
+          className="flex gap-2.5 border-b border-border-soft py-1.5 text-md last:border-b-0"
+        >
+          <span
+            aria-hidden
+            className="mt-1.5 h-2 w-2 flex-none rounded-full"
+            style={{ background: c.color ?? "var(--color-text-subtle)" }}
+          />
+          <span className="min-w-0 text-text">
+            <b className="font-semibold">{c.entity}</b> — {c.note}
+          </span>
+        </div>
+      ))}
+      {hidden > 0 && (
+        <div className="flex gap-2.5 py-1.5 text-md text-text-muted">
+          <span
+            aria-hidden
+            className="mt-1.5 h-2 w-2 flex-none rounded-full bg-text-subtle"
+          />
+          <div>
+            + {hidden} more change{hidden === 1 ? "" : "s"}
+            <span className="block text-sm text-text-subtle">
+              view all in the Advanced diff
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PublishDrawer({
   open,
   currentVersion,
   nextVersion,
   warningCount,
-  changes,
-  mergedFrom,
+  groups,
   onClose,
   onPublish,
 }: Readonly<PublishDrawerProps>) {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string>();
-  const empty = changes.length === 0;
+  const empty = groups.length === 0;
 
   const publish = () => {
     if (note.trim() === "") {
@@ -80,7 +129,7 @@ export function PublishDrawer({
   return (
     <Drawer
       open={open}
-      title={`Publish draft → ${nextVersion}`}
+      title={`Publish changeset → ${nextVersion}`}
       size="lg"
       icon={
         <span className="flex h-full w-full items-center justify-center rounded-[8px] bg-success/14 text-success">
@@ -91,7 +140,7 @@ export function PublishDrawer({
       footer={
         <>
           <Button variant="line" size="md" onClick={onClose}>
-            Keep drafting
+            Keep reviewing
           </Button>
           <Button variant="gradient" size="md" disabled={empty} onClick={publish}>
             Publish {nextVersion}
@@ -101,48 +150,19 @@ export function PublishDrawer({
     >
       {empty ? (
         <EmptyState icon="git" title="No unpublished changes">
-          The draft is empty — merge a proposal to stage the next version, then publish it
-          here.
+          The changeset is empty — merge a proposal to stage the next version, then
+          publish it here.
         </EmptyState>
       ) : (
         <>
           <div className="mb-4">
             <span className="mb-1.5 block text-sm font-semibold text-text-muted">
-              Changes on the draft
-              {mergedFrom === undefined ? "" : ` — merged from “${mergedFrom}”`}
+              Changes on the changeset — {groups.length} proposal
+              {groups.length === 1 ? "" : "s"} merged since {currentVersion}
             </span>
-            {changes.slice(0, SHOWN_CHANGES).map((c) => (
-              <div
-                key={c.entity}
-                className="flex gap-2.5 border-b border-border-soft py-1.5 text-md last:border-b-0"
-              >
-                <span
-                  aria-hidden
-                  className="mt-1.5 h-2 w-2 flex-none rounded-full"
-                  style={{ background: c.color ?? "var(--color-text-subtle)" }}
-                />
-                <div className="min-w-0">
-                  <span className="text-text">
-                    <b className="font-semibold">{c.entity}</b> — {c.note}
-                  </span>
-                  <span className="block text-sm text-text-subtle">{c.who}</span>
-                </div>
-              </div>
+            {groups.map((group) => (
+              <Group key={group.proposal} group={group} />
             ))}
-            {changes.length > SHOWN_CHANGES && (
-              <div className="flex gap-2.5 py-1.5 text-md text-text-muted">
-                <span
-                  aria-hidden
-                  className="mt-1.5 h-2 w-2 flex-none rounded-full bg-text-subtle"
-                />
-                <div>
-                  + {changes.length - SHOWN_CHANGES} more changes
-                  <span className="block text-sm text-text-subtle">
-                    view all in the Advanced diff
-                  </span>
-                </div>
-              </div>
-            )}
           </div>
           <div className="mb-4">
             <span className="mb-1.5 block text-sm font-semibold text-text-muted">
@@ -157,7 +177,7 @@ export function PublishDrawer({
               Provenance — every change carries who / when / why
             </PreflightRow>
             <span className="mt-1.5 block text-xs leading-relaxed text-text-subtle">
-              A failing Violation-severity check blocks publish — fix the draft first.
+              A failing Violation-severity check blocks publish — fix the changeset first.
               This snapshot is frozen onto the version.
             </span>
           </div>

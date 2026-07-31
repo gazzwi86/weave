@@ -1,76 +1,76 @@
 import { useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn } from "storybook/test";
+import { expect } from "storybook/test";
 
 import { ChangeRow } from "./ChangeRow";
 import type { ChangeRowProps, ChangeRowTag } from "./ChangeRow";
-import { ReviewProgress } from "./ReviewProgress";
+import { ReviewProgress, reviewCounts } from "./ReviewProgress";
 
-/* Bellbird's "Menu refresh Q3" proposal changelog (src/data/proposals.json). */
-const menuRefreshChanges: Omit<ChangeRowProps, "onReviewedChange">[] = [
+/* Bellbird's "Menu refresh Q3" proposal changelog (seed/data/proposals.json). */
+const menuRefreshChanges: ChangeRowProps[] = [
   {
     entity: "Winter mushroom toastie",
     kind: "Dimension",
     tag: "ADD",
     note: "new Menu items row with allergen links",
-    reviewed: true,
+    status: "accepted",
   },
   {
     entity: "Oat-milk hot chocolate",
     kind: "Dimension",
     tag: "ADD",
     note: "new menu item — dairy-free flag set",
-    reviewed: true,
+    status: "accepted",
   },
   {
     entity: "Allergen matrix v3",
     kind: "Artefact",
     tag: "ADD",
     note: "replaces the v2 sheet",
-    reviewed: true,
+    status: "accepted",
   },
   {
     entity: "Menu items",
     kind: "Dimension",
     tag: "MOD",
     note: "definition changed — allergen link now required",
-    reviewed: true,
+    status: "accepted",
   },
   {
     entity: "Order handling",
     kind: "Sub-process",
     tag: "ADD",
     note: "groups the placed → served flow; owner set on this branch",
-    reviewed: false,
+    status: "pending",
   },
   {
     entity: "Prep food",
     kind: "Task",
     tag: "MOD",
     note: "new Serving link from MarketMan (par check)",
-    reviewed: false,
+    status: "pending",
   },
   {
     entity: "Winter menu — why these dishes",
     kind: "Wiki page",
     tag: "PAGE",
     note: "rationale page drafted alongside the menu change",
-    reviewed: false,
+    status: "pending",
   },
   {
     entity: "Old supplier fax flow",
     kind: "Task",
     tag: "DEL",
     note: "retired",
-    reviewed: false,
+    status: "pending",
   },
 ];
 
 const meta = {
   title: "Molecules/ChangeRow",
   component: ChangeRow,
-  args: { ...menuRefreshChanges[4], onReviewedChange: fn() },
+  args: { ...menuRefreshChanges[4] },
   decorators: [
     (Story) => (
       <div style={{ width: 620 }}>
@@ -83,15 +83,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One unreviewed ADD from the Menu refresh Q3 proposal. */
-export const Unreviewed: Story = {};
+/** One pending ADD from the Menu refresh Q3 proposal. */
+export const Pending: Story = {};
 
-/** Reviewed rows dim their entity and sentence. */
-export const Reviewed: Story = { args: { ...menuRefreshChanges[0] } };
+/** Accepted rows dim their entity and sentence. */
+export const Accepted: Story = { args: { ...menuRefreshChanges[0] } };
 
-/** Merged proposals freeze the checkbox. */
-export const MergedDisabled: Story = {
-  args: { ...menuRefreshChanges[0], disabled: true },
+/** So do rejected ones — a decision either way takes the row out of the queue. */
+export const Rejected: Story = {
+  args: { ...menuRefreshChanges[0], status: "rejected" },
 };
 
 /** All four tags of the grammar — ADD / MOD / DEL / PAGE. */
@@ -106,27 +106,30 @@ export const TagVocabulary: Story = {
   ),
 };
 
-/** The full changelog feeding a live ReviewProgress meter (counts derived). */
+/**
+ * The full changelog feeding a live ReviewProgress meter (counts derived). Accepting
+ * and rejecting both advance it — the green run is what merges, the amber run is not.
+ */
 export const ChangelogWithProgress: Story = {
   render: function Render(args) {
     const [changes, setChanges] = useState(menuRefreshChanges);
-    const reviewed = changes.filter((c) => c.reviewed).length;
-    const setReviewedAt = (index: number, next: boolean) => {
-      setChanges((prev) =>
-        prev.map((c, j) => (j === index ? { ...c, reviewed: next } : c)),
-      );
+    const decide = (index: number, status: "accepted" | "rejected") => {
+      setChanges((prev) => prev.map((c, j) => (j === index ? { ...c, status } : c)));
     };
     return (
       <div>
-        <ReviewProgress reviewed={reviewed} total={changes.length} className="mb-2.5" />
+        <ReviewProgress {...reviewCounts(changes)} className="mb-2.5" />
         <div className="rounded-lg border border-border-soft">
           {changes.map((change, i) => (
             <ChangeRow
               key={change.entity}
               {...args}
               {...change}
-              onReviewedChange={(next) => {
-                setReviewedAt(i, next);
+              onAccept={() => {
+                decide(i, "accepted");
+              }}
+              onReject={() => {
+                decide(i, "rejected");
               }}
             />
           ))}
@@ -136,10 +139,8 @@ export const ChangelogWithProgress: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     const meter = canvas.getByRole("progressbar", { name: /reviewed/ });
-    await expect(meter).toHaveAttribute("aria-valuenow", "50"); // 4 of 8
-    await userEvent.click(
-      canvas.getByRole("checkbox", { name: "Mark Order handling reviewed" }),
-    );
+    await expect(meter).toHaveAttribute("aria-valuenow", "50"); // 4 accepted of 8
+    await userEvent.click(canvas.getAllByRole("button", { name: "Reject" })[0]);
     await expect(canvas.getByText("5/8 reviewed")).toBeInTheDocument();
     await expect(meter).toHaveAttribute("aria-valuenow", "63");
   },

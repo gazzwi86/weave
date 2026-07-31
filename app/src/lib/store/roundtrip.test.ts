@@ -21,7 +21,7 @@ import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { getPool } from "../db/pool";
-import { addQuads, matchQuads } from "../db/quads";
+import { matchQuads } from "../db/quads";
 import { internTerm } from "../db/terms";
 import { loadShapes, type CompiledShape } from "../shacl/shapes";
 import { validateGraph } from "../shacl";
@@ -29,7 +29,7 @@ import { delGraph, loadBranchView, loadGraph, queryBranch } from "../sparql/bran
 import { query } from "../sparql/store";
 
 import { mergeProposal } from "./merge";
-import { addProposalChange } from "./proposals";
+import { addProposalChange, setChangeStatus } from "./proposals";
 import { projectProvenance, PROV_GRAPH } from "./provenance";
 import { iri, lit, MAIN_GRAPH, RDF, RDFS, W } from "./triples";
 
@@ -111,6 +111,10 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
       tx,
     );
     expect(staged).not.toBeNull();
+    // A merge replays the ACCEPTED changes and nothing else (store/merge.ts), so the
+    // round trip has to review its own change before it can merge it. Everything below
+    // this line is about the branch, not about review — this is the one line of review.
+    await setChangeStatus(ID, 0, "accepted", undefined, tx);
     probe = iri(
       `https://ont.bellbird.coffee/${gateShape.targetKind}/round-trip-probe-entity`,
     );
@@ -172,7 +176,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
 
   it("blocks the merge on the Violation the branch introduces, writing nothing", async () => {
     // --------------------------------------------------------- the gate blocks merge
-    const refused = await mergeProposal(ID, MERGER, tx);
+    const refused = await mergeProposal(ID, MERGER, {}, tx);
     log(
       `\n[6] merge attempt: merged=${String(refused?.merged)} ` +
         `blocking=${String(refused?.blocking.length)}`,
@@ -202,11 +206,34 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     const fix = gateShape.path.inverse
       ? { s: iri("urn:weave:test:fixer"), p: iri(gateShape.path.predicate), o: probe }
       : { s: probe, p: iri(gateShape.path.predicate), o: lit("fixed on the branch") };
-    await addQuads(tx, BRANCH, [fix]);
+    // Staged as a CHANGE, not as bare quads on the branch: merge replays what an
+    // accepted `proposal_change` recorded, so a quad no change owns merges nowhere.
+    await addProposalChange(
+      ID,
+      {
+        entity: "Round-trip probe entity",
+        kind: gateShape.targetKind,
+        tag: "MOD",
+        note: "the fix the gate demanded",
+        triples: [
+          {
+            op: "add",
+            s: fix.s.value,
+            p: fix.p.value,
+            o:
+              fix.o.kind === "literal"
+                ? { type: "literal", value: fix.o.value }
+                : { type: "iri", value: fix.o.value },
+          },
+        ],
+      },
+      tx,
+    );
+    await setChangeStatus(ID, 1, "accepted", undefined, tx);
     log(`\n[7] staged the fix: ${fix.s.value} ${fix.p.value} ${fix.o.value}`);
 
     // ------------------------------------------------------------------------- merge
-    const merged = await mergeProposal(ID, MERGER, tx);
+    const merged = await mergeProposal(ID, MERGER, {}, tx);
     log(
       `\n[8] merge: merged=${String(merged?.merged)} added=${String(merged?.added)} ` +
         `removed=${String(merged?.removed)} report=${JSON.stringify(merged?.report.stats)}`,
@@ -345,6 +372,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
       },
       tx,
     );
+    await setChangeStatus(id, 0, "accepted", undefined, tx);
     const tombstones = await matchQuads(tx, { g: iri(delGraph(branch)) }, ALL);
     const hidden =
       query(
@@ -359,7 +387,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     expect(tombstones.total).toBe(before.total);
     expect(hidden).toBe(false);
 
-    const merged = await mergeProposal(id, MERGER, tx);
+    const merged = await mergeProposal(id, MERGER, {}, tx);
     const after = await matchQuads(tx, { g: iri(MAIN_GRAPH), s: iri(victim.iri) }, ALL);
     const branchKept = await matchQuads(tx, { g: iri(delGraph(branch)) }, ALL);
     log(

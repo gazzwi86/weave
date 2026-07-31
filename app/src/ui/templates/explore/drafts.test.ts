@@ -16,7 +16,6 @@ const lit = (value: string) => ({ type: "literal" as const, value });
 
 const staged = (change: ReturnType<typeof entityChange>): ProposalChange => ({
   ...change,
-  reviewed: false,
 });
 
 describe("entityChange", () => {
@@ -125,7 +124,6 @@ describe("draftsFrom", () => {
       kind: "Glossary term",
       tag: "ADD",
       note: "Coffee brewed in bulk.",
-      reviewed: false,
     };
     expect(draftsFrom([derived], PUBLISHED)).toEqual({ nodes: [], edges: [] });
   });
@@ -136,7 +134,6 @@ describe("draftsFrom", () => {
       kind: "Manages",
       tag: "ADD",
       note: "Square POS — Manages → something unpublished",
-      reviewed: false,
       triples: [
         {
           op: "add",
@@ -170,7 +167,6 @@ describe("draftsFrom", () => {
       kind: "Serving",
       tag: "ADD",
       note,
-      reviewed: false,
       triples: [
         {
           op: "add",
@@ -189,7 +185,6 @@ describe("draftsFrom", () => {
       kind: "component",
       tag: "ADD",
       note: "Imported under someone else's namespace.",
-      reviewed: false,
       triples: [
         { op: "add", s: "https://example.org/thing", p: `${W}nodeId`, o: lit("draft-x") },
       ],
@@ -205,7 +200,6 @@ describe("draftsFrom", () => {
       kind: "component",
       tag: "DEL",
       note: "Retire the till.",
-      reviewed: false,
       triples: [
         {
           op: "del",

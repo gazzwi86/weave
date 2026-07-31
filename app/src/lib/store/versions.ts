@@ -11,12 +11,18 @@
  * row over the live graph and flip which one is current. It is a tag over one graph,
  * not a snapshot of a second one — matching every row this table has ever held.
  *
- * ponytail: no live triple diff is computed for the new version (`release_note` is the
- * whole record of what changed). `version_diff`/`version_diff_line` hold AUTHORED diff
- * lines for the seeded versions only (migrations/0003's own ponytail note) — recomputing
- * a real diff needs versions to be actual graph snapshots, which they are not. Ceiling:
- * the Advanced diff drawer shows "no diff recorded" for a version this route publishes.
- * Upgrade path is the one already on record in migrations/0003_baseline.sql.
+ * WHAT IT PUBLISHES is THE CHANGESET: every proposal merged since the last publish.
+ * `published_in_version_id` (migrations/0020) is stamped on all of them here, in this
+ * transaction, which is what makes "still on the changeset" a query — merged AND
+ * unstamped — instead of the "every merged proposal, forever" the UI used to guess.
+ *
+ * ponytail: no live triple diff is computed for the new version — `release_note` is the
+ * whole record of what changed, and the timeline now shows it. `version_diff`/
+ * `version_diff_line` hold AUTHORED diff lines for the seeded versions only
+ * (migrations/0003's own ponytail note); recomputing a real diff needs versions to be
+ * actual graph snapshots, which they are not. Ceiling: the Advanced diff drawer has no
+ * triples to show for a version this route publishes. Upgrade path is the one already on
+ * record in migrations/0003_baseline.sql.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { internTerm } from "../db/terms";
@@ -48,6 +54,15 @@ async function runPublish(
     `INSERT INTO model_version (id, graph_id, published_at_label, published_by, is_current, release_note)
      VALUES ($1, $2, $3, $4, true, $5)`,
     [nextId, graphId, publishedAt, actor, releaseNote],
+  );
+  // THE CHANGESET IS WHAT THIS VERSION PUBLISHES: every merged proposal not already
+  // stamped. Same transaction as the version row on purpose (migrations/0020) — a
+  // version that existed for one instant without its proposals would make the drawer
+  // re-offer changes it had just frozen.
+  await x.query(
+    `UPDATE proposal SET published_in_version_id = $1
+     WHERE status = 'merged' AND published_in_version_id IS NULL`,
+    [nextId],
   );
   await recordActivity(x, {
     actorId: actor,

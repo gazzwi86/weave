@@ -80,7 +80,7 @@ describe("POST /api/v1/proposals/{id}/changes", () => {
       ctx({ id: "menu" }),
     );
     expect(res.status).toBe(201);
-    expect((await jsonOf<ProposalChange>(res)).reviewed).toBe(false);
+    expect((await jsonOf<ProposalChange>(res)).status).toBe("pending");
   });
 
   it("409 problem+json when the proposal is merged", async () => {
@@ -188,10 +188,37 @@ describe("POST /api/v1/proposals/{id}/merge", () => {
     expect(body.added + body.removed).toBe(0);
   });
 
-  it("200 with merged:true when the gate passes", async () => {
+  it("200 with merged:true when the gate passes, carrying the rest to a follow-up", async () => {
     const body = await jsonOf<MergeResponse>(await mergeReq("loyalty"));
     expect(body.merged).toBe(true);
     expect(body.blocking).toEqual([]);
+    // "Loyalty tier rework" seeds 1 accepted, 1 rejected and 2 pending. Only the
+    // accepted one merges; the other three are carried, since the body named none
+    // to reject — nothing is dropped by default (store/merge.ts `disposition`).
+    expect(body.movedToFollowUp).toBe(3);
+    expect(body.rejected).toBe(0);
+    expect(body.followUpId).toBeTruthy();
+  });
+
+  it("409 problem+json when no change has been accepted — nothing to merge", async () => {
+    // A brand-new proposal has no changes at all, so it certainly has no accepted
+    // one. A merge merges accepted changes; with none, the state refuses the request.
+    const created = await jsonOf<Proposal>(
+      await postProposal(
+        jsonReq(
+          "/api/v1/proposals",
+          "POST",
+          { name: "Nothing accepted yet" },
+          AS_CONTRIBUTOR,
+        ),
+      ),
+    );
+    const problemBody = await expectProblem(
+      await mergeReq(created.id),
+      409,
+      "https://weave.dev/problems/conflict",
+    );
+    expect(problemBody.detail).toContain("no accepted changes");
   });
 
   it("409 problem+json when the proposal is already merged", async () => {

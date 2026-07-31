@@ -30,7 +30,6 @@ describe("GET /api/v1/import", () => {
           kind: "Component",
           tag: "ADD",
           note: "Extracted from supplier-notes.md",
-          reviewed: false,
           quote: "Bidfood portal.bidfood.com.au",
           confidence: 0.92,
           status: "pending",

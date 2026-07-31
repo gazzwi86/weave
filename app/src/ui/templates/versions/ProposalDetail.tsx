@@ -13,24 +13,29 @@ import { CheckIcon } from "@ui/molecules/mutation-card/icons";
 
 import type { MergeBlocker, Proposal } from "@/lib/schemas/proposals";
 
+import { MergeLeftoversModal } from "./MergeLeftoversModal";
 import { RejectReasonModal } from "./RejectReasonModal";
 
 /**
  * ProposalDetail — the expanded `.prop-detail` panel inside a ProposalCard:
  * intent (prov:hadPlan), the per-entity ChangeRow changelog, status actions,
  * and the merge flow (Q2=C): hard clashes resolved via per-conflict picker
- * cards, soft issues becoming Warnings on the merged draft.
+ * cards, soft issues becoming Warnings on the changeset.
+ *
+ * MERGE IS A THREE-STEP GATE now that a merge takes only accepted changes:
+ * the button is off until at least one change is accepted (a `PermissionNote`
+ * reason, the same visible-and-disabled treatment RBAC uses), unresolved conflicts
+ * still open the picker, and anything left unaccepted opens `MergeLeftoversModal`
+ * so the reviewer says where it goes. Only then does `onMerge` fire.
  */
 export interface ProposalDetailProps {
   proposal: Proposal;
   /** Merged this session — shows the soft-issue warning line. */
   softNote?: boolean;
-  onToggleReviewed: (entity: string, reviewed: boolean) => void;
   /**
-   * Human review of ONE AI-derived change (P5 Ingest) — `seq` is its index in
-   * `proposal.changes`, matching `PATCH /api/v1/proposals/{id}/changes/{seq}`.
-   * Omitted (undefined) when a caller has not wired review yet — ChangeRow simply
-   * renders no Accept/Reject buttons, same as before this prop existed.
+   * Human review of ONE change — `seq` is its index in `proposal.changes`, matching
+   * `PATCH /api/v1/proposals/{id}/changes/{seq}`. Omitted (undefined) when a caller
+   * has not wired review yet — ChangeRow simply renders no Accept/Reject buttons.
    */
   onReviewChange?: (
     seq: number,
@@ -42,11 +47,12 @@ export interface ProposalDetailProps {
   onOpenDiff: () => void;
   onStageChange: () => void;
   /**
-   * Complete the merge; `picks[i]` = chosen option index per conflict (local
-   * interaction state only — there is no endpoint to persist a pick, so the
-   * server re-evaluates the merge itself; see `POST .../merge`'s own docblock).
+   * Complete the merge. `reject` is the seqs the leftovers modal marked "reject
+   * without feedback"; every other non-accepted change is carried to the follow-up
+   * proposal the server mints. Conflict picks stay local interaction state — there is
+   * no endpoint to persist one, so the server re-evaluates the merge itself.
    */
-  onMerge: (picks: readonly number[]) => void;
+  onMerge: (reject: readonly number[]) => void;
   onViewRules?: () => void;
   /**
    * The SHACL violations that refused the LAST merge attempt on this proposal —
@@ -61,9 +67,13 @@ export interface ProposalDetailProps {
 function ConflictPicker({
   proposal,
   onCancel,
-  onMerge,
+  onResolved,
 }: Readonly<
-  Pick<ProposalDetailProps, "proposal" | "onMerge"> & { onCancel: () => void }
+  Pick<ProposalDetailProps, "proposal"> & {
+    onCancel: () => void;
+    /** Every conflict picked — the merge itself is the caller's next step. */
+    onResolved: () => void;
+  }
 >) {
   const [picks, setPicks] = useState<readonly (number | null)[]>(
     proposal.conflicts.map((c) => c.pick),
@@ -131,14 +141,7 @@ function ConflictPicker({
         <Button variant="line" size="md" className="ml-auto" onClick={onCancel}>
           Cancel
         </Button>
-        <Button
-          variant="gradient"
-          size="md"
-          disabled={!allResolved}
-          onClick={() => {
-            onMerge(picks.filter((p): p is number => p !== null));
-          }}
-        >
+        <Button variant="gradient" size="md" disabled={!allResolved} onClick={onResolved}>
           Complete merge
         </Button>
       </div>
@@ -170,13 +173,21 @@ function Actions({
   const base = useId();
   const stageNote = `${base}-stage`;
   const mergeNote = `${base}-merge`;
+  // A merge replays the accepted changes, so with none accepted there is nothing to
+  // merge. Same visible-and-disabled treatment as an RBAC gate — a reason, not a dead
+  // button — and the role gate wins when both apply, since it is the harder no.
+  const mergeReason =
+    gates.merge ??
+    (proposal.changes.some((c) => c.status === "accepted")
+      ? undefined
+      : "Accept at least one change before merging — a merge takes the accepted changes only.");
 
   if (proposal.status === "merged") {
     return (
       <span className="text-sm text-success">
-        ✓ Merged into the draft
+        ✓ Merged onto the changeset
         {proposal.mergedOn === undefined ? "" : ` ${proposal.mergedOn}`} — see “Review
-        &amp; publish draft” above.
+        &amp; publish changeset” above.
       </span>
     );
   }
@@ -211,13 +222,13 @@ function Actions({
         variant="gradient"
         size="md"
         className="ml-auto"
-        {...gated(gates.merge, mergeNote)}
+        {...gated(mergeReason, mergeNote)}
         onClick={onStartMerge}
       >
         Merge into main
       </Button>
       <PermissionNote id={stageNote} reason={gates.stage} className="w-full" />
-      <PermissionNote id={mergeNote} reason={gates.merge} className="w-full" />
+      <PermissionNote id={mergeNote} reason={mergeReason} className="w-full" />
     </>
   );
 }
@@ -225,7 +236,6 @@ function Actions({
 export function ProposalDetail({
   proposal,
   softNote = false,
-  onToggleReviewed,
   onReviewChange,
   onApprove,
   onRequestChanges,
@@ -237,9 +247,19 @@ export function ProposalDetail({
   gates,
 }: Readonly<ProposalDetailProps>) {
   const [merging, setMerging] = useState(false);
+  const [warning, setWarning] = useState(false);
   const [rejecting, setRejecting] = useState<{ seq: number; subject: string } | null>(
     null,
   );
+  // Everything the merge will not take. Empty means merge straight through; otherwise
+  // the reviewer sees it and says where it goes before a single quad moves.
+  const leftovers = proposal.changes
+    .map((c, seq) => ({ seq, entity: c.entity, note: c.note, status: c.status }))
+    .filter((c) => c.status !== "accepted");
+  const startMerge = () => {
+    if (leftovers.length === 0) onMerge([]);
+    else setWarning(true);
+  };
 
   return (
     <div className="border-t border-border-soft px-[15px] py-3.5">
@@ -261,11 +281,6 @@ export function ProposalDetail({
               kind={change.kind}
               tag={change.tag}
               note={change.note}
-              reviewed={change.reviewed}
-              disabled={proposal.status === "merged"}
-              onReviewedChange={(next) => {
-                onToggleReviewed(change.entity, next);
-              }}
               quote={change.quote}
               confidence={change.confidence}
               status={change.status}
@@ -305,7 +320,7 @@ export function ProposalDetail({
           <span aria-hidden>
             <Icon name="shield" size={13} />
           </span>
-          1 soft issue became a Warning on the merged draft —{" "}
+          1 soft issue became a Warning on the changeset —{" "}
           <button
             type="button"
             className="cursor-pointer text-accent underline-offset-2 hover:underline"
@@ -342,15 +357,24 @@ export function ProposalDetail({
           </ul>
         </div>
       )}
+      <MergeLeftoversModal
+        open={warning}
+        proposalName={proposal.name}
+        changes={leftovers}
+        onClose={() => {
+          setWarning(false);
+        }}
+        onConfirm={onMerge}
+      />
       {merging ? (
         <ConflictPicker
           proposal={proposal}
           onCancel={() => {
             setMerging(false);
           }}
-          onMerge={(picks) => {
+          onResolved={() => {
             setMerging(false);
-            onMerge(picks);
+            startMerge();
           }}
         />
       ) : (
@@ -363,8 +387,8 @@ export function ProposalDetail({
             onStageChange={onStageChange}
             gates={gates}
             onStartMerge={() => {
-              if (proposal.conflicts.length === 0) onMerge([]);
-              else setMerging(true);
+              if (proposal.conflicts.length > 0) setMerging(true);
+              else startMerge();
             }}
           />
         </div>
