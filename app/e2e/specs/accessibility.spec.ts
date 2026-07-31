@@ -94,6 +94,14 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
     "/interviews",
     "/settings/members",
     "/settings/models",
+    // Landed 2026-07-31. Each is a real surface an Owner reaches, and each was
+    // built or rebuilt that day, so none of them had ever met axe.
+    "/insights",
+    "/import",
+    "/types",
+    "/notifications",
+    "/settings",
+    "/settings/notifications",
   ] as const;
 
   for (const route of OWNER_AXE_ROUTES) {
@@ -162,6 +170,12 @@ const GATED_SURFACES = [
   "/interviews",
   "/settings/members",
   "/settings/models",
+  // Gained disabled-with-reason controls on 2026-07-31: type writes, workspace
+  // identity, and the AI surfaces the no-key gate now disables with a stated
+  // reason rather than letting someone click into a refusal.
+  "/types",
+  "/settings",
+  "/insights",
 ] as const;
 
 test.describe("Accessibility gate — permission-gated controls (Reader)", () => {

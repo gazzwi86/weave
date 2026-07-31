@@ -236,10 +236,11 @@ reasoning built on them was otherwise good.
 
 ### Open questions for a human
 
-13. **A fresh `docker compose up` produces no sign-in-able account.** The seeder has no
-    auth module, no secret, and runs before the app is up. Today the E2E harness creates
-    the personas. For a product evaluated on its first hour, the demo should be
-    reproducible without running the test suite.
+13. **A fresh `docker compose up` produces no sign-in-able account.** CLOSED. The seeder
+    has an auth path now: `seedAccounts` (`app/scripts/seed.mjs:799`) creates a real
+    Better Auth account for every person in `members.json` on seed, independent of the
+    E2E harness, so the demo is reproducible without running the test suite. The
+    original finding stands as the reason it exists.
 14. **Absence of record is indistinguishable from absence of fact.** "Which systems have
     no owner" returns 6 of 9 components, every one of which obviously has an owner at a
     real café. The graph reports its own incompleteness and calls it a governance
@@ -274,6 +275,10 @@ reasoning built on them was otherwise good.
     independently argued that a governance product whose demo data conforms to its own
     shapes proves nothing: showing real gaps is the value proposition. What must go is
     the _contradiction_: authored pass/fail prose rendered beside computed results.
+    CLOSED. `governanceSlice` computes `targets` and `fails` on demand and stores
+    neither, as `app/src/lib/store/governance.ts:5` says outright, and the seed no
+    longer loads authored counts. What remains is the honest gap: a validator that
+    throws reports "not validated yet" rather than inventing a number.
 
 ### What the day's work did and did not buy
 

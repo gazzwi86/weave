@@ -25,6 +25,8 @@ loudly. Lives inside `app/` (not the repo root) because the Docker build context
 | `governance.shape.md`                      | plain-language rule → draft SHACL shape for the rule drawer                  |
 
 `evals/` holds the harness (`pnpm evals`) and one case suite per prompt, named by
-the prompt's `eval` field. Scoring policy and the case shape live in
+the prompt's `eval` field. A suite covers more than one prompt where a case sets
+`"prompt"` itself: the `ask` suite drives both `nl2sparql.generate` and its repair,
+and `interview.probe` drives all five technique prompts. Scoring policy and the case shape live in
 `evals/README.md`. No case has met a live model yet, so the first keyed run is a
 calibration run.
