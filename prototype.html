@@ -4132,7 +4132,8 @@
       + `<div class="kpi" title="The frozen version answers are grounded in — edits stay on a draft until published."><div class="v">${CURRENT_VERSION}</div><div class="l">published</div></div>`;
   }
 
-  /* ---- refit: the same four numbers, now in the topbar ----
+  /* ---- impl-sync 2026-07-31: the same three numbers (entities/relations/violations), now in
+     the topbar via Topbar.tsx's ExploreCounts (app/src/ui/organisms/topbar/Topbar.tsx).
      Numbers rule (SPEC §4): every value is derived from the arrays the app renders.
      Violations come from RULES, so this is called after buildRules() exists. */
   function fillTopKpis(){
@@ -4144,9 +4145,10 @@
       tk(NODES.length, 'entities', 'Everything modelled — one for each real thing in the business.'),
       tk(EDGES.length, 'relations', 'The typed links between entities — who owns what, what serves what.'),
       tk(violations, 'violations', 'Entities currently breaking a rule — see Governance → Rules for which ones and why.', 'var(--danger)'),
-    ].join('<span class="tk-sep"></span>'); /* refit: hairline between each, so they read one at a time */
-      /* refit: "published v14" parked for now. The answer panel still says "grounded in v14",
-         so the reference survives; restore this line to put the anchor back in the frame.
+    ].join('<span class="tk-sep"></span>'); /* impl-sync 2026-07-31: hairline between each, matching ExploreCounts' per-span gap in Topbar.tsx */
+      /* mock-ahead: the fourth "published" cell is parked — not wired into
+         Topbar.tsx's TopbarExploreControls (app/src/ui/organisms/topbar/Topbar.tsx),
+         same as it's commented out here.
       + tk(CURRENT_VERSION, 'published', 'The frozen version answers are grounded in — edits stay on a draft until published.'); */
   }
 
@@ -5031,8 +5033,9 @@
        <div class="menu-item" onclick="closeNewMenu();govJump('rules');openRuleDrawer(null)">${ICON('i-shield')}New rule</div>
        <div class="menu-item" onclick="closeNewMenu();switchSub('glossary');openTermDrawer()">${ICON('i-book')}New term</div>`;
   }
-  /* refit: the menu is fixed at document level, so it is anchored to its button here rather
-     than by CSS. Right edges align; it flips above the button if it would run off the bottom. */
+  /* mock-ahead: Topbar.tsx's NewEntityMenu (app/src/ui/organisms/topbar/Topbar.tsx) is a plain
+     `absolute top-10 right-0` dropdown positioned by CSS inside its own relative wrapper — no
+     document-level fixed anchor, no JS rect math, no flip-above-if-clipped logic. */
   function positionNewMenu(){
     const host = document.querySelector('.top-actions .tk-new');
     const menu = document.getElementById('new-menu');
@@ -5051,9 +5054,9 @@
     positionNewMenu();          /* after .show, so offsetHeight/Width are real */
   }
   function closeNewMenu(){ document.getElementById('new-menu').classList.remove('show'); }
-  window.addEventListener('resize', closeNewMenu); /* refit: a fixed anchor goes stale on resize */
+  window.addEventListener('resize', closeNewMenu); /* mock-ahead: no fixed anchor to go stale in app's NewEntityMenu (Topbar.tsx) */
   document.addEventListener('click', e => {
-    if (!e.target.closest('.dock-new') && !e.target.closest('.tk-new') && !e.target.closest('#new-menu')) closeNewMenu(); /* refit: .tk-new = topbar host */
+    if (!e.target.closest('.dock-new') && !e.target.closest('.tk-new') && !e.target.closest('#new-menu')) closeNewMenu(); /* mock-ahead: Topbar.tsx's NewEntityMenu has no outside-click handler at all — it only closes via its own buttons (app/src/ui/organisms/topbar/Topbar.tsx) */
   });
 
   /* ---- Drivers page: cards computed from the constraint nodes + their typed edges ---- */
@@ -5186,10 +5189,10 @@
   }
 
   /* ---------- sidebar collapse (one consistent pattern) ---------- */
-  let sidebarCollapsed = true; /* refit: canvas first — the sidebar is opened, not dismissed */
+  let sidebarCollapsed = true; /* mock-ahead: AppShell.tsx defaults `defaultSidebarCollapsed` to false and WorkspaceShell.tsx doesn't override it — the sidebar starts expanded in app, not collapsed (app/src/ui/templates/app-shell/AppShell.tsx) */
   function toggleSidebar(){
     sidebarCollapsed = !sidebarCollapsed;
-    /* refit: closing the sidebar abandons any peek — it reopens on where you actually are */
+    /* mock-ahead: no peek state to abandon in app — see the peek-nav comments above. */
     if (sidebarCollapsed) sidebarSection = currentSection;
     renderSection();
   }
@@ -5265,7 +5268,7 @@
 
   /* ---------- palette (wave4b: functional — pages + actions + entities, type-to-filter, ↑↓/Enter) ---------- */
   const palGoSub = (sec, sub, label) => { switchSection(sec); showSub(sub, label); };
-  const palExplore = () => palGoSub('constitution','explore','Explore'); /* refit: no exit3D — 3D is the view */
+  const palExplore = () => palGoSub('constitution','explore','Explore'); /* impl-sync 2026-07-31: no view-mode toggle to call — Graph3D.tsx is the only canvas (app/src/ui/organisms/graph-canvas/Graph3D.tsx) */
   const PALETTE_ITEMS = [
     /* pages — every screen incl. governance tabs, audit views, settings subpages */
     { group:'Pages', icon:'i-home',     name:'Overview',                 type:'Constitution', go:() => palGoSub('constitution','overview','Overview') },
@@ -5303,19 +5306,19 @@
     { group:'Actions', icon:'i-msg',      name:'New interview',           type:'Create', go:() => { palGoSub('constitution','ce-interviews','Interviews'); openIvModal(); } },
     { group:'Actions', icon:'i-sparkles', name:'Preview: first-run (empty workspace)', type:'View', go:() => palGoSub('constitution','firstrun','Overview') },
     { group:'Actions', icon:'i-user',     name:'View sign-in screen',     type:'Auth',   go:() => showAuth('signin') },
-    /* refit: the fixed edge tab is gone, so this is the way in to the Assistant */
+    /* mock-ahead: no "Open Assistant" row and no Assistant/chat surface exist in app's palette
+       (checked app/src/ui/organisms/command-palette/paletteItems.ts). */
     { group:'Actions', icon:'i-sparkles', name:'Open Assistant',          type:'Author', go:() => { if (currentSection !== 'constitution') goHome(); openAssistant(); } },
     /* entities — searchable, only shown once you type */
     ...NODES.map(n => ({ group:'Entities', k:n.kind, name:n.name, type:KINDS[n.kind].label,
       go:() => { palExplore(); selectNode(n.id); } })),
   ];
   let palFiltered = [], palSel = 0;
-  /* ============ refit: the palette is the ask bar ============
-     The topbar jump bar is gone; the Explore ask bar opens this sheet instead. So one input
-     carries two intents — ask the model, or jump to a page/action/entity. Ask is always
-     offered; it only *preselects* when the text reads as a question, or when nothing matches.
-     Whitespace alone will not do as the test: most entity names are multi-word ("Square POS",
-     "Order placed"), and keying on a space would hand every one of them to Ask. */
+  /* ============ mock-ahead: the palette is the ask bar ============
+     Not built. CommandPalette.tsx (app/src/ui/organisms/command-palette/CommandPalette.tsx)
+     only jumps to pages/actions/entities via filterPalette() — no "Ask" group, no
+     question-detection, no dual intent. paletteItems.ts documents this gap explicitly:
+     "no Ask-morph row (a different, unbuilt feature ... left mock-ahead)". */
   const palEsc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const PAL_ASK_OPENERS = /^(what|which|who|whose|where|when|why|how|does|do|did|is|are|was|were|can|could|should|would|will|show|list|find|tell)\b/i;
   const palIsQuestion = q => q.endsWith('?') || PAL_ASK_OPENERS.test(q);
@@ -5359,12 +5362,11 @@
     closePalette();
     it.go();
   }
-  /* ============ refit: the ask bar grows into the sheet ============
-     A FLIP on the sheet itself. Measure the pill, pin the sheet to that exact box, then let it
-     animate to its own — position, size and corner radius at once. The input row is deliberately
-     continuous (same sparkle, same words, same centre line), so only the results cross-fade and
-     the eye reads one surface opening rather than two surfaces swapping.
-     Falls back to the stock pop when there is no pill on screen (⌘K from Settings, say). */
+  /* ============ mock-ahead: the ask bar grows into the sheet ============
+     Not built. This FLIP animation (measure the pill, pin the sheet to its box, animate
+     position/size/radius) has no app equivalent — CommandPalette.tsx just opens a plain
+     native <dialog> (app/src/ui/organisms/command-palette/CommandPalette.tsx); there is no
+     pill to grow from. */
   const PAL_MORPH_MS = 380, PAL_CLOSE_MS = 200;
   let palMorphT = null;
   const palPill = () => document.body.classList.contains('on-explore')
@@ -5433,7 +5435,7 @@
   document.getElementById('palette-backdrop').addEventListener('click', e => {
     if (e.target.id === 'palette-backdrop') closePalette();
   });
-  document.getElementById('palette-input').addEventListener('input', () => { palAutoSel = true; paletteRender(); }); /* refit: intent is re-read on every keystroke */
+  document.getElementById('palette-input').addEventListener('input', () => { palAutoSel = true; paletteRender(); }); /* mock-ahead: no ask-vs-jump "intent" concept in CommandPalette.tsx — filterPalette() is a plain name/type match (app/src/ui/organisms/command-palette/CommandPalette.tsx) */
   document.getElementById('palette-input').addEventListener('keydown', e => {
     if (e.key === 'ArrowDown'){ e.preventDefault(); palAutoSel = false; palSel = Math.min(palSel + 1, palFiltered.length - 1); paletteRender(); }
     else if (e.key === 'ArrowUp'){ e.preventDefault(); palAutoSel = false; palSel = Math.max(palSel - 1, 0); paletteRender(); }
@@ -6311,7 +6313,7 @@
   buildInstances(); buildGlossary(); buildGovDocs();
   buildBilling();
   hydrateTips();
-  fillTopKpis(); /* refit: after RULES exists, so violations stay derived */
+  fillTopKpis(); /* impl-sync 2026-07-31: same ordering constraint applies to ExploreStats — Topbar.tsx's counts arrive once the container's violation count is computed (app/src/app/(workspace)/layout.tsx buildExploreControls) */
   renderSection();
 
   /* ================================================================
@@ -6967,9 +6969,9 @@
     if (window.showInferred) INFERRED_EDGES.forEach(([a,b,label]) => links.push({ source:a, target:b, conn:label, inf:true }));
     return { nodes, links };
   }
-  /* refit: 3D is the only view now, so the ask spotlight has to live here too — without this
-     an answer highlights nothing and the answer panel's "highlighted on the canvas" is a lie.
-     askSpot is null when no question is active, so ordinary filtering is untouched. */
+  /* mock-ahead: no ask-spotlight wiring found in Graph3D.tsx
+     (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — asking a question there doesn't
+     highlight matching nodes on the 3D canvas. */
   const w4cFocusDim = id => !!window.focusSet && !window.focusSet.includes(id);
   const w4cNodeDim = n => w4cFocusDim(n.id) || kindFilter.has(n.kind) || (strataSel !== 'all' && n.stratum !== strataSel);
   const w4cEndDim = o => { const id = o.id || o, n = nmap[id]; return w4cFocusDim(id) || kindFilter.has(n.kind) || (strataSel !== 'all' && KINDS[n.kind].stratum !== strataSel); };
@@ -7072,8 +7074,9 @@
       .linkLabel(l => l.inf ? `⊨ ${l.conn}` : CONNECTORS[l.conn].label)
       .linkDirectionalArrowLength(2.5).linkDirectionalArrowRelPos(1)
       .onNodeClick(n => selectNode(n.id)) /* wave6c: stays in 3D — the inspector opens over the 3D view */
-      /* refit: clicking empty space clears the selection. Guarded on pointer travel, because an
-         orbit-drag also ends in a click event and would otherwise deselect on every rotation. */
+      /* mock-ahead: Graph3D.tsx has no onBackgroundClick / deselect-on-empty-space handler
+         (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — nothing to guard against
+         orbit-drags misreading as clicks. */
       .onBackgroundClick(e => { if (w4cClickWasStill(e)) closeInspector(); })
       .graphData(w4cGraphData());
     el.addEventListener('pointerdown', e => { w4cDownAt = [e.clientX, e.clientY]; });
@@ -7107,14 +7110,10 @@
     if (graph3d) graph3d.pauseAnimation();
     buildViewSeg();
   }
-  /* ============ refit: focus — one node's neighbourhood, everything else ghosted ============
-     `focusSet` is the set of ids kept at full visibility; null means show everything. Two
-     gestures set it: asking a question (pulses the matches) and selecting a node (does not —
-     the selected node already reads as selected, and 20 pulsing neighbours is noise).
-
-     It layers *on top of* the legend/strata dimming rather than replacing it. applyGraphFilters
-     rewrites .dim from scratch on every filter change, so focus can only ever ADD dim after
-     that runs — otherwise toggling any legend row would silently drop the focus. */
+  /* ============ mock-ahead: focus — one node's neighbourhood, everything else ghosted ============
+     Not built. Graph3D.tsx (app/src/ui/organisms/graph-canvas/Graph3D.tsx) only tracks
+     `selectedId`/`hoveredId` for its own highlight and the FocusChip label — there is no
+     `focusSet`/dim-the-rest layer, and no ask-question pulse. */
   const neighbourhood = id => {
     const set = new Set([id]);
     EDGES.forEach(([a, b]) => { if (a === id) set.add(b); else if (b === id) set.add(a); });
@@ -7140,8 +7139,9 @@
     applyGraphFilters();                          /* re-runs the base pass, then layers focus */
   }
 
-  /* refit: a click counts as a click only if the pointer barely moved — otherwise every orbit
-     drag in 3D and every node drag in 2D would read as "clicked the background" and deselect. */
+  /* mock-ahead: no click-vs-drag guard exists in Graph3D.tsx
+     (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — there's no background-deselect handler
+     for it to guard. */
   let w4cDownAt = null;
   const w4cClickWasStill = e =>
     !w4cDownAt || Math.hypot(e.clientX - w4cDownAt[0], e.clientY - w4cDownAt[1]) < 5;
@@ -7160,7 +7160,8 @@
   selectNode = function(id){ w4cSelect2D(id); setFocus(neighbourhood(id), false); syncInspectorEmpty(); };
   const w4cCloseIns2D = closeInspector;
   closeInspector = function(){ w4cCloseIns2D(); setFocus(null); syncInspectorEmpty(); };
-  /* refit: the placeholder holds the inspector's slot until a node is selected, then steps aside */
+  /* mock-ahead: no placeholder inspector to step aside — InspectorPanel.tsx
+     (app/src/ui/templates/explore/InspectorPanel.tsx) only mounts once a node is selected. */
   function syncInspectorEmpty(){
     document.getElementById('exp-inspector-empty').classList
       .toggle('hide', document.getElementById('exp-inspector').classList.contains('show'));
@@ -7172,17 +7173,19 @@
   window.addEventListener('resize', () => {
     if (mode3d && graph3d){ const el = document.getElementById('graph3d'); graph3d.width(el.clientWidth).height(el.clientHeight); }
   });
-  /* ============ refit: 3D is the view ============
-     The 2D|3D switcher is gone, so asking has to light up the 3D scene the same way it
-     lights up the SVG. Same wrapper idiom as the filter/selection bridges above. */
+  /* ============ impl-sync 2026-07-31: 3D is the view ============
+     There is no 2D|3D switcher — Graph3D.tsx (app/src/ui/organisms/graph-canvas/Graph3D.tsx)
+     is the only canvas. The ask-highlighting half of this comment is mock-ahead: nothing
+     lights up matching nodes on an answer, see the ask-spotlight comment above. */
   const w4cRunAsk2D = runAsk;
   runAsk = function(){ w4cRunAsk2D(); setFocus(SPOT, true); };   /* pulses — these are answers */
   const w4cClearAsk2D = clearAsk;
   clearAsk = function(){ w4cClearAsk2D(); setFocus(null); };
 
-  /* refit: Explore is home and home is 3D — enter on boot, behind the existing loader.
-     toggle3D() keeps its own guards: no WebGL or no CDN falls back to the 2D canvas with a
-     toast, which is the only thing standing between an offline user and a blank home page. */
+  /* impl-sync 2026-07-31: app/src/app/page.tsx redirects to /explore, and Graph3D.tsx renders
+     on load with no 2D fallback mode to toggle away from
+     (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — 3D is simply the canvas, not a boot-time
+     choice with a WebGL/CDN guard. */
   window.expCanvasLoaded = true; /* the 3D loader owns the first-paint spinner */
   toggle3D();
 
@@ -7353,8 +7356,9 @@
   }
   function cpSync(){
     const onConst = currentSection === 'constitution';
-    /* refit: the fixed edge tab is hidden — the Assistant opens from the palette instead.
-       The panel and its Constitution-only scoping below are untouched. */
+    /* mock-ahead: no Assistant surface or palette entry for it exists in app (checked
+       app/src/ui/organisms/command-palette/paletteItems.ts) — there's no edge tab to hide or
+       replace. */
     if (!onConst && cpOpen) return cpClose(); /* assistant lives on Constitution pages only */
     if (cpOpen){
       document.getElementById('cp-ctx-label').textContent = cpContextLabel();
