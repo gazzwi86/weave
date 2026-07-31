@@ -1,6 +1,7 @@
 "use client";
 
 import { KChip } from "@ui/atoms/KChip";
+import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
 import { StatusDot } from "@ui/atoms/StatusDot";
 import { cx } from "@ui/atoms/cx";
@@ -34,6 +35,10 @@ export interface StatementsPanelProps {
   entities?: Readonly<Partial<Record<string, EntityRef>>>;
   /** Open an entity on the Explore canvas. */
   onOpenEntity?: (id: string) => void;
+  onEditStatement?: (statement: Statement) => void;
+  onDeleteStatement?: (statement: Statement) => void;
+  /** Gate attributes for the per-card Edit/Delete actions. */
+  editGate?: GatedProps;
 }
 
 /** Clickable `.echip` with a kind-colored dot — jumps to the entity on the canvas. */
@@ -114,6 +119,9 @@ export function StatementsPanel({
   onCompile,
   entities = {},
   onOpenEntity,
+  onEditStatement,
+  onDeleteStatement,
+  editGate,
 }: Readonly<StatementsPanelProps>) {
   const items = filterStatements(statements, docFilter, statusFilter);
   return (
@@ -202,6 +210,19 @@ export function StatementsPanel({
                       : undefined
                   }
                   chips={statementChips(statement, entities, onOpenEntity)}
+                  onEdit={
+                    onEditStatement &&
+                    (() => {
+                      onEditStatement(statement);
+                    })
+                  }
+                  onDelete={
+                    onDeleteStatement &&
+                    (() => {
+                      onDeleteStatement(statement);
+                    })
+                  }
+                  editGate={editGate}
                 />
               </div>
             );

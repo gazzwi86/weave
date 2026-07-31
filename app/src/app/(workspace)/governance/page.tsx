@@ -10,7 +10,7 @@
  * needs a Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
@@ -26,10 +26,18 @@ import {
   kindColors,
   kindOptionGroups,
   wikiPathForDoc,
+  type RuleForm,
 } from "@ui/templates/governance/governanceDerive";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { GovernanceResponse, RuleDraftResponse } from "@/lib/schemas/governance";
+import type {
+  GovernanceResponse,
+  NewStatement,
+  Rule,
+  RuleDraftResponse,
+  Statement,
+  StatementPatch,
+} from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { ModelsConfig } from "@/lib/schemas/models";
 import type { WikiPage } from "@/lib/schemas/wiki";
@@ -58,9 +66,57 @@ const TABS: readonly GovTab[] = ["docs", "statements", "rules"];
 function GovernanceContainer() {
   const router = useRouter();
   const gates = useGates();
+  const queryClient = useQueryClient();
+  const invalidate = () =>
+    void queryClient.invalidateQueries({ queryKey: ["governance"] });
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const initialTab = TABS.find((t) => t === tabParam);
+
+  const commitRule = useMutation({
+    mutationFn: (form: RuleForm) =>
+      api("/api/v1/governance/rule", {
+        method: "POST",
+        body: JSON.stringify({
+          id: form.name,
+          targetKindId: form.targetKindId,
+          targetLabel: form.targetLabel,
+          path: form.path,
+          constraintType: form.constraintType,
+          severity: form.severity,
+          message: form.message,
+        }),
+      }),
+    onSuccess: invalidate,
+  });
+  const retireRule = useMutation({
+    mutationFn: (rule: Rule) =>
+      api(`/api/v1/governance/rule/${encodeURIComponent(rule.id)}`, { method: "DELETE" }),
+    onSuccess: invalidate,
+  });
+  const createStatement = useMutation({
+    mutationFn: (form: NewStatement) =>
+      api("/api/v1/governance/statement", {
+        method: "POST",
+        body: JSON.stringify(form),
+      }),
+    onSuccess: invalidate,
+  });
+  const saveStatement = useMutation({
+    mutationFn: ({ name, patch }: { name: string; patch: StatementPatch }) =>
+      api(`/api/v1/governance/statement/${encodeURIComponent(name)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: invalidate,
+  });
+  const deleteStatement = useMutation({
+    mutationFn: (statement: Statement) =>
+      api(`/api/v1/governance/statement/${encodeURIComponent(statement.name)}`, {
+        method: "DELETE",
+      }),
+    onSuccess: invalidate,
+  });
 
   const governanceQuery = useQuery({
     queryKey: ["governance"],
@@ -110,6 +166,21 @@ function GovernanceContainer() {
       }
       onConnectKey={() => {
         router.push("/settings/models");
+      }}
+      onCommitRule={async (form) => {
+        await commitRule.mutateAsync(form);
+      }}
+      onRetireRule={async (rule) => {
+        await retireRule.mutateAsync(rule);
+      }}
+      onCreateStatement={async (form) => {
+        await createStatement.mutateAsync(form);
+      }}
+      onSaveStatement={async (name, patch) => {
+        await saveStatement.mutateAsync({ name, patch });
+      }}
+      onDeleteStatement={async (statement) => {
+        await deleteStatement.mutateAsync(statement);
       }}
       documents={slice.documents}
       statements={slice.statements}

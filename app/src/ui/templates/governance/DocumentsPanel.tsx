@@ -2,9 +2,11 @@
 
 import { Button } from "@ui/atoms/Button";
 import { Icon } from "@ui/atoms/Icon";
+import { IconButton } from "@ui/atoms/IconButton";
 import { Pill } from "@ui/atoms/Pill";
 import { Toggle } from "@ui/atoms/Toggle";
 import { cx } from "@ui/atoms/cx";
+import { PencilIcon } from "@ui/molecules/mutation-card/icons";
 
 import type { Statement } from "@/lib/schemas/governance";
 
@@ -26,6 +28,12 @@ export interface DocumentsPanelProps {
   onViewDocument: (docName: string) => void;
   onReconcile: (docName: string) => void;
   onViewStatements: (docName: string) => void;
+  /** Card-level pencil, mirroring RuleRow/StatementCard's always-visible edit
+   * affordance. Same hand-off as the viewer drawer's Edit button — deep-links
+   * to the doc's wiki page (W2 dual-surface). No delete: cascading FKs
+   * (statements, dictates, shapes sourced from a doc) make it unsafe to offer
+   * here without a dedicated confirm-and-cascade flow — out of scope. */
+  onEditDocument?: (docName: string) => void;
 }
 
 export function DocumentsPanel({
@@ -36,6 +44,7 @@ export function DocumentsPanel({
   onViewDocument,
   onReconcile,
   onViewStatements,
+  onEditDocument,
 }: Readonly<DocumentsPanelProps>) {
   return (
     <div>
@@ -60,20 +69,33 @@ export function DocumentsPanel({
                 </span>
                 <b className="text-[14.5px] font-semibold text-text">{doc.name}</b>
                 <Pill>{doc.category}</Pill>
-                <span
-                  className="ml-auto inline-flex items-center gap-1.5"
-                  title="Named policy graph — switched off, its statements and compiled shapes stop applying (sh:deactivated)"
-                >
-                  <span className="font-mono text-2xs text-text-subtle">
-                    named graph · {active ? "active" : "off"}
+                <span className="ml-auto flex items-center gap-2">
+                  {onEditDocument && (
+                    <IconButton
+                      size="sm"
+                      aria-label={`Edit ${doc.name}`}
+                      onClick={() => {
+                        onEditDocument(doc.name);
+                      }}
+                    >
+                      <PencilIcon />
+                    </IconButton>
+                  )}
+                  <span
+                    className="inline-flex items-center gap-1.5"
+                    title="Named policy graph — switched off, its statements and compiled shapes stop applying (sh:deactivated)"
+                  >
+                    <span className="font-mono text-2xs text-text-subtle">
+                      named graph · {active ? "active" : "off"}
+                    </span>
+                    <Toggle
+                      checked={active}
+                      aria-label={`${doc.name} policy graph`}
+                      onChange={() => {
+                        onToggleGraph(doc.name);
+                      }}
+                    />
                   </span>
-                  <Toggle
-                    checked={active}
-                    aria-label={`${doc.name} policy graph`}
-                    onChange={() => {
-                      onToggleGraph(doc.name);
-                    }}
-                  />
                 </span>
               </div>
               <div className="mb-2.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-muted">

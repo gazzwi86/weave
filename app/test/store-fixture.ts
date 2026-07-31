@@ -33,7 +33,18 @@ import type { Page } from "@/lib/db/page";
 import { ActivitySchema, ProvAgentSchema } from "@/lib/schemas/activity";
 import { deriveDrivers, GoalSchema, type DriversResponse } from "@/lib/schemas/drivers";
 import { GovDocumentSchema, RuleSchema, StatementSchema } from "@/lib/schemas/governance";
-import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
+import type {
+  GovernanceResponse,
+  NewRule,
+  NewStatement,
+  Rule,
+  Statement,
+  StatementPatch,
+} from "@/lib/schemas/governance";
+import { ShaclError, compileShape } from "@/lib/shacl";
+// Pure constraint-string builder, real module (not aliased) — same reasoning as
+// `typeId` below: one grammar `compileShape` parses, not a second hand-written copy.
+import { constraintClause } from "@/lib/store/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
 import type {
   EntityDetail,
@@ -74,13 +85,12 @@ const terms = z.array(TermSchema).parse(termsJson);
 const goals = z.array(GoalSchema).parse(goalsJson);
 let members = z.array(MemberSchema).parse(membersJson);
 const notifications = z.array(NotificationSchema).parse(notificationsJson);
-const governance = z
-  .object({
-    documents: z.array(GovDocumentSchema),
-    statements: z.array(StatementSchema),
-    rules: z.array(RuleSchema),
-  })
-  .parse(governanceJson);
+const GOVERNANCE_SCHEMA = z.object({
+  documents: z.array(GovDocumentSchema),
+  statements: z.array(StatementSchema),
+  rules: z.array(RuleSchema),
+});
+const governance = GOVERNANCE_SCHEMA.parse(governanceJson);
 const activity = z
   .object({ agents: z.record(z.string(), ProvAgentSchema), log: z.array(ActivitySchema) })
   .parse(activityJson);
@@ -237,6 +247,82 @@ export const governanceSlice = (): Promise<GovernanceResponse> =>
     ...governance,
     stats: { shapes: governance.rules.length, ...shaclCounts(governance.rules) },
   });
+
+/** Rule/statement mutations below edit `governance.*` in place — a test that commits
+ * or retires one changes what the next test's fixture looks like, same story as
+ * `resetTypes()`/`resetMembers()`. */
+export function resetGovernance(): void {
+  const fresh = GOVERNANCE_SCHEMA.parse(governanceJson);
+  governance.documents = fresh.documents;
+  governance.statements = fresh.statements;
+  governance.rules = fresh.rules;
+}
+
+export function commitRule(input: NewRule): Promise<Rule> {
+  const severity = input.severity.toLowerCase() as Rule["severity"] | "info";
+  if (severity === "info") {
+    throw new ShaclError(
+      "sh:Info shapes cannot be committed yet — shacl_shape only stores Violation or Warning severities.",
+    );
+  }
+  const constraint_ = constraintClause(input.path, input.constraintType);
+  compileShape({
+    id: input.id,
+    target_kind: input.targetKindId,
+    severity,
+    constraint_,
+    message: input.message,
+  });
+  const rule: Rule = {
+    id: input.id,
+    targetKind: input.targetKindId,
+    targetLabel: input.targetLabel,
+    path: input.path,
+    severity,
+    constraint: constraint_,
+    message: input.message,
+    source: "hand-authored",
+    targets: 0,
+    fails: [],
+  };
+  const i = governance.rules.findIndex((r) => r.id === input.id);
+  if (i >= 0) governance.rules[i] = rule;
+  else governance.rules.push(rule);
+  return Promise.resolve(rule);
+}
+
+export function retireRule(id: string): Promise<boolean> {
+  const i = governance.rules.findIndex((r) => r.id === id);
+  if (i < 0) return Promise.resolve(false);
+  governance.rules.splice(i, 1);
+  for (const s of governance.statements) if (s.shape === id) s.shape = null;
+  return Promise.resolve(true);
+}
+
+export function createStatement(input: NewStatement): Promise<Statement | null> {
+  if (governance.statements.some((s) => s.name === input.name))
+    return Promise.resolve(null);
+  const statement: Statement = { ...input, shape: null };
+  governance.statements.push(statement);
+  return Promise.resolve(statement);
+}
+
+export function updateStatement(
+  name: string,
+  patch: StatementPatch,
+): Promise<Statement | null> {
+  const statement = governance.statements.find((s) => s.name === name);
+  if (statement === undefined) return Promise.resolve(null);
+  Object.assign(statement, patch);
+  return Promise.resolve(statement);
+}
+
+export function deleteStatement(name: string): Promise<boolean> {
+  const i = governance.statements.findIndex((s) => s.name === name);
+  if (i < 0) return Promise.resolve(false);
+  governance.statements.splice(i, 1);
+  return Promise.resolve(true);
+}
 
 // ── activity ───────────────────────────────────────────────────────────────
 

@@ -92,6 +92,11 @@ const meta = {
     entities: entityLookup(GRAPH),
     docPages: DOC_PAGES,
     onDraftRule: () => Promise.resolve(DRAFT),
+    onCommitRule: () => Promise.resolve(),
+    onRetireRule: () => Promise.resolve(),
+    onCreateStatement: () => Promise.resolve(),
+    onSaveStatement: () => Promise.resolve(),
+    onDeleteStatement: () => Promise.resolve(),
   },
 } satisfies Meta<typeof GovernanceTemplate>;
 
@@ -101,7 +106,7 @@ type Story = StoryObj<typeof meta>;
 /** Documents tab: pipeline strip and per-doc counts derived from statements. */
 export const Documents: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("Governance")).toBeVisible();
+    await expect(canvas.getByText("Constitution rules")).toBeVisible();
     await expect(canvas.getByText(/sources are extracted into statements/)).toBeVisible();
     // Brand Guidelines v3: 5 statements, 0 compiled, 5 annotation only —
     // derived from the statements list, never stored.
@@ -237,7 +242,7 @@ export const Rules: Story = {
   play: async ({ canvas, userEvent }) => {
     // KPI values derive from the rules: 5 shapes, 6 violations, 1 warning.
     await expect(canvas.getByText("active rules (shapes)")).toBeVisible();
-    await expect(canvas.getByText("violations — block saves")).toBeVisible();
+    await expect(canvas.getByText("violations — block merges")).toBeVisible();
     await expect(canvas.getByText("warnings — reported only")).toBeVisible();
     // Health strip: ComponentOwnerShape passes 3 of 9 → 33%.
     await expect(canvas.getByText("33%")).toBeVisible();
@@ -308,7 +313,7 @@ export const AuthorRule: Story = {
     );
     await userEvent.click(drawer.getByRole("button", { name: "Commit rule" }));
     await untilVisible(() =>
-      canvas.getByText(/committed — it now checks every edit at Violation severity/),
+      canvas.getByText(/committed — it now checks every merge at Violation severity/),
     );
   },
 };
@@ -325,14 +330,16 @@ export const RuleDrawerNoModelKey: Story = {
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await expect(drawer.getByText(/Connect a model key to draft a shape/)).toBeVisible();
-    await expect(drawer.getByRole("button", { name: "Draft" })).toBeDisabled();
     await expect(drawer.getByRole("button", { name: "Draft with AI" })).toBeDisabled();
+    // The form itself stays usable with no model key — form-first authoring.
+    await expect(drawer.getByLabelText("Shape name")).toBeEnabled();
   },
 };
 
 /**
- * A draft the SHACL compiler refused never reaches the editor: the drawer shows
- * the reason and the form stays as the steward left it.
+ * A draft the SHACL compiler refused never fills the form: the drawer shows
+ * the reason and the form stays exactly as the steward left it (form-first —
+ * it was already open and hand-editable before the draft was attempted).
  */
 export const RuleDrawerDraftRefused: Story = {
   args: {
@@ -352,7 +359,8 @@ export const RuleDrawerDraftRefused: Story = {
     await userEvent.click(drawer.getByRole("button", { name: "Draft with AI" }));
     await untilVisible(() => drawer.getByRole("alert"));
     await expect(drawer.getByText(/unknown prefix/)).toBeVisible();
-    await expect(drawer.queryByLabelText("Shape name")).toBeNull();
+    // Form-first: the field stays put, untouched by the refused draft.
+    await expect(drawer.getByLabelText("Shape name")).toHaveValue("");
   },
 };
 
@@ -374,6 +382,59 @@ export const CompileStatement: Story = {
     await expect(drawer.getByLabelText("Message *")).toHaveValue(
       "Allergen information SHOULD be linked and reviewed for every menu item at each menu change.",
     );
+  },
+};
+
+/**
+ * Hand-authoring a statement (form-first, same convention as RuleDrawer):
+ * name then quote are required in that order, and a successful submit closes
+ * the drawer and toasts.
+ */
+export const AuthorStatement: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
+    await userEvent.click(canvas.getByRole("button", { name: "New statement" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    // Name is required first.
+    await userEvent.click(drawer.getByRole("button", { name: "Add statement" }));
+    await expect(drawer.getByText(/Name the statement/)).toBeVisible();
+    await userEvent.type(
+      drawer.getByLabelText("Statement name *"),
+      "Table booking window",
+    );
+    // Then the quote.
+    await userEvent.click(drawer.getByRole("button", { name: "Add statement" }));
+    await expect(drawer.getByText(/Quote the governing sentence/)).toBeVisible();
+    await userEvent.selectOptions(drawer.getByLabelText("RFC level"), "SHOULD");
+    await userEvent.type(
+      drawer.getByLabelText("Quote *"),
+      "Tables SHOULD be released for booking no more than 60 days ahead.",
+    );
+    await userEvent.click(drawer.getByRole("button", { name: "Add statement" }));
+    await untilVisible(() => canvas.getByText(/“Table booking window” added/));
+  },
+};
+
+/** Edit prefills the drawer (name read-only, the store key) and Save closes it;
+ * Delete routes through the shared confirm modal, same as Retire. */
+export const EditAndDeleteStatement: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Edit PAN masking" }));
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await expect(drawer.getByLabelText("Statement name *")).toBeDisabled();
+    await expect(drawer.getByLabelText("Statement name *")).toHaveValue("PAN masking");
+    await userEvent.click(drawer.getByRole("button", { name: "Save statement" }));
+    await untilVisible(() => canvas.getByText(/“PAN masking” saved/));
+    // Delete: confirm modal, same pattern as RetireRule.
+    await userEvent.click(canvas.getByRole("button", { name: "Delete PAN masking" }));
+    await untilVisible(() => body.getByText(/Delete .PAN masking.\?/));
+    await userEvent.click(body.getByRole("button", { name: "Delete" }));
+    await untilVisible(() => canvas.getByText(/“PAN masking” deleted/));
   },
 };
 

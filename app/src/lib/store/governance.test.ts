@@ -9,9 +9,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { Executor } from "../db/pool";
-import type { Rule } from "../schemas/governance";
+import type { Rule, StatementPatch } from "../schemas/governance";
 
-import { governanceSlice, shaclCounts } from "./governance";
+import { governanceSlice, mergeStatementPatch, shaclCounts } from "./governance";
 
 const rule = (over: Partial<Rule> = {}): Omit<Rule, "targets" | "fails"> => ({
   id: "shape-1",
@@ -99,5 +99,42 @@ describe("shaclCounts", () => {
 
   it("is all zero with no rules", () => {
     expect(shaclCounts([])).toEqual({ violations: 0, warnings: 0 });
+  });
+});
+
+describe("mergeStatementPatch", () => {
+  const row = {
+    document: "Doc",
+    section: "§1",
+    quote: "Q",
+    rfc: "MUST",
+    modelledAs: null,
+    shape: "SomeShape",
+  };
+
+  it("keeps every current field when the patch is empty", () => {
+    expect(mergeStatementPatch(row, {})).toEqual({
+      document: "Doc",
+      section: "§1",
+      quote: "Q",
+      rfc: "MUST",
+      modelledAs: undefined,
+    });
+  });
+
+  it("overrides only the fields the patch sets", () => {
+    const patch: StatementPatch = { quote: "New quote", rfc: "SHOULD" };
+    expect(mergeStatementPatch(row, patch)).toMatchObject({
+      document: "Doc",
+      quote: "New quote",
+      rfc: "SHOULD",
+    });
+  });
+
+  it("prefers the patch's modelledAs over the row's existing value", () => {
+    const withModel = { ...row, modelledAs: "urn:old" };
+    expect(mergeStatementPatch(withModel, { modelledAs: "urn:new" }).modelledAs).toBe(
+      "urn:new",
+    );
   });
 });
