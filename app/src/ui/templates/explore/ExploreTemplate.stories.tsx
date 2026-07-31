@@ -7,13 +7,16 @@ import graph from "@seed/data/graph.json";
 import terms from "@seed/data/terms.json";
 import wiki from "@seed/data/wiki.json";
 
+import { NO_KEY_REASON } from "@ui/templates/permissions";
+
 import {
-  askAnswerFrom,
+  askAnswerFromResult,
   inferredEdgesFrom,
   termTipsFrom,
   wikiIndexFrom,
   withStratumColors,
 } from "./derive";
+import { draftsFrom, entityChange, relationshipChange } from "./drafts";
 import { ExploreTemplate } from "./ExploreTemplate";
 import type { ExploreGraphData } from "./types";
 
@@ -47,8 +50,8 @@ const meta = {
     termTips: termTipsFrom(terms),
     wikiPages: wikiIndexFrom(wiki.pages),
     inferredEdges: inferredEdgesFrom(graph.edges),
-    askAnswer: askAnswerFrom(GRAPH),
     ready: true,
+    onAsk: fn(),
     onCreateEntity: fn(),
     onCreateRelationship: fn(),
     onDraftTerm: fn(),
@@ -95,6 +98,66 @@ export const LegendFilterToggles: Story = {
   },
 };
 
+/*
+ * ── DRAFTS ──────────────────────────────────────────────────────────────────
+ * "Add to draft" stages a proposal change (.SPEC.md §4) and the canvas reads the
+ * staged-but-unmerged ones back, so these two stories are the two halves of that:
+ * the call the drawer makes, and what a fresh mount renders from what came back.
+ */
+const DRAFT_ENTITY = entityChange({
+  name: "Gift card ledger",
+  kind: "fact",
+  domain: "Company-wide",
+  description: "Balances by card, drafted on the canvas.",
+});
+const DRAFT_LINK = relationshipChange(
+  { source: "cmp-square", connector: "manages", target: "draft-gift-card-ledger" },
+  [
+    ...graph.nodes,
+    {
+      id: "draft-gift-card-ledger",
+      name: "Gift card ledger",
+      iri: "bellbird:fact/gift-card-ledger",
+    },
+  ],
+  "Manages",
+);
+
+/** The proposal rows those two changes become — what GET /proposals answers with. */
+const STAGED = [DRAFT_ENTITY, DRAFT_LINK].flatMap((change) =>
+  change === null ? [] : [{ ...change, reviewed: false }],
+);
+
+/**
+ * THE REGRESSION TEST for the old client-only state: this template is mounted
+ * fresh, with no interaction at all, and the drafted entity and relationship are
+ * on the canvas — because they were rebuilt from the staged proposal changes, the
+ * way the container rebuilds them after a reload.
+ */
+export const DraftSurvivesReload: Story = {
+  args: (() => {
+    const drafts = draftsFrom(STAGED, graph.nodes);
+    return {
+      graph: {
+        ...GRAPH,
+        nodes: [...graph.nodes, ...drafts.nodes],
+        edges: [...graph.edges, ...drafts.edges],
+      },
+    };
+  })(),
+  play: async ({ args, canvas }) => {
+    const node = await canvas.findByRole("button", { name: /^Gift card ledger —/ });
+    await expect(node).toBeInTheDocument();
+    // Rebuilt, not re-entered: nothing on this screen was clicked.
+    await expect(args.onCreateEntity).not.toHaveBeenCalled();
+    await expect(args.onCreateRelationship).not.toHaveBeenCalled();
+    // And the drafted edge came back too — the inspector lists it as a relation.
+    await expect(draftsFrom(STAGED, graph.nodes).edges).toEqual([
+      { source: "cmp-square", target: "draft-gift-card-ledger", connector: "manages" },
+    ]);
+  },
+};
+
 export const NewEntityFlow: Story = {
   // The "New entity" button moved to Topbar in the header refit (impl-sync
   // 2026-07-31: Topbar, src/ui/organisms/topbar/Topbar.tsx) — it's a sibling of
@@ -122,8 +185,10 @@ export const NewEntityFlow: Story = {
     await waitFor(() => {
       expect(dialog).not.toBeVisible();
     });
+    // The toast waits for the staging POST to land — a success before it would be
+    // a claim the next reload contradicts, so it is asserted as an ASYNC arrival.
     await expect(
-      canvas.getByText(/“Gift card ledger” added to the draft/),
+      await canvas.findByText(/“Gift card ledger” staged as a draft/),
     ).toBeInTheDocument();
   },
 };
@@ -148,15 +213,86 @@ export const AddRelationshipFromInspector: Story = {
   },
 };
 
+/*
+ * ── ASK ─────────────────────────────────────────────────────────────────────
+ * The pill posts to /api/v1/ask and shows what came back. These three stories
+ * are the three states that response has: an answer, an honest non-answer, and
+ * the workspace with no model key at all.
+ */
+const BELLBIRD = "https://ont.bellbird.coffee/";
+const ANSWERED = askAnswerFromResult(
+  {
+    sparql: `SELECT ?entity WHERE {\n  GRAPH <urn:weave:graph:main> { <${BELLBIRD}component/square-pos> ?rel ?entity }\n}`,
+    repaired: false,
+    result: {
+      form: "SELECT",
+      tookMs: 12,
+      truncated: false,
+      vars: ["entity"],
+      rows: [{ entity: `${BELLBIRD}event/order-placed` }],
+    },
+  },
+  GRAPH,
+);
+
 export const AskSpotlights: Story = {
+  args: { askAnswer: ANSWERED },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.type(
+      canvas.getByLabelText("Ask the model"),
+      "what does Square POS serve?",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Ask" }));
+    await expect(args.onAsk).toHaveBeenCalledWith("what does Square POS serve?");
+    // The answer is the real result, counted — never a sentence about a fixture.
+    await expect(
+      await canvas.findByText(
+        "1 binding from the published graph. 1 matching entity highlighted on the canvas.",
+      ),
+    ).toBeInTheDocument();
+    // The generated query is inspectable, verbatim.
+    await userEvent.click(canvas.getByRole("button", { name: "Generated SPARQL" }));
+    await expect(await canvas.findByText(/GRAPH <urn:weave:graph:main>/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Close answer" }));
+  },
+};
+
+/** The query ran and matched nothing, or could not run — /ask says which, and so does this. */
+export const AskCouldNotRun: Story = {
+  args: {
+    askAnswer: askAnswerFromResult(
+      { sparql: "SELECT ?x WHERE { ?x ?y ?z", repaired: true },
+      GRAPH,
+    ),
+    askNote:
+      "The generated query could not run: Parse error at line 1 — expected '}' before end of input.",
+  },
   play: async ({ canvas, userEvent }) => {
-    // Ask → canned grounded answer; the spotlight set dims the 3D scene
-    // (material opacity — asserted in solids3d.test, not against the DOM).
+    await userEvent.type(canvas.getByLabelText("Ask the model"), "list everything");
     await userEvent.click(canvas.getByRole("button", { name: "Ask" }));
     await expect(
-      await canvas.findByText(/entities are directly linked to Square POS/),
-    ).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole("button", { name: "Close answer" }));
+      await canvas.findByText("The generated query could not run."),
+    ).toBeVisible();
+    await expect(canvas.getByText(/Parse error at line 1/)).toBeVisible();
+  },
+};
+
+/**
+ * No model key: the ask control is gated through the SAME `Gates` map every other
+ * AI surface uses — `aria-disabled`, never plain `disabled`, so it stays reachable
+ * and its reason is announced (see PermissionNote, and AskTemplate's NoModelKey).
+ */
+export const AskNoModelKey: Story = {
+  args: { gates: { ask: NO_KEY_REASON } },
+  play: async ({ args, canvas, userEvent }) => {
+    const input = canvas.getByLabelText("Ask the model");
+    const button = canvas.getByRole("button", { name: "Ask" });
+    await expect(input).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toBeEnabled(); // in the tab order, not `disabled`
+    await expect(canvas.getByText(NO_KEY_REASON)).toBeVisible();
+    await userEvent.click(button);
+    await expect(args.onAsk).not.toHaveBeenCalled();
   },
 };
 

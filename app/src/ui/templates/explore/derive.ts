@@ -1,6 +1,10 @@
 import type { CanvasEdge, StratumMeta } from "@ui/organisms/graph-canvas/model";
 
-import type { ExploreAskAnswer, ExploreGraphData, WikiRef } from "./types";
+import { expandCurie } from "@/lib/iri";
+import type { AskResponse } from "@/lib/schemas/ask";
+import type { QueryResponse } from "@/lib/schemas/query";
+
+import type { ExploreAskAnswer, ExploreGraphData, ExploreNode, WikiRef } from "./types";
 
 /**
  * Pure derivation helpers shared by the Explore route container and the
@@ -85,56 +89,67 @@ export function inferredEdgesFrom(edges: readonly CanvasEdge[]): CanvasEdge[] {
   return [...out.values()];
 }
 
-const FALLBACK_ANSWER: ExploreAskAnswer = {
-  question: "what depends on this model?",
-  sentence: "Nothing is modelled yet — add an entity to start asking questions.",
-  chips: [],
-  sparql: "",
-  spotlightIds: [],
-};
+/** Plural without a helper library and without "1 bindings". */
+const count = (n: number, noun: string): string =>
+  `${String(n)} ${noun}${n === 1 ? "" : "s"}`;
+
+/** The trailing "N matching entities highlighted" clause, or nothing when none are. */
+function highlightClause(lit: number): string {
+  if (lit === 0) return "";
+  const noun = lit === 1 ? "entity" : "entities";
+  return ` ${String(lit)} matching ${noun} highlighted on the canvas.`;
+}
+
+/** What the result pane on /ask says about a shape, in one line for the canvas. */
+function sentenceFor(result: QueryResponse | undefined, lit: number): string {
+  if (result === undefined) return "The generated query could not run.";
+  const highlighted = highlightClause(lit);
+  if (result.form === "ASK")
+    return `The store evaluated the pattern against the published graph: ${result.boolean === true ? "yes" : "no"}.`;
+  if (result.form === "SELECT") {
+    const rows = result.rows?.length ?? 0;
+    if (rows === 0) return "No bindings — the query matched nothing.";
+    return `${count(rows, "binding")} from the published graph.${highlighted}`;
+  }
+  const triples = result.triples?.length ?? 0;
+  if (triples === 0) return "No triples — the query described nothing.";
+  return `${count(triples, "triple")} — the neighbourhood as the store holds it.${highlighted}`;
+}
+
+/** Every lexical value a result carries, whatever shape it came back in. */
+function resultValues(result: QueryResponse | undefined): string[] {
+  if (result === undefined) return [];
+  return [
+    ...(result.rows ?? []).flatMap((row) => Object.values(row)),
+    ...(result.triples ?? []).flatMap((t) => [t.s, t.o]),
+  ];
+}
 
 /**
- * The canned "what depends on X?" answer, derived from the live edge list:
- * neighbour count, per-connector groupings, chips and the spotlight set.
+ * A real `POST /api/v1/ask` answer, as the canvas shows it: the same sentence
+ * the /ask result pane would write for that shape, a chip per canvas entity the
+ * result actually named, and the generated SPARQL verbatim. Nothing here is
+ * invented — an empty result says so, and a query that could not run says that.
  */
-export function askAnswerFrom(
+export function askAnswerFromResult(
+  response: AskResponse,
   graph: ExploreGraphData,
-  focusName = "Square POS",
 ): ExploreAskAnswer {
-  const focus = graph.nodes.find((n) => n.name === focusName) ?? graph.nodes.at(0);
-  if (focus === undefined) return FALLBACK_ANSWER;
-  const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-  const connMap = new Map(Object.entries(graph.connectors));
+  const nodeByIri = new Map(graph.nodes.map((n) => [expandCurie(n.iri), n]));
   const kindMap = new Map(Object.entries(graph.kinds));
-  const incident = graph.edges.filter(
-    (e) => e.source === focus.id || e.target === focus.id,
-  );
-  const byConnector = new Map<string, string[]>();
-  const neighborIds: string[] = [];
-  for (const edge of incident) {
-    const otherId = edge.source === focus.id ? edge.target : edge.source;
-    const other = nodeById.get(otherId);
-    if (other === undefined) continue;
-    if (!neighborIds.includes(otherId)) neighborIds.push(otherId);
-    const label = connMap.get(edge.connector)?.label ?? edge.connector;
-    const names = byConnector.get(label) ?? [];
-    if (!names.includes(other.name)) names.push(other.name);
-    byConnector.set(label, names);
+  const matched = new Map<string, ExploreNode>();
+  for (const value of resultValues(response.result)) {
+    const node = nodeByIri.get(value);
+    if (node !== undefined) matched.set(node.id, node);
   }
-  const parts = [...byConnector.entries()]
-    .map(([label, names]) => `${label}: ${names.join(", ")}`)
-    .join(" · ");
-  const chips = neighborIds.flatMap((id) => {
-    const node = nodeById.get(id);
-    if (node === undefined) return [];
-    const stratum = kindMap.get(node.kind)?.stratum ?? "generics";
-    return [{ label: node.name, color: `var(--color-stratum-${stratum})` }];
-  });
+  const nodes = [...matched.values()];
   return {
-    question: `what depends on ${focus.name}?`,
-    sentence: `${String(neighborIds.length)} entities are directly linked to ${focus.name} — ${parts}. Matching nodes are highlighted on the canvas.`,
-    chips,
-    sparql: `SELECT ?entity WHERE {\n  GRAPH ?g {\n    { ${focus.iri} ?rel ?entity }\n    UNION { ?entity ?rel ${focus.iri} }\n  }\n}`,
-    spotlightIds: [focus.id, ...neighborIds],
+    sentence: sentenceFor(response.result, nodes.length),
+    chips: nodes.map((node) => ({
+      label: node.name,
+      color: `var(--color-stratum-${kindMap.get(node.kind)?.stratum ?? "generics"})`,
+    })),
+    sparql: response.sparql,
+    spotlightIds: nodes.map((node) => node.id),
   };
 }

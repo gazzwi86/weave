@@ -68,9 +68,13 @@ export interface WikiRef {
   title: string;
 }
 
-/** The canned ask answer — sentence/chips/spotlight all derived from the graph. */
+/**
+ * A real `POST /api/v1/ask` answer, reduced to what the canvas panel shows:
+ * `askAnswerFromResult` (derive.ts) builds every member from the response and the
+ * rendered graph, so the chips and the spotlight can only name entities that are
+ * actually on the canvas.
+ */
 export interface ExploreAskAnswer {
-  question: string;
   sentence: string;
   chips: readonly { label: string; color: string }[];
   sparql: string;

@@ -11,21 +11,21 @@
  * values are always parameters. `$1` is the named graph (a graph IS a branch, §7).
  */
 import type { Term } from "../db/terms";
+import { B, RDF, RDFS, W } from "../iri";
+
+/* The prefixes, the slug and the kind-class mint moved to `../iri` when the
+ * Explore canvas started staging drafts through the same grammar (2026-07-31) —
+ * the browser needs them too, and `store/*` is not importable from a component.
+ * Re-exported here so every existing server caller reads the same names. */
+export { B, kindIri, RDF, RDFS, slug, W } from "../iri";
 
 export const MAIN_GRAPH = "urn:weave:graph:main";
 
-export const W = "https://weave.io/ontology/";
-export const B = "https://ont.bellbird.coffee/";
-export const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-export const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 export const SKOS = "http://www.w3.org/2004/02/skos/core#";
 export const OWL = "http://www.w3.org/2002/07/owl#";
 
 /** The meta-model's own SKOS scheme — every kind (built-in or custom) is `inScheme` it. */
 export const META_SCHEME = `${W}MetaModelScheme`;
-
-/** kind id -\> its class IRI: `task` -\> `weave:Task`. Mirrors scripts/graph-triples.mjs. */
-export const kindIri = (id: string): string => `${W}${id[0].toUpperCase()}${id.slice(1)}`;
 
 /**
  * Stratum id -\> the abstract class its kinds subclass (scripts/seed.mjs's `graph.json`
@@ -51,14 +51,6 @@ export const lit = (value: string): Extract<Term, { kind: "literal" }> => ({
   kind: "literal",
   value,
 });
-
-/** Lowercase, punctuation-free, stable: "86'd" → "86-d". Mirrors seed.mjs. */
-export function slug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 /** 1-based cut point that turns a full IRI back into its CURIE local part. */
 const after = (prefix: string): string => String(prefix.length + 1);
