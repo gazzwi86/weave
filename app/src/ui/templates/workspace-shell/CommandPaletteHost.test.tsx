@@ -97,6 +97,29 @@ describe("CommandPaletteHost", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("typing free text shows an Ask row that routes the question straight through", () => {
+    const onSelect = vi.fn();
+    render(
+      <CommandPaletteHost
+        open
+        nodes={[NODE]}
+        kinds={KINDS}
+        wikiPages={[PAGE]}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole("combobox"), {
+      target: { value: "what does square pos serve?" },
+    });
+    const askRow = screen.getByText('Ask "what does square pos serve?"');
+    expect(askRow).not.toBeNull();
+
+    fireEvent.click(askRow);
+    expect(onSelect).toHaveBeenCalledWith("ask:what does square pos serve?");
+  });
+
   it("renders nothing selectable when closed", () => {
     render(
       <CommandPaletteHost

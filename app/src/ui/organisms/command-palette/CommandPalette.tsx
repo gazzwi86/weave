@@ -34,17 +34,56 @@ export interface CommandPaletteProps {
   placeholder?: string;
 }
 
-/** Mock's paletteRender filter: no query → hide search-only groups; else match name/type. */
+/**
+ * Score a field against a query: substring match ranks by position (0 =
+ * best, i.e. starts-with); otherwise fall back to an in-order subsequence
+ * match (all query chars appear, not necessarily contiguous), ranked below
+ * every substring match and then by how spread out the match is. `undefined`
+ * = no match at all. No new dependency (ponytail) — this is the whole
+ * fuzzy-matching budget the palette needs.
+ */
+function fieldScore(text: string, q: string): number | undefined {
+  const t = text.toLowerCase();
+  const idx = t.indexOf(q);
+  if (idx !== -1) return idx;
+
+  let cursor = 0;
+  let first = -1;
+  let last = -1;
+  for (const ch of q) {
+    const found = t.indexOf(ch, cursor);
+    if (found === -1) return undefined;
+    if (first === -1) first = found;
+    last = found;
+    cursor = found + 1;
+  }
+  return 1000 + (last - first);
+}
+
+function itemScore(item: PaletteItem, q: string): number | undefined {
+  const nameScore = fieldScore(item.name, q);
+  const typeScore = fieldScore(item.type, q);
+  if (nameScore === undefined) return typeScore;
+  if (typeScore === undefined) return nameScore;
+  return Math.min(nameScore, typeScore);
+}
+
+/** Mock's paletteRender filter: no query → hide search-only groups; else fuzzy-match
+ *  name/type (substring first, then in-order subsequence), best match first. */
 export function filterPalette(
   items: readonly PaletteItem[],
   query: string,
 ): readonly PaletteItem[] {
   const q = query.trim().toLowerCase();
-  return q
-    ? items.filter(
-        (it) => it.name.toLowerCase().includes(q) || it.type.toLowerCase().includes(q),
-      )
-    : items.filter((it) => !it.searchOnly);
+  if (!q) return items.filter((it) => !it.searchOnly);
+  return items
+    .map((it) => ({ it, score: itemScore(it, q) }))
+    .filter(
+      (scored): scored is { it: PaletteItem; score: number } =>
+        scored.score !== undefined,
+    )
+    .sort((a, b) => a.score - b.score)
+    .map(({ it }) => it);
 }
 
 /** Group labels in first-seen order over the filtered list. */
@@ -77,7 +116,23 @@ export function CommandPalette({
     }
   }
 
-  const filtered = filterPalette(items, query);
+  // Ask row: routes free text to the model, same submit path the deleted
+  // Explore bottom ask bar used (WorkspaceChrome's `kind === "ask"` palette
+  // selection → `/explore?ask=<question>`). Synthesized live from the typed
+  // query, not a static item — always last so it never displaces a real match.
+  const trimmedQuery = query.trim();
+  const askItem: PaletteItem | undefined =
+    trimmedQuery === ""
+      ? undefined
+      : {
+          id: `ask:${trimmedQuery}`,
+          group: "Ask",
+          name: `Ask "${trimmedQuery}"`,
+          type: "Ask the model",
+          icon: "sparkles",
+        };
+  const matched = filterPalette(items, query);
+  const filtered = askItem === undefined ? matched : [...matched, askItem];
   const clampedSel = Math.min(sel, Math.max(0, filtered.length - 1));
 
   // Keep the selected row in view while arrowing (mock's scrollIntoView).
@@ -168,7 +223,9 @@ export function CommandPalette({
          * relationship", "Settings — Models & AI") can still substring-match an
          * unrelated `getByText().first()` elsewhere on the page. Render nothing while
          * closed so the closed palette can't shadow real content. */}
-        {open && filtered.length === 0 && (
+        {/* Matched still counts the Ask row separately — it's always selectable
+         * once a query is typed, but "nothing matches" should still say so. */}
+        {open && matched.length === 0 && (
           <div className="flex items-center px-2.5 py-2 text-md text-text-subtle">
             Nothing matches — try a page, an action or an entity name.
           </div>

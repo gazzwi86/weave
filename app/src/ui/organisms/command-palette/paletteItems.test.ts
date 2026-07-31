@@ -19,10 +19,14 @@ describe("STATIC_PAGE_ITEMS / STATIC_ACTION_ITEMS", () => {
     }
   });
 
-  it("New entity / New relationship are the two actions", () => {
+  it("the New menu's six create actions, in Topbar order", () => {
     expect(STATIC_ACTION_ITEMS.map((i) => i.id)).toEqual([
+      "action:new-proposal",
       "action:new-entity",
       "action:new-relationship",
+      "action:new-type",
+      "action:new-rule",
+      "action:new-term",
     ]);
     for (const item of STATIC_ACTION_ITEMS) expect(item.group).toBe("Actions");
   });

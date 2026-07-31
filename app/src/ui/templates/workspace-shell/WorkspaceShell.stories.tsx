@@ -3,7 +3,7 @@ import { expect, fn } from "storybook/test";
 
 import type { NotificationGroup } from "@ui/molecules/topbar-notifications/NotificationFlyout";
 
-import { WorkspaceShell } from "./WorkspaceShell";
+import { WorkspaceShell, type TopbarNewActions } from "./WorkspaceShell";
 import { CONSTITUTION_SIDEBAR } from "./workspaceNav";
 
 /* Day-bucketed sample matching src/data/notifications.json rows. */
@@ -72,6 +72,15 @@ const meta = {
     onNavigateSection: fn(),
     onSelectItem: fn(),
     onPaletteOpen: fn(),
+    onViolationsClick: fn(),
+    newActions: {
+      onNewProposal: fn(),
+      onNewEntity: fn(),
+      onNewRelationship: fn(),
+      onNewType: fn(),
+      onNewRule: fn(),
+      onNewTerm: fn(),
+    } satisfies TopbarNewActions,
     onNotificationNavigate: fn(),
     onViewAllNotifications: fn(),
     onMarkAllRead: fn(),

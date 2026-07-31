@@ -11,10 +11,13 @@
  * PROV-O record behind a term and, where one exists, its confidence score. Both
  * are secondary — if they fail the drawer says there is no record, which is the
  * honest reading of "the BFF could not tell us".
+ *
+ * useSearchParams (the ?newTerm= token) needs a Suspense boundary to prerender.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
@@ -31,10 +34,12 @@ import type { GlossaryResponse, NewTerm } from "@/lib/schemas/terms";
 
 import { useGates } from "../useGates";
 
-export default function GlossaryPage() {
+function GlossaryContainer() {
   const router = useRouter();
   const gates = useGates();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const newTermToken = searchParams.get("newTerm") ?? undefined;
   const glossaryQuery = useQuery({
     queryKey: ["glossary"],
     queryFn: () => api<GlossaryResponse>("/api/v1/glossary"),
@@ -90,6 +95,7 @@ export default function GlossaryPage() {
       gaps={slice.gaps}
       entities={entities}
       totalEntities={graph?.nodes.length ?? slice.gaps.length}
+      openNewTermToken={newTermToken}
       onOpenEntity={(id) => {
         router.push(`/explore?select=${encodeURIComponent(id)}`);
       }}
@@ -103,5 +109,13 @@ export default function GlossaryPage() {
         router.push("/activity/history");
       }}
     />
+  );
+}
+
+export default function GlossaryPage() {
+  return (
+    <Suspense>
+      <GlossaryContainer />
+    </Suspense>
   );
 }

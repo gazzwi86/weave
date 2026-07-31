@@ -8,6 +8,7 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { Graph3D } from "@ui/organisms/graph-canvas/Graph3D";
 import { LegendPanel, type PropertyFilter } from "@ui/organisms/graph-canvas/LegendPanel";
 import type { CanvasEdge, KindMeta, StratumMeta } from "@ui/organisms/graph-canvas/model";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type { Problem } from "@/lib/schemas/common";
 
@@ -73,6 +74,9 @@ export interface ExploreTemplateProps {
    *  it also opens the right drawer on a fresh mount, not just while already here. */
   openNewEntityToken?: string;
   openNewRelationshipToken?: string;
+  /** The palette's Ask row fires this — arrives as the `?ask=` query token, the
+   *  same convention as `openNewEntityToken`/`openNewRelationshipToken` above. */
+  askQuestion?: string;
   /** Stages the entity on the drafts proposal; resolves when the POST lands. */
   onCreateEntity: (input: NewEntityInput) => void | Promise<void>;
   onCreateRelationship: (input: NewRelationshipInput) => void | Promise<void>;
@@ -512,23 +516,12 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     setRelDrawer({ open: true, source });
   };
 
-  // The Topbar's New-entity/New-relationship control lives outside this
-  // component's tree (it moved there in the header refit — see CanvasDock.tsx
-  // and Topbar.tsx), so it reaches these drawers via the `?newEntity=`/
-  // `?newRelationship=` query token, same convention as `?select=` above.
-  // `undefined` on first render seeds the ref, so a token already present on
-  // mount (arrived via a fresh navigation) still opens the drawer once.
-  const prevEntityToken = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (
-      props.openNewEntityToken !== undefined &&
-      props.openNewEntityToken !== prevEntityToken.current
-    ) {
-      prevEntityToken.current = props.openNewEntityToken;
-      openNewEntity();
-    }
-  }, [props.openNewEntityToken]);
-  const prevRelToken = useRef<string | undefined>(undefined);
+  // The Topbar's New-entity/New-relationship/Ask controls live outside this
+  // component's tree (it moved there in the header refit — see CanvasDock.tsx,
+  // Topbar.tsx and CommandPalette.tsx's Ask row), so they reach in via the
+  // `?newEntity=`/`?newRelationship=`/`?ask=` query token, same convention as
+  // `?select=` above (see useOpenOnToken).
+  useOpenOnToken(props.openNewEntityToken, openNewEntity);
   // A ref, not a dependency: the effect only cares about `selectedId` at the
   // moment the token changes (the row selected when the button was clicked),
   // not on every selection change in between — a dep would re-fire the effect
@@ -537,15 +530,21 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   useEffect(() => {
     selectedIdRef.current = selectedId;
   }, [selectedId]);
-  useEffect(() => {
-    if (
-      props.openNewRelationshipToken !== undefined &&
-      props.openNewRelationshipToken !== prevRelToken.current
-    ) {
-      prevRelToken.current = props.openNewRelationshipToken;
-      openNewRelationship(selectedIdRef.current ?? "");
+  useOpenOnToken(props.openNewRelationshipToken, () => {
+    openNewRelationship(selectedIdRef.current ?? "");
+  });
+  // The palette's Ask row navigates here with `?ask=` instead of calling a prop
+  // directly — same reason as above. A gated (no model key) question toasts the
+  // reason rather than silently no-op'ing, since there is no local control left
+  // to show a PermissionNote against.
+  useOpenOnToken(props.askQuestion, (question) => {
+    if (props.gates?.ask !== undefined) {
+      toast("info", props.gates.ask);
+      return;
     }
-  }, [props.openNewRelationshipToken]);
+    setAskActive(true);
+    props.onAsk(question);
+  });
 
   return (
     <main className="relative h-full min-h-0 overflow-hidden">
@@ -635,12 +634,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         asking={props.asking}
         note={props.askNote}
         error={props.askError}
-        gates={props.gates}
         currentVersion={currentVersion}
-        onAsk={(question) => {
-          setAskActive(true);
-          props.onAsk(question);
-        }}
         onClear={() => {
           setAskActive(false);
         }}

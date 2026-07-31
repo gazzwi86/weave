@@ -215,9 +215,11 @@ export const AddRelationshipFromInspector: Story = {
 
 /*
  * ── ASK ─────────────────────────────────────────────────────────────────────
- * The pill posts to /api/v1/ask and shows what came back. These three stories
- * are the three states that response has: an answer, an honest non-answer, and
- * the workspace with no model key at all.
+ * impl-sync 2026-07-31: the ask pill moved to the ⌘K palette's Ask row — these
+ * stories now drive it the way the palette actually does, via `askQuestion`
+ * (the `?ask=` query token), not a local input. /api/v1/ask still posts and
+ * this still shows what came back. Three stories, the three states that
+ * response has: an answer, an honest non-answer, and no model key at all.
  */
 const BELLBIRD = "https://ont.bellbird.coffee/";
 const ANSWERED = askAnswerFromResult(
@@ -236,13 +238,8 @@ const ANSWERED = askAnswerFromResult(
 );
 
 export const AskSpotlights: Story = {
-  args: { askAnswer: ANSWERED },
+  args: { askAnswer: ANSWERED, askQuestion: "what does Square POS serve?" },
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.type(
-      canvas.getByLabelText("Ask the model"),
-      "what does Square POS serve?",
-    );
-    await userEvent.click(canvas.getByRole("button", { name: "Ask" }));
     await expect(args.onAsk).toHaveBeenCalledWith("what does Square POS serve?");
     // The answer is the real result, counted — never a sentence about a fixture.
     await expect(
@@ -260,6 +257,7 @@ export const AskSpotlights: Story = {
 /** The query ran and matched nothing, or could not run — /ask says which, and so does this. */
 export const AskCouldNotRun: Story = {
   args: {
+    askQuestion: "list everything",
     askAnswer: askAnswerFromResult(
       { sparql: "SELECT ?x WHERE { ?x ?y ?z", repaired: true },
       GRAPH,
@@ -267,9 +265,7 @@ export const AskCouldNotRun: Story = {
     askNote:
       "The generated query could not run: Parse error at line 1 — expected '}' before end of input.",
   },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.type(canvas.getByLabelText("Ask the model"), "list everything");
-    await userEvent.click(canvas.getByRole("button", { name: "Ask" }));
+  play: async ({ canvas }) => {
     await expect(
       await canvas.findByText("The generated query could not run."),
     ).toBeVisible();
@@ -278,20 +274,16 @@ export const AskCouldNotRun: Story = {
 };
 
 /**
- * No model key: the ask control is gated through the SAME `Gates` map every other
- * AI surface uses — `aria-disabled`, never plain `disabled`, so it stays reachable
- * and its reason is announced (see PermissionNote, and AskTemplate's NoModelKey).
+ * No model key: a question that arrives via `askQuestion` while `gates.ask` is
+ * set never reaches `onAsk` — the SAME `Gates` map every other AI surface uses,
+ * just surfaced as a toast now the control isn't a local input to disable (see
+ * ExploreTemplate's `useOpenOnToken(props.askQuestion, …)`, and AskTemplate's
+ * own NoModelKey for the pattern this mirrors).
  */
 export const AskNoModelKey: Story = {
-  args: { gates: { ask: NO_KEY_REASON } },
-  play: async ({ args, canvas, userEvent }) => {
-    const input = canvas.getByLabelText("Ask the model");
-    const button = canvas.getByRole("button", { name: "Ask" });
-    await expect(input).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toBeEnabled(); // in the tab order, not `disabled`
-    await expect(canvas.getByText(NO_KEY_REASON)).toBeVisible();
-    await userEvent.click(button);
+  args: { gates: { ask: NO_KEY_REASON }, askQuestion: "list everything" },
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(canvas.getByText(NO_KEY_REASON)).toBeVisible());
     await expect(args.onAsk).not.toHaveBeenCalled();
   },
 };

@@ -61,6 +61,7 @@ function GovernanceContainer() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const initialTab = TABS.find((t) => t === tabParam);
+  const newRuleToken = searchParams.get("newRule") ?? undefined;
 
   const governanceQuery = useQuery({
     queryKey: ["governance"],
@@ -120,6 +121,7 @@ function GovernanceContainer() {
       entities={graph === undefined ? {} : entityLookup(graph)}
       docPages={pagesQuery.data ?? {}}
       initialTab={initialTab}
+      openNewRuleToken={newRuleToken}
       onOpenEntity={(id) => {
         router.push(`/explore?select=${encodeURIComponent(id)}`);
       }}

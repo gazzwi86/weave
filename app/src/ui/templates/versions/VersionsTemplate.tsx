@@ -13,6 +13,7 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { BranchBanner } from "@ui/organisms/proposals/BranchBanner";
 import { ProposalCard } from "@ui/organisms/proposals/ProposalCard";
 import { VersionTimeline } from "@ui/organisms/version-timeline/VersionTimeline";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type {
   MergeResponse,
@@ -55,6 +56,10 @@ export interface VersionsTemplateProps {
   warningCount: number;
   /** The real graph entities — feeds the Modify/Remove picker in ChangeFormDrawer. */
   entities: readonly EntityOption[];
+  /** Global "New proposal" token (`?newProposal=<uuid>`, Topbar/palette) — opens
+   *  the proposal form drawer, same query-token convention as Explore's New
+   *  entity/relationship. */
+  openNewProposalToken?: string;
   /** POST the change to the proposal branch (real BFF mutation). */
   onStageChange: (proposalId: string, change: NewChange) => Promise<void>;
   /**
@@ -219,6 +224,7 @@ export function VersionsTemplate({
   tripleDiffs,
   warningCount,
   entities,
+  openNewProposalToken,
   onStageChange,
   onReviewChange,
   onRequestChanges,
@@ -235,6 +241,9 @@ export function VersionsTemplate({
   >({});
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [propFormOpen, setPropFormOpen] = useState(false);
+  useOpenOnToken(openNewProposalToken, () => {
+    setPropFormOpen(true);
+  });
   const [publishOpen, setPublishOpen] = useState(false);
   const [advDiffKey, setAdvDiffKey] = useState<string | null>(null);
   const [stagingFor, setStagingFor] = useState<string | null>(null);

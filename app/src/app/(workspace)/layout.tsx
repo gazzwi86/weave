@@ -18,12 +18,11 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import type { ExploreStats } from "@ui/templates/explore/ExploreTemplate";
 import { CommandPaletteHost } from "@ui/templates/workspace-shell/CommandPaletteHost";
-import { ExploreStatsProvider } from "@ui/templates/workspace-shell/ExploreStatsBridge";
 import {
   WorkspaceShell,
-  type TopbarExploreControls,
+  type TopbarCounts,
+  type TopbarNewActions,
   type WorkspaceNotificationGroup,
   type WorkspaceNotificationItem,
 } from "@ui/templates/workspace-shell/WorkspaceShell";
@@ -90,31 +89,61 @@ function groupNotifications(
   return [...buckets.entries()].map(([label, rows]) => ({ label, items: rows }));
 }
 
+/** The New-menu action ids the palette's Actions group shares with Topbar's
+ *  "New" menu — both dispatch through this one map, so the two triggers can
+ *  never fall out of sync on what "New entity" means. */
+interface PaletteActions {
+  push: (href: string) => void;
+  openNewProposal: () => void;
+  openNewEntity: () => void;
+  openNewRelationship: () => void;
+  openNewType: () => void;
+  openNewRule: () => void;
+  openNewTerm: () => void;
+}
+
+const NEW_ACTION_OPENERS: Readonly<
+  Partial<Record<string, (actions: PaletteActions) => void>>
+> = {
+  "new-proposal": (a) => {
+    a.openNewProposal();
+  },
+  "new-entity": (a) => {
+    a.openNewEntity();
+  },
+  "new-relationship": (a) => {
+    a.openNewRelationship();
+  },
+  "new-type": (a) => {
+    a.openNewType();
+  },
+  "new-rule": (a) => {
+    a.openNewRule();
+  },
+  "new-term": (a) => {
+    a.openNewTerm();
+  },
+};
+
 /** Palette row ids are `<kind>:<value>` — pages/actions route or trigger a
  *  drawer, entities/wiki deep-link via the same `?select=`/`?page=` params
- *  the rest of the app already uses. A module-level function, not a closure
- *  inside WorkspaceChrome, so its branching doesn't count against that
- *  component's own complexity budget. */
-function resolvePaletteSelection(
-  id: string,
-  actions: {
-    push: (href: string) => void;
-    openNewEntity: () => void;
-    openNewRelationship: () => void;
-  },
-): void {
+ *  the rest of the app already uses, ask routes to Explore with the question
+ *  as a `?ask=` token (AskPanel.tsx's `useOpenOnToken`). A module-level
+ *  function, not a closure inside WorkspaceChrome, so its branching doesn't
+ *  count against that component's own complexity budget. */
+function resolvePaletteSelection(id: string, actions: PaletteActions): void {
   const [kind, ...rest] = id.split(":");
   const value = rest.join(":");
   if (kind === "page") {
     actions.push(value);
-  } else if (kind === "action" && value === "new-entity") {
-    actions.openNewEntity();
-  } else if (kind === "action" && value === "new-relationship") {
-    actions.openNewRelationship();
+  } else if (kind === "action") {
+    NEW_ACTION_OPENERS[value]?.(actions);
   } else if (kind === "entity") {
     actions.push(`/explore?select=${encodeURIComponent(value)}`);
   } else if (kind === "wiki") {
     actions.push(`/wiki?page=${encodeURIComponent(value)}`);
+  } else if (kind === "ask") {
+    actions.push(`/explore?ask=${encodeURIComponent(value)}`);
   }
 }
 
@@ -182,23 +211,29 @@ function breadcrumbFor(
   return crumb === undefined ? [section.sidebar.title] : [section.sidebar.title, crumb];
 }
 
-/** Topbar's Explore-only counts/New-entity controls — only once the route is
- *  Explore and its live stats have arrived (see ExploreStatsBridge.tsx). */
-function buildExploreControls(
-  onExplore: boolean,
-  stats: ExploreStats | undefined,
-  onNewEntity: () => void,
-  onNewRelationship: () => void,
-): TopbarExploreControls | undefined {
-  if (!onExplore || stats === undefined) return undefined;
+/** Topbar's counts strip stays hidden (not zeroed) until the stats slice
+ *  lands — module-level so the ternary doesn't count against WorkspaceChrome's
+ *  own complexity budget. */
+function deriveCounts(
+  stats: ExploreGraphResponse["stats"] | undefined,
+): TopbarCounts | undefined {
+  return stats === undefined
+    ? undefined
+    : {
+        entities: stats.entities,
+        relations: stats.relations,
+        violations: stats.violations,
+      };
+}
+
+/** Same reasoning as `deriveCounts` — pulled out to keep WorkspaceChrome's
+ *  complexity under the gate's ceiling. */
+function workspaceUser(
+  session: { user: { name: string; email: string } } | null | undefined,
+): { name: string; email: string } {
   return {
-    counts: {
-      entities: stats.entities,
-      relations: stats.relations,
-      violations: stats.violations,
-    },
-    onNewEntity,
-    onNewRelationship,
+    name: session?.user.name ?? "Workspace member",
+    email: session?.user.email ?? "",
   };
 }
 
@@ -207,21 +242,20 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [exploreStats, setExploreStats] = useState<ExploreStats | undefined>(undefined);
-  const onExplore = pathname === "/explore";
 
   usePaletteShortcut(() => {
     setPaletteOpen(true);
   });
 
-  // Palette's dynamic groups (Entities, Wiki) — fetched only once the palette is
-  // open. Both endpoints are already the app's real data source for these lists
-  // (explore/page.tsx, wiki/page.tsx); TanStack Query dedupes against those
-  // queries' cache when the palette opens while already on those screens.
+  // The graph slice feeds three things now: the palette's Entities group (still
+  // only needed once the palette is open), and — unconditionally, on every
+  // workspace route since the header refit (binding decision 5A) — the Topbar's
+  // live entities/relations/violations counts. One query, `enabled` unconditional;
+  // this is the same endpoint explore/page.tsx and the palette already read, so
+  // TanStack Query dedupes it against whichever of those is also mounted.
   const paletteGraphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
-    enabled: paletteOpen,
   });
   const paletteWikiQuery = useQuery({
     queryKey: ["wiki"],
@@ -275,34 +309,54 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   };
 
   // A fresh token per click, not a fixed `?newEntity=1`, so a second click while
-  // already on Explore still changes the query string and re-fires the effect
-  // that opens the drawer (see ExploreTemplate's `openNewEntityToken`).
-  // `useCallback`, not a plain const: these are handed to buildExploreControls
-  // and resolvePaletteSelection during render, and react-hooks/purity's
+  // already on the target route still changes the query string and re-fires the
+  // effect that opens the drawer (see useOpenOnToken.ts).
+  // `useCallback`, not a plain const: these are handed to Topbar's New menu and
+  // resolvePaletteSelection during render, and react-hooks/purity's
   // static analysis only recognises callback-hook output as event-handler-safe.
+  const openNewProposal = useCallback(() => {
+    router.push(`/versions?newProposal=${crypto.randomUUID()}`);
+  }, [router]);
   const openNewEntity = useCallback(() => {
     router.push(`/explore?newEntity=${crypto.randomUUID()}`);
   }, [router]);
   const openNewRelationship = useCallback(() => {
     router.push(`/explore?newRelationship=${crypto.randomUUID()}`);
   }, [router]);
+  const openNewType = useCallback(() => {
+    router.push(`/types?newType=${crypto.randomUUID()}`);
+  }, [router]);
+  const openNewRule = useCallback(() => {
+    router.push(`/governance?tab=rules&newRule=${crypto.randomUUID()}`);
+  }, [router]);
+  const openNewTerm = useCallback(() => {
+    router.push(`/glossary?newTerm=${crypto.randomUUID()}`);
+  }, [router]);
+
+  const newActions: TopbarNewActions = {
+    onNewProposal: openNewProposal,
+    onNewEntity: openNewEntity,
+    onNewRelationship: openNewRelationship,
+    onNewType: openNewType,
+    onNewRule: openNewRule,
+    onNewTerm: openNewTerm,
+  };
 
   const onPaletteSelect = (id: string) => {
     resolvePaletteSelection(id, {
       push: (href) => {
         router.push(href);
       },
+      openNewProposal,
       openNewEntity,
       openNewRelationship,
+      openNewType,
+      openNewRule,
+      openNewTerm,
     });
   };
 
-  const exploreControls: TopbarExploreControls | undefined = buildExploreControls(
-    onExplore,
-    exploreStats,
-    openNewEntity,
-    openNewRelationship,
-  );
+  const counts = deriveCounts(paletteGraphQuery.data?.data.stats);
 
   return (
     <>
@@ -321,10 +375,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         activeItemId={activeItemId}
         sidebar={section.sidebar}
         breadcrumb={breadcrumb}
-        user={{
-          name: session?.user.name ?? "Workspace member",
-          email: session?.user.email ?? "",
-        }}
+        user={workspaceUser(session)}
         unreadCount={unreadCount}
         notifications={groupNotifications(items)}
         onNavigateSection={(id) => {
@@ -334,7 +385,11 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         onPaletteOpen={() => {
           setPaletteOpen(true);
         }}
-        explore={exploreControls}
+        counts={counts}
+        onViolationsClick={() => {
+          router.push("/governance?tab=rules");
+        }}
+        newActions={newActions}
         onNotificationNavigate={(id) => {
           markRead.mutate(id);
           pushIfDefined(router.push.bind(router), notificationRoute(items, id));
@@ -358,7 +413,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
           });
         }}
       >
-        <ExploreStatsProvider value={setExploreStats}>{children}</ExploreStatsProvider>
+        {children}
       </WorkspaceShell>
     </>
   );

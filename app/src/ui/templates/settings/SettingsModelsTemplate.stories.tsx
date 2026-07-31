@@ -206,9 +206,12 @@ export const NotOwnerDisabled: Story = {
     const fixLink = canvas.getByRole("button", { name: "fix" });
     await expect(fixLink).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(fixLink);
-    // The drawer's <dialog> stays mounted whether open or not (native dialog
-    // semantics) — assert it never opened by visibility, not DOM presence.
-    await expect(canvas.getByLabelText("API key")).not.toBeVisible();
+    // Drawer only renders its body while `open` (see Drawer.tsx's guard comment
+    // — a closed native <dialog> is `display:none` but stays in the DOM, so an
+    // always-rendered gated control inside it would report gated yet be
+    // unfocusable; Drawer avoids that by not rendering the body at all while
+    // closed). So "never opened" means absent, not merely invisible.
+    await expect(canvas.queryByLabelText("API key")).toBeNull();
 
     const removeButton = canvas.getByRole("button", { name: "Remove OpenAI" });
     await expect(removeButton).toHaveAttribute("aria-disabled", "true");

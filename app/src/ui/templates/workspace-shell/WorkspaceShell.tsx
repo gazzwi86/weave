@@ -10,9 +10,13 @@ import type { TopbarUser } from "@ui/molecules/topbar-user-menu/UserMenu";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import { Rail } from "@ui/organisms/rail/Rail";
 import { Sidebar } from "@ui/organisms/sidebar/Sidebar";
-import { Topbar, type TopbarExploreControls } from "@ui/organisms/topbar/Topbar";
+import {
+  Topbar,
+  type TopbarCounts,
+  type TopbarNewActions,
+} from "@ui/organisms/topbar/Topbar";
 
-export type { TopbarExploreControls };
+export type { TopbarCounts, TopbarNewActions };
 import { AppShell } from "@ui/templates/app-shell/AppShell";
 
 import { RAIL_SECTIONS, type SidebarConfig } from "./workspaceNav";
@@ -43,8 +47,12 @@ export interface WorkspaceShellProps {
   onNavigateSection: (id: string) => void;
   onSelectItem: (id: string) => void;
   onPaletteOpen: () => void;
-  /** Explore's live counts + New-entity/New-relationship triggers — see Topbar.tsx. */
-  explore?: TopbarExploreControls;
+  /** Live entities/relations/violations counts, shown on every route — see Topbar.tsx. */
+  counts?: TopbarCounts;
+  /** Violations count → Governance's rules tab. */
+  onViolationsClick: () => void;
+  /** The global "New" menu's six create actions — see Topbar.tsx. */
+  newActions: TopbarNewActions;
   onNotificationNavigate: (id: string) => void;
   onViewAllNotifications: () => void;
   onMarkAllRead: () => void;
@@ -64,7 +72,9 @@ export function WorkspaceShell({
   onNavigateSection,
   onSelectItem,
   onPaletteOpen,
-  explore,
+  counts,
+  onViolationsClick,
+  newActions,
   onNotificationNavigate,
   onViewAllNotifications,
   onMarkAllRead,
@@ -112,7 +122,9 @@ export function WorkspaceShell({
             user={user}
             notifications={notifications}
             onPaletteOpen={onPaletteOpen}
-            explore={explore}
+            counts={counts}
+            onViolationsClick={onViolationsClick}
+            newActions={newActions}
             onNotificationNavigate={onNotificationNavigate}
             onViewAllNotifications={onViewAllNotifications}
             onMarkAllRead={onMarkAllRead}

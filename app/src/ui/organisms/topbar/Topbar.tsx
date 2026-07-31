@@ -4,7 +4,7 @@ import { Fragment, useRef, useState, type ReactNode } from "react";
 
 import { Avatar } from "@ui/atoms/Avatar";
 import { cx } from "@ui/atoms/cx";
-import { Icon } from "@ui/atoms/Icon";
+import { Icon, type IconName } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
 import { Kbd } from "@ui/atoms/Kbd";
 import {
@@ -15,17 +15,32 @@ import { UserMenu, type TopbarUser } from "@ui/molecules/topbar-user-menu/UserMe
 
 type OpenMenu = "notifications" | "user";
 
-/** Explore's live counts + New-entity/New-relationship triggers — only supplied
- *  while the workspace is on the Explore route (impl-sync 2026-07-31: header
- *  refit, prototype.html `refit: canvas-first shell` — counts and the
- *  New-entity control moved here from ExploreTemplate's KPI strip and
- *  CanvasDock respectively). Entities/relations/violations only: the mock's
- *  fourth "published" cell is parked there too (see fillTopKpis() comment) —
- *  mirrored as-is rather than invented back in. */
-export interface TopbarExploreControls {
-  counts: { entities: number; relations: number; violations: number };
+/** Live entities/relations/violations counts, shown on every workspace route
+ *  (impl-sync 2026-07-31: header refit, prototype.html's "canvas-first shell"
+ *  widened to a global header, binding decision 5A — one identical
+ *  header everywhere, no more Explore-only chrome). `undefined` while the
+ *  stats query hasn't landed yet; the strip just doesn't render meanwhile,
+ *  same as the bell degrades to an empty flyout on a failed fetch. The mock's
+ *  fourth "published" cell is parked in the mock, not built — mirrored as-is
+ *  rather than invented back in. */
+export interface TopbarCounts {
+  entities: number;
+  relations: number;
+  violations: number;
+}
+
+/** The global "New" menu's six create actions — each routes to the surface
+ *  that already owns that create flow (proposal drawer on /versions, entity/
+ *  relationship on Explore, type drawer on /types, rule drawer on Governance,
+ *  term drawer on /glossary), via the same `?newX=` query-token convention
+ *  WorkspaceChrome already used for New entity/New relationship. */
+export interface TopbarNewActions {
+  onNewProposal: () => void;
   onNewEntity: () => void;
   onNewRelationship: () => void;
+  onNewType: () => void;
+  onNewRule: () => void;
+  onNewTerm: () => void;
 }
 
 export interface TopbarProps {
@@ -45,11 +60,14 @@ export interface TopbarProps {
   onMarkAllRead: () => void;
   onProfile: () => void;
   onSignOut: () => void;
-  explore?: TopbarExploreControls;
+  counts?: TopbarCounts;
+  /** Violations count → Governance's rules tab, where they're explained. */
+  onViolationsClick: () => void;
+  newActions: TopbarNewActions;
 }
 
 const COUNT_LABELS: readonly {
-  key: keyof TopbarExploreControls["counts"];
+  key: keyof TopbarCounts;
   label: string;
   tone?: string;
 }[] = [
@@ -60,93 +78,102 @@ const COUNT_LABELS: readonly {
 
 function ExploreCounts({
   counts,
-}: Readonly<{ counts: TopbarExploreControls["counts"] }>) {
+  onViolationsClick,
+}: Readonly<{ counts: TopbarCounts; onViolationsClick: () => void }>) {
   return (
     <div
       role="group"
-      aria-label={`Explore stats: ${String(counts.entities)} entities, ${String(counts.relations)} relations, ${String(counts.violations)} violations`}
+      aria-label={`Workspace stats: ${String(counts.entities)} entities, ${String(counts.relations)} relations, ${String(counts.violations)} violations`}
       className="mr-1 flex items-center gap-3.5 border-r border-border-strong pr-3.5"
     >
-      {COUNT_LABELS.map(({ key, label, tone }) => (
-        <span key={key} aria-hidden className="flex items-baseline gap-1">
-          <span className={cx("font-mono text-sm font-semibold text-text", tone)}>
-            {counts[key]}
+      {COUNT_LABELS.map(({ key, label, tone }) =>
+        key === "violations" ? (
+          <button
+            key={key}
+            type="button"
+            title="Open the rules that are failing"
+            className="flex cursor-pointer items-baseline gap-1"
+            onClick={onViolationsClick}
+          >
+            <span className={cx("font-mono text-sm font-semibold text-text", tone)}>
+              {counts[key]}
+            </span>
+            <span className="text-2xs tracking-[.04em] text-text-subtle uppercase">
+              {label}
+            </span>
+          </button>
+        ) : (
+          <span key={key} aria-hidden className="flex items-baseline gap-1">
+            <span className={cx("font-mono text-sm font-semibold text-text", tone)}>
+              {counts[key]}
+            </span>
+            <span className="text-2xs tracking-[.04em] text-text-subtle uppercase">
+              {label}
+            </span>
           </span>
-          <span className="text-2xs tracking-[.04em] text-text-subtle uppercase">
-            {label}
-          </span>
-        </span>
-      ))}
+        ),
+      )}
     </div>
   );
 }
 
-function NewEntityMenu({
-  onNewEntity,
-  onNewRelationship,
-}: Readonly<Pick<TopbarExploreControls, "onNewEntity" | "onNewRelationship">>) {
+const NEW_MENU_ITEMS: readonly {
+  key: keyof TopbarNewActions;
+  label: string;
+  icon: IconName;
+}[] = [
+  { key: "onNewProposal", label: "New proposal", icon: "git" },
+  { key: "onNewEntity", label: "New entity", icon: "graph" },
+  { key: "onNewRelationship", label: "New relationship", icon: "git" },
+  { key: "onNewType", label: "New type", icon: "graph" },
+  { key: "onNewRule", label: "New rule", icon: "shield" },
+  { key: "onNewTerm", label: "New term", icon: "scroll" },
+];
+
+function NewMenu({ actions }: Readonly<{ actions: TopbarNewActions }>) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="relative flex-none">
-      <div className="glass flex h-8 p-[3px]">
-        <button
-          type="button"
-          className="bg-accent-gradient flex h-full items-center justify-center gap-1.5 rounded-l-[7px] px-3 text-md font-semibold text-on-accent transition-[filter] hover:brightness-110"
-          onClick={() => {
-            setMenuOpen(false);
-            onNewEntity();
-          }}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        className="bg-accent-gradient flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-md font-semibold text-on-accent transition-[filter] hover:brightness-110"
+        onClick={() => {
+          setMenuOpen((open) => !open);
+        }}
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          aria-hidden
         >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          New entity
-        </button>
-        <button
-          type="button"
-          aria-label="New — more options"
-          aria-expanded={menuOpen}
-          className="bg-accent-gradient ml-px flex h-full w-6 cursor-pointer items-center justify-center rounded-r-[7px] text-on-accent transition-[filter] hover:brightness-110"
-          onClick={() => {
-            setMenuOpen((open) => !open);
-          }}
-        >
-          <Icon name="chevron-down" size={12} />
-        </button>
-      </div>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        New
+        <Icon name="chevron-down" size={12} />
+      </button>
       {menuOpen && (
         <div className="glass absolute top-10 right-0 z-[81] w-[220px] py-1.5">
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-[7px] text-left text-md text-text-muted transition-colors hover:bg-hover hover:text-text"
-            onClick={() => {
-              setMenuOpen(false);
-              onNewEntity();
-            }}
-          >
-            <Icon name="graph" size={13} />
-            New entity
-          </button>
-          <button
-            type="button"
-            className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-[7px] text-left text-md text-text-muted transition-colors hover:bg-hover hover:text-text"
-            onClick={() => {
-              setMenuOpen(false);
-              onNewRelationship();
-            }}
-          >
-            <Icon name="git" size={13} />
-            New relationship
-          </button>
+          {NEW_MENU_ITEMS.map(({ key, label, icon }) => (
+            <button
+              key={key}
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-2 px-3.5 py-[7px] text-left text-md text-text-muted transition-colors hover:bg-hover hover:text-text"
+              onClick={() => {
+                setMenuOpen(false);
+                actions[key]();
+              }}
+            >
+              <Icon name={icon} size={13} />
+              {label}
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -171,7 +198,9 @@ export function Topbar({
   onMarkAllRead,
   onProfile,
   onSignOut,
-  explore,
+  counts,
+  onViolationsClick,
+  newActions,
 }: Readonly<TopbarProps>) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
@@ -226,15 +255,10 @@ export function Topbar({
       </div>
 
       <div className="flex w-fit min-w-80 shrink-0 items-center justify-end gap-2">
-        {explore !== undefined && (
-          <>
-            <ExploreCounts counts={explore.counts} />
-            <NewEntityMenu
-              onNewEntity={explore.onNewEntity}
-              onNewRelationship={explore.onNewRelationship}
-            />
-          </>
+        {counts !== undefined && (
+          <ExploreCounts counts={counts} onViolationsClick={onViolationsClick} />
         )}
+        <NewMenu actions={newActions} />
         <IconButton
           ref={bellRef}
           aria-label={

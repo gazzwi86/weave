@@ -18,6 +18,7 @@ import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type { Activity } from "@/lib/schemas/activity";
 import type { Claim } from "@/lib/schemas/interviews";
@@ -46,6 +47,10 @@ export interface GlossaryTemplateProps {
   entities: Readonly<Partial<Record<string, GlossaryEntityRef>>>;
   /** Total graph entities — the coverage denominator. */
   totalEntities: number;
+  /** Global "New term" token (`?newTerm=<uuid>`, Topbar/palette) — opens the
+   *  new-term drawer, same query-token convention as Explore's New
+   *  entity/relationship. */
+  openNewTermToken?: string;
   /** Open an entity on the Explore canvas. */
   onOpenEntity?: (id: string) => void;
   /** Jump to the canvas where gaps show as dashed badges. */
@@ -430,6 +435,7 @@ export function GlossaryTemplate({
   gaps,
   entities,
   totalEntities,
+  openNewTermToken,
   onOpenEntity,
   onViewGapsOnCanvas,
   onCreateTerm,
@@ -446,6 +452,9 @@ export function GlossaryTemplate({
   // Session-local sign-offs — the BFF has no confirm endpoint (read-only slice).
   const [confirmedNames, setConfirmedNames] = useState<readonly string[]>([]);
   const [newTermOpen, setNewTermOpen] = useState(false);
+  useOpenOnToken(openNewTermToken, () => {
+    setNewTermOpen(true);
+  });
   const [creatingTerm, setCreatingTerm] = useState(false);
 
   const handleCreateTerm = (input: NewTerm) => {

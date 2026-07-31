@@ -32,7 +32,6 @@ import {
 } from "@ui/templates/explore/ExploreTemplate";
 import { FirstRunTemplate } from "@ui/templates/first-run/FirstRunTemplate";
 import { withKeyGate } from "@ui/templates/permissions";
-import { useReportExploreStats } from "@ui/templates/workspace-shell/ExploreStatsBridge";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { AskResponse } from "@/lib/schemas/ask";
@@ -122,6 +121,8 @@ function ExploreContainer() {
   // the token changes, including on a fresh mount (see ExploreTemplate.tsx).
   const newEntityToken = searchParams.get("newEntity") ?? undefined;
   const newRelationshipToken = searchParams.get("newRelationship") ?? undefined;
+  // The palette's Ask row (⌘K) — `?ask=<question>`, same query-token convention.
+  const askQuestion = searchParams.get("ask") ?? undefined;
   const graphQuery = useQuery({
     queryKey: ["explore-graph"],
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
@@ -173,19 +174,12 @@ function ExploreContainer() {
     setDraftedTermIds((ids) => ids.filter((id) => id !== nodeId));
   };
 
-  // Reported up to the Topbar (a sibling of this route, not a descendant — see
-  // ExploreStatsBridge.tsx) unconditionally, so it clears itself while loading/erroring
-  // too rather than showing stale numbers from a previous visit.
-  useReportExploreStats(
-    graphQuery.data
-      ? {
-          entities: graphQuery.data.data.nodes.length + drafts.nodes.length,
-          relations: graphQuery.data.data.edges.length + drafts.edges.length,
-          violations: graphQuery.data.data.stats.violations,
-          warnings: graphQuery.data.data.stats.warnings,
-        }
-      : undefined,
-  );
+  // impl-sync 2026-07-31: the header refit moved live stats off this route's own
+  // context bridge (ExploreStatsBridge, deleted) onto the Topbar's own read of the
+  // same `["explore-graph"]` query (WorkspaceChrome, layout.tsx) — global header,
+  // one query, TanStack dedupes it against this one. The Topbar's count no longer
+  // includes optimistic drafts the way this route's own canvas does; an accepted
+  // simplification (ponytail), not a second source of truth.
 
   if (graphQuery.isPending) return <LoadingPane label="Loading the graph" />;
   if (graphQuery.isError)
@@ -265,6 +259,7 @@ function ExploreContainer() {
       }
       openNewEntityToken={newEntityToken}
       openNewRelationshipToken={newRelationshipToken}
+      askQuestion={askQuestion}
       onOpenVersions={() => {
         router.push("/versions");
       }}

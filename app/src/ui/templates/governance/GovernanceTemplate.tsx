@@ -11,6 +11,7 @@ import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { Tabs } from "@ui/molecules/tabs/Tabs";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type {
   GovernanceResponse,
@@ -62,6 +63,10 @@ export interface GovernanceTemplateProps {
   /** Wiki page per governance document name (W2 one substrate). */
   docPages: Readonly<Partial<Record<string, WikiPage>>>;
   initialTab?: GovTab;
+  /** Global "New rule" token (`?newRule=<uuid>`, Topbar/palette) — opens the
+   *  rule drawer on the rules tab, same query-token convention as Explore's
+   *  New entity/relationship. */
+  openNewRuleToken?: string;
   /** Open an entity on the Explore canvas — falls back to a toast when absent. */
   onOpenEntity?: (id: string) => void;
   /** Open a wikilink target in the Wiki — falls back to a toast when absent. */
@@ -123,6 +128,7 @@ export function GovernanceTemplate({
   entities,
   docPages,
   initialTab = "docs",
+  openNewRuleToken,
   onOpenEntity,
   onOpenWikilink,
   onEditDocument,
@@ -145,6 +151,10 @@ export function GovernanceTemplate({
   >({});
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const drawers = useGovernanceDrawers();
+  useOpenOnToken(openNewRuleToken, () => {
+    setTab("rules");
+    drawers.openRuleDrawer(null);
+  });
   // Only the Rules tab's "New rule" writes a SHACL shape. "Add document" is a
   // wiki page and "New statement" is an extraction hint — neither is Steward-only.
   const shapeGate = tab === "rules" ? gates.shape : undefined;

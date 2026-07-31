@@ -11,6 +11,7 @@ import { TablePagination } from "@ui/molecules/data-table/TablePagination";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { FilterBar, type FilterBarChip } from "@ui/molecules/filter-bar/FilterBar";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type { Gates } from "../permissions";
 import { TypeFormDrawer, type TypeDraft } from "./TypeFormDrawer";
@@ -69,6 +70,10 @@ export interface TypesTemplateProps {
   pageSize: number;
   onPageChange: (page: number) => void;
   connectorRows: readonly ConnectorRow[];
+  /** Global "New type" token (`?newType=<uuid>`, Topbar/palette) — opens the
+   *  create-type drawer, same query-token convention as Explore's New
+   *  entity/relationship. */
+  openNewTypeToken?: string;
   /** Persist a new custom type (mock: optional — the form works standalone). */
   onCreateType?: (draft: TypeDraft) => void;
   /** Attach custom properties to an existing type (built-in included). */
@@ -236,6 +241,7 @@ export function TypesTemplate({
   pageSize,
   onPageChange,
   connectorRows,
+  openNewTypeToken,
   onCreateType,
   onExtendType,
   gates = {},
@@ -243,6 +249,9 @@ export function TypesTemplate({
   const [drawer, setDrawer] = useState<
     { mode: "create" } | { mode: "extend"; typeId: string; label: string } | null
   >(null);
+  useOpenOnToken(openNewTypeToken, () => {
+    setDrawer({ mode: "create" });
+  });
   const strataOptions = strataChips
     .filter((chip) => chip.id !== "all")
     .map((chip) => ({ id: chip.id, label: chip.label }));
