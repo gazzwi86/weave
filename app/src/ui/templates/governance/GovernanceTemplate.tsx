@@ -67,6 +67,9 @@ export interface GovernanceTemplateProps {
   /** Wiki page per governance document name (W2 one substrate). */
   docPages: Readonly<Partial<Record<string, WikiPage>>>;
   initialTab?: GovTab;
+  /** Shape id to pre-expand on the Rules tab (deep link from e.g. the Versions
+   *  page's compliance chip, `?tab=rules&rule=<shapeId>`). */
+  initialRule?: string;
   /** Global "New rule" token (`?newRule=<uuid>`, Topbar/palette) — opens the
    *  rule drawer on the rules tab, same query-token convention as Explore's
    *  New entity/relationship. */
@@ -143,6 +146,7 @@ export function GovernanceTemplate({
   entities,
   docPages,
   initialTab = "docs",
+  initialRule,
   openNewRuleToken,
   onOpenEntity,
   onOpenWikilink,
@@ -169,7 +173,7 @@ export function GovernanceTemplate({
   const [activeGraphs, setActiveGraphs] = useState<
     Readonly<Partial<Record<string, boolean>>>
   >({});
-  const [expandedRule, setExpandedRule] = useState<string | null>(null);
+  const [expandedRule, setExpandedRule] = useState<string | null>(initialRule ?? null);
   const drawers = useGovernanceDrawers();
   useOpenOnToken(openNewRuleToken, () => {
     setTab("rules");

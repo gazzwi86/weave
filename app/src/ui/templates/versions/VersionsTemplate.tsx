@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
+import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { PermissionNote, gated } from "@ui/atoms/PermissionNote";
 
@@ -31,7 +32,12 @@ import { ProposalFormDrawer } from "./ProposalFormDrawer";
 import { PublishDrawer } from "./PublishDrawer";
 import { RequestChangesDrawer } from "./RequestChangesDrawer";
 import type { ChangeGroup } from "./PublishDrawer";
-import { changeKinds, nextVersionId, timelineVersions } from "./versionsDerive";
+import {
+  changeKinds,
+  nextVersionId,
+  shaclComplianceLine,
+  timelineVersions,
+} from "./versionsDerive";
 
 /**
  * VersionsTemplate — the Versions & changes page (Q1=C hybrid): proposal UX
@@ -59,6 +65,14 @@ export interface VersionsTemplateProps {
   tripleDiffs: ProposalsResponse["tripleDiffs"];
   /** Live SHACL warning count — the governance slice's derived stat. */
   warningCount: number;
+  /** Live SHACL violation count — same slice; a Violation blocks publish and
+   *  flips the compliance chip/preflight row from "pass" to "failing". */
+  violationCount: number;
+  /** First failing shape's id, if any — what the compliance chip/preflight
+   *  row link to (Governance › Rules, pre-expanded on that shape). */
+  failingRuleId?: string;
+  /** Open Governance › Rules, pre-expanding `failingRuleId` when given. */
+  onOpenRule?: (ruleId?: string) => void;
   /** The real graph entities — feeds the Modify/Remove picker in ChangeFormDrawer. */
   entities: readonly EntityOption[];
   /** Global "New proposal" token (`?newProposal=<uuid>`, Topbar/palette) — opens
@@ -123,6 +137,9 @@ function changesetGroups(changeset: readonly Proposal[]): ChangeGroup[] {
 function CurrentVersionCard({
   currentVersion,
   warningCount,
+  violationCount,
+  failingRuleId,
+  onOpenRule,
   changesetNote,
   onStartProposal,
   onOpenPublish,
@@ -130,6 +147,9 @@ function CurrentVersionCard({
 }: Readonly<{
   currentVersion: string;
   warningCount: number;
+  violationCount: number;
+  failingRuleId?: string;
+  onOpenRule?: (ruleId?: string) => void;
   changesetNote: string;
   onStartProposal: () => void;
   onOpenPublish: () => void;
@@ -138,6 +158,7 @@ function CurrentVersionCard({
   const base = useId();
   const stageNote = `${base}-stage`;
   const publishNote = `${base}-publish`;
+  const passing = violationCount === 0;
   const chip = (title: string, label: React.ReactNode) => (
     <span
       title={title}
@@ -161,10 +182,30 @@ function CurrentVersionCard({
           </span>
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {chip(
-            "No entity breaks a rule (SHACL is the rule language). Warnings don't block — this compliance snapshot was frozen when the version published.",
-            <>Rules pass (SHACL) · {warningCount} warnings</>,
-          )}
+          <button
+            type="button"
+            title={
+              passing
+                ? "No entity breaks a rule (SHACL is the rule language). Warnings don't block — click to review them in Rules."
+                : "This entity graph currently fails a SHACL rule — click to open it in Rules."
+            }
+            className={cx(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2 py-[3px] text-sm",
+              passing
+                ? "border-border bg-hover text-text hover:border-accent"
+                : "border-danger/40 bg-danger/8 text-danger hover:border-danger",
+            )}
+            onClick={() => onOpenRule?.(failingRuleId)}
+          >
+            <span aria-hidden className={passing ? "text-success" : "text-danger"}>
+              {passing ? (
+                <CheckIcon size={11} strokeWidth={2.4} />
+              ) : (
+                <Icon name="shield" size={11} />
+              )}
+            </span>
+            {shaclComplianceLine(violationCount, warningCount)}
+          </button>
           {chip(
             "Every change in this version carries who made it, when, and why (PROV).",
             "Provenance recorded",
@@ -206,6 +247,9 @@ export function VersionsTemplate({
   proposals,
   tripleDiffs,
   warningCount,
+  violationCount,
+  failingRuleId,
+  onOpenRule,
   entities,
   openNewProposalToken,
   onStageChange,
@@ -304,6 +348,9 @@ export function VersionsTemplate({
         <CurrentVersionCard
           currentVersion={currentVersion}
           warningCount={warningCount}
+          violationCount={violationCount}
+          failingRuleId={failingRuleId}
+          onOpenRule={onOpenRule}
           changesetNote={changesetNote}
           onStartProposal={() => {
             setPropFormOpen(true);
@@ -368,7 +415,7 @@ export function VersionsTemplate({
         </div>
         <SectionLabel>Published versions</SectionLabel>
         <VersionTimeline
-          versions={timelineVersions(versions, tripleDiffs, warningCount)}
+          versions={timelineVersions(versions, tripleDiffs, warningCount, violationCount)}
           onDiff={(id) => {
             setAdvDiffKey(id);
           }}
@@ -408,6 +455,9 @@ export function VersionsTemplate({
         currentVersion={currentVersion}
         nextVersion={nextVersion}
         warningCount={warningCount}
+        violationCount={violationCount}
+        failingRuleId={failingRuleId}
+        onOpenRule={onOpenRule}
         groups={changesetGroups(changeset)}
         onClose={() => {
           setPublishOpen(false);

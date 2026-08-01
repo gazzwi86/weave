@@ -3,11 +3,14 @@
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
+import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { TextArea } from "@ui/atoms/TextArea";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { CheckIcon } from "@ui/molecules/mutation-card/icons";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
+
+import { pluralWord } from "./versionsDerive";
 
 /**
  * PublishDrawer — the mock's `#publish-drawer` (Q7D compliance snapshot lives
@@ -25,7 +28,7 @@ import { Drawer } from "@ui/organisms/feedback/Drawer";
  * one proposal is detail the Advanced diff holds.
  */
 export interface ChangeGroup {
-  /** Source proposal's name — the group header, and the "via …" attribution. */
+  /** Source proposal's name — the group header. */
   proposal: string;
   owner: string;
   /** prov:hadPlan — why this proposal exists. */
@@ -38,19 +41,33 @@ export interface PublishDrawerProps {
   currentVersion: string;
   nextVersion: string;
   warningCount: number;
+  /** Live SHACL violation count — same slice as `warningCount`; a Violation
+   *  blocks publish, so unlike warnings this can never be a stale snapshot. */
+  violationCount: number;
   /** The changeset, one group per proposal merged since the last publish. */
   groups: readonly ChangeGroup[];
+  /** First failing shape's id, if any — the preflight row's link target. */
+  failingRuleId?: string;
+  /** Open Governance › Rules, pre-expanding `failingRuleId` when given. */
+  onOpenRule?: (ruleId?: string) => void;
   onClose: () => void;
   onPublish: (releaseNote: string) => void;
 }
 
 const SHOWN_CHANGES = 6;
 
-function PreflightRow({ children }: Readonly<{ children: React.ReactNode }>) {
+function PreflightRow({
+  children,
+  ok = true,
+}: Readonly<{ children: React.ReactNode; ok?: boolean }>) {
   return (
     <div className="flex items-center gap-2 border-b border-border-soft py-1.5 text-md text-text last:border-b-0">
-      <span aria-hidden className="flex-none text-success">
-        <CheckIcon size={13} strokeWidth={2.4} />
+      <span aria-hidden className={cx("flex-none", ok ? "text-success" : "text-danger")}>
+        {ok ? (
+          <CheckIcon size={13} strokeWidth={2.4} />
+        ) : (
+          <Icon name="shield" size={13} />
+        )}
       </span>
       <span>{children}</span>
     </div>
@@ -63,7 +80,7 @@ function Group({ group }: Readonly<{ group: ChangeGroup }>) {
   return (
     <div className="mb-3 last:mb-0">
       <span className="block text-md font-semibold text-text">
-        “{group.proposal}” — {group.owner} · via “{group.proposal}”
+        “{group.proposal}” — {group.owner}
       </span>
       <span className="mb-1 block text-sm leading-relaxed text-text-subtle">
         {group.intent}
@@ -106,13 +123,17 @@ export function PublishDrawer({
   currentVersion,
   nextVersion,
   warningCount,
+  violationCount,
   groups,
+  failingRuleId,
+  onOpenRule,
   onClose,
   onPublish,
 }: Readonly<PublishDrawerProps>) {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string>();
   const empty = groups.length === 0;
+  const passing = violationCount === 0;
 
   const publish = () => {
     if (note.trim() === "") {
@@ -168,10 +189,30 @@ export function PublishDrawer({
             <span className="mb-1.5 block text-sm font-semibold text-text-muted">
               Pre-publish checks
             </span>
-            <PreflightRow>
-              SHACL — pass ·{" "}
-              <b className="font-semibold text-warn">{warningCount} warnings</b>{" "}
-              (don&rsquo;t block)
+            <PreflightRow ok={passing}>
+              SHACL —{" "}
+              <button
+                type="button"
+                className="cursor-pointer text-accent underline-offset-2 hover:underline"
+                onClick={() => onOpenRule?.(failingRuleId)}
+              >
+                {passing ? (
+                  <>
+                    pass ·{" "}
+                    <b className="font-semibold text-warn">
+                      {pluralWord(warningCount, "warning")}
+                    </b>{" "}
+                    (don&rsquo;t block)
+                  </>
+                ) : (
+                  <>
+                    failing ·{" "}
+                    <b className="font-semibold text-danger">
+                      {pluralWord(violationCount, "violation")}
+                    </b>
+                  </>
+                )}
+              </button>
             </PreflightRow>
             <PreflightRow>
               Provenance — every change carries who / when / why
