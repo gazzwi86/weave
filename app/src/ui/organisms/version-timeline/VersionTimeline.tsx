@@ -52,9 +52,7 @@ export function VersionTimeline({
           />
           <div className="rounded-lg border border-border bg-surface px-4 py-3.5 transition-colors duration-150 hover:border-accent">
             <div className="mb-1 flex items-center gap-2.5">
-              <span className="font-mono text-[15px] font-semibold text-text">
-                {v.id}
-              </span>
+              <span className="font-mono text-base font-semibold text-text">{v.id}</span>
               {v.latest && (
                 <span className="rounded-full border border-success/30 bg-success/14 px-[7px] py-px text-2xs font-bold tracking-[0.05em] text-success">
                   latest

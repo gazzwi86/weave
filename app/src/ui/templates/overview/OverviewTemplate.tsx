@@ -115,7 +115,7 @@ function KindTile({
       <span className="block mt-1.5 text-sm leading-normal text-text-muted">
         {tile.description}
       </span>
-      <span className="block mt-2 font-mono text-[20px] font-semibold text-text">
+      <span className="block mt-2 font-mono text-[24px] font-semibold text-text">
         {tile.count}
       </span>
       <span className="block text-xs text-text-subtle">

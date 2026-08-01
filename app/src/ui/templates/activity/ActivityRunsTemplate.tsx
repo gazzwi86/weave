@@ -46,13 +46,13 @@ export function ActivityRunsTemplate({
       header: "Suggested",
       width: "110px",
       render: (r) => (
-        <span className="font-mono text-[12.5px] text-success">+{r.inferred} cards</span>
+        <span className="font-mono text-sm text-success">+{r.inferred} cards</span>
       ),
     },
     {
       id: "review",
       width: "90px",
-      render: () => <span className="text-[12.5px] text-accent">Review →</span>,
+      render: () => <span className="text-sm text-accent">Review →</span>,
     },
   ];
 
@@ -86,11 +86,10 @@ export function ActivityRunsTemplate({
             empty="No advisor runs in this window."
           />
         </div>
-        <p className="mt-3 text-[12.5px] text-text-subtle">
-          Each run is itself a{" "}
-          <span className="font-mono text-[11.5px]">prov:Activity</span> in the ledger —
-          it used a published version and produced cards you can review on the Insights
-          page.
+        <p className="mt-3 text-sm text-text-subtle">
+          Each run is itself a <span className="font-mono text-xs">prov:Activity</span> in
+          the ledger — it used a published version and produced cards you can review on
+          the Insights page.
         </p>
       </div>
     </main>

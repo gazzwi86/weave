@@ -55,12 +55,12 @@ export function Field({
       )}
       {children}
       {error !== undefined && (
-        <span id={`${id}-err`} className="text-[12px] text-danger">
+        <span id={`${id}-err`} className="text-sm text-danger">
           {error}
         </span>
       )}
       {helper !== undefined && error === undefined && (
-        <span id={`${id}-help`} className="text-[12px] text-text-subtle">
+        <span id={`${id}-help`} className="text-sm text-text-subtle">
           {helper}
         </span>
       )}

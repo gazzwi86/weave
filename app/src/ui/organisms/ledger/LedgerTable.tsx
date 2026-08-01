@@ -309,17 +309,17 @@ function LedgerRow({
             <div className="py-3.5 pl-8 pr-4">
               <div className="mb-2.5 grid grid-cols-[110px_1fr] gap-x-3.5 gap-y-[5px] text-sm">
                 <span className="text-text-subtle">Agent</span>
-                <span className="break-all font-mono text-[12px] text-[#9fd8e8]">
+                <span className="break-all font-mono text-sm text-[#9fd8e8]">
                   {entry.agent} · prov:{agent?.type ?? "Agent"}
                   {entry.onBehalfOf !== undefined &&
                     ` · prov:actedOnBehalfOf → ${entry.onBehalfOf}`}
                 </span>
                 <span className="text-text-subtle">Used</span>
-                <span className="break-all font-mono text-[12px] text-[#9fd8e8]">
+                <span className="break-all font-mono text-sm text-[#9fd8e8]">
                   {entry.used.join(" · ") || "—"}
                 </span>
                 <span className="text-text-subtle">Generated</span>
-                <span className="break-all font-mono text-[12px] text-[#9fd8e8]">
+                <span className="break-all font-mono text-sm text-[#9fd8e8]">
                   {entry.generated.join(" · ") || "—"}
                 </span>
               </div>

@@ -96,11 +96,11 @@ function testReasonFor(
 function TestResultNote({ result }: Readonly<{ result: TestKeyResponse | undefined }>) {
   if (result === undefined) return null;
   if (result.status === "connected")
-    return <p className="mt-2 text-[12px] font-semibold text-success">{result.detail}</p>;
+    return <p className="mt-2 text-sm font-semibold text-success">{result.detail}</p>;
   if (result.status === "not-wired")
-    return <p className="mt-2 text-[12px] text-text-subtle">{result.detail}</p>;
+    return <p className="mt-2 text-sm text-text-subtle">{result.detail}</p>;
   if (result.status === "unreachable")
-    return <p className="mt-2 text-[12px] font-semibold text-danger">{result.detail}</p>;
+    return <p className="mt-2 text-sm font-semibold text-danger">{result.detail}</p>;
   return null;
 }
 

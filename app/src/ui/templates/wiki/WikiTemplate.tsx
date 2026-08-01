@@ -179,7 +179,7 @@ function HomePane({
   const recent = pages.filter((p) => isRecent(p.when)).slice(0, 3);
   return (
     <div>
-      <h2 className="mb-2 text-[22px] font-bold tracking-[-0.01em] text-text">
+      <h2 className="mb-2 text-[26px] font-bold tracking-[-0.01em] text-text">
         {workspaceName} wiki
       </h2>
       <p className="mb-4 max-w-[680px] text-md leading-[1.75] text-text-muted">
@@ -288,7 +288,7 @@ function PageView({
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-start gap-2">
-        <h2 className="m-0 flex-1 text-[22px] font-bold tracking-[-0.01em] text-text">
+        <h2 className="m-0 flex-1 text-[26px] font-bold tracking-[-0.01em] text-text">
           {page.title}
         </h2>
         <Button

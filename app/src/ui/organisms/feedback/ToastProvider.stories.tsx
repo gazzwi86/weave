@@ -4,7 +4,7 @@ import { expect, fn, waitFor } from "storybook/test";
 import { ToastProvider, useToast } from "./ToastProvider";
 
 const GHOST_BTN =
-  "inline-flex h-[26px] items-center gap-1.5 rounded-sm border border-border-strong bg-transparent px-[9px] text-[12px] font-semibold text-text-muted hover:text-text";
+  "inline-flex h-[26px] items-center gap-1.5 rounded-sm border border-border-strong bg-transparent px-[9px] text-sm font-semibold text-text-muted hover:text-text";
 
 /** Demo harness — buttons firing the mock's three toast types. */
 function ToastDemo({ onUndo }: Readonly<{ onUndo?: () => void }>) {

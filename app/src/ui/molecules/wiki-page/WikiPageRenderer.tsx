@@ -113,7 +113,7 @@ export function WikiPageRenderer({
   return (
     <article className={cx("max-w-[680px]", className)}>
       {title !== undefined && (
-        <h2 className="mb-1.5 text-[22px] font-bold tracking-[-0.01em] text-text">
+        <h2 className="mb-1.5 text-[26px] font-bold tracking-[-0.01em] text-text">
           {title}
         </h2>
       )}

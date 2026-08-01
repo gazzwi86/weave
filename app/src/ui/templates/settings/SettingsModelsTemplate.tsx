@@ -120,11 +120,11 @@ function ProviderLine({
       {isDefault && (
         <Pill title="Serves runs unless a model tier pins another provider">default</Pill>
       )}
-      <span className="truncate font-mono text-[11.5px] text-text-subtle">
+      <span className="truncate font-mono text-xs text-text-subtle">
         {displayHost(provider)}
       </span>
       <span
-        className={`ml-auto flex-none text-[12.5px] ${ok ? "text-success" : "text-danger"}`}
+        className={`ml-auto flex-none text-sm ${ok ? "text-success" : "text-danger"}`}
       >
         {ok ? (
           <>
@@ -391,7 +391,7 @@ export function SettingsModelsTemplate({
             </Button>
           }
         >
-          <p className="mb-1 text-[12.5px] leading-[1.55] text-text-subtle">
+          <p className="mb-1 text-sm leading-[1.55] text-text-subtle">
             Each provider is added one at a time with its own key. The workspace default
             serves runs unless a model tier below pins another.
           </p>

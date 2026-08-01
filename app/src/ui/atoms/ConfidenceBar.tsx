@@ -34,7 +34,7 @@ export function ConfidenceBar({ value, className }: Readonly<ConfidenceBarProps>
           style={{ width: `${String(clamped)}%`, background: confidenceColor(clamped) }}
         />
       </span>
-      <span className="font-mono text-[11px] text-text-subtle whitespace-nowrap">
+      <span className="font-mono text-xs text-text-subtle whitespace-nowrap">
         {clamped}%{clamped < 70 && " · low confidence"}
       </span>
     </span>

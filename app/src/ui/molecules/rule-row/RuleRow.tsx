@@ -82,7 +82,7 @@ function FailDetail({
   );
   return (
     <>
-      <div className="text-[14px] text-text">
+      <div className="text-md text-text">
         {severity === "violation" ? "⛔" : "⚠"} {fail.message}{" "}
         <span className="font-mono text-2xs text-text-subtle">
           (sh:resultMessage, verbatim)
@@ -246,7 +246,7 @@ export function RuleRow({
               />
             ))
           ) : (
-            <div className="text-[14px] text-success">
+            <div className="text-md text-success">
               ✓ Conforms — all {targets} targets pass.
               {note === undefined ? "" : ` ${note}`}
             </div>

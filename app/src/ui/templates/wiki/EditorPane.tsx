@@ -68,7 +68,7 @@ function entityIri(e: WikiEntityRef): string {
  */
 const editorTheme = EditorView.theme(
   {
-    "&": { backgroundColor: "transparent", fontSize: "13.5px" },
+    "&": { backgroundColor: "transparent", fontSize: "16px" },
     "&.cm-focused": { outline: "none" },
     ".cm-scroller": {
       fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
@@ -198,7 +198,7 @@ export function EditorPane({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="m-0 flex-1 text-[17px] font-semibold text-text-muted">
+        <h2 className="m-0 flex-1 text-lg font-semibold text-text-muted">
           Editing — {page.title}
         </h2>
         <Button size="md" onClick={onCancel}>

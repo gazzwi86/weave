@@ -153,7 +153,7 @@ function CurrentVersionCard({
     <section className="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border border-border bg-surface p-4">
       <div className="min-w-[220px] flex-1">
         <div className="flex items-center gap-[9px]">
-          <span className="font-mono text-[16px] font-bold text-text">
+          <span className="font-mono text-base font-bold text-text">
             {currentVersion}
           </span>
           <span className="rounded-full bg-success/12 px-[9px] py-[2px] text-sm font-medium text-success">

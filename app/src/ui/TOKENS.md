@@ -47,17 +47,17 @@ scale. **No custom tokens**: `--sp-1` = `p-1`, `--sp-4` = `p-4`, `--sp-8` = `p-8
 
 ## Type scale
 
-Mock uses a half-pixel-graded chrome scale plus a 16px prose base (`body`).
-We snap neighbours to the dominant grade:
+Raised so `--text-md` sits at 16px (the prose base), cascading the whole
+scale up proportionally. We snap neighbours to the dominant grade:
 
-| Token       | Size   | Absorbs mock sizes | Typical use                             |
-| ----------- | ------ | ------------------ | --------------------------------------- |
-| `text-2xs`  | 10.5px | 10, 10.5           | legend section headers, micro labels    |
-| `text-xs`   | 11.5px | 11, 11.5           | pills, uppercase kickers, mono counts   |
-| `text-sm`   | 12.5px | 12, 12.5           | buttons, sidebar/chrome, secondary text |
-| `text-md`   | 13.5px | 13, 13.5, 14       | default UI/table/content size           |
-| `text-base` | 16px   | 15, 16             | body base, prose                        |
-| `text-lg`   | 16.5px | 16.5               | panel/inspector titles                  |
+| Token       | Size | Absorbs raw px (pre-cleanup) | Typical use                             |
+| ----------- | ---- | ---------------------------- | --------------------------------------- |
+| `text-2xs`  | 12px | 10, 10.5                     | legend section headers, micro labels    |
+| `text-xs`   | 13px | 11, 11.5                     | pills, uppercase kickers, mono counts   |
+| `text-sm`   | 14px | 12, 12.5                     | buttons, sidebar/chrome, secondary text |
+| `text-md`   | 16px | 13, 13.5, 14                 | default UI/table/content size           |
+| `text-base` | 18px | 15, 16                       | body base, prose                        |
+| `text-lg`   | 20px | 16.5                         | panel/inspector titles                  |
 
 ## Effects & motion
 

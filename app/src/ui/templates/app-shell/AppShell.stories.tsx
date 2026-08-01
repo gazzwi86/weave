@@ -22,13 +22,13 @@ const railStub = (
 
 const sidebarStub = (
   <div className="h-full w-[232px] border-r border-border bg-surface px-3 py-4">
-    <p className="px-2 pb-3 text-[12px] font-semibold tracking-[0.08em] text-text-subtle uppercase">
+    <p className="px-2 pb-3 text-sm font-semibold tracking-[0.08em] text-text-subtle uppercase">
       Constitution
     </p>
     {["Explore", "Glossary", "Versions", "Import"].map((label, i) => (
       <p
         key={label}
-        className={`mb-px rounded-sm px-2 py-1.5 text-[14px] whitespace-nowrap ${
+        className={`mb-px rounded-sm px-2 py-1.5 text-md whitespace-nowrap ${
           i === 0 ? "bg-accent-soft font-semibold text-accent" : "text-text-muted"
         }`}
       >
@@ -86,7 +86,7 @@ const meta = {
             <path d="M9 4v16" />
           </svg>
         </button>
-        <span className="text-[14px] whitespace-nowrap text-text-muted">
+        <span className="text-md whitespace-nowrap text-text-muted">
           Constitution <span className="text-text-subtle">/</span>{" "}
           <b className="font-medium text-text">Explore</b>
         </span>

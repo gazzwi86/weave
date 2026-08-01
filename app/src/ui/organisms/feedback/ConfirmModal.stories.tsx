@@ -6,7 +6,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { ConfirmModal } from "./ConfirmModal";
 
 const GHOST_BTN =
-  "inline-flex h-[26px] items-center rounded-sm border border-border-strong px-[9px] text-[12px] font-semibold text-text-muted hover:text-text";
+  "inline-flex h-[26px] items-center rounded-sm border border-border-strong px-[9px] text-sm font-semibold text-text-muted hover:text-text";
 
 /** Demo harness — a trigger button owning the `open` state, mock-style copy. */
 function ConfirmDemo({

@@ -67,7 +67,7 @@ export function DocumentsPanel({
                 >
                   <Icon name="scroll" size={12} strokeWidth={2} />
                 </span>
-                <b className="text-[14.5px] font-semibold text-text">{doc.name}</b>
+                <b className="text-[17px] font-semibold text-text">{doc.name}</b>
                 <Pill>{doc.category}</Pill>
                 <span className="ml-auto flex items-center gap-2">
                   {onEditDocument && (
