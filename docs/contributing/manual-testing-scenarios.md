@@ -107,6 +107,8 @@ which is why a draft is still there after a reload and shows up in Versions.
 | 8   | Create `Batch brew` again                                                                | Conflict surfaces: the API answers 409 `A term named 'Batch brew' already exists.`                       |
 | 9   | Reload the app                                                                           | Everything survives: the type, the glossary term, **and both canvas drafts**, the entity and the edge     |
 | 10  | Open `/versions`                                                                         | A proposal named `Canvas drafts` is open, holding an `ADD` row per draft. That is where they were staged |
+| 11  | Reopen the term, press the `?` beside `Broader` and `Narrower`                            | Each explains the direction in plain English with a Bellbird example, and states its arity: Broader takes at most one, Narrower as many as apply |
+| 12  | In `Linked entities`, type part of an entity name, tick two results, then clear the query | Matches filter as you type. Ticked entities become chips above the box and **stay selected** when the query clears: the selection is not the visible checkboxes |
 
 **Explore from here**
 
@@ -238,6 +240,10 @@ teeth, and a `Violation` blocks the merge while a `Warning` only reports.
 | 7   | Back on `/versions`, press `Merge into main` on the proposal that touches the ruled type                                                                                  | If the target violates the rule, the merge is refused inline: `Merge refused — N rules would break` and each `resultMessage`, no error toast. It is a normal outcome, not a crash     |
 | 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), press `Merge into main` again                                                       | Toast confirms the merge and the added/removed triple counts. Repeating it a third time answers 409 `already merged`                                                                  |
 | 9   | Check `/overview`                                                                                                                                                         | The model health card counts violations and warnings and reflects the merge                                                                                                           |
+| 10  | Back on `/governance` → `Rules`, expand a failing rule and press `Open instance`                                                                                          | You land on `/entities` with that entity already selected in the inspector. It used to only raise a toast saying it would, and go nowhere                                              |
+| 11  | Read the `Violations` column in the entity register                                                                                                                       | Failing entities read `1 violation` (red) or `2 warnings` (amber), clean ones a plain `—`. The word carries the meaning, so the colour is reinforcement, not the signal                |
+| 12  | With that entity selected, read the inspector's `Violations` section, then press `Edit`                                                                                   | Each entry gives the verbatim `sh:resultMessage`, the path and the source shape, so the edit form opens knowing what to fix. Previously this was only on the Rules page                |
+| 13  | Open `/versions` and read the SHACL chip on the current version                                                                                                           | It reports pass **only** when violations are zero, and pluralises: `1 warning`, not `1 warnings`. Press it: it opens the failing rule on `/governance`                                |
 
 **Explore from here**
 

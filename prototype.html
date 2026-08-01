@@ -3724,6 +3724,44 @@
       margin-top: 4px;
       overflow: hidden;
     }
+    /* impl-sync 2026-08-01: the selected-entity chips above the link search box. */
+    .term-link-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .term-link-chips:not(:empty) {
+      margin-bottom: 6px;
+    }
+    .term-link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--overlay);
+      color: var(--text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .term-link-chip:hover {
+      border-color: var(--danger);
+    }
+    /* The "?" affordance beside a field label — the mock's stand-in for the Tooltip atom. */
+    .tip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      margin-left: 5px;
+      border-radius: 50%;
+      background: var(--overlay);
+      color: var(--text-subtle);
+      font-size: 10px;
+      cursor: help;
+    }
     .mini-graph {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -8362,23 +8400,19 @@ SELECT ?entity WHERE {
                         margin-top: 8px;
                       "
                     >
-                      <span
+                      <!-- impl-sync 2026-08-01: this chip is a BUTTON and it tells the truth
+                       (VersionsTemplate.tsx). Two faults, one fix: it read "Rules pass"
+                       unconditionally — nothing consulted the violation count, so with six
+                       live violations it still claimed a pass — and it was a dead label, so
+                       the one number that says "something is broken" led nowhere. It now
+                       reports pass or fail from the counts and opens the failing rule.
+                       Pluralised too: "1 warnings" was wrong on the commonest case. -->
+                      <button
                         class="echip"
-                        title="No entity breaks a rule (SHACL is the rule language). Warnings don't block — this compliance snapshot was frozen when v14 published."
-                        ><svg
-                          width="11"
-                          height="11"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="var(--success)"
-                          stroke-width="2.4"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <use href="#i-check" /></svg
-                        >Rules pass (SHACL) ·
-                        <span id="cur-ver-warn"></span> warnings</span
-                      >
+                        id="cur-ver-shacl"
+                        title="Open the failing rule so it can be resolved. Warnings don't block a publish; violations do."
+                        onclick="govJump('rules')"
+                      ></button>
                       <span
                         class="echip"
                         title="Every change in this version carries who made it, when, and why (PROV) — e.g. 'Shelley added the toastie via the Menu refresh proposal'."
@@ -8667,6 +8701,11 @@ SELECT ?entity WHERE {
                           <th>Name</th>
                           <th style="width: 140px">Type</th>
                           <th style="width: 110px">Status</th>
+                          <!-- impl-sync 2026-08-01: which entities break a rule, in the
+                           register itself (EntitiesTemplate.tsx). The information existed
+                           only on the Rules page, so you could not tell from here what was
+                           wrong, and Edit gave you a form with no idea what to fix. -->
+                          <th style="width: 130px">Violations</th>
                           <th style="width: 120px">Steward</th>
                           <th style="width: 100px">Updated</th>
                           <th style="width: 80px"></th>
@@ -11411,8 +11450,21 @@ A unit of work inside a process, performed by an actor or component.</textarea>
                 >
               </div>
               <div style="display: flex; gap: 12px">
+                <!-- impl-sync 2026-08-01: broader/narrower carry a Tooltip "?" (the
+                 Tooltip atom, as on Types and Entities), not just a hint line. The
+                 hint said "skos:broader — optional", which named the predicate and
+                 explained nothing; people could not tell which way the hierarchy
+                 pointed. Copy is plain English first, a Bellbird example second, the
+                 SKOS predicate last, and each one states its own arity — Broader takes
+                 at most one, Narrower takes as many as apply. -->
                 <div class="field" style="flex: 1">
-                  <label>Broader</label
+                  <label
+                    >Broader
+                    <span
+                      class="tip"
+                      title="The more general term this one sits under. “Flat white” sits under “Espresso drink”. Pick at most one. Stored as skos:broader."
+                      >?</span
+                    ></label
                   ><select id="term-broader">
                     <option value="">— none —</option>
                   </select>
@@ -11423,7 +11475,13 @@ A unit of work inside a process, performed by an actor or component.</textarea>
                   >
                 </div>
                 <div class="field" style="flex: 1">
-                  <label>Narrower</label
+                  <label
+                    >Narrower
+                    <span
+                      class="tip"
+                      title="The more specific terms that sit under this one. “Espresso drink” covers “Flat white” and “Long black”. Pick as many as apply. Stored as skos:narrower."
+                      >?</span
+                    ></label
                   ><select id="term-narrower" multiple size="3"></select>
                   <span class="hint"
                     >More specific terms beneath this one — e.g. &ldquo;Flat
@@ -11441,11 +11499,23 @@ A unit of work inside a process, performed by an actor or component.</textarea>
                   one.</span
                 >
               </div>
-              <!-- impl-sync 2026-07-31: linked entities are a grouped CHECKBOX picker now
-               (NewTermDrawer.tsx — same UX decision as goals' entity picker), not a
-               type-ahead chip input. -->
+              <!-- impl-sync 2026-08-01: linked entities are SEARCH + CHIPS + CHECKBOXES
+               (NewTermDrawer.tsx's EntityLinkPicker). The plain grouped checkbox list
+               was unusable once the glossary reported "31 entities have no matching
+               term": you opened a term and had no practical way to link one. Selected
+               entities now sit as removable chips above a fuzzy search box, and the
+               filtered list stays checkboxes so ticking several in a row is one gesture.
+               Fuzzy matching reuses filterPalette() from the command palette rather than
+               a second scorer. Selection survives clearing the query. -->
               <div class="field">
-                <label>Linked entities</label>
+                <label for="term-link-search">Linked entities</label>
+                <div id="term-link-chips" class="term-link-chips"></div>
+                <input
+                  id="term-link-search"
+                  type="search"
+                  placeholder="Search entities to link…"
+                  oninput="renderTermLinkPicker(this.value)"
+                />
                 <div
                   id="term-link-checks"
                   style="
@@ -17497,6 +17567,53 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         instState.page = p;
         buildInstances();
       }
+      /* impl-sync 2026-08-01: every rule failure an entity carries, keyed by node id
+         (store/graph.ts shaclByFocus). The real join goes through the node-id lookup
+         because a SHACL result names its focus by absolute IRI while a node row holds
+         the prefixed form — matching those two as strings finds nothing. */
+      function violsFor(id) {
+        const out = [];
+        for (const r of RULES)
+          for (const f of r.fails)
+            if (f.node === id)
+              out.push({ severity: r.sev, message: r.msg, path: r.path, shape: r.id });
+        return out;
+      }
+
+      /* impl-sync 2026-08-01: the inspector states WHY, verbatim from sh:resultMessage
+         (EntitiesTemplate.tsx InspectorBody). This is the half that makes the column
+         actionable — "2 warnings" tells you something is wrong, this tells you what, so
+         Edit opens with the answer already in hand instead of a trip to the Rules page. */
+      function violsSection(id) {
+        const v = violsFor(id);
+        if (!v.length) return "";
+        return (
+          `<div class="ins-sec">Violations</div>` +
+          v
+            .map(
+              (x) => `<div class="ins-edge" style="display:block;">
+          <span class="sev sev-${x.severity}">${x.severity}</span>
+          <div style="font-size:13px; color:var(--text); margin-top:3px;">${x.message}</div>
+          <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-subtle);">${x.path} · bellbird:${x.shape}</div>
+        </div>`,
+            )
+            .join("")
+        );
+      }
+
+      /* The word carries the meaning, the colour only reinforces it — the kind hues do
+         not clear 4.5:1 as text on the row background. */
+      function violCell(id) {
+        const v = violsFor(id);
+        if (!v.length) return `<span style="color:var(--text-subtle);">—</span>`;
+        const bad = v.filter((x) => x.severity === "violation").length;
+        const warn = v.length - bad;
+        const parts = [];
+        if (bad) parts.push(`<span style="color:var(--danger);">${plural(bad, "violation")}</span>`);
+        if (warn) parts.push(`<span style="color:var(--warn);">${plural(warn, "warning")}</span>`);
+        return parts.join(" · ");
+      }
+
       function buildInstances() {
         const list = instFiltered();
         const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -17511,6 +17628,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         <td><b>${n.name}</b><span style="display:block; font-family:var(--font-mono); font-size:11.5px; color:var(--text-subtle);">${iri(n)}</span></td>
         <td><span class="sev sev-normal" style="color:${k.color};">${k.label}</span></td>
         <td><span class="status-pill status-${n.st}">${n.st}</span></td>
+        <td>${violCell(n.id)}</td>
         <td class="cell-desc">${n.by}</td>
         <td class="cell-count">${n.up}</td>
         <td><div class="row-actions">
@@ -17521,7 +17639,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         </div></td></tr>`;
             })
             .join("") ||
-          `<tr><td colspan="6" class="cell-desc" style="text-align:center; padding:26px;">Nothing matches — clear a facet or the search.</td></tr>`;
+          `<tr><td colspan="7" class="cell-desc" style="text-align:center; padding:26px;">Nothing matches — clear a facet or the search.</td></tr>`;
         document.getElementById("inst-paging").textContent = list.length
           ? `Showing ${start + 1}–${start + rows.length} of ${list.length}`
           : "Showing 0 of 0";
@@ -17570,6 +17688,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         <div class="ins-title"><h4>${n.name}</h4><div class="ins-kind" style="color:${k.color};">${k.label} · ${STRATA[k.stratum].label}</div></div>
       </div>
       ${n.desc ? `<p style="font-size:13px; color:var(--text-muted); margin:2px 0 0; line-height:1.55;">${n.desc}</p>` : ""}
+      ${violsSection(n.id)}
       <div class="ins-sec">Properties</div>
       ${Object.entries(nodeProps(n))
         .map(
@@ -18001,6 +18120,67 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       }
       /* term drawer */
       let termEditing = null;
+      /* Linked-entity selection, held outside the DOM — see renderTermLinkPicker. */
+      let termLinks = [];
+
+      /* impl-sync 2026-08-01: fuzzy match, mirroring filterPalette() in
+         CommandPalette.tsx — substring first, then in-order subsequence, so "loyled"
+         still finds "Loyalty ledger". The app reuses that exported helper rather than
+         carrying a second scorer; this is the mock's equivalent. */
+      function termLinkMatches(name, q) {
+        const hay = name.toLowerCase();
+        const needle = q.trim().toLowerCase();
+        if (needle === "") return true;
+        if (hay.includes(needle)) return true;
+        let i = 0;
+        for (const ch of hay) if (ch === needle[i] && ++i === needle.length) return true;
+        return false;
+      }
+
+      function toggleTermLink(id) {
+        termLinks = termLinks.includes(id)
+          ? termLinks.filter((v) => v !== id)
+          : [...termLinks, id];
+        renderTermLinkPicker(document.getElementById("term-link-search").value);
+      }
+
+      /* Chips above, filtered grouped checkboxes below. Ticking survives a query change
+         because the source of truth is termLinks, not the rendered inputs. */
+      function renderTermLinkPicker(q) {
+        const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+        document.getElementById("term-link-chips").innerHTML = termLinks
+          .map((id) => {
+            const n = byId[id];
+            if (!n) return "";
+            return `<button type="button" class="term-link-chip" aria-label="Remove ${n.name}" onclick="toggleTermLink('${id}')"><span style="width:7px; height:7px; border-radius:50%; background:${KINDS[n.kind].color};"></span>${n.name}<span aria-hidden="true">×</span></button>`;
+          })
+          .join("");
+        let shown = 0;
+        const groups = Object.entries(STRATA)
+          .map(([sid, s]) => {
+            const rows = NODES.filter(
+              (n) => KINDS[n.kind].stratum === sid && termLinkMatches(n.name, q),
+            );
+            shown += rows.length;
+            if (!rows.length) return "";
+            return (
+              `<div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:6px 0 3px;">${s.label}</div>` +
+              rows
+                .map(
+                  (n) => `<label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:2px 0; cursor:pointer;">
+            <input type="checkbox" value="${n.id}" ${termLinks.includes(n.id) ? "checked" : ""} onchange="toggleTermLink('${n.id}')" style="accent-color:var(--accent);">
+            <span style="width:8px; height:8px; border-radius:50%; background:${KINDS[n.kind].color}; flex:none;"></span>${n.name}
+          </label>`,
+                )
+                .join("")
+            );
+          })
+          .join("");
+        document.getElementById("term-link-checks").innerHTML =
+          shown === 0
+            ? `<div style="font-size:13px; color:var(--text-subtle); padding:6px 0;">No entities match &ldquo;${q}&rdquo;.</div>`
+            : groups;
+      }
       const termChip = (label, onRemove) =>
         `<span class="fchip">${label} <button onclick="${onRemove}" aria-label="Remove"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-x"/></svg></button></span>`;
       function openTermDrawer(name) {
@@ -18056,29 +18236,13 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         document.getElementById("term-name-hint").style.display = termEditing
           ? "block"
           : "none";
-        /* impl-sync 2026-07-31: linked entities as grouped checkboxes (NewTermDrawer.tsx) */
-        const links = termEditing ? termEditing.links : [];
-        document.getElementById("term-link-checks").innerHTML = Object.entries(
-          STRATA,
-        )
-          .map(([sid, s]) => {
-            const rows = NODES.filter((n) => KINDS[n.kind].stratum === sid);
-            if (!rows.length) return "";
-            return (
-              `<div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:6px 0 3px;">${s.label}</div>` +
-              rows
-                .map(
-                  (
-                    n,
-                  ) => `<label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:2px 0; cursor:pointer;">
-            <input type="checkbox" value="${n.id}" ${links.includes(n.id) ? "checked" : ""} style="accent-color:var(--accent);">
-            <span style="width:8px; height:8px; border-radius:50%; background:${KINDS[n.kind].color}; flex:none;"></span>${n.name}
-          </label>`,
-                )
-                .join("")
-            );
-          })
-          .join("");
+        /* impl-sync 2026-08-01: linked entities as search + chips + checkboxes
+           (NewTermDrawer.tsx's EntityLinkPicker). Selection lives in termLinks, NOT in
+           the DOM's checked state — the list re-renders on every keystroke, so reading
+           `input:checked` would silently drop anything filtered out of view. */
+        termLinks = termEditing ? [...termEditing.links] : [];
+        document.getElementById("term-link-search").value = "";
+        renderTermLinkPicker("");
         document.getElementById("term-backdrop").classList.add("show");
         document.getElementById("term-drawer").classList.add("show");
       }
@@ -18115,9 +18279,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         const akaVals = [...document.querySelectorAll("#term-aka .fchip")].map(
           (c) => c.textContent.trim(),
         );
-        const linkIds = [
-          ...document.querySelectorAll("#term-link-checks input:checked"),
-        ].map((c) => c.value);
+        /* Read the selection from termLinks, not from the DOM: the picker filters, so
+           a checked box for an entity the current query hides is not in the document. */
+        const linkIds = [...termLinks];
         /* impl-sync 2026-07-31: a new term starts UNCONFIRMED until a steward signs it off
        (GlossaryTemplate.tsx handleSaveTerm) */
         const rec = {
@@ -18683,7 +18847,10 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                 const shown = p.changes.slice(0, SHOWN);
                 const hidden = p.changes.length - shown.length;
                 return `<div style="margin-bottom:12px;">
-        <b style="display:block; font-size:13.5px;">“${p.name}” — ${p.owner} · via “${p.name}”</b>
+        <!-- impl-sync 2026-08-01: the group header names the proposal ONCE (PublishDrawer.tsx).
+             It used to end "· via “${p.name}”", printing the same field twice — vestigial from
+             the flat-list era, when a row had no header above it to say where it came from. -->
+        <b style="display:block; font-size:13.5px;">“${p.name}” — ${p.owner}</b>
         <span style="display:block; font-size:12px; color:var(--text-subtle); margin-bottom:4px;">${p.intent}</span>
         ${shown.map((c) => `<div class="change-row"><span class="cdot" style="background:var(--text-subtle);"></span><div><b>${c.e}</b> — ${c.note}</div></div>`).join("")}
         ${hidden > 0 ? `<div class="change-row"><span class="cdot" style="background:var(--text-subtle);"></span><div>+ ${hidden} more change${hidden === 1 ? "" : "s"}<span class="when">view all in the Advanced diff</span></div></div>` : ""}
@@ -20620,11 +20787,25 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       );
 
       let ruleOpen = null;
+
+      const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+      /* "Rules pass (SHACL) · 1 warning" only when nothing is violated; otherwise the
+         violations lead and the chip stops claiming a pass it cannot support. */
+      function shaclLine() {
+        const warn = plural(WARNING_COUNT, "warning");
+        return VIOLATION_COUNT === 0
+          ? `Rules pass (SHACL) · ${warn}`
+          : `Rules failing (SHACL) · ${plural(VIOLATION_COUNT, "violation")} · ${warn}`;
+      }
+
       function buildRules() {
         document.getElementById("rl-kpi-shapes").textContent = RULES.length;
         document.getElementById("rl-kpi-viol").textContent = VIOLATION_COUNT;
         document.getElementById("rl-kpi-warn").textContent = WARNING_COUNT;
-        document.getElementById("cur-ver-warn").textContent = WARNING_COUNT;
+        /* impl-sync 2026-08-01: pass/fail is DERIVED, and both nouns pluralise
+           (versionsDerive.ts — shaclComplianceLine/pluralWord). */
+        document.getElementById("cur-ver-shacl").textContent = shaclLine();
         document.getElementById("pub-warn-count").textContent = WARNING_COUNT;
         document.getElementById("rule-health").innerHTML = RULES.map((r) => {
           const pct = Math.round(
