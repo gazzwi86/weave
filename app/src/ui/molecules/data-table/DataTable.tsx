@@ -121,6 +121,11 @@ export function DataTable<Row>({
                   {columns.map((col) => (
                     <td
                       key={col.id}
+                      // Named so tests can target a column by meaning rather than by
+                      // position: the visual baseline masks the relative-time column,
+                      // and an `nth-child(5)` mask silently slid onto the wrong column
+                      // the moment a new one was inserted before it.
+                      data-column={col.id}
                       className={cx(
                         "border-b border-border text-text",
                         CELL_PADDING,
