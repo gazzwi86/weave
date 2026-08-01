@@ -140,7 +140,11 @@ function ExploreCounts({
             {value}
           </button>
         ) : (
-          <span key={key} aria-hidden className="flex items-baseline gap-1">
+          // Relations is the one count with nowhere to go, so it's also the one
+          // the header can afford to drop. The full strip is 550px wide; below
+          // 2xl that leaves the centred search too narrow to read, so relations
+          // waits for a screen with room for it.
+          <span key={key} aria-hidden className="hidden items-baseline gap-1 2xl:flex">
             {value}
           </span>
         );
@@ -267,7 +271,9 @@ export function Topbar({
 
   return (
     <header className="relative z-[60] flex h-16 shrink-0 items-center gap-5 border-b border-border bg-bg px-5 xl:gap-6 xl:px-6 2xl:gap-7 2xl:px-8">
-      <div className="flex w-80 min-w-0 shrink-0 items-center gap-2 xl:w-96 2xl:w-[28rem]">
+      {/* Sized to the breadcrumb, capped rather than fixed: a fixed width here reserved
+          space the breadcrumb never used and starved the centred search at 1280px. */}
+      <div className="flex min-w-0 shrink items-center gap-2 md:max-w-64 xl:max-w-80 2xl:max-w-96">
         {leading}
         <nav
           aria-label="Breadcrumb"
@@ -288,17 +294,20 @@ export function Topbar({
         <button
           type="button"
           onClick={onPaletteOpen}
-          className="flex h-11 w-[440px] max-w-full cursor-pointer items-center gap-2 rounded-full border border-transparent px-4 text-md text-text-subtle transition-shadow [background:linear-gradient(var(--color-raised),var(--color-raised))_padding-box,var(--background-image-brand-gradient)_border-box] hover:shadow-[0_0_18px_rgba(34,211,238,0.18)] xl:w-[560px] 2xl:w-[700px]"
+          className="flex h-11 w-full max-w-[440px] cursor-pointer items-center gap-2 rounded-full border border-transparent px-4 text-md text-text-subtle transition-shadow [background:linear-gradient(var(--color-raised),var(--color-raised))_padding-box,var(--background-image-brand-gradient)_border-box] hover:shadow-[0_0_18px_rgba(34,211,238,0.18)] xl:max-w-[560px] 2xl:max-w-[700px]"
         >
-          <span className="opacity-70">
+          <span className="shrink-0 opacity-70">
             <Icon name="search" size={18} strokeWidth={2} />
           </span>
-          <span className="flex-1 text-left">Search, ask, or jump to…</span>
+          <span className="flex-1 truncate text-left">Search, ask, or jump to…</span>
           <Kbd className="px-[7px] py-0.5">⌘K</Kbd>
         </button>
       </div>
 
-      <div className="flex w-fit min-w-80 shrink-0 items-center justify-end gap-2 xl:min-w-96 2xl:min-w-[28rem]">
+      {/* Sizes to its content and never shrinks: the counts strip, New, bell and avatar
+          all stay put, and the centred search is what gives way on a narrow viewport.
+          A min-width here would push the whole row past 1280px once the type scale grew. */}
+      <div className="flex w-fit shrink-0 items-center justify-end gap-2">
         {counts !== undefined && (
           <ExploreCounts
             counts={counts}

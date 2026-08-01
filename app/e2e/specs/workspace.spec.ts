@@ -79,7 +79,11 @@ test.describe("Browsing the model", () => {
 
     await architect.inspects("Order placed");
 
-    await architect.sees("Relations");
+    // "Relationships" is the inspector's own section heading. The looser
+    // "Relations" also matched the topbar's relations count (getByText is
+    // case-insensitive), and that label is hidden below 2xl — so the loose
+    // version asserted the header, not the inspector.
+    await architect.sees("Relationships");
     await expect(page.getByRole("button", { name: "View on canvas" })).toBeEnabled();
   });
 
