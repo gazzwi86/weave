@@ -56,15 +56,13 @@ const COLUMNS: readonly DataTableColumn<UsageRow>[] = [
     id: "tokens",
     header: "Tokens",
     width: "120px",
-    render: (r) => (
-      <span className="font-mono text-[12.5px]">{formatTokens(r.tokens)}</span>
-    ),
+    render: (r) => <span className="font-mono text-sm">{formatTokens(r.tokens)}</span>,
   },
   {
     id: "runs",
     header: "Runs",
     width: "100px",
-    render: (r) => <span className="font-mono text-[12.5px]">{String(r.runs)}</span>,
+    render: (r) => <span className="font-mono text-sm">{String(r.runs)}</span>,
   },
 ];
 
@@ -121,12 +119,12 @@ export function SettingsBillingTemplate({
               className="absolute top-[-3px] h-4 w-px bg-warn"
               style={{ left: `${String(budget.alertAtPct)}%` }}
             >
-              <span className="absolute top-4 left-[-24px] text-[10.5px] whitespace-nowrap text-warn">
+              <span className="absolute top-4 left-[-24px] text-2xs whitespace-nowrap text-warn">
                 alert {budget.alertAtPct}%
               </span>
             </span>
             <span className="absolute top-[-3px] left-full h-4 w-px bg-danger">
-              <span className="absolute top-4 left-[-52px] text-[10.5px] whitespace-nowrap text-danger">
+              <span className="absolute top-4 left-[-52px] text-2xs whitespace-nowrap text-danger">
                 hard stop 100%
               </span>
             </span>

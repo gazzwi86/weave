@@ -81,7 +81,7 @@ function BranchDag({
               x={midX + 10}
               y={branchY + 3.5}
               fill={color}
-              className="font-mono text-[9.5px]"
+              className="font-mono text-2xs"
             >
               {p.id} · {p.status}
             </text>
@@ -110,7 +110,7 @@ function BranchDag({
               y={baseY + 20}
               textAnchor="middle"
               fill="var(--color-text-subtle)"
-              className="font-mono text-[10px]"
+              className="font-mono text-2xs"
             >
               {id}
             </text>
@@ -121,7 +121,7 @@ function BranchDag({
         x="30"
         y={baseY - 8}
         fill="var(--color-text-subtle)"
-        className="font-mono text-[10px]"
+        className="font-mono text-2xs"
       >
         main
       </text>

@@ -72,7 +72,7 @@ export function Drawer({
             {icon}
           </span>
         )}
-        <h2 className="flex-1 text-[15px] font-semibold">{title}</h2>
+        <h2 className="flex-1 text-base font-semibold">{title}</h2>
         <button
           type="button"
           aria-label="Close"

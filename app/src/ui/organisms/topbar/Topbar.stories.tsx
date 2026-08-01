@@ -74,6 +74,7 @@ const meta = {
     onProfile: fn(),
     onSignOut: fn(),
     onViolationsClick: fn(),
+    onEntitiesClick: fn(),
     newActions: {
       onNewProposal: fn(),
       onNewEntity: fn(),
@@ -114,12 +115,15 @@ export const WorkspaceCounts: Story = {
   play: async ({ args, canvas, userEvent }) => {
     await expect(
       canvas.getByRole("group", {
-        name: "Workspace stats: 42 entities, 87 relations, 3 violations",
+        name: "Workspace stats: 87 relations",
       }),
     ).toBeVisible();
 
     await userEvent.click(canvas.getByRole("button", { name: "3 violations" }));
     await expect(args.onViolationsClick).toHaveBeenCalledOnce();
+
+    await userEvent.click(canvas.getByRole("button", { name: "42 entities" }));
+    await expect(args.onEntitiesClick).toHaveBeenCalledOnce();
   },
 };
 

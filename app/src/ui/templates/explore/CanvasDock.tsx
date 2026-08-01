@@ -11,16 +11,20 @@ import { Toggle } from "@ui/atoms/Toggle";
 import type { ExploreVersion } from "./types";
 
 /**
- * CanvasDock — the mock's top-left control stack: the Layers/Overlays/Versions
- * tabs and the single open panel (panels are a stack, so asides can never
- * overlap). Kept deliberately thin — the deep versions/overlay experiences
- * live on their own screens.
+ * CanvasDock — the mock's top-left control stack: the Layers/Versions tabs
+ * and the single open panel (panels are a stack, so asides can never
+ * overlap). Kept deliberately thin — the deep versions experience lives on
+ * its own screen.
+ *
+ * The Overlays tab (an "Impact of selection" toggle + a link to Versions)
+ * was deleted 2026-08-01: it duplicated what the legend/filters already
+ * give, and the impact overlay it toggled is gone from ExploreTemplate too.
  *
  * The New-entity split button that used to live here moved to Topbar.tsx in
  * the header refit (impl-sync 2026-07-31: Topbar, src/ui/organisms/topbar/Topbar.tsx)
  * — it is now a chrome-level control, reachable from every screen, not just Explore.
  */
-export type DockPanelId = "layers" | "overlays" | "versions";
+export type DockPanelId = "layers" | "versions";
 
 export interface CanvasDockProps {
   openPanel: DockPanelId | null;
@@ -31,9 +35,6 @@ export interface CanvasDockProps {
   onToggleGov: (on: boolean) => void;
   /** Layers panel — provenance has its own screen now (see below), not a toggle. */
   onOpenActivityHistory?: () => void;
-  /** Overlays panel. */
-  impactOn: boolean;
-  onToggleImpact: (on: boolean) => void;
   /** Versions panel. */
   versions: readonly ExploreVersion[];
   onOpenVersions?: () => void;
@@ -41,7 +42,6 @@ export interface CanvasDockProps {
 
 const TABS: readonly { id: DockPanelId; label: string; icon: IconName }[] = [
   { id: "layers", label: "Layers", icon: "folder" },
-  { id: "overlays", label: "Overlays", icon: "target" },
   { id: "versions", label: "Versions", icon: "git" },
 ];
 
@@ -66,8 +66,8 @@ function PanelTitle({ children }: Readonly<{ children: string }>): JSX.Element {
 }
 
 /** Navigate-out row — the pattern the Versions panel already used for its own
- *  screen, now shared by Layers/Overlays for the screens their old dead
- *  toggles used to fake (impl-sync 2026-07-31: dead-toggle removal). */
+ *  screen, now shared by Layers for the screen its old dead toggle used to
+ *  fake (impl-sync 2026-07-31: dead-toggle removal). */
 function DockLinkButton({
   onClick,
   children,
@@ -90,8 +90,6 @@ export function CanvasDock({
   govCount,
   onToggleGov,
   onOpenActivityHistory,
-  impactOn,
-  onToggleImpact,
   versions,
   onOpenVersions,
 }: Readonly<CanvasDockProps>) {
@@ -138,23 +136,6 @@ export function CanvasDock({
           {onOpenActivityHistory !== undefined && (
             <DockLinkButton onClick={onOpenActivityHistory}>
               Open provenance trails (Activity)
-            </DockLinkButton>
-          )}
-        </div>
-      )}
-      {openPanel === "overlays" && (
-        <div className="glass max-h-[520px] overflow-y-auto p-3.5">
-          <PanelTitle>Overlays</PanelTitle>
-          <DockRow label="Impact of selection">
-            <Toggle
-              checked={impactOn}
-              onChange={onToggleImpact}
-              aria-label="Impact of selection overlay"
-            />
-          </DockRow>
-          {onOpenVersions !== undefined && (
-            <DockLinkButton onClick={onOpenVersions}>
-              Open version diff (Versions)
             </DockLinkButton>
           )}
         </div>

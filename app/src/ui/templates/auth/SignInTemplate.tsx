@@ -29,7 +29,7 @@ export interface SignInTemplateProps {
 }
 
 const BTN_PRIMARY =
-  "mt-1 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[14.5px] font-semibold text-on-accent transition-[filter] hover:brightness-110";
+  "mt-1 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[17px] font-semibold text-on-accent transition-[filter] hover:brightness-110";
 const SSO_BTN =
   "flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-border-strong bg-raised py-2 transition-colors hover:border-accent";
 
@@ -43,10 +43,10 @@ function SsoRow({ onSSO }: Readonly<Pick<SignInTemplateProps, "onSSO">>) {
       </div>
       <div className="flex gap-2">
         <button type="button" className={SSO_BTN} onClick={() => onSSO("Google")}>
-          <span className="text-[15px] font-bold" style={{ color: "#4285F4" }}>
+          <span className="text-base font-bold" style={{ color: "#4285F4" }}>
             G
           </span>
-          <span className="text-[12.5px] font-semibold text-text-muted">Google</span>
+          <span className="text-sm font-semibold text-text-muted">Google</span>
         </button>
         <button type="button" className={SSO_BTN} onClick={() => onSSO("Microsoft")}>
           <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden>
@@ -55,7 +55,7 @@ function SsoRow({ onSSO }: Readonly<Pick<SignInTemplateProps, "onSSO">>) {
             <rect x="1" y="13" width="10" height="10" fill="#00A4EF" />
             <rect x="13" y="13" width="10" height="10" fill="#FFB900" />
           </svg>
-          <span className="text-[12.5px] font-semibold text-text-muted">Microsoft</span>
+          <span className="text-sm font-semibold text-text-muted">Microsoft</span>
         </button>
         <button
           type="button"
@@ -68,7 +68,7 @@ function SsoRow({ onSSO }: Readonly<Pick<SignInTemplateProps, "onSSO">>) {
             className="inline-block h-3.5 w-3.5 rounded-full border-[3.5px]"
             style={{ borderColor: "#007DC1" }}
           />
-          <span className="text-[12.5px] font-semibold text-text-muted">Okta</span>
+          <span className="text-sm font-semibold text-text-muted">Okta</span>
         </button>
       </div>
     </>
@@ -109,16 +109,16 @@ function SignInForm({
 
   return (
     <>
-      <h2 className="mt-[18px] mb-1 text-center text-[22px] font-bold tracking-[-0.01em]">
+      <h2 className="mt-[18px] mb-1 text-center text-[26px] font-bold tracking-[-0.01em]">
         Sign in to Weave
       </h2>
-      <p className="mb-4 text-center text-[13.5px] leading-[1.6] text-text-muted">
+      <p className="mb-4 text-center text-md leading-[1.6] text-text-muted">
         The Bellbird Coffee workspace is right where you left it.
       </p>
       {signedOutNote && (
         <p
           role="status"
-          className="mb-4 rounded-md border border-border bg-raised px-3 py-2 text-[12.5px] text-text-muted"
+          className="mb-4 rounded-md border border-border bg-raised px-3 py-2 text-sm text-text-muted"
         >
           You&rsquo;re signed out — your session has ended.
         </p>
@@ -126,7 +126,7 @@ function SignInForm({
       {error !== undefined && (
         <p
           role="alert"
-          className="mb-4 rounded-md border border-danger bg-raised px-3 py-2 text-[12.5px] text-danger"
+          className="mb-4 rounded-md border border-danger bg-raised px-3 py-2 text-sm text-danger"
         >
           {error}
         </p>
@@ -167,7 +167,7 @@ function SignInForm({
         {pending ? "Signing in…" : "Sign in"}
       </button>
       <SsoRow onSSO={onSSO} />
-      <p className="mt-5 text-center text-[13px] text-text-muted">
+      <p className="mt-5 text-center text-md text-text-muted">
         New to Weave?{" "}
         <button
           type="button"

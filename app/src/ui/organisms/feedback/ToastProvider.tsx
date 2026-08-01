@@ -107,7 +107,7 @@ function ToastCard({
       {actionLabel !== undefined && (
         <button
           type="button"
-          className="px-0.5 text-[13px] font-semibold text-accent"
+          className="px-0.5 text-md font-semibold text-accent"
           onClick={() => {
             onDismiss(id);
             onAction?.();

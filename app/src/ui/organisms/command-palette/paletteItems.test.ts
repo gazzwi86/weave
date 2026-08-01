@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type { GraphNode } from "@/lib/schemas/graph";
+import type { GraphNode, StratumId } from "@/lib/schemas/graph";
 import type { WikiPageMeta } from "@/lib/schemas/wiki";
 
 import {
   entityPaletteItems,
+  kindPaletteItems,
   STATIC_ACTION_ITEMS,
   STATIC_PAGE_ITEMS,
+  stratumPaletteItems,
   wikiPaletteItems,
 } from "./paletteItems";
 
@@ -33,16 +35,24 @@ describe("STATIC_PAGE_ITEMS / STATIC_ACTION_ITEMS", () => {
 });
 
 describe("entityPaletteItems", () => {
-  it("maps a node to a search-only Entities row carrying its kind's label/color", () => {
+  it("maps a node to two search-only Entities rows — one per destination", () => {
     const nodes = [
       { id: "n1", name: "Espresso Machine", kind: "asset" } as unknown as GraphNode,
     ];
     const kinds = { asset: { label: "Asset", color: "var(--x)" } } as never;
-    const [item] = entityPaletteItems(nodes, kinds);
-    expect(item).toMatchObject({
+    const [explore, page] = entityPaletteItems(nodes, kinds);
+    expect(explore).toMatchObject({
       id: "entity:n1",
       group: "Entities",
-      name: "Espresso Machine",
+      name: "Espresso Machine — in Explore",
+      type: "Asset",
+      dotColor: "var(--x)",
+      searchOnly: true,
+    });
+    expect(page).toMatchObject({
+      id: "entity-page:n1",
+      group: "Entities",
+      name: "Espresso Machine — in Entities",
       type: "Asset",
       dotColor: "var(--x)",
       searchOnly: true,
@@ -51,8 +61,45 @@ describe("entityPaletteItems", () => {
 
   it("falls back to the raw kind id when the kind isn't in the map", () => {
     const nodes = [{ id: "n2", name: "Orphan", kind: "mystery" } as unknown as GraphNode];
-    const [item] = entityPaletteItems(nodes, {});
-    expect(item.type).toBe("mystery");
+    const [explore, page] = entityPaletteItems(nodes, {});
+    expect(explore.type).toBe("mystery");
+    expect(page.type).toBe("mystery");
+  });
+});
+
+describe("kindPaletteItems", () => {
+  it("maps a kind to two search-only Types rows — one per destination", () => {
+    const kinds = { driver: { label: "Drivers", color: "#f00" } } as never;
+    const [explore, page] = kindPaletteItems(kinds);
+    expect(explore).toMatchObject({
+      id: "kind:driver",
+      group: "Types",
+      name: "Drivers — in Explore",
+      dotColor: "#f00",
+      searchOnly: true,
+    });
+    expect(page).toMatchObject({
+      id: "kind-page:driver",
+      group: "Types",
+      name: "Drivers — in Types",
+      dotColor: "#f00",
+      searchOnly: true,
+    });
+  });
+});
+
+describe("stratumPaletteItems", () => {
+  it("maps a stratum to a single search-only Strata row", () => {
+    const strata = { triggers: { label: "Triggers" } } as Partial<
+      Record<StratumId, { label: string }>
+    >;
+    const [item] = stratumPaletteItems(strata);
+    expect(item).toMatchObject({
+      id: "stratum:triggers",
+      group: "Strata",
+      name: "Triggers — in Explore",
+      searchOnly: true,
+    });
   });
 });
 

@@ -79,7 +79,7 @@ export function RejectReasonModal({
       aria-label={`Reject ${subject}`}
       className="glass m-auto w-[460px] max-w-[calc(100%-40px)] p-[20px_22px] text-text backdrop:bg-[rgb(6_10_18/0.6)] backdrop:backdrop-blur-[2px] open:animate-[pop-in_.18s_var(--ease-out)] motion-reduce:animate-none"
     >
-      <h2 className="mb-2 text-[16px] font-semibold">Reject &ldquo;{subject}&rdquo;</h2>
+      <h2 className="mb-2 text-base font-semibold">Reject &ldquo;{subject}&rdquo;</h2>
       <p className="mb-3 text-md leading-[1.55] text-text-muted">
         This claim stays off the graph. The reason is recorded on the change and shown to
         whoever staged it.

@@ -97,6 +97,10 @@ export interface TypesTemplateProps {
    *  create-type drawer, same query-token convention as Explore's New
    *  entity/relationship. */
   openNewTypeToken?: string;
+  /** `?select=<kindId>` deep-link (command palette's kind-page: rows) —
+   *  highlights + scrolls to that row, same `selectedKey` DataTable already
+   *  supports for a clicked row. */
+  selectTypeId?: string;
   /** Persist a new custom type — resolves once staged; rejects with a message to show inline. */
   onCreateType?: (draft: TypeDraft) => Promise<void>;
   /** Attach custom properties to an existing type (built-in included). */
@@ -341,6 +345,7 @@ export function TypesTemplate({
   onPageChange,
   connectorRows,
   openNewTypeToken,
+  selectTypeId,
   onCreateType,
   onExtendType,
   onUpdateType,
@@ -531,6 +536,7 @@ export function TypesTemplate({
           columns={columns}
           rows={typeRows}
           rowKey={(row) => row.id}
+          selectedKey={selectTypeId}
           empty={
             <EmptyState title="Nothing matches">
               Clear a facet or the search to see the built-in types.

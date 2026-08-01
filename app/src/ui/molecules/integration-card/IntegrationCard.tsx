@@ -90,7 +90,7 @@ export function IntegrationCard({
         >
           {monogram}
         </span>
-        <span className="truncate text-[14px] font-semibold">{name}</span>
+        <span className="truncate text-md font-semibold">{name}</span>
         <span className="ml-auto flex-none rounded-[5px] bg-overlay px-1.5 py-[2px] text-2xs font-bold tracking-[0.06em] text-text-muted uppercase">
           {category}
         </span>

@@ -487,6 +487,11 @@ function EntitiesFromParams() {
   const params = useSearchParams();
   const parsed = KindIdSchema.safeParse(params.get("kind"));
   const kind = parsed.success ? parsed.data : null;
+  // `?selected=<id>` — the command palette's "<entity> — in Entities" row
+  // (paletteItems.ts's entity-page: rows) and any other deep-link into this
+  // screen. Opens the inspector for that entity immediately; DataTable's
+  // selectedKey scroll (DataTable.tsx) brings its row into view if it's on
+  // the current page.
   const selected = initialSelectedId(params);
   // Key by the param so a fresh tile click resets the facet state.
   return (

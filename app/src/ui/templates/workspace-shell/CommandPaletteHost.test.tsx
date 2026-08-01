@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { GraphNode, KindId } from "@/lib/schemas/graph";
+import type { GraphNode, KindId, StratumId } from "@/lib/schemas/graph";
 import type { WikiPageMeta } from "@/lib/schemas/wiki";
 
 import { CommandPaletteHost } from "./CommandPaletteHost";
@@ -51,13 +51,18 @@ const PAGE: WikiPageMeta = {
   when: "2026-07-20",
 };
 
+const STRATA: Partial<Record<StratumId, { label: string }>> = {
+  technology: { label: "Technology" },
+};
+
 describe("CommandPaletteHost", () => {
-  it("shows the static pages/actions rows immediately, and entity/wiki rows once searched", () => {
+  it("shows the static pages/actions rows immediately, and entity/kind/stratum/wiki rows once searched", () => {
     render(
       <CommandPaletteHost
         open
         nodes={[NODE]}
         kinds={KINDS}
+        strata={STRATA}
         wikiPages={[PAGE]}
         onSelect={vi.fn()}
         onClose={vi.fn()}
@@ -67,12 +72,22 @@ describe("CommandPaletteHost", () => {
     // Static groups render with no query typed.
     expect(screen.queryByText("Overview")).not.toBeNull();
     expect(screen.queryByText("New entity")).not.toBeNull();
-    // Entities/Wiki are searchOnly — hidden until the user types.
-    expect(screen.queryByText("Square POS")).toBeNull();
+    // Entities/Types/Strata/Wiki are searchOnly — hidden until the user types.
+    expect(screen.queryByText("Square POS — in Explore")).toBeNull();
+    expect(screen.queryByText("Component — in Explore")).toBeNull();
+    expect(screen.queryByText("Technology — in Explore")).toBeNull();
     expect(screen.queryByText("Food safety")).toBeNull();
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Square" } });
-    expect(screen.queryByText("Square POS")).not.toBeNull();
+    expect(screen.queryByText("Square POS — in Explore")).not.toBeNull();
+    expect(screen.queryByText("Square POS — in Entities")).not.toBeNull();
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Component" } });
+    expect(screen.queryByText("Component — in Explore")).not.toBeNull();
+    expect(screen.queryByText("Component — in Types")).not.toBeNull();
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "Technology" } });
+    expect(screen.queryByText("Technology — in Explore")).not.toBeNull();
 
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Food safety" } });
     expect(screen.queryByText("Food safety")).not.toBeNull();
@@ -86,6 +101,7 @@ describe("CommandPaletteHost", () => {
         open
         nodes={[NODE]}
         kinds={KINDS}
+        strata={STRATA}
         wikiPages={[PAGE]}
         onSelect={onSelect}
         onClose={onClose}
@@ -97,6 +113,28 @@ describe("CommandPaletteHost", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it.each([
+    ["Square", "Square POS — in Entities", "entity-page:cmp-square"],
+    ["Component", "Component — in Types", "kind-page:component"],
+    ["Technology", "Technology — in Explore", "stratum:technology"],
+  ])("clicking %s's %s row calls onSelect with %s", (query, rowText, id) => {
+    const onSelect = vi.fn();
+    render(
+      <CommandPaletteHost
+        open
+        nodes={[NODE]}
+        kinds={KINDS}
+        strata={STRATA}
+        wikiPages={[PAGE]}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: query } });
+    fireEvent.click(screen.getByText(rowText));
+    expect(onSelect).toHaveBeenCalledWith(id);
+  });
+
   it("typing free text shows an Ask row that routes the question straight through", () => {
     const onSelect = vi.fn();
     render(
@@ -104,6 +142,7 @@ describe("CommandPaletteHost", () => {
         open
         nodes={[NODE]}
         kinds={KINDS}
+        strata={STRATA}
         wikiPages={[PAGE]}
         onSelect={onSelect}
         onClose={vi.fn()}
@@ -126,6 +165,7 @@ describe("CommandPaletteHost", () => {
         open={false}
         nodes={[]}
         kinds={{}}
+        strata={{}}
         wikiPages={[]}
         onSelect={vi.fn()}
         onClose={vi.fn()}

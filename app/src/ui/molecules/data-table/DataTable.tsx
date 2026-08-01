@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { cx } from "@ui/atoms/cx";
@@ -10,6 +10,9 @@ import { cx } from "@ui/atoms/cx";
  * card, uppercase header row, hoverable body rows. Optional behaviours:
  * - `onRowClick` turns rows into the mock's `tr.rowlink` (focusable, Enter
  *   activates, accent focus ring, `.sel` highlight via `selectedKey`).
+ *   `selectedKey` also scrolls that row into view — a palette `?select=`
+ *   deep-link can hand a row a highlight the instant it lands, whichever
+ *   page it's on.
  * - `renderExpanded` + `expandedKey` render the mock's `.viol-row` detail
  *   panel under the expanded row (controlled by the caller).
  * - `empty` fills the body when there are no rows; `footer` (usually
@@ -58,6 +61,26 @@ export function DataTable<Row>({
   footer,
 }: Readonly<DataTableProps<Row>>) {
   const clickable = onRowClick !== undefined;
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+
+  // Deep-link support: a row selected by id (not just clicked) still scrolls
+  // into view — jsdom has no layout engine, so scrollIntoView is a no-op
+  // there (same convention as CommandPalette.tsx's own scrollIntoView call).
+  useEffect(() => {
+    if (selectedKey === undefined) return;
+    // Compare attributes directly rather than building a CSS selector out of
+    // `selectedKey` — ids can carry characters (":", quotes) a naive selector
+    // string would mis-parse.
+    const row = [...(bodyRef.current?.querySelectorAll("[data-row-key]") ?? [])].find(
+      (el) => el.getAttribute("data-row-key") === selectedKey,
+    );
+    // jsdom doesn't implement scrollIntoView — guard instead of calling it
+    // unconditionally, so tests that don't stub it stay a no-op there.
+    if (typeof row?.scrollIntoView === "function") {
+      row.scrollIntoView({ block: "center" });
+    }
+  }, [selectedKey]);
+
   return (
     <div className="bg-surface border border-border rounded-lg overflow-hidden">
       <table className="w-full border-collapse text-md" aria-label={label}>
@@ -79,7 +102,7 @@ export function DataTable<Row>({
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={bodyRef}>
           {rows.length === 0 && empty !== undefined && (
             <tr>
               <td colSpan={columns.length} className="px-3 py-[26px]">
@@ -93,6 +116,7 @@ export function DataTable<Row>({
             return (
               <Fragment key={key}>
                 <tr
+                  data-row-key={key}
                   tabIndex={clickable ? 0 : undefined}
                   onClick={
                     onRowClick

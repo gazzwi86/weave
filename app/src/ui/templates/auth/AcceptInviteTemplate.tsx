@@ -47,37 +47,37 @@ export function AcceptInviteTemplate({
         <span className="mx-auto mt-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent-soft text-accent">
           <Icon name={status === "done" ? "check-all" : "msg"} size={22} />
         </span>
-        <h2 className="mt-3 mb-1 text-[22px] font-bold tracking-[-0.01em]">
+        <h2 className="mt-3 mb-1 text-[26px] font-bold tracking-[-0.01em]">
           {HEADS[status]}
         </h2>
 
         {status === "missing-id" && (
-          <p className="text-[13.5px] leading-[1.6] text-text-muted">
+          <p className="text-md leading-[1.6] text-text-muted">
             The link is missing its invite id. Ask whoever invited you to resend it.
           </p>
         )}
 
         {(status === "loading" || status === "accepting") && (
-          <p className="text-[13.5px] leading-[1.6] text-text-muted">
+          <p className="text-md leading-[1.6] text-text-muted">
             {status === "accepting" ? "Accepting your invite…" : "Checking your session…"}
           </p>
         )}
 
         {status === "signed-out" && (
           <>
-            <p className="mb-2 text-[13.5px] leading-[1.6] text-text-muted">
+            <p className="mb-2 text-md leading-[1.6] text-text-muted">
               Sign in — or create an account, if this email is new here — to accept the
               invite.
             </p>
             <a
               href={signInHref}
-              className="mt-3.5 block w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[14.5px] font-semibold text-on-accent transition-[filter] hover:brightness-110"
+              className="mt-3.5 block w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[17px] font-semibold text-on-accent transition-[filter] hover:brightness-110"
             >
               Sign in
             </a>
             <a
               href={signUpHref}
-              className="mt-3 block text-[13px] font-semibold text-accent hover:underline"
+              className="mt-3 block text-md font-semibold text-accent hover:underline"
             >
               Create an account
             </a>
@@ -85,20 +85,20 @@ export function AcceptInviteTemplate({
         )}
 
         {status === "error" && (
-          <p className="text-[13.5px] leading-[1.6] text-text-muted">
+          <p className="text-md leading-[1.6] text-text-muted">
             {error ?? "Something went wrong."}
           </p>
         )}
 
         {status === "done" && (
           <>
-            <p className="mb-2 text-[13.5px] leading-[1.6] text-text-muted">
+            <p className="mb-2 text-md leading-[1.6] text-text-muted">
               You’ve joined the workspace.
             </p>
             <button
               type="button"
               onClick={onContinue}
-              className="mt-3.5 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[14.5px] font-semibold text-on-accent transition-[filter] hover:brightness-110"
+              className="mt-3.5 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[17px] font-semibold text-on-accent transition-[filter] hover:brightness-110"
             >
               Go to Members
             </button>

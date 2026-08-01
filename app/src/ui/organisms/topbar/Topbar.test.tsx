@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { Topbar, type TopbarNewActions } from "./Topbar";
+import { Topbar, type TopbarCounts, type TopbarNewActions } from "./Topbar";
 
 /**
  * `hiddenNewActions` is the one deliberate hide-not-disable exception
@@ -35,11 +35,41 @@ function renderTopbar(
       onProfile={vi.fn()}
       onSignOut={vi.fn()}
       onViolationsClick={vi.fn()}
+      onEntitiesClick={vi.fn()}
       newActions={newActions}
       hiddenNewActions={hiddenNewActions}
     />,
   );
 }
+
+const counts: TopbarCounts = { entities: 42, relations: 87, violations: 3 };
+
+describe("Topbar — Entities count button", () => {
+  it("renders an Entities button that routes on click, and leaves relations static", () => {
+    const onEntitiesClick = vi.fn();
+    render(
+      <Topbar
+        breadcrumb={["Constitution", "Overview"]}
+        unreadCount={0}
+        user={{ name: "Gareth Williams", email: "gareth@bellbird.coffee" }}
+        notifications={[]}
+        onPaletteOpen={vi.fn()}
+        onNotificationNavigate={vi.fn()}
+        onViewAllNotifications={vi.fn()}
+        onMarkAllRead={vi.fn()}
+        onProfile={vi.fn()}
+        onSignOut={vi.fn()}
+        counts={counts}
+        onViolationsClick={vi.fn()}
+        onEntitiesClick={onEntitiesClick}
+        newActions={newActions}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "42 entities" }));
+    expect(onEntitiesClick).toHaveBeenCalledOnce();
+    expect(screen.queryByText("87")?.closest("button")).toBeNull();
+  });
+});
 
 describe("Topbar — New menu gating", () => {
   it("with no hiddenNewActions, all six entries show", async () => {

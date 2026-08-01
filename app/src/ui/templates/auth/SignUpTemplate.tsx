@@ -83,22 +83,22 @@ export function SignUpTemplate({
           same route, but someone who opened sign-up by mistake looks top-left. */}
       <button
         type="button"
-        className="mt-4 -ml-1 flex cursor-pointer items-center gap-1 text-[13px] font-semibold text-text-muted hover:text-text"
+        className="mt-4 -ml-1 flex cursor-pointer items-center gap-1 text-md font-semibold text-text-muted hover:text-text"
         onClick={onSignIn}
       >
         <Icon name="chevron-left" size={15} />
         Back to sign in
       </button>
-      <h2 className="mt-[18px] mb-1 text-center text-[22px] font-bold tracking-[-0.01em]">
+      <h2 className="mt-[18px] mb-1 text-center text-[26px] font-bold tracking-[-0.01em]">
         Create your account
       </h2>
-      <p className="mb-4 text-center text-[13.5px] leading-[1.6] text-text-muted">
+      <p className="mb-4 text-center text-md leading-[1.6] text-text-muted">
         Weave keeps how your business works — written down, versioned, checkable.
       </p>
       {error !== undefined && (
         <p
           role="alert"
-          className="mb-4 rounded-md border border-danger bg-raised px-3 py-2 text-[12.5px] text-danger"
+          className="mb-4 rounded-md border border-danger bg-raised px-3 py-2 text-sm text-danger"
         >
           {error}
         </p>
@@ -148,13 +148,13 @@ export function SignUpTemplate({
       />
       <button
         type="button"
-        className="mt-5 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[14.5px] font-semibold text-on-accent transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-5 w-full rounded-[8px] bg-accent-gradient px-[22px] py-2.5 text-[17px] font-semibold text-on-accent transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
         disabled={pending}
         onClick={submit}
       >
         {pending ? "Creating account…" : "Create account"}
       </button>
-      <p className="mt-5 text-center text-[13px] text-text-muted">
+      <p className="mt-5 text-center text-md text-text-muted">
         Already have an account?{" "}
         <button
           type="button"

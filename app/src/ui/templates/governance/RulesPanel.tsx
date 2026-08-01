@@ -86,7 +86,7 @@ export function RulesPanel({
             </div>
             <div
               className={cx(
-                "mt-0.5 font-mono text-[18px] font-semibold",
+                "mt-0.5 font-mono text-[22px] font-semibold",
                 HEALTH_TONE[health.tone],
               )}
             >

@@ -93,7 +93,7 @@ export function StatementCard({
         >
           <Icon name="shield" size={12} strokeWidth={2} />
         </span>
-        <span className="text-[14.5px] font-semibold">{name}</span>
+        <span className="text-[17px] font-semibold">{name}</span>
         <RfcBadge rfc={rfc} />
         <Chip label={doc} className={(onEdit ?? onDelete) ? "" : "ml-auto"} />
         {(onEdit ?? onDelete) && (

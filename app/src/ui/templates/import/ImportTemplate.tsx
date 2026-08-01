@@ -317,7 +317,7 @@ export function ImportTemplate({
             >
               <span
                 aria-hidden
-                className="flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[9px] font-bold"
+                className="flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-2xs font-bold"
                 style={{ background: s.color, color: readableOn(s.color) }}
               >
                 {s.monogram}

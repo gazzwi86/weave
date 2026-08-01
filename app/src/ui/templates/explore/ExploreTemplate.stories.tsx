@@ -33,7 +33,9 @@ const GRAPH: ExploreGraphData = {
 const meta = {
   title: "Templates/Explore",
   component: ExploreTemplate,
-  parameters: { layout: "fullscreen" },
+  // ExploreTemplate reads/writes `?select=`/`?isolateKind=`/`?stratum=` via
+  // next/navigation — appDirectory mounts the app-router mocks those hooks need.
+  parameters: { layout: "fullscreen", nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
       <ToastProvider>
@@ -75,13 +77,50 @@ export const Default: Story = {
     await expect(inspector).toHaveTextContent("bellbird:component/square-pos");
     await expect(inspector).toHaveTextContent("Serving");
     await expect(inspector).toHaveTextContent("Wiki page:");
-    // Relationship click-through re-targets the inspector.
+    // Relationship click-through re-targets the inspector — selectNode() ran
+    // again, pushing the new id onto `?select=` (see IsolateKindFromUrl for
+    // the URL-driven direction of this same wiring).
     await userEvent.click(
       within(inspector).getByRole("button", { name: "Payments API" }),
     );
     await expect(
       await canvas.findByRole("complementary", { name: "Payments API inspector" }),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * The command palette's "isolate to kind" fires `?isolateKind=<id>` — Explore
+ * applies it via the legend's own isolate mechanics (same isolateToggle the
+ * legend's hover-"only" button calls) and shows a dismissible "Only: X ✕"
+ * chip driven off the resulting filter state.
+ */
+export const IsolateKindFromUrl: Story = {
+  parameters: { nextjs: { navigation: { query: { isolateKind: "component" } } } },
+  play: async ({ canvas }) => {
+    const chip = await canvas.findByText("Only: Component");
+    await expect(chip).toBeInTheDocument();
+    // The row this isolates reads pressed (isolated), same as a legend "only" click.
+    await expect(canvas.getByRole("button", { name: /^Component\b/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+};
+
+/** Dismissing the isolate chip clears the underlying filter — the row un-isolates. */
+export const ClearIsolateChip: Story = {
+  parameters: { nextjs: { navigation: { query: { isolateKind: "component" } } } },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText("Only: Component");
+    await userEvent.click(canvas.getByRole("button", { name: "Remove Only: Component" }));
+    await waitFor(() => {
+      expect(canvas.queryByText("Only: Component")).toBeNull();
+    });
+    await expect(canvas.getByRole("button", { name: /^Component\b/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   },
 };
 

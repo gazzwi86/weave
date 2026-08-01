@@ -74,7 +74,7 @@ export function ConfirmModal({
       }}
       className="glass m-auto w-[420px] max-w-[calc(100%-40px)] p-[20px_22px] text-text backdrop:bg-[rgb(6_10_18/0.6)] backdrop:backdrop-blur-[2px] open:animate-[pop-in_.18s_var(--ease-out)] motion-reduce:animate-none"
     >
-      <h2 className="mb-2 flex items-center gap-2.5 text-[16px] font-semibold">
+      <h2 className="mb-2 flex items-center gap-2.5 text-base font-semibold">
         {danger && (
           <span
             aria-hidden

@@ -33,7 +33,7 @@ export function PageHeader({
       )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="m-0 mb-1 text-[28px] font-bold tracking-[-.01em] text-text">
+          <h1 className="m-0 mb-1 text-[32px] font-bold tracking-[-.01em] text-text">
             {title}
             {tooltip !== undefined && (
               <span className="ml-2 align-middle inline-flex">{tooltip}</span>

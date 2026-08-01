@@ -6,7 +6,7 @@ import { expect, fn, waitFor, within } from "storybook/test";
 import { Drawer, type DrawerSize } from "./Drawer";
 
 const GHOST_BTN =
-  "inline-flex h-[26px] items-center rounded-sm border border-border-strong px-[9px] text-[12px] font-semibold text-text-muted hover:text-text";
+  "inline-flex h-[26px] items-center rounded-sm border border-border-strong px-[9px] text-sm font-semibold text-text-muted hover:text-text";
 const LINE_BTN =
   "rounded-[7px] border border-border-strong bg-hover px-3.5 py-2 text-md font-semibold text-text";
 const GRAD_BTN =

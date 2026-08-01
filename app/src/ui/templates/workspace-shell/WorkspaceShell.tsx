@@ -64,6 +64,8 @@ export interface WorkspaceShellProps {
   counts?: TopbarCounts;
   /** Violations count → Governance's rules tab. */
   onViolationsClick: () => void;
+  /** Entities count → the Entities list. */
+  onEntitiesClick: () => void;
   /** The global "New" menu's six create actions — see Topbar.tsx. */
   newActions: TopbarNewActions;
   /**
@@ -94,6 +96,7 @@ export function WorkspaceShell({
   onPaletteOpen,
   counts,
   onViolationsClick,
+  onEntitiesClick,
   newActions,
   gates = {},
   onNotificationNavigate,
@@ -153,6 +156,7 @@ export function WorkspaceShell({
             onPaletteOpen={onPaletteOpen}
             counts={counts}
             onViolationsClick={onViolationsClick}
+            onEntitiesClick={onEntitiesClick}
             newActions={newActions}
             hiddenNewActions={hiddenNewActions}
             onNotificationNavigate={onNotificationNavigate}

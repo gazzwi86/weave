@@ -67,7 +67,7 @@ export function ActivityOverviewTemplate({
             label={
               <>
                 human · AI · MCP{" "}
-                <span className="font-mono text-[11px]">
+                <span className="font-mono text-xs">
                   (prov:Person / prov:SoftwareAgent)
                 </span>
               </>
@@ -83,13 +83,13 @@ export function ActivityOverviewTemplate({
             {bars.map((b) => (
               <div
                 key={b.name}
-                className="flex items-center gap-2.5 border-b border-border-soft py-[7px] text-[13.5px] last:border-b-0"
+                className="flex items-center gap-2.5 border-b border-border-soft py-[7px] text-md last:border-b-0"
               >
                 <span className="w-[130px] truncate font-medium text-text">
                   {b.name}
                   {KIND_TAG[b.kind] !== undefined && (
                     <span
-                      className="ml-1 font-mono text-[10px]"
+                      className="ml-1 font-mono text-2xs"
                       style={{ color: KIND_COLOR[b.kind] }}
                     >
                       {KIND_TAG[b.kind]}
@@ -105,7 +105,7 @@ export function ActivityOverviewTemplate({
                     }}
                   />
                 </span>
-                <span className="w-11 text-right font-mono text-[12.5px] text-text-muted">
+                <span className="w-11 text-right font-mono text-sm text-text-muted">
                   {b.count}
                 </span>
               </div>
@@ -139,12 +139,11 @@ export function ActivityOverviewTemplate({
           </SideCard>
         </div>
 
-        <p className="mt-4 text-[12.5px] text-text-subtle">
+        <p className="mt-4 text-sm text-text-subtle">
           AI activities always name the human they acted for (
-          <span className="font-mono text-[11.5px]">prov:actedOnBehalfOf</span>) and keep
-          the prompt that drove them (
-          <span className="font-mono text-[11.5px]">prov:hadPlan</span>) — open any row in
-          the history to see both.
+          <span className="font-mono text-xs">prov:actedOnBehalfOf</span>) and keep the
+          prompt that drove them (<span className="font-mono text-xs">prov:hadPlan</span>)
+          — open any row in the history to see both.
         </p>
       </div>
     </main>

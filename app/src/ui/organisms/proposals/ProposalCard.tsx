@@ -80,7 +80,7 @@ export function ProposalCard({
         onClick={() => onOpen(proposal.id)}
       >
         <Avatar name={proposal.owner} size={22} />
-        <span className="text-[14.5px] font-semibold text-text">{proposal.name}</span>
+        <span className="text-[17px] font-semibold text-text">{proposal.name}</span>
         <Pill variant={proposal.status}>{proposal.status}</Pill>
         {TAG_ORDER.map((tag) => {
           const count = proposal.changes.filter((c) => c.tag === tag).length;

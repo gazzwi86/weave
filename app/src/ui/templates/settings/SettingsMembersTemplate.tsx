@@ -412,7 +412,7 @@ export function SettingsMembersTemplate({
       id: "last-active",
       header: "Last active",
       width: "130px",
-      render: (m) => <span className="font-mono text-[12.5px]">{m.lastActive}</span>,
+      render: (m) => <span className="font-mono text-sm">{m.lastActive}</span>,
     },
     {
       id: "actions",

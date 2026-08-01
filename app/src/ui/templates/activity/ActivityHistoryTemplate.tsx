@@ -79,7 +79,7 @@ function Swimlanes({
     const tops = stackTops(mine.length);
     return (
       <div key={name} className="flex items-center gap-2.5 py-[3px]">
-        <span className="flex w-[150px] flex-none items-center gap-2 truncate text-[12.5px] font-medium">
+        <span className="flex w-[150px] flex-none items-center gap-2 truncate text-sm font-medium">
           <LaneAvatar agent={agents[name] ?? { initials: "?", type: "Person" }} />
           {name}
         </span>
@@ -92,7 +92,7 @@ function Swimlanes({
               key={e.id}
               type="button"
               title={`${e.activity} — ${e.when}`}
-              className={`absolute h-[19px] max-w-[124px] cursor-pointer truncate rounded-md border px-1.5 text-[10.5px] leading-[17px] hover:brightness-125 ${
+              className={`absolute h-[19px] max-w-[124px] cursor-pointer truncate rounded-md border px-1.5 text-2xs leading-[17px] hover:brightness-125 ${
                 ai
                   ? "border-[rgb(167_139_250/0.45)] bg-[rgb(167_139_250/0.14)] text-[#C4B5FD]"
                   : "border-accent/40 bg-accent-soft text-accent"
@@ -116,13 +116,13 @@ function Swimlanes({
   return (
     <div className="pt-1">
       {humans.map((n) => lane(n, false))}
-      <div className="mt-2 mb-1 ml-[160px] border-t border-dashed border-border-strong pt-1.5 text-[10.5px] font-bold tracking-[.08em] text-text-subtle uppercase">
+      <div className="mt-2 mb-1 ml-[160px] border-t border-dashed border-border-strong pt-1.5 text-2xs font-bold tracking-[.08em] text-text-subtle uppercase">
         Software agents · prov:actedOnBehalfOf a person above
       </div>
       {ais.map((n) => lane(n, true))}
       <div className="mt-0.5 ml-[160px] flex border-t border-border pt-1">
         {axisLabels(from).map((d) => (
-          <span key={d} className="flex-1 font-mono text-[10.5px] text-text-subtle">
+          <span key={d} className="flex-1 font-mono text-2xs text-text-subtle">
             {d}
           </span>
         ))}

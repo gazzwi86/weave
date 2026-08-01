@@ -215,7 +215,6 @@ only the **temporal contract**: how things move in time.
 | **First paint / layout settle**     | Nodes do not pop into place. The force layout (`cose`/`fcose`) runs a brief settle. Nodes ease from a seeded position to their resting layout in the `--duration-slow` band (a few hundred ms). Edges `fadeIn` once endpoints settle. One settle, then quiescent. Never a perpetually-jittering simulation. |
 | **Node / edge enter** (graph grows) | New node `fadeIn` + `transform: scale(0.6 → 1)` `--ease-out`. Its edges draw in after it lands. New elements nudge neighbours via a short re-settle, not a full re-layout.                                                                                                                                    |
 | **Spotlight (node selected)**       | Selected node lifts (`pulseGlow` halo on once + steady `--glow-brand`). The 1-hop neighbourhood stays full-opacity. The rest of the graph fades to a dim tier (opacity only) over `--duration-base`. Side panel enters in parallel (`slideInPanel`). De-select reverses.                                          |
-| **Trace / impact highlight**        | Edges on the traced path brighten (opacity step). The path animates a directional flow (a translated dash overlay, `transform` only). Non-path elements dim.                                                                                                                                              |
 | **Idle "breathing"**                | When the canvas has focus but sits idle, the whole graph runs `livingGraph` (a ~2px `translate3d` drift at `--duration-breathe`). Subliminal life, GPU-cheap, no layout. This is the "alive" brand signature. It is **off** under reduced motion.                                                                |
 
 Performance guard: the living-graph drift and any continuous canvas motion must keep the canvas
@@ -288,7 +287,7 @@ crossfade. State is always reachable without motion.
 | Toast enter/exit                           | opacity only                                                                                                                           |
 | **Living graph idle drift**                | **off**: graph holds still                                                                                                            |
 | **Graph layout settle**                    | **settle instantly to the final layout**, no animated force simulation (accessibility.md calls out force-layout animation explicitly) |
-| Node/edge enter, spotlight dim, trace flow | state applies instantly (final opacity tiers, final highlight). **No** directional flow animation, **no** scale-in                     |
+| Node/edge enter, spotlight dim              | state applies instantly (final opacity tiers, final highlight). **No** scale-in                                                       |
 | Widget streaming transitions               | content appears without motion. `aria-live` still announces (accessibility.md calls out streaming transitions explicitly)              |
 
 The single exception to "motion off" is `--ring-focus`: the focus ring is an accessibility

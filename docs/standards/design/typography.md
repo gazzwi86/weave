@@ -1,9 +1,9 @@
 ---
 type: DesignStandard
 title: Typography — Coding Standard
-description: "The Weave type system: Geist Sans (UI) + Geist Mono (code/IDs/metrics/numbers) as variable fonts, the size/line-height/weight/tracking scale, the responsive (fluid) scale, mono-usage rules, and the accessibility floors (min sizes, contrast). Token-as-class consumption in the Vercel/Geist pattern."
+description: "The Weave type system: Geist Sans (UI) + Geist Mono (code/IDs/metrics/numbers) as variable fonts, and the implemented six-step size scale (`--text-2xs` … `--text-lg`). Token-as-class consumption, mono-usage rules, and accessibility floors."
 tags: [standards, design, typography, fonts, frontend, accessibility]
-timestamp: 2026-06-30T00:00:00Z
+timestamp: 2026-08-01T00:00:00Z
 resource: docs/standards/design/typography.md
 ---
 
@@ -11,147 +11,89 @@ resource: docs/standards/design/typography.md
 
 **ADVISORY**: design guidance. No command enforces this document. Drift on captured surfaces shows up in `pnpm e2e:visual` diffs, but that gate asserts pixels, not these rules.
 
-Weave's type system targets restraint and density: a small, absolute set of decisions in the
-Vercel/Geist tradition, where each type style bundles size + line-height + weight + tracking.
-Components consume each style as a single token/class, never assembled ad hoc. This file owns the
-type scale. [`tokens.md`](tokens.md) owns the taxonomy and pipeline. Colour comes from
+Weave's type system targets restraint and density. Components consume the six `--text-*` tokens
+in `app/src/ui/tokens.css`, never a literal `font-size`. This file owns the type scale that is
+actually implemented. [`tokens.md`](tokens.md) owns the taxonomy and pipeline. Colour comes from
 [`color.md`](color.md).
 
 ## Font families
 
-Two variable families, one file each. Variable fonts cover the whole weight range in a single
-request: fewer network requests is a direct Lighthouse-100 lever (Performance + Best-Practices).
+Two variable families, loaded via `next/font` in `app/src/app/layout.tsx` (Geist Sans, Geist
+Mono) and exposed as CSS variables in `app/src/app/globals.css`. Variable fonts cover the whole
+weight range in a single request: fewer network requests is a direct Lighthouse-100 lever.
 
-| Token         | Stack                                                            | Use                                                |
-| ------------- | ---------------------------------------------------------------- | -------------------------------------------------- |
-| `--font-sans` | `'Geist Sans', system-ui, -apple-system, 'Segoe UI', sans-serif` | All UI text: headings, body, labels, buttons, nav |
-| `--font-mono` | `'Geist Mono', 'SF Mono', Menlo, Consolas, monospace`            | Code, IRIs/IDs, metrics, numbers, SPARQL, kbd      |
+| Token         | Stack                                                              | Use                                                |
+| ------------- | ------------------------------------------------------------------- | --------------------------------------------------- |
+| `--font-sans` | `var(--font-geist-sans), 'Inter', system-ui, -apple-system, sans-serif` | All UI text: headings, body, labels, buttons, nav |
+| `--font-mono` | `var(--font-geist-mono), 'SF Mono', Menlo, Consolas, monospace`     | Code, IRIs/IDs, metrics, numbers, SPARQL, kbd      |
 
-- **Geist Sans** (Vercel) is the distinctive Swiss-minimal variable sans. **Geist Mono** is its
-  monospace counterpart. Both are variable across Thin (100) → Black (900).
-- Self-host the `.woff2` variable files (no third-party CDN: Best-Practices + privacy). Preload the
-  two files. Use `font-display: swap` to avoid invisible-text (FOIT) blocking on first paint.
-- Enable contextual/stylistic features where they aid legibility: apply `font-feature-settings`
-  pragmatically. For `--font-mono`, enable `'zero'` (slashed zero) and `'ss01'` so IDs and metrics
-  are unambiguous. This matches the prototype `.mono { font-feature-settings: 'zero','ss01' }`.
-- The prototypes ship Inter + JetBrains Mono. The design system **upgrades to Geist** as the locked
-  brand typeface. The fallback stacks keep the prototypes legible until the Geist files land.
-
-## Weight scale
-
-Variable axis, but the system uses a fixed, named subset: never arbitrary weights.
-
-| Token                    | Weight | Use                                                                                      |
-| ------------------------ | ------ | ---------------------------------------------------------------------------------------- |
-| `--font-weight-regular`  | `400`  | Body, default                                                                            |
-| `--font-weight-medium`   | `500`  | Labels, chips, emphasised body, nav                                                      |
-| `--font-weight-semibold` | `600`  | Buttons, table headers, card titles, subheads                                            |
-| `--font-weight-bold`     | `700`  | Section headings (h2/h3)                                                                 |
-| `--font-weight-display`  | `300`  | Oversized display only (light weight at large size reads premium, the x.ai display move) |
+Weight uses Tailwind's default `font-*` utilities (`font-medium`, `font-semibold`, `font-bold`).
+There is no separate `--font-weight-*` token set.
 
 ## Type scale
 
-The scale bundles size + line-height + weight + tracking (the Geist token-as-class pattern). Base
-body is `15px / 1.5`, slightly above the prototype's compact `13px`, so body copy is comfortable on
-the dark canvas. Sizes step on a ~1.2 (minor-third) ratio. Line-height tightens as size grows.
-Tracking goes slightly negative on large sizes (premium) and slightly positive on the smallest /
-all-caps labels (legibility).
+Six size tokens in `app/src/ui/tokens.css`, each paired with a `--text-*--line-height` companion.
+`--text-md` is 16px, the prose/UI base. The rest of the scale cascades from it. See
+[`TOKENS.md`](../../../app/src/ui/TOKENS.md) for the canonical table and the raw-px values each
+token absorbs.
 
-| Token             | Size / line-height | Weight            | Tracking  | Use                                                                   |
-| ----------------- | ------------------ | ----------------- | --------- | --------------------------------------------------------------------- |
-| `--text-display`  | `56px / 1.05`      | `300` (display)   | `-0.02em` | Hero / brand-moment headline (often gradient-clipped, see `color.md`) |
-| `--text-h1`       | `36px / 1.1`       | `700`             | `-0.02em` | Page title                                                            |
-| `--text-h2`       | `28px / 1.2`       | `700`             | `-0.01em` | Major section                                                         |
-| `--text-h3`       | `22px / 1.3`       | `600`             | `-0.01em` | Subsection, card group title                                          |
-| `--text-h4`       | `18px / 1.35`      | `600`             | `0`       | Card title, panel header                                              |
-| `--text-body-lg`  | `17px / 1.55`      | `400`             | `0`       | Lead paragraph                                                        |
-| `--text-body`     | `15px / 1.5`       | `400`             | `0`       | **Default body**                                                      |
-| `--text-body-sm`  | `13px / 1.5`       | `400`             | `0`       | Secondary text, captions, dense tables                                |
-| `--text-label`    | `12px / 1.4`       | `500`             | `0.01em`  | Form labels, metadata                                                 |
-| `--text-caption`  | `11px / 1.4`       | `500`             | `0.02em`  | Chips, badges, footnotes                                              |
-| `--text-overline` | `11px / 1.3`       | `600` (uppercase) | `0.08em`  | All-caps section eyebrows / kbd hints                                 |
-| `--text-mono`     | `13px / 1.5`       | `400`             | `0`       | Inline code, IDs, metrics (Geist Mono)                                |
-| `--text-mono-sm`  | `12px / 1.5`       | `400`             | `0`       | Dense mono: table cells of IDs, SPARQL                               |
+| Token       | Size | Line-height | Typical use                             |
+| ----------- | ---- | ------------ | ---------------------------------------- |
+| `text-2xs`  | 12px | 1.4          | legend section headers, micro labels     |
+| `text-xs`   | 13px | 1.4          | pills, uppercase kickers, mono counts    |
+| `text-sm`   | 14px | 1.45         | buttons, sidebar/chrome, secondary text  |
+| `text-md`   | 16px | 1.5          | default UI/table/content size, body base |
+| `text-base` | 18px | 1.5          | body/prose emphasis                      |
+| `text-lg`   | 20px | 1.45         | panel/inspector titles                   |
 
-Token shape in `tokens.json` is a DTCG `typography` composite per row (fontFamily + fontWeight +
-fontSize + lineHeight + letterSpacing), so one alias carries the whole bundle into both CSS and
-Tailwind utility classes.
-
-## Responsive (fluid) scale
-
-Headings scale fluidly between breakpoints with `clamp()` so they stay assertive on desktop without
-overflowing at 320px (WCAG 1.4.10 reflow, see `accessibility.md`). Body sizes stay **fixed** (never
-fluid) so reading measure stays stable. Only display/h1/h2 are fluid.
-
-| Token            | `clamp(min, fluid, max)` |
-| ---------------- | ------------------------ |
-| `--text-display` | `clamp(34px, 6vw, 56px)` |
-| `--text-h1`      | `clamp(26px, 4vw, 36px)` |
-| `--text-h2`      | `clamp(22px, 3vw, 28px)` |
-
-At the `--bp-md` breakpoint and below, the page shell drops to a single column and `--text-body`
-stays `15px` (never below the 16px-equivalent comfort floor for sustained reading on the lead
-column. `--text-body` at 15px with 1.5 line-height clears it for UI body).
+There is no separate display/heading scale, fluid `clamp()` scale, or letter-spacing/tracking
+tokens in this codebase. Headings reuse `text-lg` (or larger Tailwind arbitrary sizes sparingly)
+with `font-semibold`/`font-bold`. Do not reintroduce an aspirational scale here. If a genuine need
+for additional steps shows up, add the token to `tokens.css` and this table in the same change.
 
 ## Mono usage: the rule
 
-`--font-mono` (Geist Mono) is **mandatory** for anything where character ambiguity or alignment
-matters. It is never a stylistic flourish:
+`--font-mono` (Geist Mono, `font-mono` utility) is **mandatory** for anything where character
+ambiguity or alignment matters. It is never a stylistic flourish:
 
-- **IDs & IRIs**: node IDs, task IDs (`TASK-042`), tenant/workspace IDs, version hashes, IRIs.
-- **Metrics & numbers**: KPI values, counts, deltas, durations, percentages in `KpiCard`,
-  `DataTable` numeric columns, the graph node/edge counts.
-- **Code & query**: inline code, SPARQL, Turtle, JSON, shell, and the syntax-highlighted blocks
-  (the prototype `.tk-*` token classes).
+- **IDs & IRIs**: node IDs, task IDs, tenant/workspace IDs, version hashes, IRIs.
+- **Metrics & numbers**: KPI values, counts, deltas, durations, percentages in tables and cards.
+- **Code & query**: inline code, SPARQL, Turtle, JSON, shell, syntax-highlighted blocks.
 - **Keyboard hints**: `Cmd+K`, `Esc`, shortcut chips in the command palette and tooltips.
-
-Tabular figures (`font-variant-numeric: tabular-nums`) are on for any column or live metric so digits
-align and a streaming value does not reflow. Slashed zero (`'zero'`) is on for all mono so `0`/`O`
-never collide in an ID.
 
 ## Accessibility
 
 These are floors. The WCAG thresholds themselves live in [`accessibility.md`](../accessibility.md).
 
-- **Minimum size:** no UI text below `11px` (`--text-caption`/`--text-overline` are the floor, used
-  only for chips/eyebrows). Body and any sustained-reading text is `--text-body` (15px) or larger.
-- **Contrast (computed in `color.md`):** body text uses `--color-text-default` (`#E5EAF2`, ≥13:1 on
-  every surface). It clears the 4.5:1 normal-text floor with wide margin. `--color-text-muted`
-  (`#8A95A8`, ≥5.2:1) is safe for normal text. `--color-text-subtle` (**`#7A8598`** since the
-  2026-07-26 lift: it was `#5C6779` and large-text-only, see `color.md`) now clears 4.5:1 on `bg`
-  (5.19), `surface` (4.95), `raised` (4.67) and the glass panel, so it is a real body-text token at
-  any size. It still measures **4.25 on `--color-overlay`**, so overlay-backed chips and pills take
-  `--color-text-muted`.
-- **Large-text floor (3:1)** applies at `--text-h3` (22px) and above, or `--text-h4` (18px) when
-  `--font-weight-bold`. Below that, the 4.5:1 floor applies. All three of `default`, `muted`
-  and `subtle` now clear it, `subtle` everywhere except on `--color-overlay`.
+- **Minimum size:** no UI text below 12px (`--text-2xs` is the floor). Sustained body/reading text
+  uses `--text-md` (16px) or larger.
+- **Contrast (computed in `color.md`):** body text uses `--color-text` (`#E5EAF2`, high contrast on
+  every surface). `--color-text-muted` (`#8A95A8`) is safe for normal text. `--color-text-subtle`
+  (`#7A8598`) clears 4.5:1 on `bg`/`surface`/`raised` but not `--color-overlay`. Use
+  `text-muted` there.
 - **Zoom:** all sizes are `px` tokens but the root respects browser font-size. Layout stays usable
   at 200% zoom with no clipping (WCAG 1.4.4).
-- **Line length:** the layout caps sustained body copy at ~70ch measure for readability. Dense
-  table/mono content is exempt.
 - **No text in images** for content. The wordmark is the only baked-in type and ships an
   `aria-label`.
 
 ## Token-as-class consumption
 
-Components reference the type tokens, never literal `font-size`/`line-height`. Raw hex/px values
-are not permitted. Zero hard-coded px. Tailwind maps each bundle to a utility (`text-body`,
-`text-h1`, `font-mono`…). Raw CSS reads `font: var(--text-body)`-style composites. All components
-consume these tokens the same way.
+Components reference the type tokens (`text-2xs` … `text-lg`), never literal `font-size` or a raw
+`text-[Npx]` arbitrary class. Raw hex/px values are not permitted once a token covers the size.
 
 ## Done definition (typography)
 
-- [ ] Text uses a scale token (`--text-*`). No literal `font-size`/`line-height`/`letter-spacing`.
-- [ ] Family is `--font-sans` or `--font-mono`. IDs/metrics/code/kbd use `--font-mono` with
-      slashed-zero + tabular figures where numeric.
-- [ ] Colour token chosen so the size's contrast floor is met (large-text vs normal-text per above).
-- [ ] No UI text below 11px. Sustained body ≥ 15px.
-- [ ] Fluid headings clamp without overflow at 320px. Usable at 200% zoom.
-- [ ] Variable font files self-hosted, preloaded, `font-display: swap`.
+- [ ] Text uses a scale token (`text-2xs`…`text-lg`). No literal `font-size` / raw `text-[Npx]`.
+- [ ] Family is `font-sans` (default) or `font-mono` for IDs/metrics/code/kbd.
+- [ ] Colour token chosen so the size's contrast floor is met.
+- [ ] No UI text below 12px. Sustained body uses `text-md` or larger.
+- [ ] Usable at 200% zoom.
 
 ## Cross-references (do not duplicate)
 
-- [`tokens.md`](tokens.md): type-token taxonomy, naming, DTCG `typography` composite, pipeline.
+- [`tokens.md`](tokens.md): type-token taxonomy, naming, pipeline.
+- [`../../../app/src/ui/TOKENS.md`](../../../app/src/ui/TOKENS.md): canonical implemented token
+  table and prototype→token mapping.
 - [`color.md`](color.md): the text colour ramp and its computed contrast on every surface.
 - [`accessibility.md`](../accessibility.md): the WCAG 2.1 AA contrast, reflow, and zoom floors that
   bind this scale.

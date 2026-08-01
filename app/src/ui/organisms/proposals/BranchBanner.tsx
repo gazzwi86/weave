@@ -26,7 +26,7 @@ export function BranchBanner({ proposalName, onExit }: Readonly<BranchBannerProp
         Viewing proposal: <b className="font-semibold">{proposalName}</b> — changes you
         make here stay on this proposal until it merges.
       </span>
-      <Button className="ml-auto h-[26px]" onClick={onExit}>
+      <Button className="ml-auto" onClick={onExit}>
         Exit
       </Button>
     </div>

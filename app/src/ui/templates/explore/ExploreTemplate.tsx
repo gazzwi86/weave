@@ -1,7 +1,9 @@
 "use client";
 
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type JSX } from "react";
 
+import { Chip } from "@ui/atoms/Chip";
 import { cx } from "@ui/atoms/cx";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
@@ -68,8 +70,6 @@ export interface ExploreTemplateProps {
   /** False while the container loads — gates the empty-canvas notice (Graph3D
    *  owns its own spinner dwell). */
   ready: boolean;
-  /** Node pre-selected on mount (the `?select=` deep link) — opens the inspector. */
-  initialSelectedId?: string;
   /** Bumped (new distinct value) each time the Topbar's New-entity/New-relationship
    *  control fires — arrives as the `?newEntity=`/`?newRelationship=` query token, so
    *  it also opens the right drawer on a fresh mount, not just while already here. */
@@ -126,6 +126,22 @@ export function isolateToggle(
   const others = allIds.filter((x) => x !== id);
   const alreadyIsolated = others.every((x) => currentHidden.includes(x));
   return alreadyIsolated ? [] : others;
+}
+
+/**
+ * The one id `hidden` isolates against `allIds`, or `null` if `hidden` isn't
+ * an isolate (nothing hidden, or more than one id still showing). Drives the
+ * "Only: X ✕" clear chip — reading the filter state directly, not the URL
+ * param that may have produced it, so a legend click and a `?isolateKind=`
+ * deep link report the same thing.
+ */
+export function isolatedIn(
+  hidden: readonly string[],
+  allIds: readonly string[],
+): string | null {
+  if (allIds.length < 2 || hidden.length !== allIds.length - 1) return null;
+  const visible = allIds.filter((id) => !hidden.includes(id));
+  return visible.length === 1 ? (visible[0] ?? null) : null;
 }
 
 /** One Search Around expansion: the lit node ids and the link types that lit them. */
@@ -234,6 +250,7 @@ function useCanvasFilters(graph: ExploreGraphData) {
     showInferred,
     activeTags,
     propertyFilters,
+    setHiddenKinds,
     active:
       hiddenKinds.length > 0 ||
       hiddenConnectors.length > 0 ||
@@ -283,28 +300,18 @@ function useCanvasFilters(graph: ExploreGraphData) {
   };
 }
 
-/** Ask answer wins; then Search Around; then the gap highlight; then the impact overlay. */
+/** Ask answer wins; then Search Around; then the gap highlight. */
 export function spotlightFor(args: {
   askActive: boolean;
   askAnswer?: ExploreAskAnswer;
   searchAround: SearchAroundState | null;
   gapsOn: boolean;
   gapIds: readonly string[];
-  impactOn: boolean;
-  selectedId: string | null;
-  edges: readonly CanvasEdge[];
 }): readonly string[] | null {
   if (args.askActive && args.askAnswer !== undefined) return args.askAnswer.spotlightIds;
   if (args.searchAround !== null) return args.searchAround.ids;
   if (args.gapsOn) return args.gapIds;
-  if (!args.impactOn || args.selectedId === null) return null;
-  const id = args.selectedId;
-  const spot = new Set([id]);
-  for (const edge of args.edges) {
-    if (edge.source === id) spot.add(edge.target);
-    if (edge.target === id) spot.add(edge.source);
-  }
-  return [...spot];
+  return null;
 }
 
 const SEG_BUTTON =
@@ -352,6 +359,138 @@ function StrataSeg({
       ))}
     </div>
   );
+}
+
+/**
+ * The "Only: X ✕" clear chips for an active `?isolateKind=`/`?stratum=`
+ * isolate (or the legend's own hover-"only" — same underlying filter state,
+ * see isolatedIn). Renders nothing when neither is active.
+ */
+function IsolateChips({
+  kindId,
+  kinds,
+  stratumId,
+  strata,
+  onClearKind,
+  onClearStratum,
+}: Readonly<{
+  kindId: string | null;
+  kinds: Readonly<Record<string, KindMeta>>;
+  stratumId: string | null;
+  strata: Readonly<Record<string, StratumMeta>>;
+  onClearKind: () => void;
+  onClearStratum: () => void;
+}>): JSX.Element | null {
+  if (kindId === null && stratumId === null) return null;
+  return (
+    <div className="absolute top-16 left-1/2 z-[23] flex -translate-x-1/2 items-center gap-2">
+      {kindId !== null && (
+        <Chip label={`Only: ${kinds[kindId].label}`} onRemove={onClearKind} />
+      )}
+      {stratumId !== null && (
+        <Chip label={`Only: ${strata[stratumId].label}`} onRemove={onClearStratum} />
+      )}
+    </div>
+  );
+}
+
+/** `stratumFocus` as an isolate id, or `null` when "all" (not isolated). */
+function stratumIsolateId(stratumFocus: string): string | null {
+  return stratumFocus === "all" ? null : stratumFocus;
+}
+
+/**
+ * All of `?select=`/`?isolateKind=`/`?stratum=`'s URL wiring in one hook —
+ * same reason as useSearchAround/useCanvasFilters above: keeps their
+ * branches out of ExploreTemplate's own span, which is already the widest
+ * function in the repo and sits right under the CRAP ceiling.
+ *
+ * `?select=` is two-way: it seeds the initial selection and every later
+ * `selectNode()` call pushes the id back onto it (so deep links AND browser
+ * back/forward work), while `?isolateKind=`/`?stratum=` are one-way — the
+ * command palette fires them, this applies them via the same isolate
+ * mechanics the legend's own hover-"only" uses (isolateToggle called with
+ * `hidden = []` always isolates, never toggles off), and the clear
+ * affordance in ExploreTemplate strips them again.
+ */
+function useUrlDrivenSelection(
+  graph: ExploreGraphData,
+  filters: ReturnType<typeof useCanvasFilters>,
+  onSelectStart: () => void,
+): {
+  selectedId: string | null;
+  selectNode: (id: string | null) => void;
+  stripUrlParams: (...keys: readonly string[]) => void;
+} {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    const raw = searchParams.get("select");
+    return raw !== null && graph.nodes.some((n) => n.id === raw) ? raw : null;
+  });
+  // The last `?select=` value this hook itself is responsible for (via the
+  // initial read above or a later selectNode call) — lets the re-sync effect
+  // below tell "the URL changed under us" (a deep link, back/forward) apart
+  // from "we just wrote this ourselves" without re-deriving off
+  // `selectedId`/`graph.nodes`, which would refire on every unrelated render.
+  const syncedSelectRef = useRef(searchParams.get("select"));
+  // A ref, not a dependency: `onSelectStart` is a fresh closure every render
+  // (it wraps the caller's own setGapsOn), so listing it would refire the
+  // effect below on every unrelated render — the ref reads its latest value
+  // without that.
+  const onSelectStartRef = useRef(onSelectStart);
+  useEffect(() => {
+    onSelectStartRef.current = onSelectStart;
+  }, [onSelectStart]);
+
+  const stripUrlParams = (...keys: readonly string[]): void => {
+    const params = new URLSearchParams(searchParams.toString());
+    let changed = false;
+    for (const key of keys) {
+      if (params.has(key)) {
+        params.delete(key);
+        changed = true;
+      }
+    }
+    if (changed) router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  // Pushes (not replaces) `?select=` so the browser's back/forward buttons
+  // step back through selections, per the same history the deep link reads.
+  const selectNode = (id: string | null) => {
+    onSelectStartRef.current();
+    setSelectedId(id);
+    syncedSelectRef.current = id;
+    const params = new URLSearchParams(searchParams.toString());
+    if (id === null) params.delete("select");
+    else params.set("select", id);
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  // Re-syncs `selectedId` whenever `?select=` changes out from under us — a
+  // deep link fired while already on Explore, or a back/forward navigation —
+  // as opposed to the echo of our own selectNode() push above (guarded via
+  // syncedSelectRef so that doesn't also re-fire this).
+  useEffect(() => {
+    const raw = searchParams.get("select");
+    if (raw === syncedSelectRef.current) return;
+    syncedSelectRef.current = raw;
+    const valid = raw !== null && graph.nodes.some((n) => n.id === raw) ? raw : null;
+    onSelectStartRef.current();
+    setSelectedId(valid);
+  }, [searchParams, graph.nodes]);
+
+  useOpenOnToken(searchParams.get("isolateKind") ?? undefined, (kindId) => {
+    if (!(kindId in graph.kinds)) return;
+    filters.setHiddenKinds(isolateToggle([], Object.keys(graph.kinds), kindId));
+  });
+  useOpenOnToken(searchParams.get("stratum") ?? undefined, (stratumId) => {
+    if (!(stratumId in graph.strata)) return;
+    filters.setStratumFocus(stratumId);
+  });
+
+  return { selectedId, selectNode, stripUrlParams };
 }
 
 function SelectedInspector({
@@ -449,9 +588,6 @@ function SelectedInspector({
 export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const { graph, askAnswer, currentVersion } = props;
   const { toast } = useToast();
-  const [selectedId, setSelectedId] = useState<string | null>(
-    props.initialSelectedId ?? null,
-  );
   const filters = useCanvasFilters(graph);
   const { hiddenKinds, hiddenConnectors, stratumFocus } = filters;
   const { showInferred, activeTags, propertyFilters } = filters;
@@ -464,10 +600,17 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const searchAround = useSearchAround(graph);
   const [askActive, setAskActive] = useState(false);
   const [govOn, setGovOn] = useState(true);
-  const [impactOn, setImpactOn] = useState(false);
   // "View gaps on canvas" deep link (?gaps=1) — cleared like any other spotlight
-  // mode by selecting a fresh node (ask > search-around > gaps > impact).
+  // mode by selecting a fresh node (ask > search-around > gaps), including a
+  // fresh selection arriving via `?select=` from outside this component.
   const [gapsOn, setGapsOn] = useState(props.initialGapsOn ?? false);
+  const { selectedId, selectNode, stripUrlParams } = useUrlDrivenSelection(
+    graph,
+    filters,
+    () => {
+      setGapsOn(false);
+    },
+  );
   const termTipMap = new Map(Object.entries(props.termTips));
   const gapIds = graph.nodes.filter((n) => !termTipMap.has(n.id)).map((n) => n.id);
 
@@ -484,22 +627,19 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
     searchAround: searchAround.state,
     gapsOn,
     gapIds,
-    impactOn,
-    selectedId,
-    edges: graph.edges,
   });
   const selectedNode = graph.nodes.find((n) => n.id === selectedId);
   const domains = [...new Set(["Company-wide", ...graph.nodes.map((n) => n.domain)])];
   const govCount = graph.nodes.filter((n) => GOV_KINDS.includes(n.kind)).length;
   const nodeName = (id: string): string =>
     graph.nodes.find((n) => n.id === id)?.name ?? id;
-
-  // Selecting a node by hand steps out of the gaps overlay — it did its job
-  // (got you to the node), and staying on would fight the node's own inspector.
-  const selectNode = (id: string | null) => {
-    setGapsOn(false);
-    setSelectedId(id);
-  };
+  // The isolated-to-one kind/stratum, if any — drives the "Only: X ✕" clear
+  // chip below. Derived from the filter state itself (not the URL params
+  // that may have set it), so a legend "only" click and a `?isolateKind=`
+  // deep link read the same, and the reset button (which clears both) can
+  // never leave the chip and the URL disagreeing.
+  const isolatedKindId = isolatedIn(hiddenKinds, Object.keys(graph.kinds));
+  const isolatedStratumId = stratumIsolateId(stratumFocus);
 
   const handleBadgeClick = (nodeId: string, hasTerm: boolean) => {
     if (hasTerm) {
@@ -623,8 +763,6 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         govCount={govCount}
         onToggleGov={setGovOn}
         onOpenActivityHistory={props.onOpenActivityHistory}
-        impactOn={impactOn}
-        onToggleImpact={setImpactOn}
         versions={props.versions}
         onOpenVersions={props.onOpenVersions}
       />
@@ -632,6 +770,21 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         strata={graph.strata}
         value={stratumFocus}
         onChange={filters.setStratumFocus}
+      />
+      <IsolateChips
+        kindId={isolatedKindId}
+        kinds={graph.kinds}
+        stratumId={isolatedStratumId}
+        strata={graph.strata}
+        onClearKind={() => {
+          if (isolatedKindId === null) return;
+          filters.handlers.onIsolateKind(isolatedKindId);
+          stripUrlParams("isolateKind");
+        }}
+        onClearStratum={() => {
+          filters.setStratumFocus("all");
+          stripUrlParams("stratum");
+        }}
       />
       <LegendPanel
         className="absolute bottom-4 left-4 z-20"
@@ -649,6 +802,10 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         resetVisible={filters.active}
         meta={`${String(Object.keys(graph.kinds).length)} types · published ${currentVersion}`}
         {...filters.handlers}
+        onReset={() => {
+          filters.handlers.onReset();
+          stripUrlParams("isolateKind", "stratum");
+        }}
       />
       {selectedNode !== undefined && (
         <SelectedInspector

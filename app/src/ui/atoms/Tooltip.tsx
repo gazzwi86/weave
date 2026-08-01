@@ -38,7 +38,7 @@ export function Tooltip({
         aria-describedby={id}
         className={cx(
           "w-4 h-4 rounded-full border border-border-strong bg-raised text-text-subtle",
-          "text-[11px] font-bold leading-none inline-flex items-center justify-center p-0 cursor-help",
+          "text-xs font-bold leading-none inline-flex items-center justify-center p-0 cursor-help",
           "transition-colors duration-150",
           "group-hover:text-accent group-hover:border-accent group-hover:bg-accent-soft",
           "focus-visible:text-accent focus-visible:border-accent focus-visible:bg-accent-soft focus-visible:outline-none",
@@ -62,7 +62,7 @@ export function Tooltip({
         </span>
         <span className="block text-md leading-[1.55] text-text-muted">{children}</span>
         {how !== undefined && (
-          <span className="block mt-2 pt-2 border-t border-border-soft text-[12px] leading-normal text-text-subtle">
+          <span className="block mt-2 pt-2 border-t border-border-soft text-sm leading-normal text-text-subtle">
             {how}
           </span>
         )}

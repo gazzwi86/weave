@@ -41,7 +41,7 @@ export function StatCard({
       title={title}
       className={cx("bg-surface border border-border rounded-lg p-3.5", className)}
     >
-      <div className={cx("font-mono text-[24px] font-semibold", ACCENT_CLASSES[accent])}>
+      <div className={cx("font-mono text-[28px] font-semibold", ACCENT_CLASSES[accent])}>
         {value}
       </div>
       <div className="text-sm text-text-muted mt-0.5">{label}</div>

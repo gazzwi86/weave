@@ -63,7 +63,7 @@ export function SettingsProfileTemplate({
           <div className="flex items-center gap-3">
             <Avatar name={user.initials} size={44} />
             <div className="flex-1">
-              <div className="text-[15px] font-semibold">
+              <div className="text-base font-semibold">
                 {user.name} <Pill className="ml-1">{user.workspaceRole}</Pill>
               </div>
               <div className="text-md text-text-subtle">{user.email}</div>

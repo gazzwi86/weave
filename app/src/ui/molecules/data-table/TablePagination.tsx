@@ -46,7 +46,7 @@ export function TablePagination({
                 onPageChange(p);
               }}
               className={cx(
-                "min-w-[26px] h-[26px] rounded-md border text-md inline-flex items-center justify-center cursor-pointer transition-all duration-150",
+                "min-w-[30px] h-[30px] rounded-md border text-md inline-flex items-center justify-center cursor-pointer transition-all duration-150",
                 p === page
                   ? "bg-accent-soft text-accent border-accent/30 font-semibold"
                   : "bg-transparent text-text-muted border-transparent hover:bg-hover hover:text-text",

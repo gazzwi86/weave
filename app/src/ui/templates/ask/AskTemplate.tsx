@@ -164,7 +164,7 @@ function BooleanResult({ value }: Readonly<{ value: boolean }>) {
   return (
     <div className="py-3 text-center">
       <div
-        className={`text-[34px] leading-none font-bold ${value ? "text-success" : "text-danger"}`}
+        className={`text-[40px] leading-none font-bold ${value ? "text-success" : "text-danger"}`}
       >
         {value ? "Yes" : "No"}
       </div>

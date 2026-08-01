@@ -115,6 +115,11 @@ function TypesContainer() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const newTypeToken = searchParams.get("newType") ?? undefined;
+  // `?select=<kindId>` — the command palette's "<kind> — in Types" row
+  // (paletteItems.ts's kind-page: rows). Highlights + scrolls to that type's
+  // row (DataTable.tsx's selectedKey scroll); all 17 built-in kinds fit on
+  // one page so pagination is a non-issue here.
+  const selectTypeId = searchParams.get("select") ?? undefined;
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [page, setPage] = useState(1);
@@ -215,6 +220,7 @@ function TypesContainer() {
       onPageChange={setPage}
       connectorRows={connectorRows}
       openNewTypeToken={newTypeToken}
+      selectTypeId={selectTypeId}
       onCreateType={(draft) =>
         createType
           .mutateAsync({
