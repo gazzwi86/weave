@@ -1,7 +1,8 @@
 ---
 name: nl2sparql.generate
 version: 1
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [question, ontology_summary, prefixes]
 outputs: sparql
 eval: nl2sparql.generate

@@ -76,7 +76,7 @@ export type TestKeyRequest = z.infer<typeof TestKeyRequestSchema>;
 export const TestKeyResponseSchema = z.object({
   provider: z.string(),
   /** `not-wired`: this codebase has no SDK client for the provider yet (only
-   * Anthropic does, src/lib/ai/anthropic.ts) — an honest non-result, not a fake pass. */
+   * Anthropic does, src/lib/ai/complete.ts) — an honest non-result, not a fake pass. */
   status: z.enum(["connected", "rejected", "unreachable", "not-wired"]),
   detail: z.string(),
 });

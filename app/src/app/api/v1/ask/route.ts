@@ -1,5 +1,5 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, NoModelKeyError, unfence } from "@/lib/ai/anthropic";
+import { complete, NoModelKeyError, unfence } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { renderPrompt } from "@/lib/prompts";
 import { AskRequestSchema, type AskResponse } from "@/lib/schemas/ask";
@@ -60,7 +60,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       ontology_summary: summary,
       prefixes: PROMPT_PREFIXES,
     });
-    let sparql = unfence(await complete(generate.meta.model, generate.text));
+    let sparql = unfence((await complete(generate.meta.tier, generate.text)).text);
     let repaired = false;
 
     let outcome = await run(sparql);
@@ -70,7 +70,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
         failed_query: sparql,
         error: outcome.error,
       });
-      const fixed = unfence(await complete(repair.meta.model, repair.text));
+      const fixed = unfence((await complete(repair.meta.tier, repair.text)).text);
       repaired = true;
       if (fixed !== "CANNOT_REPAIR") {
         sparql = fixed;

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
-import { NoModelKeyError } from "@/lib/ai/anthropic";
+import { NoModelKeyError } from "@/lib/ai/complete";
 import type { RuleDraftResponse } from "@/lib/schemas/governance";
 
 /*
@@ -12,9 +12,17 @@ import type { RuleDraftResponse } from "@/lib/schemas/governance";
  * (prompts/evals/cases/governance.shape).
  */
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/anthropic")>()),
-  complete,
+vi.mock("@/lib/ai/complete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/complete")>()),
+  // The stub answers with the model TEXT; the router wraps that in usage,
+  // which is pinned in ai/complete.test.ts rather than in every caller suite.
+  complete: async (...args: unknown[]) => ({
+    text: (await complete(...args)) as string,
+    model: "test-model",
+    provider: "Test",
+    inputTokens: 0,
+    outputTokens: 0,
+  }),
 }));
 
 import { POST } from "./route";
@@ -53,7 +61,9 @@ describe("POST /api/v1/governance/rule-draft", () => {
       message: "Every field needs a data classification. Pick one before saving.",
     });
     expect(body.agent.type).toBe("SoftwareAgent");
-    expect(body.agent.model).toBe("claude-sonnet-5");
+    // Provenance names the model that actually answered (the tier resolved),
+    // not a frontmatter literal.
+    expect(body.agent.model).toBe("test-model");
     expect(body.agent.prompt).toBe("governance.shape v1");
   });
 

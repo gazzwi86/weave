@@ -1,7 +1,8 @@
 ---
 name: ingest.extract
 version: 2
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [document_text, ontology_summary, rejected_claims]
 outputs: candidate_facts
 eval: ingest.extract

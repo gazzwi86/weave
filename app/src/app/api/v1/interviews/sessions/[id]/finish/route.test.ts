@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { NoModelKeyError } from "@/lib/ai/anthropic";
+import { NoModelKeyError } from "@/lib/ai/complete";
 import { asRole, ctx, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 
 vi.mock("@/lib/auth/access", async (importOriginal) => {

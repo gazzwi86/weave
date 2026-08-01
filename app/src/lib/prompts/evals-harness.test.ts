@@ -38,7 +38,11 @@ describe("render parity with src/lib/prompts", () => {
     const prompt = await harnessLoad(name);
     const vars = Object.fromEntries(prompt.meta.inputs.map((i) => [i, `<${i}>`]));
     expect(harnessRender(prompt, vars)).toBe(real.text);
-    expect(prompt.meta.model).toBe(real.meta.model);
+    // Evals pin a model (`eval_model`) while the app resolves the prompt's
+    // `tier` at call time; both fields still have to be the same bytes on both
+    // sides of the mirror.
+    expect(prompt.meta.eval_model).toBe(real.meta.eval_model);
+    expect(prompt.meta.tier).toBe(real.meta.tier);
   });
 
   // governance.shape takes the house style block as an input rather than

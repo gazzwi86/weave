@@ -1,7 +1,8 @@
 ---
 name: nl2sparql.repair
 version: 1
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [question, failed_query, error]
 outputs: sparql
 eval: nl2sparql.repair

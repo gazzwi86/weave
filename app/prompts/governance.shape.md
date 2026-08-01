@@ -1,7 +1,8 @@
 ---
 name: governance.shape
 version: 1
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [rule_description, kinds, style_block]
 outputs: shape_draft
 eval: governance.shape

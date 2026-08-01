@@ -4,7 +4,7 @@
  * one lint pass and, on violations, one bounded repair retry. Prompt-only
  * enforcement degrades on long outputs, so the check lives in code.
  */
-import { complete } from "@/lib/ai/anthropic";
+import { complete, type Tier } from "@/lib/ai/complete";
 
 import { lintText, type ProseViolation } from "../../../scripts/prose-lint.mjs";
 
@@ -44,11 +44,11 @@ export function formatViolations(violations: ProseViolation[]): string {
  * whether or not it is fully clean — one retry is the bound, review is the gate.
  */
 export async function completeProse(
-  model: string,
+  tier: Tier,
   prompt: string,
   completeFn: typeof complete = complete,
 ): Promise<{ text: string; violations: ProseViolation[]; repaired: boolean }> {
-  const first = await completeFn(model, prompt);
+  const { text: first } = await completeFn(tier, prompt);
   const firstViolations = lintProse(first);
   if (firstViolations.length === 0) {
     return { text: first, violations: [], repaired: false };
@@ -60,6 +60,6 @@ export async function completeProse(
     `Rules:\n${STYLE_BLOCK}\n\n` +
     `Violations found:\n${formatViolations(firstViolations)}\n\n` +
     `Text:\n${first}`;
-  const second = await completeFn(model, repairPrompt);
+  const { text: second } = await completeFn(tier, repairPrompt);
   return { text: second, violations: lintProse(second), repaired: true };
 }

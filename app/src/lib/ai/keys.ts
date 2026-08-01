@@ -3,8 +3,9 @@
  * `ai_provider.api_key_enc`, AES-256-GCM encrypted with a key derived from
  * BETTER_AUTH_SECRET — the one secret every deployment already must set
  * (src/lib/auth/secret.ts refuses to boot production on the placeholder), so
- * encrypting with it adds no new secret to manage. ANTHROPIC_API_KEY in the
- * environment overrides the database for self-hosters.
+ * encrypting with it adds no new secret to manage. Reading a key back is the
+ * router's job (ai/complete.ts): it decrypts whichever provider row serves the
+ * call, so there is no per-provider getter here.
  */
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 
@@ -37,23 +38,6 @@ export function decryptKey(stored: string): string {
   if (tag.length !== 16) throw new Error("model-key ciphertext is corrupt");
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
-}
-
-const GET_KEY_SQL = `SELECT api_key_enc FROM ai_provider WHERE name = $1`;
-
-/**
- * The Anthropic key this deployment runs on, or null — null IS the §7
- * "connect a key" degraded state, not an error.
- */
-export async function getAnthropicKey(x: Executor = getPool()): Promise<string | null> {
-  const env = process.env.ANTHROPIC_API_KEY;
-  if (env !== undefined && env !== "") return env;
-  if (process.env.DATABASE_URL === undefined) return null;
-  const { rows } = await x.query<{ api_key_enc: string | null }>(GET_KEY_SQL, [
-    "Anthropic",
-  ]);
-  const enc = rows[0]?.api_key_enc ?? null;
-  return enc === null ? null : decryptKey(enc);
 }
 
 // The ::casts matter: these parameters are often null, and Postgres cannot

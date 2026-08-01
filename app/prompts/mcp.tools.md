@@ -1,7 +1,8 @@
 ---
 name: mcp.tools
 version: 1
-model: none
+tier: none
+eval_model: none
 inputs: []
 outputs: tool_descriptions
 eval: mcp.tools

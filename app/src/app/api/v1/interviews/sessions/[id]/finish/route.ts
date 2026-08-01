@@ -1,4 +1,4 @@
-import { NoModelKeyError } from "@/lib/ai/anthropic";
+import { NoModelKeyError } from "@/lib/ai/complete";
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { getPool } from "@/lib/db/pool";

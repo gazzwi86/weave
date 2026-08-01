@@ -1,7 +1,8 @@
 ---
 name: language.align
 version: 1
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [surface_terms, glossary_terms]
 outputs: alignments
 eval: language.align

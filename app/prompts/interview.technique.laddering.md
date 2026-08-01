@@ -1,7 +1,8 @@
 ---
 name: interview.technique.laddering
 version: 1
-model: claude-opus-5
+tier: high
+eval_model: claude-opus-5
 inputs: [topic, graph_context]
 outputs: session_skeleton
 eval: interview.technique.laddering

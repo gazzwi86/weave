@@ -1,4 +1,4 @@
-import { NoModelKeyError } from "@/lib/ai/anthropic";
+import { NoModelKeyError } from "@/lib/ai/complete";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { sessionActor } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";

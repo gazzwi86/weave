@@ -60,7 +60,7 @@ async function runOnce(suite, suiteDir, kase) {
     return results;
   }
   const prompt = await loadPrompt(kase.prompt ?? suite);
-  const output = await complete(prompt.meta.model, render(prompt, kase.vars ?? {}));
+  const output = await complete(prompt.meta.eval_model, render(prompt, kase.vars ?? {}));
   const checks = kase.checks ?? {};
   const results = runChecks(checks, output, kase.vars ?? {});
   if (checks.sparql) {

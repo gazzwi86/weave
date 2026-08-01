@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
-import { NoModelKeyError } from "@/lib/ai/anthropic";
+import { NoModelKeyError } from "@/lib/ai/complete";
 import type { AskResponse } from "@/lib/schemas/ask";
 
 /*
@@ -17,9 +17,17 @@ vi.mock("@/lib/store/ontology", () => ({
   PROMPT_PREFIXES: "PREFIX x: <http://x#>",
 }));
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/anthropic")>()),
-  complete,
+vi.mock("@/lib/ai/complete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/complete")>()),
+  // The stub answers with the model TEXT; the router wraps that in usage,
+  // which is pinned in ai/complete.test.ts rather than in every caller suite.
+  complete: async (...args: unknown[]) => ({
+    text: (await complete(...args)) as string,
+    model: "test-model",
+    provider: "Test",
+    inputTokens: 0,
+    outputTokens: 0,
+  }),
 }));
 
 import { POST } from "./route";

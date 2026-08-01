@@ -1,7 +1,8 @@
 ---
 name: insights.suggest
 version: 1
-model: claude-opus-5
+tier: high
+eval_model: claude-opus-5
 inputs: [graph_signals, wiki_signals, document_signals, interview_signals, vocabulary]
 outputs: cards
 eval: insights.suggest

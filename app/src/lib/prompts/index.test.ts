@@ -8,7 +8,7 @@
 import { readdir } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clearPromptCache, loadPrompt, renderPrompt } from "./index";
+import { clearPromptCache, loadPrompt, PromptMetaSchema, renderPrompt } from "./index";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,8 +24,25 @@ describe("loadPrompt", () => {
       const name = file.replace(/\.md$/, "");
       const { meta, body } = await loadPrompt(name);
       expect(meta.name).toBe(name);
+      // Every asset declares a TIER, not a model id: the model is whatever
+      // Settings → Models selected for that tier at call time.
+      expect(["high", "fast", "none"]).toContain(meta.tier);
       expect(body.length).toBeGreaterThan(0);
     }
+  });
+
+  it("refuses a tier the router cannot resolve", () => {
+    const meta = {
+      name: "x",
+      version: 1,
+      tier: "cheap",
+      eval_model: "claude-sonnet-5",
+      inputs: [],
+      outputs: "y",
+      eval: "x",
+    };
+    expect(PromptMetaSchema.safeParse(meta).success).toBe(false);
+    expect(PromptMetaSchema.safeParse({ ...meta, tier: "fast" }).success).toBe(true);
   });
 
   it("throws on a prompt that does not exist", async () => {
@@ -42,7 +59,7 @@ describe("renderPrompt", () => {
 
   it("substitutes every declared input", async () => {
     const { meta, text } = await renderPrompt("nl2sparql.generate", FULL);
-    expect(meta.model).toBe("claude-sonnet-5");
+    expect(meta.tier).toBe("fast");
     expect(text).toContain("Which systems have no owner?");
     expect(text).not.toMatch(/\{\{\w+\}\}/);
   });
