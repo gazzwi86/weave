@@ -61,6 +61,32 @@ export async function createNotification(
 ): Promise<void> {
   const { rows } = await x.query<{ enabled: boolean }>(PREF_SQL, [recipientName, prefId]);
   if (rows.length > 0 && !rows[0].enabled) return;
+  await insert(input, x);
+}
+
+const ANY_ENABLED_SQL = `
+  SELECT 1 FROM notification_preference WHERE pref_id = $1 AND enabled LIMIT 1`;
+
+/**
+ * The same shared row, for an event that has NO recipient: an AI budget alert is
+ * about the workspace, not about a person, so "notify the author" has nobody to
+ * name. The pref is still what decides — the row exists if ANYONE turned `prefId`
+ * on. Note the flipped default: `createNotification` treats an absent override as
+ * ON, which is right for approvals, and wrong for budget alerts, whose toggle
+ * ships OFF (SettingsNotificationsTemplate, `defaultOn: false`). Absent here means
+ * nobody asked, so nothing is written.
+ */
+export async function createWorkspaceNotification(
+  prefId: string,
+  input: NewNotification,
+  x: Executor = getPool(),
+): Promise<void> {
+  const { rows } = await x.query(ANY_ENABLED_SQL, [prefId]);
+  if (rows.length === 0) return;
+  await insert(input, x);
+}
+
+async function insert(input: NewNotification, x: Executor): Promise<void> {
   await x.query(INSERT_SQL, [
     `n-${randomUUID()}`,
     input.category,

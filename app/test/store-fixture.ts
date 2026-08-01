@@ -87,7 +87,11 @@ import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
 import type { ActivityResponse } from "@/lib/schemas/activity";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
-import type { ModelsConfig } from "@/lib/schemas/models";
+import type {
+  ModelsConfig,
+  SetBudgetRequest,
+  SetPricesRequest,
+} from "@/lib/schemas/models";
 import type { NotificationPreferences } from "@/lib/schemas/notification-preferences";
 import type { NotificationsResponse } from "@/lib/schemas/notifications";
 import { WorkspaceSchema, type Workspace } from "@/lib/schemas/workspace";
@@ -144,6 +148,16 @@ const models = ModelsConfigSchema.parse({
       { ...t, options: offeredModels },
     ]),
   ),
+  // Derived server-side from the `ai_call` ledger (0022), so the fixture states
+  // what a seeded deployment truly has: no calls, no spend, no prices set.
+  prices: offeredModels.map((model) => ({
+    provider: "Anthropic",
+    model,
+    inputUsdPerMTok: null,
+    outputUsdPerMTok: null,
+  })),
+  budget: { ...modelsJson.budget, spendUsd: 0, resetsOn: "Sep 1" },
+  usage30d: { model: [], provider: [], tier: [] },
 });
 let workspace = WorkspaceSchema.parse(workspaceJson);
 let notificationPrefs: NotificationPreferences = {};
@@ -989,6 +1003,22 @@ export const setModelTiers = (next: {
   models.tiers.high.selected = next.high;
   models.tiers.fast.selected = next.fast;
   return Promise.resolve(null);
+};
+
+export const setBudget = (next: SetBudgetRequest): Promise<void> => {
+  // Everything but `spendUsd`, which is derived and has nothing to write (0022).
+  Object.assign(models.budget, next);
+  return Promise.resolve();
+};
+
+export const setModelPrices = (next: SetPricesRequest): Promise<void> => {
+  for (const p of next.prices) {
+    const row = models.prices.find(
+      (r) => r.provider === p.provider && r.model === p.model,
+    );
+    if (row !== undefined) Object.assign(row, p);
+  }
+  return Promise.resolve();
 };
 
 export const interviewsSlice = (): Promise<InterviewsResponse> =>

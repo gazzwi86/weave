@@ -2972,6 +2972,313 @@
         }
       }
     },
+    "/api/v1/models-config/budget": {
+      "post": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Persist the AI budget policy",
+        "operationId": "post-models-config-budget",
+        "responses": {
+          "200": {
+            "description": "The saved policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "monthlyCapUsd": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Null only while disabled — mirrors ai_budget's CHECK (0022)"
+                    },
+                    "alertAtPct": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 100
+                    },
+                    "hardStop": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "monthlyCapUsd",
+                    "alertAtPct",
+                    "hardStop"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Owner-only (settings:manage). Policy only — spend is derived from the per-call ledger and is never written. With `enabled: false` there is no enforcement and no cap is required.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "monthlyCapUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Null only while disabled — mirrors ai_budget's CHECK (0022)"
+                  },
+                  "alertAtPct": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 100
+                  },
+                  "hardStop": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "monthlyCapUsd",
+                  "alertAtPct",
+                  "hardStop"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models-config/prices": {
+      "post": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Persist per-model prices",
+        "operationId": "post-models-config-prices",
+        "responses": {
+          "200": {
+            "description": "The saved prices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "inputUsdPerMTok": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outputUsdPerMTok": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "model",
+                          "inputUsdPerMTok",
+                          "outputUsdPerMTok"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "prices"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Owner-only (settings:manage). Prices are per MILLION tokens; null is unpriced, and an unpriced model costs nothing and cannot trip the cap.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "provider": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "model": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "inputUsdPerMTok": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "outputUsdPerMTok": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "provider",
+                        "model",
+                        "inputUsdPerMTok",
+                        "outputUsdPerMTok"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "prices"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/proposals": {
       "get": {
         "tags": [
@@ -6144,11 +6451,62 @@
                       ],
                       "additionalProperties": false
                     },
+                    "prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "inputUsdPerMTok": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "outputUsdPerMTok": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "model",
+                          "inputUsdPerMTok",
+                          "outputUsdPerMTok"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "budget": {
                       "type": "object",
                       "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
                         "monthlyCapUsd": {
-                          "type": "number"
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         },
                         "spendUsd": {
                           "type": "number"
@@ -6160,10 +6518,12 @@
                           "type": "boolean"
                         },
                         "resetsOn": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "Derived label for the next month boundary"
                         }
                       },
                       "required": [
+                        "enabled",
                         "monthlyCapUsd",
                         "spendUsd",
                         "alertAtPct",
@@ -6175,7 +6535,7 @@
                     "usage30d": {
                       "type": "object",
                       "properties": {
-                        "engine": {
+                        "model": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -6202,7 +6562,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "user": {
+                        "provider": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -6229,7 +6589,7 @@
                             "additionalProperties": false
                           }
                         },
-                        "activity": {
+                        "tier": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -6258,9 +6618,9 @@
                         }
                       },
                       "required": [
-                        "engine",
-                        "user",
-                        "activity"
+                        "model",
+                        "provider",
+                        "tier"
                       ],
                       "additionalProperties": false
                     }
@@ -6268,6 +6628,7 @@
                   "required": [
                     "providers",
                     "tiers",
+                    "prices",
                     "budget",
                     "usage30d"
                   ],

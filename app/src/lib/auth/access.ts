@@ -266,6 +266,18 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/models-config\/tiers$/,
     permission: "settings:manage",
   },
+  // What the workspace may SPEND, and what each model costs — the same Owner-only
+  // administration as the keys; spending policy is not a reader's to change.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/models-config\/budget$/,
+    permission: "settings:manage",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/models-config\/prices$/,
+    permission: "settings:manage",
+  },
   // Workspace identity (name/description) — same Owner-only tier as model
   // keys and integrations (.SPEC.md §2's "manage members and roles, model keys,
   // integrations" row).

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, NoModelKeyError, unfence } from "@/lib/ai/complete";
+import { complete, isAiPaused, unfence } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { STYLE_BLOCK } from "@/lib/prose/validate";
 import { renderPrompt } from "@/lib/prompts";
@@ -137,7 +137,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     };
     return Response.json(body);
   } catch (e) {
-    if (e instanceof NoModelKeyError) {
+    if (isAiPaused(e)) {
       return problem("validationFailed", { detail: e.message, instance });
     }
     if (e instanceof SyntaxError) {

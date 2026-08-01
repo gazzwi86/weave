@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import { complete, NoModelKeyError } from "../ai/complete";
+import { complete, isAiPaused } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 
@@ -174,7 +174,7 @@ export async function checkContradictions(
   try {
     raw = (await complete(meta.tier, text)).text;
   } catch (e) {
-    if (e instanceof NoModelKeyError) return null;
+    if (isAiPaused(e)) return null;
     throw e;
   }
 

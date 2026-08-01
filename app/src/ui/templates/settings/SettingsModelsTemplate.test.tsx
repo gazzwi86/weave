@@ -33,16 +33,20 @@ function renderModels(props: Partial<SettingsModelsTemplateProps> = {}) {
           fast: { selected: null, options: ["llama3"], hint: "" },
         }}
         budget={{
+          enabled: true,
           monthlyCapUsd: 100,
           spendUsd: 0,
           alertAtPct: 80,
           hardStop: false,
           resetsOn: "the 1st",
         }}
+        prices={[]}
         onAddProvider={vi.fn()}
         onTestProvider={vi.fn()}
         onRemoveProvider={vi.fn()}
         onSaveTiers={vi.fn(() => Promise.resolve({ ok: true as const }))}
+        onSaveBudget={vi.fn(() => Promise.resolve({ ok: true as const }))}
+        onSavePrices={vi.fn(() => Promise.resolve({ ok: true as const }))}
         {...props}
       />
     </ToastProvider>,

@@ -7,15 +7,8 @@
       "host": "api.anthropic.com",
       "models": ["claude-fable-5", "claude-opus-4-8", "claude-haiku-4-5"]
     },
-    {
-      "name": "OpenAI",
-      "status": "invalid-key",
-      "host": "api.openai.com"
-    },
-    {
-      "name": "Google",
-      "status": "available"
-    },
+    { "name": "OpenAI", "status": "invalid-key", "host": "api.openai.com" },
+    { "name": "Google", "status": "available" },
     {
       "name": "Ollama (local)",
       "status": "available",
@@ -47,74 +40,5 @@
       "hint": "Chat, autocomplete, classification, glossary suggestions."
     }
   },
-  "budget": {
-    "monthlyCapUsd": 500,
-    "spendUsd": 400,
-    "alertAtPct": 80,
-    "hardStop": true,
-    "resetsOn": "Aug 1"
-  },
-  "usage30d": {
-    "engine": [
-      {
-        "group": "Constitution",
-        "tokens": 612000,
-        "runs": 142
-      },
-      {
-        "group": "Import",
-        "tokens": 398000,
-        "runs": 94
-      },
-      {
-        "group": "Insights",
-        "tokens": 154000,
-        "runs": 51
-      },
-      {
-        "group": "Ask",
-        "tokens": 76000,
-        "runs": 25
-      }
-    ],
-    "user": [
-      {
-        "group": "Gareth Williams",
-        "tokens": 420000,
-        "runs": 96
-      },
-      {
-        "group": "Weave agent",
-        "tokens": 380000,
-        "runs": 104
-      },
-      {
-        "group": "Matty Young",
-        "tokens": 290000,
-        "runs": 72
-      },
-      {
-        "group": "Shelley Hamer",
-        "tokens": 150000,
-        "runs": 40
-      }
-    ],
-    "activity": [
-      {
-        "group": "Ontology publishes",
-        "tokens": 720000,
-        "runs": 180
-      },
-      {
-        "group": "Import runs",
-        "tokens": 340000,
-        "runs": 88
-      },
-      {
-        "group": "Insights runs",
-        "tokens": 180000,
-        "runs": 44
-      }
-    ]
-  }
+  "budget": { "enabled": true, "monthlyCapUsd": 500, "alertAtPct": 80, "hardStop": true }
 }

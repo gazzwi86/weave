@@ -60,6 +60,8 @@ export {
   markNotificationRead,
   modelsSlice,
   notificationPreferencesSlice,
+  setBudget,
+  setModelPrices,
   setModelTiers,
   notificationsSlice,
   setNotificationPreference,
