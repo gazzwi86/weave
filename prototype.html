@@ -469,8 +469,8 @@
       min-width: 0;
     }
     .cmdbar {
-      width: 560px;
-      max-width: 100%;
+      width: 100%;
+      max-width: 440px;
       height: 44px;
       border-radius: 999px;
       background: var(--raised);
@@ -489,9 +489,31 @@
       border: 1px solid transparent;
       transition: box-shadow 0.15s var(--ease-out);
     }
+    @media (min-width: 1280px) {
+      .cmdbar {
+        max-width: 560px;
+      }
+    }
     @media (min-width: 1536px) {
       .cmdbar {
-        width: 700px;
+        max-width: 700px;
+      }
+    }
+    /* impl-sync 2026-08-01: relations sits out below 1536 — see ExploreCounts in
+     app/src/ui/organisms/topbar/Topbar.tsx. */
+    .tk-wide-only {
+      display: none;
+    }
+    /* its trailing hairline goes with it, or the strip shows two rules side by side */
+    .tk-wide-only + .tk-sep {
+      display: none;
+    }
+    @media (min-width: 1536px) {
+      .tk-wide-only {
+        display: flex;
+      }
+      .tk-wide-only + .tk-sep {
+        display: block;
       }
     }
     .cmdbar:hover {
@@ -5865,46 +5887,35 @@
      useWorkspaceName) — "Bellbird Coffee" below is sample data only. The action group
      anchors the right, and the gap between them is the spacer — matches Topbar.tsx's
      `w-80` left slot plus the flex-1 centred search button. */
+    /* impl-sync 2026-08-01: capped, not fixed — Topbar.tsx's
+     `min-w-0 shrink md:max-w-64 xl:max-w-80 2xl:max-w-96`
+     (app/src/ui/organisms/topbar/Topbar.tsx). A fixed width here reserved space the
+     breadcrumb never used and squeezed the centred search to 26px at 1280. */
     .topbar-left {
-      width: 320px;
+      max-width: 256px;
       min-width: 0;
       margin-right: auto;
       gap: var(--sp-3);
-      flex: 0 0 auto;
+      flex: 0 1 auto;
       overflow: hidden;
     }
-    /* impl-sync 2026-08-01: the left slot grows on wide screens — Topbar.tsx's
-     `w-80 xl:w-96 2xl:w-[28rem]` (app/src/ui/organisms/topbar/Topbar.tsx). */
     @media (min-width: 1280px) {
       .topbar-left {
-        width: 384px;
+        max-width: 320px;
       }
     }
     @media (min-width: 1536px) {
       .topbar-left {
-        width: 448px;
+        max-width: 384px;
       }
     }
     /* impl-sync 2026-07-31: the action group never shrinks — Topbar.tsx's right slot is
      `w-fit min-w-80 shrink-0`, so New entity/notifications/profile stay fixed while
      ExploreCounts is what gives way (app/src/ui/organisms/topbar/Topbar.tsx). */
     .top-actions {
-      min-width: 320px;
       width: auto;
       gap: var(--sp-3);
       flex: 0 0 auto;
-    }
-    /* impl-sync 2026-08-01: the right slot's floor grows with it — Topbar.tsx's
-     `min-w-80 xl:min-w-96 2xl:min-w-[28rem]` (app/src/ui/organisms/topbar/Topbar.tsx). */
-    @media (min-width: 1280px) {
-      .top-actions {
-        min-width: 384px;
-      }
-    }
-    @media (min-width: 1536px) {
-      .top-actions {
-        min-width: 448px;
-      }
     }
     .workspace-name {
       background: none;
@@ -16943,8 +16954,12 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                 (n, r) => n + (r.sev === "violation" ? r.fails.length : 0),
                 0,
               );
+        /* impl-sync 2026-08-01: the static counts (relations) hide below 1536 —
+         Topbar.tsx's ExploreCounts gives `hidden 2xl:flex` to the one count with no
+         destination, so the centred search keeps a readable width at 1280.
+         The strip's group label still announces it (app/src/ui/organisms/topbar/Topbar.tsx). */
         const tk = (v, l, title, color) =>
-          `<span class="tk" title="${title}"><span class="v"${color ? ` style="color:${color};"` : ""}>${v}</span><span class="l">${l}</span></span>`;
+          `<span class="tk tk-wide-only" title="${title}"><span class="v"${color ? ` style="color:${color};"` : ""}>${v}</span><span class="l">${l}</span></span>`;
         document.getElementById("topbar-counts").innerHTML = [
           /* impl-sync 2026-08-01: entities is now a BUTTON too — Topbar.tsx +
          app/(workspace)/layout.tsx route it to the Entities screen, same
