@@ -48,7 +48,12 @@ import {
   MembersResponseSchema,
   PatchMemberSchema,
 } from "./members.ts";
-import { ModelsConfigSchema, SetTiersRequestSchema } from "./models.ts";
+import {
+  ModelsConfigSchema,
+  SetBudgetRequestSchema,
+  SetPricesRequestSchema,
+  SetTiersRequestSchema,
+} from "./models.ts";
 import {
   NotificationPreferencesSchema,
   PatchNotificationPreferenceSchema,
@@ -397,6 +402,37 @@ const ROUTES_RAW: RouteDef[] = [
     body: SetTiersRequestSchema,
     responses: [
       { status: 200, description: "The saved picks", schema: SetTiersRequestSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/models-config/budget",
+    tag: "Models & AI",
+    summary: "Persist the AI budget policy",
+    description:
+      "Owner-only (settings:manage). Policy only — spend is derived from the " +
+      "per-call ledger and is never written. With `enabled: false` there is no " +
+      "enforcement and no cap is required.",
+    body: SetBudgetRequestSchema,
+    responses: [
+      { status: 200, description: "The saved policy", schema: SetBudgetRequestSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/models-config/prices",
+    tag: "Models & AI",
+    summary: "Persist per-model prices",
+    description:
+      "Owner-only (settings:manage). Prices are per MILLION tokens; null is " +
+      "unpriced, and an unpriced model costs nothing and cannot trip the cap.",
+    body: SetPricesRequestSchema,
+    responses: [
+      { status: 200, description: "The saved prices", schema: SetPricesRequestSchema },
       PROBLEM_400,
       PROBLEM_403,
     ],

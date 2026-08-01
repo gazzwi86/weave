@@ -35,21 +35,69 @@ const UsageRowSchema = z.object({
   runs: z.number().int(),
 });
 
-/** Models & AI + Billing slice. KPI totals are SUMS of usage rows — derive, never hardcode. */
+/** Price per MILLION tokens. Null is unpriced, and unpriced is free (0022). */
+const ModelPriceSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  inputUsdPerMTok: z.number().nullable(),
+  outputUsdPerMTok: z.number().nullable(),
+});
+
+/** POST /api/v1/models-config/budget — the budget policy, never the spend. */
+export const SetBudgetRequestSchema = z
+  .object({
+    enabled: z.boolean(),
+    monthlyCapUsd: z
+      .number()
+      .positive()
+      .nullable()
+      .describe("Null only while disabled — mirrors ai_budget's CHECK (0022)"),
+    alertAtPct: z.number().gt(0).max(100),
+    hardStop: z.boolean(),
+  })
+  .refine((b) => !b.enabled || b.monthlyCapUsd !== null, {
+    path: ["monthlyCapUsd"],
+    message: "A cap is required while budgeting is enabled.",
+  });
+export type SetBudgetRequest = z.infer<typeof SetBudgetRequestSchema>;
+
+/** POST /api/v1/models-config/prices — blank price means NULL means free. */
+export const SetPricesRequestSchema = z.object({
+  prices: z.array(
+    z.object({
+      provider: z.string().min(1),
+      model: z.string().min(1),
+      inputUsdPerMTok: z.number().nonnegative().nullable(),
+      outputUsdPerMTok: z.number().nonnegative().nullable(),
+    }),
+  ),
+});
+export type SetPricesRequest = z.infer<typeof SetPricesRequestSchema>;
+
+/**
+ * Models & AI + Billing slice. Every number here is DERIVED (0022): `spendUsd`
+ * is a SUM over the `ai_call` ledger for the current calendar month, and the
+ * usage rollups are the same ledger grouped three ways. The ledger records what
+ * `complete()` calls, so the dimensions are the ones it actually knows —
+ * model, provider, tier — not a per-user or per-feature attribution nothing
+ * measures.
+ */
 export const ModelsConfigSchema = z.object({
   providers: z.array(AiProviderSchema),
   tiers: z.object({ high: TierSchema, fast: TierSchema }),
+  prices: z.array(ModelPriceSchema),
   budget: z.object({
-    monthlyCapUsd: z.number(),
+    enabled: z.boolean(),
+    monthlyCapUsd: z.number().nullable(),
     spendUsd: z.number(),
     alertAtPct: z.number(),
     hardStop: z.boolean(),
-    resetsOn: z.string(),
+    resetsOn: z.string().describe("Derived label for the next month boundary"),
   }),
   usage30d: z.object({
-    engine: z.array(UsageRowSchema),
-    user: z.array(UsageRowSchema),
-    activity: z.array(UsageRowSchema),
+    model: z.array(UsageRowSchema),
+    provider: z.array(UsageRowSchema),
+    tier: z.array(UsageRowSchema),
   }),
 });
 export type ModelsConfig = z.infer<typeof ModelsConfigSchema>;

@@ -9,7 +9,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "../db/pool";
 
-import { complete, ModelUnavailableError, NoModelKeyError } from "./complete";
+import {
+  BudgetExceededError,
+  complete,
+  isAiPaused,
+  ModelUnavailableError,
+  NoModelKeyError,
+} from "./complete";
 import { encryptKey } from "./keys";
 
 const create = vi.hoisted(() => vi.fn());
@@ -41,6 +47,36 @@ const route = (row: Partial<Row>): Executor =>
             ...row,
           },
         ],
+      }),
+  }) as unknown as Executor;
+
+/** The routing row, plus a budget row for the statement that asks for one. */
+const budgeted = (state: Record<string, unknown>): Executor =>
+  ({
+    query: (sql: string) =>
+      Promise.resolve({
+        rows: sql.includes("FROM ai_budget b")
+          ? [
+              {
+                enabled: true,
+                hard_stop: true,
+                alert_at_pct: "80",
+                cap: 500,
+                spend: 600,
+                over_cap: false,
+                over_alert: true,
+                ...state,
+              },
+            ]
+          : [
+              {
+                model: "qwen2.5-coder:14b",
+                provider: "Ollama",
+                base_url: "http://host.docker.internal:11434/v1",
+                api_key_enc: null,
+                connected: 1,
+              },
+            ],
       }),
   }) as unknown as Executor;
 
@@ -171,5 +207,45 @@ describe("complete", () => {
     await expect(complete("fast", "p", route({}))).rejects.toThrow(
       /answered without a message/,
     );
+  });
+
+  it("records the call it just made against the ledger", async () => {
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+    const base = route({});
+    const query = vi.fn((sql: string, params?: unknown[]) => base.query(sql, params));
+    await complete("fast", "say hi", { query } as unknown as Executor);
+
+    const insert = query.mock.calls.find(([sql]) => sql.includes("INSERT INTO ai_call"));
+    expect(insert?.[1]).toEqual(["Ollama", "qwen2.5-coder:14b", "fast", 11, 7]);
+  });
+
+  it("refuses before spending anything when a capped budget is exhausted", async () => {
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(complete("fast", "p", budgeted({ over_cap: true }))).rejects.toThrow(
+      BudgetExceededError,
+    );
+    // The point of checking BEFORE the call: no request was ever made.
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not refuse while budgeting is disabled — the all-local deployment", async () => {
+    vi.stubGlobal("fetch", okReply(CHAT));
+    const out = await complete(
+      "fast",
+      "p",
+      budgeted({ enabled: false, over_cap: true, cap: null }),
+    );
+    expect(out.text).toBe("hello from ollama");
+  });
+
+  it("puts a budget refusal in the same 4xx family as a missing key", () => {
+    // Every catch site that turns NoModelKeyError into a 400 must turn this
+    // into one too — otherwise a spent budget reads to the user as a crash.
+    expect(isAiPaused(new BudgetExceededError("spent"))).toBe(true);
+    expect(isAiPaused(new NoModelKeyError())).toBe(true);
+    expect(isAiPaused(new ModelUnavailableError("no"))).toBe(false);
   });
 });

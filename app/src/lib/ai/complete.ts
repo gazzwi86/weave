@@ -13,15 +13,18 @@
  * stance the tier-save route takes.
  *
  * Every call returns its token counts. This function is the single choke point
- * where model, provider and usage are all in scope, so the later cost/budget
- * hook records from HERE — ponytail: call sites take `.text` and will not need
- * touching when `ai_usage` writing lands.
+ * where model, provider and usage are all in scope, so the cost/budget hook
+ * records from HERE (./budget.ts, 0022): the budget is checked before the call
+ * and the ledger row written after it, and call sites still just take `.text`.
  */
 import Anthropic from "@anthropic-ai/sdk";
 
 import { getPool, type Executor } from "../db/pool";
 
+import { BudgetExceededError, checkBudget, recordCall } from "./budget";
 import { decryptKey } from "./keys";
+
+export { BudgetExceededError } from "./budget";
 
 /** What a prompt declares in its frontmatter. `none` is never sent to a model. */
 export type Tier = "high" | "fast" | "none";
@@ -45,6 +48,15 @@ export class ModelUnavailableError extends Error {
     this.name = "ModelUnavailableError";
   }
 }
+
+/**
+ * The "AI cannot run, and it is workspace configuration rather than a bug"
+ * family — the failures every call site turns into a 4xx (or a quiet skip)
+ * instead of letting them 500. Both members are recoverable by an Owner
+ * changing a setting, and neither is worth a retry.
+ */
+export const isAiPaused = (e: unknown): e is Error =>
+  e instanceof NoModelKeyError || e instanceof BudgetExceededError;
 
 export interface Completion {
   text: string;
@@ -87,12 +99,7 @@ interface Route {
   apiKey: string | undefined;
 }
 
-async function resolveRoute(tier: Tier, x: Executor): Promise<Route> {
-  if (tier === "none") {
-    throw new ModelUnavailableError(
-      "This prompt declares tier 'none' — it is not written to be sent to a model.",
-    );
-  }
+async function resolveRoute(tier: "high" | "fast", x: Executor): Promise<Route> {
   const { rows } = await x.query<RouteRow>(ROUTE_SQL, [tier]);
   // ponytail: no "row missing" branch. 0003 creates one row per tier and only
   // 0021 has touched them since, so a missing row is a broken migration, and a
@@ -190,22 +197,49 @@ async function completeOpenAiCompatible(
 
 /**
  * One prompt in, text plus usage out. Throws NoModelKeyError in the degraded
- * state (no provider connected) and ModelUnavailableError when a connected
- * provider cannot serve the tier.
+ * state (no provider connected), ModelUnavailableError when a connected
+ * provider cannot serve the tier, and BudgetExceededError when the workspace
+ * has spent its capped budget with the hard stop on.
  */
 export async function complete(
   tier: Tier,
   prompt: string,
   x: Executor = getPool(),
 ): Promise<Completion> {
+  if (tier === "none") {
+    throw new ModelUnavailableError(
+      "This prompt declares tier 'none' — it is not written to be sent to a model.",
+    );
+  }
   const route = await resolveRoute(tier, x);
-  if (route.provider === "Anthropic") return completeAnthropic(route, prompt);
+  // Before the call, never after: refusing a call that already cost money
+  // would be theatre.
+  const budget = await checkBudget(x);
+  const done =
+    route.provider === "Anthropic"
+      ? await completeAnthropic(route, prompt)
+      : await completeOpenAiCompatible(route, requireBaseUrl(route), prompt);
+  await recordCall(
+    budget,
+    {
+      provider: done.provider,
+      model: done.model,
+      tier,
+      inputTokens: done.inputTokens,
+      outputTokens: done.outputTokens,
+    },
+    x,
+  );
+  return done;
+}
+
+function requireBaseUrl(route: Route): string {
   if (route.baseUrl === null) {
     throw new ModelUnavailableError(
       `Provider '${route.provider}' offers '${route.model}' but stored no base URL to call.`,
     );
   }
-  return completeOpenAiCompatible(route, route.baseUrl, prompt);
+  return route.baseUrl;
 }
 
 /** Model output sometimes arrives fenced; the payload is what's inside. */

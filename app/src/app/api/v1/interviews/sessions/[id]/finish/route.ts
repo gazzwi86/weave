@@ -1,4 +1,4 @@
-import { NoModelKeyError } from "@/lib/ai/complete";
+import { isAiPaused } from "@/lib/ai/complete";
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { getPool } from "@/lib/db/pool";
@@ -20,7 +20,7 @@ export const POST = withChaos(async (req: Request, ctx: Ctx): Promise<Response> 
     draft = await finishSession(getPool(), id);
   } catch (e) {
     // Same §7 degraded state as session creation: no key → 400, never a 500.
-    if (e instanceof NoModelKeyError) {
+    if (isAiPaused(e)) {
       return problem("validationFailed", {
         detail: e.message,
         instance: new URL(req.url).pathname,

@@ -13568,11 +13568,46 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                       <use href="#i-gauge" /></svg
                     >Budget<span data-qt="budget"></span>
                   </h6>
+                  <!-- impl-sync 2026-08-01: BudgetCard in
+                       app/src/ui/templates/settings/SettingsModelsTemplate.tsx.
+                       The card is REAL now — POST /api/v1/models-config/budget
+                       saves enabled/cap/alert %/hard stop, and the spend it
+                       shows is a SUM over the ai_call ledger (migration 0022),
+                       never a stored column. The enable toggle exists because an
+                       all-local (Ollama) deployment has no costs: with it off
+                       there is no enforcement and no cap is demanded, so the
+                       fields below hide. "Alert at" holds a NUMBER now, not the
+                       display string it used to. -->
+                  <div class="dock-row">
+                    <div>
+                      <span style="color: var(--text)"
+                        >Track AI spend against a budget</span
+                      ><span
+                        style="
+                          display: block;
+                          font-size: var(--text-sm);
+                          color: var(--text-subtle);
+                        "
+                        >Off for local-only deployments — a model that costs
+                        nothing has nothing to cap.</span
+                      >
+                    </div>
+                    <div
+                      class="toggle-sw on"
+                      onclick="
+                        settingToggle(this, 'Budgeting', {
+                          on: 'Budgeting on — Weave tracks spend against the cap.',
+                          off: 'Budgeting off — Weave stops tracking spend against a cap.',
+                        })
+                      "
+                    ></div>
+                  </div>
                   <div
                     style="
                       display: grid;
                       grid-template-columns: 1fr 1fr;
                       gap: 12px;
+                      margin-top: 12px;
                     "
                   >
                     <div class="field" style="margin-bottom: 10px">
@@ -13595,9 +13630,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                     <div class="field" style="margin-bottom: 10px">
                       <label>Alert at</label
                       ><select id="ai-alert">
-                        <option>80% of cap</option>
-                        <option>50% of cap</option>
-                        <option>90% of cap</option>
+                        <option value="80">80% of cap</option>
+                        <option value="50">50% of cap</option>
+                        <option value="90">90% of cap</option>
                       </select>
                     </div>
                   </div>
@@ -13648,6 +13683,111 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                       id="save-budget"
                       disabled
                       onclick="saveCardBudget()"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+                <div class="side-card" id="card-prices">
+                  <h6>
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href="#i-gauge" /></svg
+                    >Model prices
+                  </h6>
+                  <!-- impl-sync 2026-08-01: PricesCard in
+                       app/src/ui/templates/settings/SettingsModelsTemplate.tsx,
+                       saved by POST /api/v1/models-config/prices. Prices live on
+                       provider_model (migration 0022) and are NULLABLE: a blank
+                       box is unpriced, and unpriced is FREE. That is how a local
+                       model costs nothing without any code knowing the word
+                       "Ollama". Weave ships no vendor price list on purpose —
+                       published rates go stale and a wrong number is a wrong
+                       bill, so the Owner types them. -->
+                  <p
+                    style="
+                      margin-bottom: 8px;
+                      font-size: var(--text-md);
+                      line-height: 1.55;
+                      color: var(--text-subtle);
+                    "
+                  >
+                    USD per million tokens, as your provider bills them. Leave a
+                    box blank for a model that costs nothing to run, which is
+                    every local model.
+                  </p>
+                  <div class="dock-row">
+                    <div>
+                      <b style="font-weight: 600">claude-fable-5</b>
+                      <span
+                        style="
+                          display: block;
+                          font-size: var(--text-sm);
+                          color: var(--text-subtle);
+                        "
+                        >Anthropic</span
+                      >
+                    </div>
+                    <div style="display: flex; gap: 10px">
+                      <input
+                        style="width: 96px"
+                        placeholder="free"
+                        aria-label="Input price per million tokens for claude-fable-5"
+                      /><input
+                        style="width: 96px"
+                        placeholder="free"
+                        aria-label="Output price per million tokens for claude-fable-5"
+                      />
+                    </div>
+                  </div>
+                  <div class="dock-row">
+                    <div>
+                      <b style="font-weight: 600">qwen2.5-coder:14b</b>
+                      <span
+                        style="
+                          display: block;
+                          font-size: var(--text-sm);
+                          color: var(--text-subtle);
+                        "
+                        >Ollama (local)</span
+                      >
+                    </div>
+                    <div style="display: flex; gap: 10px">
+                      <input
+                        style="width: 96px"
+                        placeholder="free"
+                        aria-label="Input price per million tokens for qwen2.5-coder:14b"
+                      /><input
+                        style="width: 96px"
+                        placeholder="free"
+                        aria-label="Output price per million tokens for qwen2.5-coder:14b"
+                      />
+                    </div>
+                  </div>
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: flex-end;
+                      margin-top: 14px;
+                    "
+                  >
+                    <button
+                      class="btn-grad"
+                      style="
+                        padding: 8px 18px;
+                        border-radius: 7px;
+                        font-size: var(--text-md);
+                        font-weight: 600;
+                      "
+                      disabled
                     >
                       Save
                     </button>
@@ -13731,25 +13871,32 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                     margin-bottom: var(--sp-4);
                   "
                 >
-                  <h6 style="margin: 0">Usage by engine — 30 days</h6>
+                  <!-- impl-sync 2026-08-01: SettingsBillingTemplate.tsx.
+                       The chips are Model / Provider / Tier, because those are
+                       the dimensions the ai_call ledger (0022) HAS. "User" and
+                       "Activity" were seed rollups nothing measured: complete()
+                       knows which model it called at which provider for which
+                       tier, and nothing about who asked. Per-user and
+                       per-feature attribution is in .TASKS.md. -->
+                  <h6 style="margin: 0">Usage by model — 30 days</h6>
                   <div style="display: flex; gap: 6px">
                     <button
                       class="kchip"
-                      onclick="billingGroup('engine', this)"
+                      onclick="billingGroup('model', this)"
                     >
-                      Engine
+                      Model
                     </button>
                     <button
                       class="kchip off"
-                      onclick="billingGroup('user', this)"
+                      onclick="billingGroup('provider', this)"
                     >
-                      User
+                      Provider
                     </button>
                     <button
                       class="kchip off"
-                      onclick="billingGroup('project', this)"
+                      onclick="billingGroup('tier', this)"
                     >
-                      Activity
+                      Tier
                     </button>
                   </div>
                 </div>
@@ -19184,24 +19331,18 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
 
       /* ---------- PART A: billing & budgets ---------- */
       const BILLING_TBODY = {
-        engine: `
-      <tr><td>Constitution</td><td class="cell-count">612K</td><td class="cell-count">142</td><td class="mono" style="color:var(--success);">▂▃▅▆▇</td></tr>
-      <tr><td>Import</td><td class="cell-count">398K</td><td class="cell-count">94</td><td class="mono" style="color:var(--accent);">▃▄▄▆▅</td></tr>
-      <tr><td>Insights</td><td class="cell-count">154K</td><td class="cell-count">51</td><td class="mono" style="color:var(--text-subtle);">▂▂▃▂▃</td></tr>
-      <tr><td>Ask</td><td class="cell-count">76K</td><td class="cell-count">25</td><td class="mono" style="color:var(--danger);">▅▄▃▂▁</td></tr>`,
-        user: `
-      <tr><td>Gareth Williams</td><td class="cell-count">420K</td><td class="cell-count">96</td><td class="mono" style="color:var(--success);">▃▄▅▆▇</td></tr>
-      <tr><td>Weave agent</td><td class="cell-count">380K</td><td class="cell-count">104</td><td class="mono" style="color:var(--accent);">▂▃▅▄▆</td></tr>
-      <tr><td>Matty Young</td><td class="cell-count">290K</td><td class="cell-count">72</td><td class="mono" style="color:var(--text-subtle);">▃▃▄▃▄</td></tr>
-      <tr><td>Shelley Hamer</td><td class="cell-count">150K</td><td class="cell-count">40</td><td class="mono" style="color:var(--text-subtle);">▁▂▃▃▄</td></tr>`,
-        project: `
-      <tr><td>Ontology publishes</td><td class="cell-count">720K</td><td class="cell-count">180</td><td class="mono" style="color:var(--success);">▃▅▆▇█</td></tr>
-      <tr><td>Import runs</td><td class="cell-count">340K</td><td class="cell-count">88</td><td class="mono" style="color:var(--accent);">▂▃▃▅▄</td></tr>
-      <tr><td>Insights runs</td><td class="cell-count">180K</td><td class="cell-count">44</td><td class="mono" style="color:var(--text-subtle);">▁▂▂▃▂</td></tr>`,
+        model: `
+      <tr><td>claude-fable-5</td><td class="cell-count">840K</td><td class="cell-count">180</td><td class="mono" style="color:var(--success);">▂▃▅▆▇</td></tr>
+      <tr><td>claude-haiku-4-5</td><td class="cell-count">400K</td><td class="cell-count">132</td><td class="mono" style="color:var(--accent);">▃▄▄▆▅</td></tr>`,
+        provider: `
+      <tr><td>Anthropic</td><td class="cell-count">1.24M</td><td class="cell-count">312</td><td class="mono" style="color:var(--success);">▃▄▅▆▇</td></tr>`,
+        tier: `
+      <tr><td>high</td><td class="cell-count">840K</td><td class="cell-count">180</td><td class="mono" style="color:var(--success);">▃▅▆▇█</td></tr>
+      <tr><td>fast</td><td class="cell-count">400K</td><td class="cell-count">132</td><td class="mono" style="color:var(--accent);">▂▃▃▅▄</td></tr>`,
       };
       function buildBilling() {
         document.getElementById("billing-tbody").innerHTML =
-          BILLING_TBODY.engine;
+          BILLING_TBODY.model;
       }
       function billingGroup(which, el) {
         document

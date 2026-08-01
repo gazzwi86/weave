@@ -1,4 +1,4 @@
-import { NoModelKeyError } from "@/lib/ai/complete";
+import { isAiPaused } from "@/lib/ai/complete";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { sessionActor } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";
@@ -34,7 +34,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   } catch (e) {
     // The §7 degraded state, same shape as /ask: no key is a 400 the UI can
     // render as ConnectKeyNotice, never a 500.
-    if (e instanceof NoModelKeyError) {
+    if (isAiPaused(e)) {
       return problem("validationFailed", { detail: e.message, instance });
     }
     throw e;

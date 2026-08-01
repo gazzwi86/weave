@@ -13,7 +13,9 @@ import { SideCard } from "@ui/molecules/side-card/SideCard";
  * SettingsBillingTemplate — the mock's `#sub-set-billing`: four KPIs (all
  * DERIVED from the usage rows + budget — never hardcoded), the budget-burn
  * bar with alert/hard-stop ticks, and the usage table grouped by
- * Engine / User / Activity via chips.
+ * Model / Provider / Tier via chips. Every number traces to the `ai_call`
+ * ledger (0022), so an empty table means no model has been called, not a
+ * missing feed.
  */
 export interface UsageRow {
   group: string;
@@ -22,7 +24,10 @@ export interface UsageRow {
 }
 
 export interface BillingBudget {
-  monthlyCapUsd: number;
+  enabled: boolean;
+  /** Null only while budgeting is off. */
+  monthlyCapUsd: number | null;
+  /** Derived: this month's SUM over the call ledger (0022). */
   spendUsd: number;
   alertAtPct: number;
 }
@@ -30,18 +35,21 @@ export interface BillingBudget {
 export interface SettingsBillingTemplateProps {
   budget: BillingBudget;
   usage30d: {
-    engine: readonly UsageRow[];
-    user: readonly UsageRow[];
-    activity: readonly UsageRow[];
+    model: readonly UsageRow[];
+    provider: readonly UsageRow[];
+    tier: readonly UsageRow[];
   };
 }
 
-type GroupBy = "engine" | "user" | "activity";
+type GroupBy = "model" | "provider" | "tier";
 
+// The dimensions the LEDGER has (0022). "User" and "Activity" used to sit here
+// and were seed fixtures nothing measured: `complete()` knows which model it
+// called, for which tier, at which provider, and nothing about who asked.
 const GROUP_CHIPS: readonly { id: GroupBy; label: string }[] = [
-  { id: "engine", label: "Engine" },
-  { id: "user", label: "User" },
-  { id: "activity", label: "Activity" },
+  { id: "model", label: "Model" },
+  { id: "provider", label: "Provider" },
+  { id: "tier", label: "Tier" },
 ];
 
 /** 1_240_000 → "1.24M", 76_000 → "76k". */
@@ -70,12 +78,13 @@ export function SettingsBillingTemplate({
   budget,
   usage30d,
 }: Readonly<SettingsBillingTemplateProps>) {
-  const [groupBy, setGroupBy] = useState<GroupBy>("engine");
+  const [groupBy, setGroupBy] = useState<GroupBy>("model");
 
-  // Derived, one source of truth: totals are sums over the engine rows.
-  const totalTokens = usage30d.engine.reduce((s, r) => s + r.tokens, 0);
-  const totalRuns = usage30d.engine.reduce((s, r) => s + r.runs, 0);
-  const pct = Math.min(100, Math.round((budget.spendUsd / budget.monthlyCapUsd) * 100));
+  // Derived, one source of truth: totals are sums over the per-model rows.
+  const totalTokens = usage30d.model.reduce((s, r) => s + r.tokens, 0);
+  const totalRuns = usage30d.model.reduce((s, r) => s + r.runs, 0);
+  const cap = budget.enabled ? budget.monthlyCapUsd : null;
+  const pct = cap === null ? 0 : Math.min(100, Math.round((budget.spendUsd / cap) * 100));
 
   return (
     <main className="h-full overflow-y-auto bg-bg px-6 py-6 pb-8">
@@ -97,13 +106,13 @@ export function SettingsBillingTemplate({
             title="One run = one AI job — an import scan, a reasoning pass, a publish check, a chat answer."
           />
           <StatCard
-            value={`$${String(budget.monthlyCapUsd)}/mo`}
+            value={cap === null ? "off" : `$${String(cap)}/mo`}
             label="workspace cap"
             title="The monthly spending ceiling for the whole workspace — set on Models & AI."
           />
           <StatCard
             value={`${String(pct)}%`}
-            label={`spent this month · $${String(budget.spendUsd)}`}
+            label={`spent this month · $${budget.spendUsd.toFixed(2)}`}
             accent="warn"
             title="How much of the cap is already spent this month. Alert fires at 80%; the hard stop pauses AI at 100%."
           />

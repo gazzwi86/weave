@@ -333,28 +333,17 @@ async function seedModels(x, models) {
     [
       {
         id: true,
+        enabled: models.budget.enabled,
         monthly_cap_usd: models.budget.monthlyCapUsd,
-        spend_usd: models.budget.spendUsd,
         alert_at_pct: models.budget.alertAtPct,
         hard_stop: models.budget.hardStop,
-        resets_on: models.budget.resetsOn,
       },
     ],
     ["id"],
   );
-  await upsert(
-    x,
-    "ai_usage",
-    Object.entries(models.usage30d).flatMap(([dimension, rows]) =>
-      rows.map((r) => ({
-        dimension,
-        group_name: r.group,
-        tokens: r.tokens,
-        runs: r.runs,
-      })),
-    ),
-    ["dimension", "group_name"],
-  );
+  // Nothing seeds spend, usage or prices, and that is the point (0022): spend
+  // is a SUM over `ai_call`, which only real model calls write, and Weave ships
+  // no vendor price list to invent. A fresh deployment honestly reads $0.00.
 }
 
 async function seedProposals(x, data, versions) {

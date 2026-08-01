@@ -6,7 +6,12 @@
  */
 import { getPool, type Executor } from "../db/pool";
 import type { IntegrationsResponse } from "../schemas/integrations";
-import type { ModelsConfig, SetTiersRequest } from "../schemas/models";
+import type {
+  ModelsConfig,
+  SetBudgetRequest,
+  SetPricesRequest,
+  SetTiersRequest,
+} from "../schemas/models";
 import type { NotificationsResponse } from "../schemas/notifications";
 import type { NotificationPreferences } from "../schemas/notification-preferences";
 import type { Workspace } from "../schemas/workspace";
@@ -110,6 +115,11 @@ export async function integrationsSlice(
 
 // Budget is a singleton row by construction (0003), so `LIMIT 1` is a formality; the
 // billing KPIs are SUMs the page takes over `usage30d`, not stored totals.
+//
+// Spend and the usage rollups are DERIVED from the `ai_call` ledger (0022) —
+// there is no stored total left to disagree with them. Spend is the calendar
+// month (the real period; `resets_on` used to be a label with no period behind
+// it, so it is derived here too), the rollups are the trailing 30 days.
 const MODELS_SQL = `
   SELECT jsonb_build_object(
     'providers', COALESCE((
@@ -129,17 +139,43 @@ const MODELS_SQL = `
           WHERE p.status = 'connected'), '[]'::jsonb),
         'hint', t.hint
       )) FROM model_tier t),
+    'prices', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'provider', m.provider, 'model', m.model,
+        'inputUsdPerMTok', m.input_usd_per_mtok,
+        'outputUsdPerMTok', m.output_usd_per_mtok
+      ) ORDER BY m.provider, m.model)
+      FROM provider_model m JOIN ai_provider p ON p.name = m.provider
+      WHERE p.status = 'connected'), '[]'::jsonb),
     'budget', (
       SELECT jsonb_build_object(
-        'monthlyCapUsd', monthly_cap_usd, 'spendUsd', spend_usd,
-        'alertAtPct', alert_at_pct, 'hardStop', hard_stop, 'resetsOn', resets_on
+        'enabled', enabled, 'monthlyCapUsd', monthly_cap_usd,
+        'spendUsd', (SELECT ROUND(COALESCE(SUM(cost_usd), 0), 2)
+                     FROM ai_call WHERE at >= date_trunc('month', now())),
+        'alertAtPct', alert_at_pct, 'hardStop', hard_stop,
+        'resetsOn', to_char(date_trunc('month', now()) + interval '1 month', 'FMMon FMDD')
       ) FROM ai_budget LIMIT 1),
-    'usage30d', (
+    -- An empty ledger must still answer with all three keys, so the empty
+    -- object is the base and the aggregate merges over it.
+    'usage30d', jsonb_build_object('model', '[]'::jsonb, 'provider', '[]'::jsonb,
+                                   'tier', '[]'::jsonb) || COALESCE((
       SELECT jsonb_object_agg(dimension, rows) FROM (
         SELECT dimension, jsonb_agg(jsonb_build_object(
-                 'group', group_name, 'tokens', tokens, 'runs', runs
+                 'group', g, 'tokens', tokens, 'runs', runs
                ) ORDER BY tokens DESC) AS rows
-        FROM ai_usage GROUP BY dimension) d)
+        FROM (
+          SELECT 'model' AS dimension, model AS g,
+                 SUM(input_tokens + output_tokens)::bigint AS tokens, count(*)::int AS runs
+          FROM ai_call WHERE at >= now() - interval '30 days' GROUP BY model
+          UNION ALL
+          SELECT 'provider', provider,
+                 SUM(input_tokens + output_tokens)::bigint, count(*)::int
+          FROM ai_call WHERE at >= now() - interval '30 days' GROUP BY provider
+          UNION ALL
+          SELECT 'tier', tier,
+                 SUM(input_tokens + output_tokens)::bigint, count(*)::int
+          FROM ai_call WHERE at >= now() - interval '30 days' GROUP BY tier
+        ) u GROUP BY dimension) d), '{}'::jsonb)
   ) AS slice`;
 
 export async function modelsSlice(x: Executor = getPool()): Promise<ModelsConfig> {
@@ -166,6 +202,45 @@ export async function setModelTiers(
   await x.query(`UPDATE model_tier SET selected = $1 WHERE tier = 'high'`, [next.high]);
   await x.query(`UPDATE model_tier SET selected = $1 WHERE tier = 'fast'`, [next.fast]);
   return null;
+}
+
+const SET_BUDGET_SQL = `
+  UPDATE ai_budget SET enabled = $1, monthly_cap_usd = $2, alert_at_pct = $3, hard_stop = $4`;
+
+/** Persists the budget POLICY. Spend is derived and has nothing to save (0022). */
+export async function setBudget(
+  next: SetBudgetRequest,
+  x: Executor = getPool(),
+): Promise<void> {
+  await x.query(SET_BUDGET_SQL, [
+    next.enabled,
+    next.monthlyCapUsd,
+    next.alertAtPct,
+    next.hardStop,
+  ]);
+}
+
+// Only a catalogued model can be priced — a price for a model no provider
+// offers would be a row nothing could ever join to. Rows that match nothing are
+// silently skipped rather than inserted, which is what makes this safe to call
+// with the whole table the UI happened to be showing.
+const SET_PRICE_SQL = `
+  UPDATE provider_model SET input_usd_per_mtok = $3, output_usd_per_mtok = $4
+  WHERE provider = $1 AND model = $2`;
+
+/** Persists per-model prices; NULL means unpriced, and unpriced means free. */
+export async function setModelPrices(
+  next: SetPricesRequest,
+  x: Executor = getPool(),
+): Promise<void> {
+  for (const p of next.prices) {
+    await x.query(SET_PRICE_SQL, [
+      p.provider,
+      p.model,
+      p.inputUsdPerMTok,
+      p.outputUsdPerMTok,
+    ]);
+  }
 }
 
 // ── workspace (Settings → General) ──────────────────────────────────────────
