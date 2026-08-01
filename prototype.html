@@ -2872,14 +2872,6 @@
     .node.heat-warm .shape {
       filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.45));
     }
-    .node.diff-added .shape {
-      stroke: var(--success);
-      stroke-width: 3px;
-    }
-    .node.diff-changed .shape {
-      stroke: var(--warn);
-      stroke-width: 3px;
-    }
     .node.diff-removed {
       opacity: 0.35;
     }
@@ -2897,53 +2889,12 @@
       stroke: var(--bg);
       stroke-width: 3px;
     }
-    .overlay-key {
-      position: absolute;
-      top: 70px;
-      left: 300px;
-      z-index: 21;
-      padding: 8px 12px 10px;
-      display: none;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    .overlay-key .ok-head {
-      cursor: grab;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--text-subtle);
-      padding: 2px 0 5px;
-      border-bottom: 1px solid var(--border-soft);
-      margin-bottom: 4px;
-      user-select: none;
-    }
-    .overlay-key .ok-head:active {
-      cursor: grabbing;
-    }
     .exp-inspector .ins-head {
       cursor: grab;
       user-select: none;
     }
     .exp-inspector .ins-head:active {
       cursor: grabbing;
-    }
-    .overlay-key.show {
-      display: block;
-      animation: flyDown 0.18s var(--ease-out);
-    }
-    .overlay-key .k-row {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 2px 0;
-    }
-    .overlay-key .k-sw {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      flex: none;
     }
     /* glossary badges on nodes — book glyph when a term describes the entity, dashed when none does */
     .tbadge {
@@ -4797,9 +4748,6 @@
     }
     .exp-canvas.mode3d > svg.graph,
     .exp-canvas.mode3d .minimap,
-    .exp-canvas.mode3d .overlay-key {
-      display: none;
-    }
     .graph3d .scene-tooltip {
       font-family: inherit !important;
       font-size: 13px !important;
@@ -7045,20 +6993,6 @@
                         <use href="#i-layers" /></svg
                       >Layers
                     </button>
-                    <button class="dock-tab" data-panel="overlays">
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <use href="#i-target" /></svg
-                      >Overlays
-                    </button>
                     <button class="dock-tab" data-panel="versions">
                       <svg
                         width="15"
@@ -7097,33 +7031,11 @@
                     </div>
                   </div>
 
-                  <div class="glass dock-panel" id="panel-overlays">
-                    <h5>Overlays</h5>
-                    <div class="dock-row">
-                      <span>Impact of selection</span>
-                      <div
-                        class="toggle-sw"
-                        onclick="
-                          this.classList.toggle('on');
-                          toggleOverlay(
-                            'impact',
-                            this.classList.contains('on'),
-                          );
-                        "
-                      ></div>
-                    </div>
-                    <div class="dock-row">
-                      <span>Version diff — v13 → v14</span>
-                      <div
-                        class="toggle-sw"
-                        onclick="
-                          this.classList.toggle('on');
-                          toggleOverlay('diff', this.classList.contains('on'));
-                        "
-                      ></div>
-                    </div>
-                  </div>
-
+                  <!-- impl-sync 2026-08-01: the Overlays dock tab is gone. It held only
+                       "Impact of selection" and a link out to Versions, and the legend/filter
+                       panel below already covers filtering. Deleted from CanvasDock.tsx along
+                       with impactOn state and the impact branch of spotlightFor in
+                       ExploreTemplate.tsx. Layers (Constraints & drivers) stays. -->
                   <div class="glass dock-panel" id="panel-versions">
                     <h5>Model versions</h5>
                     <div class="ver-row current">
@@ -7405,7 +7317,6 @@
                 </div>
 
                 <!-- overlay key (shows when an overlay is active) -->
-                <div class="glass overlay-key" id="overlay-key"></div>
 
                 <!-- 2D|3D view switcher (views) — stacked directly above the minimap -->
                 <div class="glass view-seg" id="view-seg"></div>
@@ -16555,7 +16466,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           e.preventDefault();
         });
       }
-      makePanelDrag(document.getElementById("overlay-key"), ".ok-head");
       makePanelDrag(document.getElementById("exp-inspector"), ".ins-head");
 
       /* ---- inspector ---- */
@@ -18869,80 +18779,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         document.getElementById("publish-drawer").classList.remove("show");
       }
 
-      /* overlays */
-      const OVERLAY_KEYS = {
-        impact: [
-          ["var(--accent)", "directly connected to selection"],
-          ["var(--border-strong)", "unaffected (dimmed)"],
-        ],
-        diff: [
-          ["var(--success)", "added in v14"],
-          ["var(--warn)", "changed in v14"],
-          ["var(--danger)", "removed (ghost)"],
-        ],
-      };
-      const activeOverlays = new Set();
-      function renderOverlayKey() {
-        const key = document.getElementById("overlay-key");
-        if (!activeOverlays.size) {
-          key.classList.remove("show");
-          return;
-        }
-        key.innerHTML =
-          `<div class="ok-head" title="Drag to move">⠿ Overlay key</div>` +
-          [...activeOverlays]
-            .map(
-              (o) =>
-                `<div style="font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-subtle); padding:3px 0;">${o === "diff" ? "diff v13 → v14" : o}</div>` +
-                OVERLAY_KEYS[o]
-                  .map(
-                    ([c, l]) =>
-                      `<div class="k-row"><span class="k-sw" style="background:${c};"></span>${l}</div>`,
-                  )
-                  .join(""),
-            )
-            .join("");
-        key.classList.add("show");
-      }
-      function toggleOverlay(kind, on) {
-        on ? activeOverlays.add(kind) : activeOverlays.delete(kind);
-        if (kind === "impact") {
-          const focus = selectedNodeId || "cmp-square";
-          const near = new Set([focus]);
-          EDGES.forEach(([a, b]) => {
-            if (a === focus) near.add(b);
-            if (b === focus) near.add(a);
-          });
-          document
-            .querySelectorAll(".node")
-            .forEach((g) =>
-              g.classList.toggle("dim", on && !near.has(g.dataset.id)),
-            );
-          document
-            .querySelectorAll(".edgeg")
-            .forEach((e) =>
-              e.classList.toggle(
-                "dim",
-                on && !(e.dataset.a === focus || e.dataset.b === focus),
-              ),
-            );
-          if (!on) applyGraphFilters();
-        }
-        if (kind === "diff") {
-          // v14 diff: loyalty accrual task + card_pan field added; EOD recon + PCI constraint changed
-          ["task-loyalty", "fld-pan"].forEach((id) =>
-            document
-              .querySelector(`[data-id="${id}"]`)
-              .classList.toggle("diff-added", on),
-          );
-          ["sub-eod", "con-pci"].forEach((id) =>
-            document
-              .querySelector(`[data-id="${id}"]`)
-              .classList.toggle("diff-changed", on),
-          );
-        }
-        renderOverlayKey();
-      }
       /* layers — glossary terms now live ON the nodes as badges (see termBadgeSVG), not as an extra layer */
       function toggleLayerGov(on) {
         document
