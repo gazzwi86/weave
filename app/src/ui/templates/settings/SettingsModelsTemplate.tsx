@@ -167,8 +167,14 @@ function TiersCard({
   Pick<SettingsModelsTemplateProps, "tiers" | "onSaveTiers"> & { reason?: string }
 >) {
   const { toast } = useToast();
-  const [high, setHigh] = useState(tiers.high.selected ?? "");
-  const [fast, setFast] = useState(tiers.fast.selected ?? "");
+  // `selected` comes from the DB and can name a model that's since dropped
+  // out of `options` (its provider got disconnected) — seed "" so the
+  // placeholder renders instead of a <select> pointed at a nonexistent
+  // <option>, which Safari silently repaints as the first real one.
+  const seed = (tier: TierConfig) =>
+    tier.selected !== null && tier.options.includes(tier.selected) ? tier.selected : "";
+  const [high, setHigh] = useState(seed(tiers.high));
+  const [fast, setFast] = useState(seed(tiers.fast));
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
