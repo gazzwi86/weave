@@ -1,7 +1,8 @@
 ---
 name: interview.claim
 version: 2
-model: claude-sonnet-5
+tier: fast
+eval_model: claude-sonnet-5
 inputs: [utterances, ontology_summary]
 outputs: candidate_claims
 eval: interview.claim

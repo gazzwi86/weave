@@ -6,6 +6,16 @@ what the app does (next request in development, next boot in production). Loader
 loudly. Lives inside `app/` (not the repo root) because the Docker build context is
 `./app`. Files outside it never reach the image.
 
+Frontmatter carries two model fields, and they are not the same thing:
+
+- `tier: high | fast | none` is what the APP asks for. `src/lib/ai/complete.ts`
+  resolves it to whatever Settings → Models selected for that tier, then calls the
+  connected provider that catalogues that model. An unknown tier throws at load.
+  `none` marks a prompt no surface sends to a model (`mcp.tools`).
+- `eval_model:` is the model `pnpm evals` pins its runs to. Evals grade the prompt,
+  so they need one fixed model whatever a given workspace has selected. The app
+  never reads this field.
+
 | Asset                                      | Does                                                                         |
 | ------------------------------------------ | ---------------------------------------------------------------------------- |
 | `ingest.extract.md`                        | document → candidate facts + source spans                                    |

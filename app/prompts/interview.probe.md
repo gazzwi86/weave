@@ -1,7 +1,8 @@
 ---
 name: interview.probe
 version: 2
-model: claude-opus-5
+tier: high
+eval_model: claude-opus-5
 inputs: [technique_stage, transcript, graph_context, open_threads]
 outputs: next_turn
 eval: interview.probe

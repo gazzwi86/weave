@@ -4,14 +4,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { Executor } from "../db/pool";
 import { getPool } from "../db/pool";
-import { NoModelKeyError } from "../ai/anthropic";
+import { NoModelKeyError } from "../ai/complete";
 
 import { B, RDF, RDFS, W } from "../store/triples";
 
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("../ai/anthropic", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ai/anthropic")>()),
-  complete,
+vi.mock("../ai/complete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ai/complete")>()),
+  // The stub answers with the model TEXT; the router wraps that in usage,
+  // which is pinned in ai/complete.test.ts rather than in every caller suite.
+  complete: async (...args: unknown[]) => ({
+    text: (await complete(...args)) as string,
+    model: "test-model",
+    provider: "Test",
+    inputTokens: 0,
+    outputTokens: 0,
+  }),
 }));
 
 import { checkContradictions } from "./contradictions";

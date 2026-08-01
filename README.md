@@ -54,9 +54,12 @@ For the developer loop (running the app outside Docker, tests, Storybook) see
 
 ## Connect AI (bring your own key)
 
-Weave ships with no model key. AI surfaces stay paused until a member connects
-an Anthropic API key under **Settings → Models** in the app. Costs stay on
-your own key, under your own budget.
+Weave ships with no model connected. AI surfaces stay paused until a member
+connects a provider under **Settings → Models** in the app: Anthropic or OpenAI
+by API key, or a base-URL provider such as a local Ollama with no key at all.
+Connecting stores the models that provider answered with, and the high/fast tier
+pickers choose from them. Every AI call routes to the provider offering the
+selected model. Costs stay on your own key, under your own budget.
 
 External MCP agents bring their own model entirely. They authenticate to
 Weave with an agent token a human mints, full story in

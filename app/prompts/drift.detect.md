@@ -1,7 +1,8 @@
 ---
 name: drift.detect
 version: 1
-model: claude-opus-5
+tier: high
+eval_model: claude-opus-5
 inputs: [edges_with_rationale, wiki_excerpts]
 outputs: contradictions
 eval: drift.detect

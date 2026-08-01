@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, NoModelKeyError, unfence } from "@/lib/ai/anthropic";
+import { complete, NoModelKeyError, unfence } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { STYLE_BLOCK } from "@/lib/prose/validate";
 import { renderPrompt } from "@/lib/prompts";
@@ -75,9 +75,8 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       kinds: kindLines(graph.kinds),
       style_block: STYLE_BLOCK,
     });
-    const reply = ModelReplySchema.safeParse(
-      JSON.parse(unfence(await complete(rendered.meta.model, rendered.text))),
-    );
+    const drafted = await complete(rendered.meta.tier, rendered.text);
+    const reply = ModelReplySchema.safeParse(JSON.parse(unfence(drafted.text)));
     if (!reply.success) {
       return problem("validationFailed", {
         detail: "The drafted shape did not validate against the rule drawer's fields.",
@@ -130,7 +129,9 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       agent: {
         name: "Weave agent",
         type: "SoftwareAgent",
-        model: rendered.meta.model,
+        // The model that actually answered, not a frontmatter wish: the tier
+        // resolves to whatever Settings → Models selected.
+        model: drafted.model,
         prompt: `${rendered.meta.name} v${String(rendered.meta.version)}`,
       },
     };

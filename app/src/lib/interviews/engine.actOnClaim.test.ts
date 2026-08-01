@@ -41,9 +41,17 @@ const ontologySummary = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/store/ontology", () => ({ ontologySummary }));
 
 const complete = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/anthropic")>()),
-  complete,
+vi.mock("@/lib/ai/complete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/ai/complete")>()),
+  // The stub answers with the model TEXT; the router wraps that in usage,
+  // which is pinned in ai/complete.test.ts rather than in every caller suite.
+  complete: async (...args: unknown[]) => ({
+    text: (await complete(...args)) as string,
+    model: "test-model",
+    provider: "Test",
+    inputTokens: 0,
+    outputTokens: 0,
+  }),
 }));
 
 const renderPrompt = vi.hoisted(() => vi.fn());

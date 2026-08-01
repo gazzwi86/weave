@@ -6,6 +6,15 @@ const CLEAN =
   "The barista starts the batch brew at open. The par sheet names the amount.";
 const DIRTY = "We delve into a seamless tapestry of workflows — truly robust.";
 
+/** The router's return shape; only `.text` matters to the prose validator. */
+const said = (text: string) => ({
+  text,
+  model: "test-model",
+  provider: "Test",
+  inputTokens: 0,
+  outputTokens: 0,
+});
+
 describe("lintProse", () => {
   it("passes clean plain prose", () => {
     expect(lintProse(CLEAN)).toEqual([]);
@@ -25,15 +34,18 @@ describe("lintProse", () => {
 
 describe("completeProse", () => {
   it("returns a clean first draft without a retry", async () => {
-    const fn = vi.fn().mockResolvedValue(CLEAN);
-    const r = await completeProse("m", "p", fn);
+    const fn = vi.fn().mockResolvedValue(said(CLEAN));
+    const r = await completeProse("fast", "p", fn);
     expect(r).toEqual({ text: CLEAN, violations: [], repaired: false });
     expect(fn).toHaveBeenCalledTimes(1);
   });
 
   it("repairs a dirty draft exactly once, feeding the violations back", async () => {
-    const fn = vi.fn().mockResolvedValueOnce(DIRTY).mockResolvedValueOnce(CLEAN);
-    const r = await completeProse("m", "p", fn);
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce(said(DIRTY))
+      .mockResolvedValueOnce(said(CLEAN));
+    const r = await completeProse("fast", "p", fn);
     expect(r.text).toBe(CLEAN);
     expect(r.repaired).toBe(true);
     expect(r.violations).toEqual([]);
@@ -44,8 +56,8 @@ describe("completeProse", () => {
   });
 
   it("returns the retry even when it is still dirty — one retry is the bound", async () => {
-    const fn = vi.fn().mockResolvedValue(DIRTY);
-    const r = await completeProse("m", "p", fn);
+    const fn = vi.fn().mockResolvedValue(said(DIRTY));
+    const r = await completeProse("fast", "p", fn);
     expect(r.repaired).toBe(true);
     expect(r.violations.length).toBeGreaterThan(0);
     expect(fn).toHaveBeenCalledTimes(2);

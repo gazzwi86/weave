@@ -18750,6 +18750,11 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                   message:
                     "Every field must carry a data classification. Pick one before saving.",
                 },
+                /* impl-sync 2026-08-01: this model string is now whatever
+                   Settings → Models selected for the prompt's tier, resolved per
+                   call by src/lib/ai/complete.ts and echoed back by
+                   src/app/api/v1/governance/rule-draft/route.ts. With a local
+                   Ollama connected it reads e.g. "qwen2.5-coder:14b". */
                 agent: {
                   name: "Weave agent",
                   type: "SoftwareAgent",

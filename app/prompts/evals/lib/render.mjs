@@ -37,7 +37,7 @@ export async function loadPrompt(name) {
     if (at === -1) throw new Error(`Prompt '${name}': bad frontmatter line '${line}'`);
     meta[line.slice(0, at).trim()] = parseValue(line.slice(at + 1));
   }
-  for (const key of ["name", "model", "inputs"]) {
+  for (const key of ["name", "eval_model", "inputs"]) {
     if (meta[key] === undefined)
       throw new Error(`Prompt '${name}' frontmatter lacks ${key}`);
   }

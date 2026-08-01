@@ -1,0 +1,175 @@
+// @vitest-environment node
+/**
+ * Routing, not model behaviour: these pin WHICH provider a tier reaches and how
+ * loudly it fails when none can serve it. No live endpoint is touched — the
+ * OpenAI-compatible path is asserted through a stubbed `fetch`, the Anthropic
+ * path through a mocked SDK.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { Executor } from "../db/pool";
+
+import { complete, ModelUnavailableError, NoModelKeyError } from "./complete";
+import { encryptKey } from "./keys";
+
+const create = vi.hoisted(() => vi.fn());
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    messages = { create };
+  },
+}));
+
+interface Row {
+  model: string | null;
+  provider: string | null;
+  base_url: string | null;
+  api_key_enc: string | null;
+  connected: number;
+}
+
+const route = (row: Partial<Row>): Executor =>
+  ({
+    query: () =>
+      Promise.resolve({
+        rows: [
+          {
+            model: "qwen2.5-coder:14b",
+            provider: "Ollama",
+            base_url: "http://host.docker.internal:11434/v1",
+            api_key_enc: null,
+            connected: 1,
+            ...row,
+          },
+        ],
+      }),
+  }) as unknown as Executor;
+
+const okReply = (body: unknown) =>
+  vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(body),
+  });
+
+const CHAT = {
+  choices: [{ message: { content: "hello from ollama" } }],
+  usage: { prompt_tokens: 11, completion_tokens: 7 },
+};
+
+describe("complete", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it("routes a tier to the keyless base-URL provider that offers its model", async () => {
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const out = await complete("fast", "say hi", route({}));
+
+    expect(out.text).toBe("hello from ollama");
+    expect(out.model).toBe("qwen2.5-coder:14b");
+    expect(out.provider).toBe("Ollama");
+    expect(out.inputTokens).toBe(11);
+    expect(out.outputTokens).toBe(7);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://host.docker.internal:11434/v1/chat/completions");
+    expect((init.headers as Record<string, string>).authorization).toBeUndefined();
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      model: "qwen2.5-coder:14b",
+      messages: [{ role: "user", content: "say hi" }],
+    });
+  });
+
+  it("sends a bearer token when the provider stored a key", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret");
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await complete(
+      "high",
+      "p",
+      route({ provider: "OpenAI", api_key_enc: encryptKey("sk-open") }),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer sk-open");
+  });
+
+  it("calls Anthropic through its SDK and keeps its token counts", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-env");
+    create.mockResolvedValue({
+      content: [{ type: "text", text: "hi" }],
+      usage: { input_tokens: 3, output_tokens: 4 },
+    });
+
+    const out = await complete(
+      "high",
+      "p",
+      route({ provider: "Anthropic", model: "claude-opus-5", base_url: null }),
+    );
+
+    expect(out).toEqual({
+      text: "hi",
+      model: "claude-opus-5",
+      provider: "Anthropic",
+      inputTokens: 3,
+      outputTokens: 4,
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "claude-opus-5" }),
+    );
+  });
+
+  it("throws NoModelKeyError when no provider is connected at all", async () => {
+    await expect(complete("fast", "p", route({ connected: 0 }))).rejects.toThrow(
+      NoModelKeyError,
+    );
+  });
+
+  it("throws NoModelKeyError when the routed Anthropic row holds no key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    await expect(
+      complete("high", "p", route({ provider: "Anthropic", base_url: null })),
+    ).rejects.toThrow(NoModelKeyError);
+  });
+
+  it("refuses to substitute when nothing connected offers the tier's model", async () => {
+    await expect(
+      complete("fast", "p", route({ provider: null, base_url: null })),
+    ).rejects.toThrow(/No connected provider offers 'qwen2\.5-coder:14b'/);
+  });
+
+  it("refuses when the tier has no model selected", async () => {
+    await expect(
+      complete("fast", "p", route({ model: null, provider: null })),
+    ).rejects.toThrow(/No model is selected for the 'fast' tier/);
+  });
+
+  it("refuses a prompt whose tier is 'none'", async () => {
+    await expect(complete("none", "p", route({}))).rejects.toThrow(ModelUnavailableError);
+  });
+
+  it("reports the provider's own error rather than a bare failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: () => Promise.resolve("model not found"),
+      }),
+    );
+    await expect(complete("fast", "p", route({}))).rejects.toThrow(
+      /Ollama answered 404 .*model not found/,
+    );
+  });
+
+  it("refuses an OpenAI-compatible answer that carries no message", async () => {
+    vi.stubGlobal("fetch", okReply({ choices: [] }));
+    await expect(complete("fast", "p", route({}))).rejects.toThrow(
+      /answered without a message/,
+    );
+  });
+});

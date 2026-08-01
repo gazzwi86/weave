@@ -28,48 +28,9 @@ describe("model-key encryption", () => {
   });
 });
 
-// -- getAnthropicKey ---------------------------------------------------------
+// -- setProviderKey ----------------------------------------------------------
 import type { Executor } from "../db/pool";
 
-import { getAnthropicKey } from "./keys";
-
-const executorWith = (api_key_enc: string | null): Executor =>
-  ({ query: () => Promise.resolve({ rows: [{ api_key_enc }] }) }) as unknown as Executor;
-
-describe("getAnthropicKey", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("prefers the env override", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-env");
-    expect(await getAnthropicKey(executorWith(null))).toBe("sk-env");
-  });
-
-  it("is null (the connect-a-key state) without env or database", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("DATABASE_URL", "");
-    delete process.env.DATABASE_URL;
-    expect(await getAnthropicKey(executorWith(null))).toBeNull();
-  });
-
-  it("decrypts the stored key when the database holds one", async () => {
-    vi.stubEnv("BETTER_AUTH_SECRET", "s3cret");
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("DATABASE_URL", "postgres://x");
-    expect(await getAnthropicKey(executorWith(encryptKey("sk-db-key")))).toBe(
-      "sk-db-key",
-    );
-  });
-
-  it("is null when the row holds no key", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
-    vi.stubEnv("DATABASE_URL", "postgres://x");
-    expect(await getAnthropicKey(executorWith(null))).toBeNull();
-  });
-});
-
-// -- setProviderKey ----------------------------------------------------------
 import { setProviderKey } from "./keys";
 
 describe("setProviderKey", () => {

@@ -61,13 +61,21 @@ Commands you will use constantly (all from `app/`, full list in
 - `pnpm e2e`, Playwright against the running compose stack.
 - `pnpm storybook`, the component workbench.
 
-## 4. Connecting a model key (AI features)
+## 4. Connecting a model (AI features)
 
-Weave ships keyless. Every AI surface (Ask, Interviews, Import, drift
-detection) stays paused with a "connect a key" message until a member adds an
-Anthropic API key in the app under **Settings → Models**
-(`/settings/models`). The key is the workspace's own: usage bills to it and
-`Settings → Billing` shows what the workspace spent.
+Weave ships with nothing connected. Every AI surface (Ask, Interviews, Import,
+drift detection) stays paused with a "connect a key" message until a member
+connects a provider under **Settings → Models** (`/settings/models`): Anthropic
+or OpenAI by API key, or a base-URL provider (a local Ollama, a gateway) with no
+key, where the endpoint is the credential boundary. Connecting probes the
+provider and stores the models it listed; the high/fast tier pickers choose from
+those, and every prompt asks for a tier rather than naming a model. A key is the
+workspace's own: usage bills to it and `Settings → Billing` shows what the
+workspace spent.
+
+Local Ollama from the compose stack: connect `Ollama` with base URL
+`http://host.docker.internal:11434/v1`, no key. The catalogue it returns is the
+models installed on your machine.
 
 This is deliberate (bring-your-own-key, `.SPEC.md` §7). Nothing in
 development, tests or CI needs a key, the degraded state is a tested,

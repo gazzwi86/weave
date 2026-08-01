@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 
-import { complete, NoModelKeyError, unfence } from "../ai/anthropic";
+import { complete, NoModelKeyError, unfence } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 import type { InsightCard, InsightCitation } from "../schemas/insights";
@@ -151,7 +151,7 @@ export async function suggestCards(x: Executor = getPool()): Promise<DraftCard[]
   });
   let answer: string;
   try {
-    answer = await complete(meta.model, text);
+    answer = (await complete(meta.tier, text)).text;
   } catch (e) {
     if (e instanceof NoModelKeyError) return null;
     throw e;

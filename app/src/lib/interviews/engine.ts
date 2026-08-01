@@ -18,7 +18,7 @@
  * graph mid-conversation rather than being handed a pre-computed graph_context) —
  * until then it is a bigger dependency for the same one-shot completion.
  */
-import { complete, unfence } from "@/lib/ai/anthropic";
+import { complete, unfence } from "@/lib/ai/complete";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
@@ -109,7 +109,7 @@ async function nextAiTurn(x: Executor, session: SessionMeta): Promise<UtteranceR
     // ("threads opened but not yet followed" is empty rather than untracked).
     open_threads: "(not tracked yet)",
   });
-  const reply = await complete(probe.meta.model, probe.text);
+  const { text: reply } = await complete(probe.meta.tier, probe.text);
   return appendUtterance(x, session.id, "ai", reply.trim());
 }
 
@@ -167,7 +167,7 @@ export async function distillClaims(
     utterances: utterances.map((u) => `${u.ref}: ${u.speaker}: ${u.text}`).join("\n"),
     ontology_summary: summary,
   });
-  const raw = await complete(rendered.meta.model, rendered.text);
+  const { text: raw } = await complete(rendered.meta.tier, rendered.text);
   const parsed = ClaimsSchema.parse(JSON.parse(unfence(raw)) as unknown);
 
   const out: DistilledClaim[] = [];
@@ -385,7 +385,7 @@ export async function finishSession(
     `Confirmed facts:\n${confirmedText}\n\n` +
     `Transcript:\n${transcriptText(utterances)}\n\n${STYLE_BLOCK}\n\n` +
     `Return markdown only, no commentary.`;
-  const { text: draft } = await completeProse("claude-sonnet-5", prompt);
+  const { text: draft } = await completeProse("fast", prompt);
 
   if (session.proposalId !== null) {
     await addProposalChange(

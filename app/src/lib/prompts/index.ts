@@ -20,7 +20,19 @@ import { z } from "zod";
 export const PromptMetaSchema = z.object({
   name: z.string().min(1),
   version: z.number().int().min(1),
-  model: z.string().min(1),
+  /**
+   * Which model TIER the surface needs. The concrete model is resolved at call
+   * time from `model_tier.selected` (ai/complete.ts), so an unknown tier must
+   * die here rather than route nowhere. `none` marks a prompt that is never
+   * sent to a model at all (mcp.tools is read by the CALLER's model).
+   */
+  tier: z.enum(["high", "fast", "none"]),
+  /**
+   * The model `pnpm evals` pins its runs to. Evals grade a prompt, so they need
+   * one fixed model whatever this workspace's tiers happen to be selecting —
+   * the app never reads this field.
+   */
+  eval_model: z.string().min(1),
   inputs: z.array(z.string()),
   outputs: z.string().min(1),
   eval: z.string().min(1),
