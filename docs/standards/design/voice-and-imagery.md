@@ -37,8 +37,8 @@ to waste your time. Premium, alive, precise: never hype, never cute.
 | **Graph-native vocabulary**            | nodes, edges, kinds, the graph, the model, trace, spotlight.                  | generic `"items"`, `"things"`, `"stuff"`.                                                                              |
 
 - **Sentence case** everywhere: UI labels, buttons, headings, nav. Never Title Case or ALL-CAPS
-  for emphasis. The only all-caps is the `--text-overline` eyebrow, a typographic device, not a
-  shout (see [`typography.md`](typography.md)).
+  for emphasis. The only all-caps is the `--text-2xs` uppercase eyebrow, a typographic device, not
+  a shout (see [`typography.md`](typography.md)).
 - **Numbers and IDs in mono.** Voice and type reinforce each other. Counts, IDs, and metrics render
   in Geist Mono (`typography.md`), so the prose stays human and the data stays precise.
 - **Error copy** names the cause and the next action and never blames the user. It matches the
@@ -148,8 +148,8 @@ decorative**. The house illustration language _is_ the node/edge motif.
   keyframe and its reduced-motion fallback.
 - [`iconography.md`](iconography.md): the node/edge motif construction and the kind shapes reused
   in illustration.
-- [`typography.md`](typography.md): sentence-case, the `--text-overline` all-caps device, mono
-  for numbers/IDs.
+- [`typography.md`](typography.md): sentence-case, the `--text-2xs` uppercase all-caps device,
+  mono for numbers/IDs.
 - [`accessibility.md`](../accessibility.md): `prefers-reduced-motion`, the defined
   offline/unavailable states copy obeys, the legend requirement.
 - [`components.md`](components.md): the defined terminal/empty states copy obeys.

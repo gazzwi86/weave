@@ -115,13 +115,13 @@ taxonomy and theming model are in [`tokens.md`](tokens.md). Roles:
 Full scale in [`typography.md`](typography.md). **Geist Sans** (UI) + **Geist Mono**
 (code/IDs/metrics/numbers), variable, self-hosted, preloaded, `font-display: swap`. Type bundles
 size + line-height + weight + tracking as one token (the Geist/Vercel token-as-class pattern).
-The scale runs `--text-display` `56px/1.05 w300` (gradient-clippable hero) down through
-`--text-h1` `36px/1.1 w700` and `--text-body` `15px/1.5 w400` (default), to `--text-caption`
-`11px` (floor).
+The scale is six tokens: `--text-2xs`/`--text-xs` for micro labels, pills, and mono counts,
+`--text-sm` for buttons and chrome, `--text-md` (default) for body and table text, `--text-base`
+for prose, and `--text-lg` for headings.
 
 Mono is **mandatory** for IDs/IRIs, metrics/numbers, code/SPARQL, and kbd hints, with
 slashed-zero + tabular figures. Headings clamp fluidly. Body stays at a fixed size. Sentence case
-everywhere. All-caps appears only as the `--text-overline` eyebrow device.
+everywhere. All-caps appears only as the `--text-2xs` uppercase eyebrow device.
 
 ## 4. Component stylings
 
@@ -130,14 +130,14 @@ interaction primitives and data-display components (`KpiCard`, `LineChart`, `Bar
 `RankedList`, `DataTable`, `ActivityFeed`, `PieChart`/`DonutChart`, `Heatmap`, `AlertBanner`).
 All components consume `var(--token)` only. The headline rules for every component:
 
-- **Buttons**: `--radius-base`, `--space-3`/`--space-5` padding, `--font-weight-semibold`,
-  `--text-body-sm`. Primary uses `--color-accent-primary`. States use `-hover`/`-active`/`-soft`
+- **Buttons**: `--radius-base`, `--space-3`/`--space-5` padding, semibold weight,
+  `--text-sm`. Primary uses `--color-accent-primary`. States use `-hover`/`-active`/`-soft`
   and `--ring-focus` on keyboard focus.
 - **Cards & surfaces**: `--color-surface`, `--color-border`, `--radius-base`/`--radius-lg`,
   `--space-4`/`--space-5` padding, `--shadow-1`. Flat-fast, no gradient fill.
 - **Inputs**: `--color-surface`, `--color-border` → `--color-border-strong` on focus +
   `--ring-focus`. `aria-invalid` + `--color-danger` on error.
-- **Badges/chips**: `--radius-sm`, `--text-caption`, kind/status colour **plus** shape/icon, never
+- **Badges/chips**: `--radius-sm`, `--text-xs`, kind/status colour **plus** shape/icon, never
   colour alone.
 - **Overlays, modals, Cmd-K palette**: `--color-overlay`, `--radius-lg`, `--shadow-overlay`,
   glass permitted, trap + restore focus, `Escape` to close (`accessibility.md`). The **Cmd-K
@@ -205,7 +205,7 @@ This is the section an agent reads to stay on-brand. The literal values resolve 
 - _Button (primary):_ "Geist Sans 13px semibold, `--space-3`/`--space-5` padding,
   `--radius-base`, fill `--color-accent-primary`, `--ring-focus` on keyboard focus, sentence case."
 - _KPI card:_ "`--color-surface` card, `--radius-base`, `--shadow-1`, label in
-  `--color-text-muted` `--text-label`, value in **Geist Mono** `--text-h2` tabular-nums."
+  `--color-text-muted` `--text-2xs`, value in **Geist Mono** `--text-lg` tabular-nums."
 - _Graph node:_ "filled circle at `--color-kind-{key}`, kind shape/glyph inside, `--glow-brand`
   halo when active only. Thin `--color-border` edges brighten to accent on focus."
 - _Empty-state:_ "node/edge line spot illustration on navy, one focal spectrum-haloed node, house

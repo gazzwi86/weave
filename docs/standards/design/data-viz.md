@@ -157,12 +157,12 @@ groups) has no defined colours. Resolution, consistent with `color.md`:
 
 | Widget                    | Treatment                                                                                                                                                                                                                  |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KpiCard`                 | value in `--font-mono` `--text-h2`, tabular figures. Delta in `--color-success`/`--color-danger` **with ▲/▼ glyph** (not colour-alone). Sparkline uses one `--color-series-1`                                              |
+| `KpiCard`                 | value in `--font-mono` `--text-lg`, tabular figures. Delta in `--color-success`/`--color-danger` **with ▲/▼ glyph** (not colour-alone). Sparkline uses one `--color-series-1`                                              |
 | `LineChart` / `AreaChart` | line `--color-series-*`. Area fill at low alpha of the same. Gridlines `--color-border-soft`. **Multi-series gets distinct dash patterns** (solid/dashed/dotted) so lines differ without colour. Axes `--color-text-muted` |
 | `BarChart`                | bars `--color-series-*` (or `--color-kind-*` if kind-valued). `--radius-sm` bar corners. Direct value labels where space allows                                                                                            |
 | `PieChart` / `DonutChart` | slices `--color-series-*`. **Direct labels / leader lines**, not a colour-only legend. Donut centre may hold a `--font-mono` total                                                                                         |
 | `Heatmap` (chart)         | the sequential `--color-heat-*` ramp. Cell values shown on hover/focus. A colour-scale legend                                                                                                                              |
-| chart text                | titles `--text-h4`, axis/labels `--text-body-sm`/`--text-label`, numbers `--font-mono` tabular                                                                                                                             |
+| chart text                | titles `--text-md`, axis/labels `--text-xs`/`--text-2xs`, numbers `--font-mono` tabular                                                                                                                             |
 
 ## Accessible data-viz rules
 
