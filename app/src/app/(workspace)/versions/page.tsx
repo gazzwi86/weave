@@ -16,6 +16,7 @@ import { Suspense } from "react";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { VersionsTemplate } from "@ui/templates/versions/VersionsTemplate";
+import { firstFailingRuleId } from "@ui/templates/versions/versionsDerive";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { GovernanceResponse } from "@/lib/schemas/governance";
@@ -123,6 +124,8 @@ function VersionsContainer() {
       proposals={slice.proposals}
       tripleDiffs={slice.tripleDiffs}
       warningCount={governanceQuery.data?.data.stats.warnings ?? 0}
+      violationCount={governanceQuery.data?.data.stats.violations ?? 0}
+      failingRuleId={firstFailingRuleId(governanceQuery.data?.data.rules ?? [])}
       openNewProposalToken={newProposalToken}
       entities={
         graphQuery.data?.data.nodes.map((node) => ({
@@ -151,6 +154,13 @@ function VersionsContainer() {
       }}
       onViewRules={() => {
         router.push("/governance?tab=rules");
+      }}
+      onOpenRule={(ruleId) => {
+        router.push(
+          ruleId === undefined
+            ? "/governance?tab=rules"
+            : `/governance?tab=rules&rule=${encodeURIComponent(ruleId)}`,
+        );
       }}
     />
   );

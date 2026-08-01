@@ -20,6 +20,9 @@ const VERSIONS = graphJson.versions as ProposalsResponse["versions"];
 const WARNINGS = governanceJson.rules
   .filter((r) => r.severity === "warning")
   .reduce((n, r) => n + r.fails.length, 0);
+const VIOLATIONS = governanceJson.rules
+  .filter((r) => r.severity === "violation")
+  .reduce((n, r) => n + r.fails.length, 0);
 /** The real graph entities — same 43 nodes the BFF's explore-graph slice serves. */
 const ENTITIES = graphJson.nodes.map((node) => ({
   id: node.id,
@@ -54,6 +57,7 @@ const meta = {
     proposals: SLICE.proposals,
     tripleDiffs: SLICE.tripleDiffs,
     warningCount: WARNINGS,
+    violationCount: VIOLATIONS,
     entities: ENTITIES,
     onStageChange: fn(() => Promise.resolve()),
     onRequestChanges: fn(),
@@ -89,6 +93,7 @@ const meta = {
     onPublish: fn(() => Promise.resolve()),
     onViewOnCanvas: fn(),
     onViewRules: fn(),
+    onOpenRule: fn(),
   },
 } satisfies Meta<typeof VersionsTemplate>;
 
@@ -97,13 +102,21 @@ type Story = StoryObj<typeof meta>;
 
 /** Current-version card, proposal list and the derived timeline. */
 export const Default: Story = {
-  play: async ({ canvas }) => {
+  play: async ({ args, canvas, userEvent }) => {
     await expect(canvas.getByText("Versions & changes")).toBeVisible();
-    // Compliance chips carry the derived warning count — on the current-version
-    // card and frozen onto the latest timeline entry.
+    // The seed has live Violation-severity fails (governance.json), so the
+    // compliance line must say "failing", never "pass" — on the current-version
+    // card chip and frozen onto the latest timeline entry.
     expect(
-      canvas.getAllByText(`Rules pass (SHACL) · ${String(WARNINGS)} warnings`),
+      canvas.getAllByText(`Rules failing (SHACL) · ${String(VIOLATIONS)} violations`),
     ).toHaveLength(2);
+    // The card chip is a link to Governance › Rules (the timeline copy is not —
+    // it's a past-version snapshot, not this component).
+    const chip = canvas.getByRole("button", {
+      name: `Rules failing (SHACL) · ${String(VIOLATIONS)} violations`,
+    });
+    await userEvent.click(chip);
+    expect(args.onOpenRule).toHaveBeenCalled();
     // The seed's already-merged "Supplier onboarding" proposal IS the changeset:
     // merged, and with no `publishedInVersionId` (migrations/0020) it has not been
     // frozen into a version yet. Publishing v15 is what would take it off this line.
@@ -300,12 +313,17 @@ export const MergeAndPublish: Story = {
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await untilVisible(() => drawer.getByText(/SHACL/));
-    // One group per source proposal, headed by its name, owner and intent — the
-    // "via proposal" placeholder this replaced never named anything.
+    // One group per source proposal, headed by its name and owner exactly once —
+    // the group used to repeat the proposal name a second time as a "via …"
+    // attribution; that carried no information the header didn't already have.
+    await expect(drawer.getByText("“Supplier onboarding” — Ben Melbourne")).toBeVisible();
+    expect(drawer.queryByText(/via “Supplier onboarding”/)).not.toBeInTheDocument();
+    // The seed has live violations, so the preflight row must say "failing", not
+    // "pass" — the row itself is a link to Governance › Rules.
     await expect(
-      drawer.getByText(
-        /“Supplier onboarding” — Ben Melbourne · via “Supplier onboarding”/,
-      ),
+      drawer.getByRole("button", {
+        name: new RegExp(`failing · ${String(VIOLATIONS)} violations`),
+      }),
     ).toBeVisible();
     // Release note is required — publishing without one shows the error state.
     await userEvent.click(drawer.getByRole("button", { name: "Publish v15" }));

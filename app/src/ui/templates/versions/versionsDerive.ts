@@ -1,5 +1,6 @@
 import type { PublishedVersion } from "@ui/organisms/version-timeline/VersionTimeline";
 
+import type { Rule } from "@/lib/schemas/governance";
 import type { Proposal, ProposalsResponse, TripleDiff } from "@/lib/schemas/proposals";
 
 /** Re-exported for existing consumers — the schema now owns the alias. */
@@ -57,15 +58,50 @@ export function versionNote(
   )} entities — ${subjects}.`;
 }
 
+/** "1 warning" / "2 warnings" — same rule for any counted noun. */
+export function pluralWord(n: number, word: string): string {
+  return `${String(n)} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/**
+ * The SHACL compliance line — shared by the current-version chip, the
+ * pre-publish preflight row and the timeline's frozen snapshot. SHACL only
+ * "passes" when there are zero Violation-severity fails; Warning-severity
+ * fails never block, but a Violation means the model is currently
+ * non-compliant and the line must say so, not "pass" (it used to,
+ * unconditionally, regardless of `violations`).
+ */
+export function shaclComplianceLine(violations: number, warnings: number): string {
+  return violations === 0
+    ? `Rules pass (SHACL) · ${pluralWord(warnings, "warning")}`
+    : `Rules failing (SHACL) · ${pluralWord(violations, "violation")}`;
+}
+
+/** First shape with a live fail — violations before warnings — the id the
+ *  compliance chip/preflight row link to in Governance › Rules. */
+export function firstFailingRuleId(rules: readonly Rule[]): string | undefined {
+  return (
+    rules.find((r) => r.severity === "violation" && r.fails.length > 0) ??
+    rules.find((r) => r.severity === "warning" && r.fails.length > 0)
+  )?.id;
+}
+
 /**
  * Timeline rows for `VersionTimeline`: notes derived from the diffs, `diffVs`
  * from array order (each version diffs against the next-older one), the
  * frozen compliance snapshot on the latest.
+ *
+ * The snapshot is plain text, never a link: `warningCount`/`violationCount`
+ * are today's LIVE governance numbers (the same ones the current-version
+ * chip renders), but this row is a historical snapshot of a past version.
+ * Linking it to today's live Rules panel would misrepresent an old version's
+ * compliance as something you can still go fix — it can't be, it's frozen.
  */
 export function timelineVersions(
   versions: ProposalsResponse["versions"],
   tripleDiffs: Readonly<Record<string, TripleDiff>>,
   warningCount: number,
+  violationCount: number,
 ): PublishedVersion[] {
   return versions.map((v, i) => {
     const older = versions[i + 1] as (typeof versions)[number] | undefined;
@@ -77,7 +113,7 @@ export function timelineVersions(
       notes: versionNote(v.id, tripleDiffs, v.releaseNote),
       diffVs: older?.id,
       compliance: v.current
-        ? [`Rules pass (SHACL) · ${String(warningCount)} warnings`, "Provenance recorded"]
+        ? [shaclComplianceLine(violationCount, warningCount), "Provenance recorded"]
         : undefined,
     };
   });
