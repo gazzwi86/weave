@@ -18,6 +18,7 @@ const ROWS: EntityRow[] = [
     status: "published",
     steward: "Matty Young",
     updated: "2d ago",
+    violations: { violations: 0, warnings: 0 },
   },
   {
     id: "task-loyalty",
@@ -28,6 +29,8 @@ const ROWS: EntityRow[] = [
     status: "draft",
     steward: "Shelley Hamer",
     updated: "Today",
+    // Mirrors seed/data/governance.json: ProcessOwnerShape (warning) fails task-loyalty.
+    violations: { violations: 0, warnings: 1 },
   },
   {
     id: "con-pci",
@@ -38,6 +41,7 @@ const ROWS: EntityRow[] = [
     status: "published",
     steward: "Matty Young",
     updated: "Yesterday",
+    violations: { violations: 0, warnings: 0 },
   },
   {
     id: "fact-sales",
@@ -48,6 +52,7 @@ const ROWS: EntityRow[] = [
     status: "published",
     steward: "Jordan Barnard",
     updated: "3d ago",
+    violations: { violations: 0, warnings: 0 },
   },
 ];
 
@@ -96,6 +101,23 @@ const DETAIL: InspectorDetail = {
     },
   ],
   wikiPage: { id: "technology/square-pos", title: "Square POS — why Square" },
+  violations: [],
+};
+
+// Mirrors seed/data/governance.json: ComponentOwnerShape (violation) fails cmp-deputy —
+// used to demo the inspector's Violations section (FIX 3).
+const DETAIL_WITH_VIOLATION: InspectorDetail = {
+  ...DETAIL,
+  id: "cmp-deputy",
+  name: "Deputy till",
+  violations: [
+    {
+      severity: "violation",
+      path: "https://ont.bellbird.coffee/owns",
+      message: "Every component must have a domain or an actor accountable for it.",
+      sourceShape: "ComponentOwnerShape",
+    },
+  ],
 };
 
 const meta = {
@@ -183,6 +205,33 @@ export const WithInspector: Story = {
     await expect(args.onEditEntity).toHaveBeenCalledWith("cmp-square");
     await userEvent.click(canvas.getByRole("button", { name: "New entity" }));
     await expect(args.onNewEntity).toHaveBeenCalled();
+  },
+};
+
+export const WithInspectorViolation: Story = {
+  args: {
+    selectedId: "cmp-deputy",
+    rows: [
+      {
+        ...ROWS[0],
+        id: "cmp-deputy",
+        name: "Deputy till",
+        violations: { violations: 1, warnings: 0 },
+      },
+      ...ROWS.slice(1),
+    ],
+    inspector: { state: "ready", detail: DETAIL_WITH_VIOLATION },
+  },
+  play: async ({ canvas }) => {
+    // Column: word carries the severity, not just colour (docs/standards/design/color.md).
+    await expect(canvas.getByText("1 violation")).toBeInTheDocument();
+    // Inspector: verbatim message + path + source shape, armed before Edit.
+    await expect(
+      canvas.getByText(
+        "Every component must have a domain or an actor accountable for it.",
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("ComponentOwnerShape")).toBeInTheDocument();
   },
 };
 

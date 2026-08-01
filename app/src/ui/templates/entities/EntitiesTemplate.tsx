@@ -7,6 +7,7 @@ import { Icon } from "@ui/atoms/Icon";
 import { IconButton } from "@ui/atoms/IconButton";
 import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Pill } from "@ui/atoms/Pill";
+import { SeverityBadge, type Severity } from "@ui/atoms/SeverityBadge";
 import { Skeleton } from "@ui/atoms/Skeleton";
 import { Tooltip } from "@ui/atoms/Tooltip";
 import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
@@ -41,6 +42,16 @@ export interface EntityRow {
   status: "published" | "draft";
   steward: string;
   updated: string;
+  /** This entity's current SHACL fails, tallied by severity — the Rules page's
+   * per-shape `fails` counted for one focus node. */
+  violations: { violations: number; warnings: number };
+}
+
+export interface InspectorViolation {
+  severity: Severity;
+  path: string;
+  message: string;
+  sourceShape: string;
 }
 
 export interface InspectorRelation {
@@ -62,6 +73,8 @@ export interface InspectorDetail {
   relations: readonly InspectorRelation[];
   terms: readonly { term: string; definition: string }[];
   wikiPage: { id: string; title: string } | null;
+  /** This entity's SHACL fails — what to fix before hitting Edit. */
+  violations: readonly InspectorViolation[];
 }
 
 export type EntitiesInspector =
@@ -107,6 +120,34 @@ export interface EntitiesTemplateProps {
  * `useCanvasDrafts.ts`'s `DRAFT_PROPOSAL_NAME`; only used for toast copy here. */
 const DRAFT_PROPOSAL_NAME = "Canvas drafts";
 
+/**
+ * Both severities can hold at once, so both render — colour is never the only
+ * signal (docs/standards/design/color.md, the SeverityBadge tint incident): the
+ * word "violation"/"warning" carries the meaning, the danger/warn tint reinforces it.
+ */
+function ViolationsCell({
+  violations,
+  warnings,
+}: Readonly<{ violations: number; warnings: number }>) {
+  if (violations === 0 && warnings === 0) {
+    return <span className="text-text-subtle">—</span>;
+  }
+  return (
+    <span className="flex flex-col gap-0.5 text-xs font-medium">
+      {violations > 0 && (
+        <span className="text-danger">
+          {violations} {violations === 1 ? "violation" : "violations"}
+        </span>
+      )}
+      {warnings > 0 && (
+        <span className="text-warn">
+          {warnings} {warnings === 1 ? "warning" : "warnings"}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const COLUMNS: readonly DataTableColumn<EntityRow>[] = [
   {
     id: "name",
@@ -133,6 +174,12 @@ const COLUMNS: readonly DataTableColumn<EntityRow>[] = [
     header: "Status",
     width: "110px",
     render: (row) => <Pill variant={row.status}>{row.status}</Pill>,
+  },
+  {
+    id: "violations",
+    header: "Violations",
+    width: "130px",
+    render: (row) => <ViolationsCell {...row.violations} />,
   },
   {
     id: "steward",
@@ -257,6 +304,28 @@ function InspectorBody({
             <span className="flex-1 truncate">{detail.wikiPage.title}</span>
             <span className="text-text-subtle">→</span>
           </button>
+        </>
+      )}
+      {detail.violations.length > 0 && (
+        <>
+          <InsSection>Violations</InsSection>
+          {detail.violations.map((v, index) => (
+            <div
+              key={`${v.sourceShape}-${v.path}-${String(index)}`}
+              className="flex flex-col gap-1 py-1.5 text-sm border-b border-border-soft last:border-b-0"
+            >
+              <div className="flex items-center gap-2">
+                <SeverityBadge severity={v.severity} />
+                <span className="font-mono text-xs text-text-subtle">
+                  {v.sourceShape}
+                </span>
+              </div>
+              <p className="m-0 text-text-muted">{v.message}</p>
+              <span className="font-mono text-xs text-text-subtle break-all">
+                {v.path}
+              </span>
+            </div>
+          ))}
         </>
       )}
       <div className="mt-4 flex gap-2">

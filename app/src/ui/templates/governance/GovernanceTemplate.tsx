@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
@@ -162,6 +163,7 @@ export function GovernanceTemplate({
   onDeleteStatement,
 }: Readonly<GovernanceTemplateProps>) {
   const { toast } = useToast();
+  const router = useRouter();
   const openEntity =
     onOpenEntity ??
     ((id: string) => {
@@ -319,8 +321,10 @@ export function GovernanceTemplate({
                 },
               );
             },
+            // `fail.node` is the graph node id (RuleRow.tsx), not the IRI — the
+            // Entities page reads it straight off `?selected=` (RuleFailSchema.node).
             onOpenInstance: (node) => {
-              toast("info", `Opening ${node} on the Entities page.`);
+              router.push(`/entities?selected=${encodeURIComponent(node)}`);
             },
             onEditRule: (rule) => {
               drawers.openRuleDrawer({

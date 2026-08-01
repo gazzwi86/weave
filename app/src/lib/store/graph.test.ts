@@ -3,8 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "../db/pool";
 import type { FilterClause } from "../api/filter";
+import type { ValidationResult } from "../shacl";
 
-import { clauseSql, entitiesPage, entityDetail, loadGraph } from "./graph";
+import {
+  clauseSql,
+  entitiesPage,
+  entityDetail,
+  loadGraph,
+  toEntityViolation,
+  violationCounts,
+} from "./graph";
 
 function fakeExecutor(rows: unknown[]): Executor {
   return { query: vi.fn(() => Promise.resolve({ rows })) } as unknown as Executor;
@@ -101,7 +109,14 @@ describe("entitiesPage", () => {
       "WHERE lower(kind) = lower($2) AND (status IS NOT NULL AND status <> '')",
     );
     expect(params).toEqual(["urn:weave:graph:main", "system", 20, 0]);
-    expect(result.rows).toEqual([{ id: "n1" }, { id: "n2" }]);
+    // The fake Executor can't run the real SHACL validation path (no oxigraph
+    // projection behind it), so `shaclByFocus`'s own resilience — same as
+    // governance.ts's `validated` — reports "no violations yet" rather than
+    // throwing through the route.
+    expect(result.rows).toEqual([
+      { id: "n1", violations: { violations: 0, warnings: 0 } },
+      { id: "n2", violations: { violations: 0, warnings: 0 } },
+    ]);
   });
 });
 
@@ -111,12 +126,65 @@ describe("entityDetail", () => {
     await expect(entityDetail("gone", x)).resolves.toBeNull();
   });
 
-  it("returns the detail when the entity exists", async () => {
-    const detail = { entity: { id: "n1" }, relations: [], terms: [] };
+  it("returns the detail plus its (possibly empty) violations", async () => {
+    const detail = {
+      entity: { id: "n1", iri: "bellbird:component/n1" },
+      relations: [],
+      terms: [],
+    };
     const x = fakeExecutor([{ detail }]);
-    await expect(entityDetail("n1", x)).resolves.toEqual(detail);
+    await expect(entityDetail("n1", x)).resolves.toEqual({ ...detail, violations: [] });
   });
 });
+
+describe("violationCounts", () => {
+  it("tallies violations and warnings separately", () => {
+    const results = [
+      result({ resultSeverity: "Violation" }),
+      result({ resultSeverity: "Warning", sourceShape: "S2" }),
+      result({ resultSeverity: "Warning", sourceShape: "S2" }),
+    ];
+    expect(violationCounts(results)).toEqual({ violations: 1, warnings: 2 });
+  });
+
+  it("is zero for an entity with no results", () => {
+    expect(violationCounts()).toEqual({ violations: 0, warnings: 0 });
+    expect(violationCounts([])).toEqual({ violations: 0, warnings: 0 });
+  });
+
+  it("does not count Info results as either", () => {
+    expect(violationCounts([result({ resultSeverity: "Info" })])).toEqual({
+      violations: 0,
+      warnings: 0,
+    });
+  });
+});
+
+describe("toEntityViolation", () => {
+  it("reshapes a ValidationResult for the inspector, lowercasing severity", () => {
+    const r = result({});
+    expect(toEntityViolation(r)).toEqual({
+      severity: "violation",
+      path: "https://ont.bellbird.coffee/owns",
+      message: "Every component must have a domain or an actor accountable for it.",
+      sourceShape: "ComponentOwnerShape",
+    });
+  });
+});
+
+function result(over: Partial<ValidationResult>): ValidationResult {
+  return {
+    focusNode: "bellbird:component/deputy",
+    resultPath: "https://ont.bellbird.coffee/owns",
+    inversePath: true,
+    value: null,
+    resultSeverity: "Violation",
+    sourceShape: "ComponentOwnerShape",
+    sourceConstraintComponent: "sh:MinCountConstraintComponent",
+    resultMessage: "Every component must have a domain or an actor accountable for it.",
+    ...over,
+  };
+}
 
 describe("loadGraph", () => {
   it("returns the queried graph row", async () => {

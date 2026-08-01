@@ -72,7 +72,10 @@ const untilVisible = async (get: () => HTMLElement) => {
 const meta = {
   title: "Templates/GovernanceTemplate",
   component: GovernanceTemplate,
-  parameters: { layout: "fullscreen" },
+  // The template now calls useRouter() directly (FIX 4: "Open instance" pushes
+  // to /entities?selected=<node>) — opt into the addon's App Router mock so it
+  // doesn't fall through to the real Next.js hook, which throws with no provider.
+  parameters: { layout: "fullscreen", nextjs: { appDirectory: true } },
   decorators: [
     (Story) => (
       <ToastProvider>

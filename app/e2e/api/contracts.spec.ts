@@ -182,6 +182,7 @@ interface Entity {
   kind: string;
   name: string;
   description?: string;
+  violations?: { violations: number; warnings: number };
 }
 
 const entitiesWhere = async (
@@ -194,6 +195,42 @@ const entitiesWhere = async (
   expect(res.status()).toBe(200);
   return (await res.json()) as Entity[];
 };
+
+test.describe("SHACL violations reach the entities API (real oxigraph wiring, not mocked)", () => {
+  // seed/data/governance.json's ComponentOwnerShape (violation) fails cmp-deputy —
+  // the unit route tests mock the Executor, so this is the one place the real
+  // getReport/getStore join actually runs end to end.
+  test("a list row carries this entity's violation counts", async ({ request }) => {
+    const [row] = await entitiesWhere(request, 'id eq "cmp-deputy"');
+    expect(row.violations).toEqual({ violations: 1, warnings: 0 });
+  });
+
+  test("a clean entity's row shows no violations", async ({ request }) => {
+    const [row] = await entitiesWhere(request, 'id eq "cmp-square"');
+    expect(row.violations).toEqual({ violations: 0, warnings: 0 });
+  });
+
+  test("the inspector detail carries the result itself, verbatim", async ({
+    request,
+  }) => {
+    const res = await request.get("/api/v1/entities/cmp-deputy");
+    expect(res.status()).toBe(200);
+    const body = (await res.json()) as {
+      violations: {
+        severity: string;
+        path: string;
+        message: string;
+        sourceShape: string;
+      }[];
+    };
+    expect(body.violations).toContainEqual({
+      severity: "violation",
+      path: "https://ont.bellbird.coffee/owns",
+      message: "Every component must have a domain or an actor accountable for it.",
+      sourceShape: "ComponentOwnerShape",
+    });
+  });
+});
 
 test.describe("RFC 7644 — the filter subset the UI needs", () => {
   test("eq narrows to one attribute value", async ({ request }) => {

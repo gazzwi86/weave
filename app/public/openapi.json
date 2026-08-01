@@ -437,6 +437,27 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "violations": {
+                            "description": "Present on the Entities list slice only — the canvas/explore graph doesn't validate per node",
+                            "type": "object",
+                            "properties": {
+                              "violations": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "warnings": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "violations",
+                              "warnings"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -688,6 +709,27 @@
                         "items": {
                           "type": "string"
                         }
+                      },
+                      "violations": {
+                        "description": "Present on the Entities list slice only — the canvas/explore graph doesn't validate per node",
+                        "type": "object",
+                        "properties": {
+                          "violations": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "warnings": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "violations",
+                          "warnings"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -881,6 +923,27 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "violations": {
+                          "description": "Present on the Entities list slice only — the canvas/explore graph doesn't validate per node",
+                          "type": "object",
+                          "properties": {
+                            "violations": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "warnings": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "violations",
+                            "warnings"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -1146,6 +1209,42 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "violations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "violation",
+                              "warning",
+                              "info"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "description": "sh:resultPath"
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "sh:resultMessage, verbatim"
+                          },
+                          "sourceShape": {
+                            "type": "string",
+                            "description": "sh:sourceShape, the shacl_shape.id"
+                          }
+                        },
+                        "required": [
+                          "severity",
+                          "path",
+                          "message",
+                          "sourceShape"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "This entity's current SHACL fails — what to fix before Edit"
                     }
                   },
                   "required": [
@@ -1153,7 +1252,8 @@
                     "kind",
                     "relations",
                     "terms",
-                    "wikiPage"
+                    "wikiPage",
+                    "violations"
                   ],
                   "additionalProperties": false
                 }
