@@ -39,6 +39,7 @@ import type {
 
 import { useCanvasDrafts } from "../useCanvasDrafts";
 import { useGates } from "../useGates";
+import { initialSelectedId } from "./selectedParam";
 
 const PAGE_SIZE = 20;
 const STRATUM_ORDER: readonly StratumId[] = [
@@ -480,14 +481,6 @@ function EntitiesContainer({
       )}
     </>
   );
-}
-
-/** `?selected=` reads as "none" the same way an absent param does — an empty-string
- * value can't select a row that doesn't exist. Pure so it's unit-testable without
- * mounting the query-driven container. */
-export function initialSelectedId(params: URLSearchParams): string | null {
-  const raw = params.get("selected");
-  return raw === null || raw === "" ? null : raw;
 }
 
 function EntitiesFromParams() {

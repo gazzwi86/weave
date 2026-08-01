@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { initialSelectedId } from "./page";
+import { initialSelectedId } from "./selectedParam";
 
 /**
  * `?selected=<node>` is how the Rules page's "Open instance" button arms the
