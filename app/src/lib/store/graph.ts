@@ -18,7 +18,7 @@ import {
   type GraphNode,
   type ViolationCounts,
 } from "../schemas/graph";
-import { governanceSlice, type ShaclValidator } from "./governance";
+import { governanceSlice, nodeIdsByIri, type ShaclValidator } from "./governance";
 import {
   CONNECTORS,
   EDGES,
@@ -172,14 +172,20 @@ async function shaclByFocus(
       import("../shacl"),
       import("../sparql/store"),
     ]);
-    const { report } = await getReport(x, getStore(), MAIN_GRAPH);
-    const byIri = new Map<string, ValidationResult[]>();
+    const [{ report }, nodeId] = await Promise.all([
+      getReport(x, getStore(), MAIN_GRAPH),
+      nodeIdsByIri(x, MAIN_GRAPH),
+    ]);
+    // Keyed by node id, not focus IRI: a result's focusNode is absolute while a node
+    // row's `iri` is prefixed, so keying by IRI matches nothing against a real store.
+    const byNode = new Map<string, ValidationResult[]>();
     for (const r of report.results) {
-      const list = byIri.get(r.focusNode);
+      const key = nodeId.get(r.focusNode) ?? r.focusNode;
+      const list = byNode.get(key);
       if (list) list.push(r);
-      else byIri.set(r.focusNode, [r]);
+      else byNode.set(key, [r]);
     }
-    return byIri;
+    return byNode;
   } catch (error) {
     console.warn("[shacl] validation unavailable, entities report no violations:", error);
     return new Map();
@@ -216,14 +222,14 @@ export async function entitiesPage(
   const where = clauses.map((c) => clauseSql(c, params));
   const filter = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const sql = `${ENTITIES_SQL}${filter} ORDER BY ${NODE_ORDER}`;
-  const [result, byIri] = await Promise.all([
+  const [result, byNode] = await Promise.all([
     queryPage<{ node: GraphNode }>(x, sql, params, page),
     shaclByFocus(x),
   ]);
   return {
     rows: result.rows.map((r) => ({
       ...r.node,
-      violations: violationCounts(byIri.get(r.node.iri)),
+      violations: violationCounts(byNode.get(r.node.id)),
     })),
     total: result.total,
   };
@@ -279,7 +285,7 @@ export async function entityDetail(
   const { rows } = await x.query<{ detail: EntityDetail }>(ENTITY_SQL, [MAIN_GRAPH, id]);
   if (rows.length === 0) return null;
   const detail = rows[0].detail;
-  const byIri = await shaclByFocus(x);
-  const results = byIri.get(detail.entity.iri) ?? [];
+  const byNode = await shaclByFocus(x);
+  const results = byNode.get(id) ?? [];
   return { ...detail, violations: results.map(toEntityViolation) };
 }

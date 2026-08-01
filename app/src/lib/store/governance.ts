@@ -51,13 +51,30 @@ const NODE_IDS_SQL = `
  * contract change — the response grows the computed-at/expires-at/re-check state the
  * decision calls for, and "unavailable" becomes a state it can name.
  */
+/**
+ * Focus-node IRI → graph node id, for the whole graph in one query.
+ *
+ * Exported because the entities slice needs the same join: a SHACL result names
+ * its focus by absolute IRI (`https://ont.bellbird.coffee/component/deputy`) while
+ * a node row carries the prefixed form (`bellbird:component/deputy`), so matching
+ * the two by string silently returns nothing. That mismatch shipped once already —
+ * unit tests mocked the Executor, which made both sides agree by construction, and
+ * only the live-stack contract test caught it.
+ */
+export async function nodeIdsByIri(
+  x: Executor,
+  graph: string,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = await x.query<{ iri: string; id: string }>(NODE_IDS_SQL, [graph]);
+  return new Map(ids.rows.map((r) => [r.iri, r.id]));
+}
+
 async function shaclResults(x: Executor, graph: string): Promise<ShaclResults> {
-  const [{ getReport }, { getStore }, ids] = await Promise.all([
+  const [{ getReport }, { getStore }, nodeId] = await Promise.all([
     import("../shacl"),
     import("../sparql/store"),
-    x.query<{ iri: string; id: string }>(NODE_IDS_SQL, [graph]),
+    nodeIdsByIri(x, graph),
   ]);
-  const nodeId = new Map(ids.rows.map((r) => [r.iri, r.id]));
   const { report } = await getReport(x, getStore(), graph);
   const results = new Map<string, { targets: number; fails: Rule["fails"] }>(
     report.shapes.map((s) => [s.id, { targets: s.targets, fails: [] }]),
