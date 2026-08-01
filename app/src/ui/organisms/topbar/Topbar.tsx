@@ -63,6 +63,8 @@ export interface TopbarProps {
   counts?: TopbarCounts;
   /** Violations count → Governance's rules tab, where they're explained. */
   onViolationsClick: () => void;
+  /** Entities count → the Entities list. */
+  onEntitiesClick: () => void;
   newActions: TopbarNewActions;
   /**
    * Which "New" menu entries the signed-in role may not use — `true` HIDES that
@@ -87,43 +89,62 @@ const COUNT_LABELS: readonly {
   { key: "violations", label: "violations", tone: "text-danger" },
 ];
 
+const COUNT_TITLES: Partial<Record<keyof TopbarCounts, string>> = {
+  entities: "Open the entities list",
+  violations: "Open the rules that are failing",
+};
+
 function ExploreCounts({
   counts,
+  onEntitiesClick,
   onViolationsClick,
-}: Readonly<{ counts: TopbarCounts; onViolationsClick: () => void }>) {
+}: Readonly<{
+  counts: TopbarCounts;
+  onEntitiesClick: () => void;
+  onViolationsClick: () => void;
+}>) {
+  const onClick: Partial<Record<keyof TopbarCounts, () => void>> = {
+    entities: onEntitiesClick,
+    violations: onViolationsClick,
+  };
+  // Only relations has no destination of its own — that's the one count the
+  // group label still needs to carry; entities and violations announce
+  // themselves via their own button text, so naming them again here would
+  // double-announce both.
   return (
     <div
       role="group"
-      aria-label={`Workspace stats: ${String(counts.entities)} entities, ${String(counts.relations)} relations, ${String(counts.violations)} violations`}
-      className="mr-1 flex items-center gap-3.5 border-r border-border-strong pr-3.5"
+      aria-label={`Workspace stats: ${String(counts.relations)} relations`}
+      className="mr-1 flex items-center gap-4 border-r border-border-strong pr-3.5"
     >
-      {COUNT_LABELS.map(({ key, label, tone }) =>
-        key === "violations" ? (
+      {COUNT_LABELS.map(({ key, label, tone }) => {
+        const value = (
+          <>
+            <span className={cx("font-mono text-md font-semibold text-text", tone)}>
+              {counts[key]}
+            </span>
+            <span className="text-xs tracking-[.04em] text-text-subtle uppercase">
+              {label}
+            </span>
+          </>
+        );
+        return onClick[key] ? (
           <button
             key={key}
             type="button"
-            title="Open the rules that are failing"
+            title={COUNT_TITLES[key]}
+            aria-label={`${String(counts[key])} ${label}`}
             className="flex cursor-pointer items-baseline gap-1"
-            onClick={onViolationsClick}
+            onClick={onClick[key]}
           >
-            <span className={cx("font-mono text-sm font-semibold text-text", tone)}>
-              {counts[key]}
-            </span>
-            <span className="text-2xs tracking-[.04em] text-text-subtle uppercase">
-              {label}
-            </span>
+            {value}
           </button>
         ) : (
           <span key={key} aria-hidden className="flex items-baseline gap-1">
-            <span className={cx("font-mono text-sm font-semibold text-text", tone)}>
-              {counts[key]}
-            </span>
-            <span className="text-2xs tracking-[.04em] text-text-subtle uppercase">
-              {label}
-            </span>
+            {value}
           </span>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -159,14 +180,14 @@ function NewMenu({
         type="button"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="bg-accent-gradient flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] px-3 text-md font-semibold text-on-accent transition-[filter] hover:brightness-110"
+        className="bg-accent-gradient flex h-11 cursor-pointer items-center gap-1.5 rounded-[9px] px-4 text-md font-semibold text-on-accent transition-[filter] hover:brightness-110"
         onClick={() => {
           setMenuOpen((open) => !open);
         }}
       >
         <svg
-          width="13"
-          height="13"
+          width="17"
+          height="17"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -177,10 +198,10 @@ function NewMenu({
           <path d="M12 5v14M5 12h14" />
         </svg>
         New
-        <Icon name="chevron-down" size={12} />
+        <Icon name="chevron-down" size={16} />
       </button>
       {menuOpen && (
-        <div className="glass absolute top-10 right-0 z-[81] w-[220px] py-1.5">
+        <div className="glass absolute top-[52px] right-0 z-[81] w-[220px] py-1.5">
           {items.map(({ key, label, icon }) => (
             <button
               key={key}
@@ -221,6 +242,7 @@ export function Topbar({
   onSignOut,
   counts,
   onViolationsClick,
+  onEntitiesClick,
   newActions,
   hiddenNewActions,
 }: Readonly<TopbarProps>) {
@@ -244,8 +266,8 @@ export function Topbar({
   };
 
   return (
-    <header className="relative z-[60] flex h-12 shrink-0 items-center gap-4 border-b border-border bg-bg px-4">
-      <div className="flex w-80 min-w-0 shrink-0 items-center gap-2">
+    <header className="relative z-[60] flex h-16 shrink-0 items-center gap-5 border-b border-border bg-bg px-5 xl:gap-6 xl:px-6 2xl:gap-7 2xl:px-8">
+      <div className="flex w-80 min-w-0 shrink-0 items-center gap-2 xl:w-96 2xl:w-[28rem]">
         {leading}
         <nav
           aria-label="Breadcrumb"
@@ -266,23 +288,28 @@ export function Topbar({
         <button
           type="button"
           onClick={onPaletteOpen}
-          className="flex h-8 w-[440px] max-w-full cursor-pointer items-center gap-2 rounded-full border border-transparent px-3 text-md text-text-subtle transition-shadow [background:linear-gradient(var(--color-raised),var(--color-raised))_padding-box,var(--background-image-brand-gradient)_border-box] hover:shadow-[0_0_18px_rgba(34,211,238,0.18)]"
+          className="flex h-11 w-[440px] max-w-full cursor-pointer items-center gap-2 rounded-full border border-transparent px-4 text-md text-text-subtle transition-shadow [background:linear-gradient(var(--color-raised),var(--color-raised))_padding-box,var(--background-image-brand-gradient)_border-box] hover:shadow-[0_0_18px_rgba(34,211,238,0.18)] xl:w-[560px] 2xl:w-[700px]"
         >
           <span className="opacity-70">
-            <Icon name="search" size={14} strokeWidth={2} />
+            <Icon name="search" size={18} strokeWidth={2} />
           </span>
           <span className="flex-1 text-left">Search, ask, or jump to…</span>
-          <Kbd>⌘K</Kbd>
+          <Kbd className="px-[7px] py-0.5">⌘K</Kbd>
         </button>
       </div>
 
-      <div className="flex w-fit min-w-80 shrink-0 items-center justify-end gap-2">
+      <div className="flex w-fit min-w-80 shrink-0 items-center justify-end gap-2 xl:min-w-96 2xl:min-w-[28rem]">
         {counts !== undefined && (
-          <ExploreCounts counts={counts} onViolationsClick={onViolationsClick} />
+          <ExploreCounts
+            counts={counts}
+            onEntitiesClick={onEntitiesClick}
+            onViolationsClick={onViolationsClick}
+          />
         )}
         <NewMenu actions={newActions} hidden={hiddenNewActions} />
         <IconButton
           ref={bellRef}
+          size="lg"
           aria-label={
             unreadCount > 0
               ? `Notifications (${String(unreadCount)} unread)`
@@ -294,7 +321,7 @@ export function Topbar({
           active={open === "notifications"}
           showDot={unreadCount > 0}
         >
-          <Icon name="bell" size={17} />
+          <Icon name="bell" size={22} />
         </IconButton>
         <button
           ref={avatarRef}
@@ -309,7 +336,7 @@ export function Topbar({
               : ""
           }`}
         >
-          <Avatar variant="user" name={user.name} size={30} />
+          <Avatar variant="user" name={user.name} size={40} />
         </button>
       </div>
 
@@ -317,7 +344,7 @@ export function Topbar({
         <>
           <div aria-hidden="true" className="fixed inset-0 z-[80]" onClick={close} />
           <div
-            className={`absolute top-[52px] z-[81] ${
+            className={`absolute top-[68px] z-[81] ${
               open === "notifications" ? "right-14" : "right-4"
             }`}
           >

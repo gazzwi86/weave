@@ -7,9 +7,10 @@ import { cx } from "./cx";
  * `aria-label` is required: the only content is an icon.
  * `active` = `.icon-btn.open`; `showDot` = `.badge-dot` unread indicator.
  */
-export type IconButtonSize = "md" | "sm" | "xs";
+export type IconButtonSize = "lg" | "md" | "sm" | "xs";
 
 const SIZE_CLASSES: Record<IconButtonSize, string> = {
+  lg: "w-11 h-11", // 44px, topbar at the enlarged header scale
   md: "w-8 h-8", // 32px topbar
   sm: "w-[26px] h-[26px]", // row actions
   xs: "w-6 h-6", // toasts

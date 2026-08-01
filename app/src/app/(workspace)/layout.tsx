@@ -411,6 +411,9 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         onViolationsClick={() => {
           router.push("/governance?tab=rules");
         }}
+        onEntitiesClick={() => {
+          router.push("/entities");
+        }}
         newActions={newActions}
         gates={gates}
         onNotificationNavigate={(id) => {

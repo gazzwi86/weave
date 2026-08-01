@@ -73,6 +73,7 @@ const meta = {
     onSelectItem: fn(),
     onPaletteOpen: fn(),
     onViolationsClick: fn(),
+    onEntitiesClick: fn(),
     newActions: {
       onNewProposal: fn(),
       onNewEntity: fn(),
