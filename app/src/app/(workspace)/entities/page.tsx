@@ -39,6 +39,7 @@ import type {
 
 import { useCanvasDrafts } from "../useCanvasDrafts";
 import { useGates } from "../useGates";
+import { initialSelectedId } from "./selectedParam";
 
 const PAGE_SIZE = 20;
 const STRATUM_ORDER: readonly StratumId[] = [
@@ -114,6 +115,9 @@ function toEntityRow(node: GraphNode, graph: ExploreGraphResponse): EntityRow {
     status: node.status,
     steward: node.updatedBy,
     updated: node.updated,
+    // Absent off the explore-graph slice (canvas nodes, staged drafts) — clean is
+    // the correct default, not a loading state: neither has been validated per-node.
+    violations: node.violations ?? { violations: 0, warnings: 0 },
   };
 }
 
@@ -156,6 +160,7 @@ function toInspector(detail: EntityDetail): EntitiesInspector {
         definition: term.definition,
       })),
       wikiPage: detail.wikiPage,
+      violations: detail.violations,
     },
   };
 }
@@ -185,6 +190,8 @@ function draftInspector(node: GraphNode, graph: ExploreGraphResponse): EntitiesI
       relations: [],
       terms: [],
       wikiPage: null,
+      // A staged draft has never been validated server-side — nothing to arm yet.
+      violations: [],
     },
   };
 }
@@ -318,15 +325,15 @@ function useInspector(
 
 function EntitiesContainer({
   initialKind,
-  initialSelectedId,
-}: Readonly<{ initialKind: KindId | null; initialSelectedId: string | null }>) {
+  initialSelected,
+}: Readonly<{ initialKind: KindId | null; initialSelected: string | null }>) {
   const router = useRouter();
   const gates = useGates();
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [kind, setKind] = useState<KindId | null>(initialKind);
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   // Local overlay for drawer EDITS only — creates are staged (see saveDrawerEdit).
   const [edits, setEdits] = useState<ReadonlyMap<string, GraphNode>>(new Map());
@@ -480,15 +487,15 @@ function EntitiesFromParams() {
   const params = useSearchParams();
   const parsed = KindIdSchema.safeParse(params.get("kind"));
   const kind = parsed.success ? parsed.data : null;
-  // `?select=<id>` — the command palette's "<entity> — in Entities" row
+  // `?selected=<id>` — the command palette's "<entity> — in Entities" row
   // (paletteItems.ts's entity-page: rows) and any other deep-link into this
   // screen. Opens the inspector for that entity immediately; DataTable's
   // selectedKey scroll (DataTable.tsx) brings its row into view if it's on
   // the current page.
-  const select = params.get("select");
+  const selected = initialSelectedId(params);
   // Key by the param so a fresh tile click resets the facet state.
   return (
-    <EntitiesContainer key={kind ?? ""} initialKind={kind} initialSelectedId={select} />
+    <EntitiesContainer key={kind ?? ""} initialKind={kind} initialSelected={selected} />
   );
 }
 

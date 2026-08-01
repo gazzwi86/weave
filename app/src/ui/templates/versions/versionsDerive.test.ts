@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import type { ModelVersion } from "@/lib/schemas/graph";
 import type { Proposal, TripleDiff } from "@/lib/schemas/proposals";
 
+import type { Rule } from "@/lib/schemas/governance";
+
 import {
   changeKinds,
   diffCounts,
+  firstFailingRuleId,
   nextVersionId,
+  pluralWord,
+  shaclComplianceLine,
   subjectName,
   timelineVersions,
   versionNote,
@@ -102,18 +107,80 @@ describe("timelineVersions", () => {
   ];
 
   it("diffs each version against the next-older one, latest has no diffVs successor issue", () => {
-    const rows = timelineVersions(versions, {}, 2);
+    const rows = timelineVersions(versions, {}, 2, 0);
     expect(rows[0].diffVs).toBe("v14");
     expect(rows[1].diffVs).toBeUndefined();
   });
 
   it("attaches a frozen compliance snapshot only on the current version", () => {
-    const rows = timelineVersions(versions, {}, 3);
+    const rows = timelineVersions(versions, {}, 3, 0);
     expect(rows[0].compliance).toEqual([
       "Rules pass (SHACL) · 3 warnings",
       "Provenance recorded",
     ]);
     expect(rows[1].compliance).toBeUndefined();
+  });
+
+  it("reports violations, not 'pass', when the live count has a violation", () => {
+    const rows = timelineVersions(versions, {}, 3, 2);
+    expect(rows[0].compliance?.[0]).toBe("Rules failing (SHACL) · 2 violations");
+  });
+});
+
+describe("pluralWord", () => {
+  it("is singular for exactly 1", () => {
+    expect(pluralWord(1, "warning")).toBe("1 warning");
+  });
+
+  it("is plural for 0 and for >1", () => {
+    expect(pluralWord(0, "warning")).toBe("0 warnings");
+    expect(pluralWord(2, "warning")).toBe("2 warnings");
+  });
+});
+
+describe("shaclComplianceLine", () => {
+  it("says pass, with the warning count, when there are no violations", () => {
+    expect(shaclComplianceLine(0, 1)).toBe("Rules pass (SHACL) · 1 warning");
+  });
+
+  it("never says pass when violations > 0, even with zero warnings", () => {
+    expect(shaclComplianceLine(6, 0)).toBe("Rules failing (SHACL) · 6 violations");
+  });
+
+  it("is singular for exactly 1 violation", () => {
+    expect(shaclComplianceLine(1, 0)).toBe("Rules failing (SHACL) · 1 violation");
+  });
+});
+
+describe("firstFailingRuleId", () => {
+  const rule = (over: Partial<Rule>): Rule => ({
+    id: "r1",
+    targetKind: "task",
+    targetLabel: "Task",
+    path: "bellbird:note",
+    severity: "warning",
+    targets: 1,
+    constraint: "sh:minCount 1",
+    message: "",
+    fails: [],
+    ...over,
+  });
+
+  it("prefers a failing violation-severity shape over a failing warning-severity one", () => {
+    const rules = [
+      rule({ id: "warn-1", severity: "warning", fails: [{} as Rule["fails"][number]] }),
+      rule({ id: "viol-1", severity: "violation", fails: [{} as Rule["fails"][number]] }),
+    ];
+    expect(firstFailingRuleId(rules)).toBe("viol-1");
+  });
+
+  it("falls back to a failing warning-severity shape when no violation fails", () => {
+    const rules = [rule({ id: "warn-1", fails: [{} as Rule["fails"][number]] })];
+    expect(firstFailingRuleId(rules)).toBe("warn-1");
+  });
+
+  it("is undefined when no shape has a live fail", () => {
+    expect(firstFailingRuleId([rule({ id: "clean" })])).toBeUndefined();
   });
 });
 

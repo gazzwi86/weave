@@ -9,6 +9,48 @@ tags: [log]
 
 Newest first, ISO-dated. An OKF-reserved file.
 
+## 2026-08-01 — violations reach the entities register, glossary linking made usable
+
+Six fixes across four surfaces, all of them about telling the user what is
+wrong where they can act on it.
+
+**Entities.** The register grows a `Violations` column and the inspector a
+`Violations` section carrying the verbatim `sh:resultMessage`, path and source
+shape, so `Edit` opens already knowing what to fix. Until now that information
+lived only on the Rules page. `/api/v1/entities` and `/api/v1/entities/{id}`
+carry the data; `openapi.json` regenerated.
+
+**Rules.** `Open instance` navigated nowhere — it raised a toast promising to
+open the entity. It now pushes `/entities?selected=<node>`, which the register
+reads to seed its inspector.
+
+**Versions.** The publish changeset printed its source proposal twice
+(`"X" — Owner · via "X"`), vestigial from the flat-list era; the second copy is
+gone. The SHACL chip claimed `Rules pass` unconditionally while the seed carries
+six live violations, and never pluralised. It now derives pass or fail from the
+counts, says `1 warning`, and links to the failing rule.
+
+**Glossary.** `Broader`/`Narrower` explain themselves through the Tooltip atom —
+plain English, a Bellbird example, the SKOS predicate last, each stating its own
+arity. `Linked entities` became search + chips + checkboxes: the flat list of
+every entity was unusable against the glossary's own "31 entities have no
+matching term" prompt. Fuzzy matching reuses `filterPalette()` rather than
+adding a scorer or a dependency.
+
+Two faults found only by running things end to end, both recorded because they
+are the kind that hide:
+
+- The entity violation join keyed a map by SHACL's absolute `focusNode` and
+  looked rows up by their prefixed `iri`. Those never match. The unit tests
+  mocked the Executor, so both sides agreed by construction and stayed green;
+  the live contract tests caught it. `test/store-fixture.ts` is an admitted twin
+  of that mapping, so it structurally cannot catch this class of bug — the
+  contract test is the guard.
+- The visual baseline masked the relative-time column by position
+  (`td:nth-child(5)`). The new column shifted it, so the mask covered `STEWARD`
+  and left the times bare. `DataTable` now emits `data-column`, and the mask
+  targets meaning rather than position.
+
 ## 2026-07-30 — Explore: kind shelves + six-solid semiotics, 2D removed
 
 The 3D canvas is now the only Explore view. Each of the types (17 then, 21 since the 2026-08-01 10A rationalisation) gets its own

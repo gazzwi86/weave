@@ -52,7 +52,7 @@ export function resolvePaletteSelection(id: string, actions: PaletteActions): vo
   } else if (kind === "entity") {
     actions.push(`/explore?select=${encodeURIComponent(value)}`);
   } else if (kind === "entity-page") {
-    actions.push(`/entities?select=${encodeURIComponent(value)}`);
+    actions.push(`/entities?selected=${encodeURIComponent(value)}`);
   } else if (kind === "kind") {
     actions.push(`/explore?isolateKind=${encodeURIComponent(value)}`);
   } else if (kind === "kind-page") {

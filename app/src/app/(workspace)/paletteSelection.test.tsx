@@ -29,7 +29,7 @@ describe("resolvePaletteSelection", () => {
   it.each([
     ["page:/overview", "/overview"],
     ["entity:cmp-square", "/explore?select=cmp-square"],
-    ["entity-page:cmp-square", "/entities?select=cmp-square"],
+    ["entity-page:cmp-square", "/entities?selected=cmp-square"],
     ["kind:driver", "/explore?isolateKind=driver"],
     ["kind-page:driver", "/types?select=driver"],
     ["stratum:technology", "/explore?stratum=technology"],

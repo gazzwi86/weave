@@ -51,8 +51,11 @@ test("entities register", async ({ page }) => {
   await expect(page.getByRole("table", { name: "Entities" })).toBeVisible();
   await expect(page).toHaveScreenshot("entities.png", {
     // The UPDATED column renders relative times ("2h ago", "Yesterday"), which
-    // would rot the baseline on its own schedule.
-    mask: [page.locator("table td:nth-child(5)")],
+    // would rot the baseline on its own schedule. Masked by column id, not by
+    // position: this was `td:nth-child(5)` until the VIOLATIONS column landed in
+    // front of it, at which point the mask covered STEWARD and left the relative
+    // times bare — a baseline that would have rotted quietly.
+    mask: [page.locator('table td[data-column="updated"]')],
   });
 });
 

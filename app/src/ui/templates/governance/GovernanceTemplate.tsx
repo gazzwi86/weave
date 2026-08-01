@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@ui/atoms/Button";
@@ -67,6 +68,9 @@ export interface GovernanceTemplateProps {
   /** Wiki page per governance document name (W2 one substrate). */
   docPages: Readonly<Partial<Record<string, WikiPage>>>;
   initialTab?: GovTab;
+  /** Shape id to pre-expand on the Rules tab (deep link from e.g. the Versions
+   *  page's compliance chip, `?tab=rules&rule=<shapeId>`). */
+  initialRule?: string;
   /** Global "New rule" token (`?newRule=<uuid>`, Topbar/palette) — opens the
    *  rule drawer on the rules tab, same query-token convention as Explore's
    *  New entity/relationship. */
@@ -143,6 +147,7 @@ export function GovernanceTemplate({
   entities,
   docPages,
   initialTab = "docs",
+  initialRule,
   openNewRuleToken,
   onOpenEntity,
   onOpenWikilink,
@@ -158,6 +163,7 @@ export function GovernanceTemplate({
   onDeleteStatement,
 }: Readonly<GovernanceTemplateProps>) {
   const { toast } = useToast();
+  const router = useRouter();
   const openEntity =
     onOpenEntity ??
     ((id: string) => {
@@ -169,7 +175,7 @@ export function GovernanceTemplate({
   const [activeGraphs, setActiveGraphs] = useState<
     Readonly<Partial<Record<string, boolean>>>
   >({});
-  const [expandedRule, setExpandedRule] = useState<string | null>(null);
+  const [expandedRule, setExpandedRule] = useState<string | null>(initialRule ?? null);
   const drawers = useGovernanceDrawers();
   useOpenOnToken(openNewRuleToken, () => {
     setTab("rules");
@@ -315,8 +321,10 @@ export function GovernanceTemplate({
                 },
               );
             },
+            // `fail.node` is the graph node id (RuleRow.tsx), not the IRI — the
+            // Entities page reads it straight off `?selected=` (RuleFailSchema.node).
             onOpenInstance: (node) => {
-              toast("info", `Opening ${node} on the Entities page.`);
+              router.push(`/entities?selected=${encodeURIComponent(node)}`);
             },
             onEditRule: (rule) => {
               drawers.openRuleDrawer({

@@ -73,6 +73,9 @@ function GovernanceContainer() {
   const tabParam = searchParams.get("tab");
   const initialTab = TABS.find((t) => t === tabParam);
   const newRuleToken = searchParams.get("newRule") ?? undefined;
+  // Deep link from e.g. the Versions page's compliance chip/preflight row —
+  // ?tab=rules&rule=<shapeId> pre-expands that shape's fails.
+  const ruleParam = searchParams.get("rule") ?? undefined;
 
   const commitRule = useMutation({
     mutationFn: (form: RuleForm) =>
@@ -192,6 +195,7 @@ function GovernanceContainer() {
       entities={graph === undefined ? {} : entityLookup(graph)}
       docPages={pagesQuery.data ?? {}}
       initialTab={initialTab}
+      initialRule={ruleParam}
       openNewRuleToken={newRuleToken}
       onOpenEntity={(id) => {
         router.push(`/explore?select=${encodeURIComponent(id)}`);
