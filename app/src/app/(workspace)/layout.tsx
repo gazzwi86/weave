@@ -44,6 +44,7 @@ import type { Notification, NotificationsResponse } from "@/lib/schemas/notifica
 import type { Workspace } from "@/lib/schemas/workspace";
 import type { WikiListResponse } from "@/lib/schemas/wiki";
 
+import { resolvePaletteSelection } from "./paletteSelection";
 import { useGates } from "./useGates";
 
 /** Rail section for a pathname; everything not Activity/Settings is Constitution. */
@@ -91,64 +92,6 @@ function groupNotifications(
     buckets.set(label, rows);
   }
   return [...buckets.entries()].map(([label, rows]) => ({ label, items: rows }));
-}
-
-/** The New-menu action ids the palette's Actions group shares with Topbar's
- *  "New" menu — both dispatch through this one map, so the two triggers can
- *  never fall out of sync on what "New entity" means. */
-interface PaletteActions {
-  push: (href: string) => void;
-  openNewProposal: () => void;
-  openNewEntity: () => void;
-  openNewRelationship: () => void;
-  openNewType: () => void;
-  openNewRule: () => void;
-  openNewTerm: () => void;
-}
-
-const NEW_ACTION_OPENERS: Readonly<
-  Partial<Record<string, (actions: PaletteActions) => void>>
-> = {
-  "new-proposal": (a) => {
-    a.openNewProposal();
-  },
-  "new-entity": (a) => {
-    a.openNewEntity();
-  },
-  "new-relationship": (a) => {
-    a.openNewRelationship();
-  },
-  "new-type": (a) => {
-    a.openNewType();
-  },
-  "new-rule": (a) => {
-    a.openNewRule();
-  },
-  "new-term": (a) => {
-    a.openNewTerm();
-  },
-};
-
-/** Palette row ids are `<kind>:<value>` — pages/actions route or trigger a
- *  drawer, entities/wiki deep-link via the same `?select=`/`?page=` params
- *  the rest of the app already uses, ask routes to Explore with the question
- *  as a `?ask=` token (AskPanel.tsx's `useOpenOnToken`). A module-level
- *  function, not a closure inside WorkspaceChrome, so its branching doesn't
- *  count against that component's own complexity budget. */
-function resolvePaletteSelection(id: string, actions: PaletteActions): void {
-  const [kind, ...rest] = id.split(":");
-  const value = rest.join(":");
-  if (kind === "page") {
-    actions.push(value);
-  } else if (kind === "action") {
-    NEW_ACTION_OPENERS[value]?.(actions);
-  } else if (kind === "entity") {
-    actions.push(`/explore?select=${encodeURIComponent(value)}`);
-  } else if (kind === "wiki") {
-    actions.push(`/wiki?page=${encodeURIComponent(value)}`);
-  } else if (kind === "ask") {
-    actions.push(`/explore?ask=${encodeURIComponent(value)}`);
-  }
 }
 
 /** ⌘K / Ctrl+K opens the palette from anywhere — the only global shortcut this
@@ -385,6 +328,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         open={paletteOpen}
         nodes={paletteGraphQuery.data?.data.nodes ?? []}
         kinds={paletteGraphQuery.data?.data.kinds ?? {}}
+        strata={paletteGraphQuery.data?.data.strata ?? {}}
         wikiPages={paletteWikiQuery.data?.data.pages ?? []}
         onSelect={onPaletteSelect}
         onClose={() => {

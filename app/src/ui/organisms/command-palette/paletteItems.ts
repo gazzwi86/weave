@@ -1,4 +1,4 @@
-import type { GraphNode, KindId } from "@/lib/schemas/graph";
+import type { GraphNode, KindId, StratumId } from "@/lib/schemas/graph";
 import type { WikiPageMeta } from "@/lib/schemas/wiki";
 
 import type { PaletteItem } from "./CommandPalette";
@@ -63,22 +63,87 @@ export const STATIC_ACTION_ITEMS: readonly PaletteItem[] = [
   { id: "action:new-term", group: "Actions", name: "New term", type: "Create" },
 ];
 
-/** Entities group — searchOnly, built from the graph's node list. */
+/**
+ * Entities group — searchOnly, built from the graph's node list. Two rows per
+ * entity, one per destination (`entity:` selects it on the Explore canvas,
+ * `entity-page:` opens it on the Entities screen) — same convention as
+ * `kindPaletteItems` below, so every hit's row name says where Enter goes.
+ */
 export function entityPaletteItems(
   nodes: readonly GraphNode[],
   kinds: Partial<Readonly<Record<KindId, { label: string; color: string }>>>,
 ): readonly PaletteItem[] {
-  return nodes.map((n) => {
+  return nodes.flatMap((n) => {
     const kind = kinds[n.kind];
-    return {
-      id: `entity:${n.id}`,
-      group: "Entities",
-      name: n.name,
-      type: kind?.label ?? n.kind,
-      dotColor: kind?.color,
-      searchOnly: true,
-    };
+    const type = kind?.label ?? n.kind;
+    return [
+      {
+        id: `entity:${n.id}`,
+        group: "Entities",
+        name: `${n.name} — in Explore`,
+        type,
+        dotColor: kind?.color,
+        searchOnly: true,
+      },
+      {
+        id: `entity-page:${n.id}`,
+        group: "Entities",
+        name: `${n.name} — in Entities`,
+        type,
+        dotColor: kind?.color,
+        searchOnly: true,
+      },
+    ];
   });
+}
+
+/**
+ * Types group — searchOnly, one pair of rows per kind (`kind:` isolates it on
+ * the Explore canvas via `?isolateKind=`, `kind-page:` opens it on the Types
+ * screen via `?select=`). Built from the graph's kind map so counts never
+ * drift from what Explore/Types themselves show — every kind exists whether
+ * or not it currently has entities.
+ */
+export function kindPaletteItems(
+  kinds: Partial<Readonly<Record<KindId, { label: string; color: string }>>>,
+): readonly PaletteItem[] {
+  return (Object.entries(kinds) as [KindId, { label: string; color: string }][]).flatMap(
+    ([id, kind]) => [
+      {
+        id: `kind:${id}`,
+        group: "Types",
+        name: `${kind.label} — in Explore`,
+        type: "Type",
+        dotColor: kind.color,
+        searchOnly: true,
+      },
+      {
+        id: `kind-page:${id}`,
+        group: "Types",
+        name: `${kind.label} — in Types`,
+        type: "Type",
+        dotColor: kind.color,
+        searchOnly: true,
+      },
+    ],
+  );
+}
+
+/**
+ * Strata group — searchOnly, one row per stratum (`stratum:` isolates it on
+ * the Explore canvas via `?stratum=`). No second destination — unlike
+ * entities/kinds, a stratum has no dedicated screen of its own yet.
+ */
+export function stratumPaletteItems(
+  strata: Partial<Readonly<Record<StratumId, { label: string }>>>,
+): readonly PaletteItem[] {
+  return (Object.entries(strata) as [StratumId, { label: string }][]).map(([id, s]) => ({
+    id: `stratum:${id}`,
+    group: "Strata",
+    name: `${s.label} — in Explore`,
+    type: "Stratum",
+    searchOnly: true,
+  }));
 }
 
 /** Wiki group — searchOnly, built from the wiki page list. */

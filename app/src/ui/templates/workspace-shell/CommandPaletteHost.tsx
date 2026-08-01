@@ -6,12 +6,14 @@ import {
 } from "@ui/organisms/command-palette/CommandPalette";
 import {
   entityPaletteItems,
+  kindPaletteItems,
   STATIC_ACTION_ITEMS,
   STATIC_PAGE_ITEMS,
+  stratumPaletteItems,
   wikiPaletteItems,
 } from "@ui/organisms/command-palette/paletteItems";
 
-import type { GraphNode, KindId } from "@/lib/schemas/graph";
+import type { GraphNode, KindId, StratumId } from "@/lib/schemas/graph";
 import type { WikiPageMeta } from "@/lib/schemas/wiki";
 
 import { newActionReasons, type Gates, type NewActionKey } from "../permissions";
@@ -40,6 +42,7 @@ export interface CommandPaletteHostProps {
   open: boolean;
   nodes: readonly GraphNode[];
   kinds: Partial<Readonly<Record<KindId, { label: string; color: string }>>>;
+  strata: Partial<Readonly<Record<StratumId, { label: string }>>>;
   wikiPages: readonly WikiPageMeta[];
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -55,6 +58,7 @@ export function CommandPaletteHost({
   open,
   nodes,
   kinds,
+  strata,
   wikiPages,
   onSelect,
   onClose,
@@ -69,6 +73,8 @@ export function CommandPaletteHost({
     ...STATIC_PAGE_ITEMS,
     ...actionItems,
     ...entityPaletteItems(nodes, kinds),
+    ...kindPaletteItems(kinds),
+    ...stratumPaletteItems(strata),
     ...wikiPaletteItems(wikiPages),
   ];
   return (

@@ -84,6 +84,20 @@ describe("DataTable", () => {
     );
   });
 
+  it("scrolls the selectedKey row into view (a deep-link's row, not just a click)", () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <DataTable
+        columns={COLUMNS}
+        rows={ROWS}
+        rowKey={(r) => r.id}
+        selectedKey="system"
+      />,
+    );
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+  });
+
   it("shows the empty slot and footer when there are no rows", () => {
     render(
       <DataTable

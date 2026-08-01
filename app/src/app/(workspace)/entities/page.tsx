@@ -316,14 +316,17 @@ function useInspector(
   return toInspector(override === undefined ? detail : { ...detail, entity: override });
 }
 
-function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | null }>) {
+function EntitiesContainer({
+  initialKind,
+  initialSelectedId,
+}: Readonly<{ initialKind: KindId | null; initialSelectedId: string | null }>) {
   const router = useRouter();
   const gates = useGates();
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [kind, setKind] = useState<KindId | null>(initialKind);
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   // Local overlay for drawer EDITS only — creates are staged (see saveDrawerEdit).
   const [edits, setEdits] = useState<ReadonlyMap<string, GraphNode>>(new Map());
@@ -477,8 +480,16 @@ function EntitiesFromParams() {
   const params = useSearchParams();
   const parsed = KindIdSchema.safeParse(params.get("kind"));
   const kind = parsed.success ? parsed.data : null;
+  // `?select=<id>` — the command palette's "<entity> — in Entities" row
+  // (paletteItems.ts's entity-page: rows) and any other deep-link into this
+  // screen. Opens the inspector for that entity immediately; DataTable's
+  // selectedKey scroll (DataTable.tsx) brings its row into view if it's on
+  // the current page.
+  const select = params.get("select");
   // Key by the param so a fresh tile click resets the facet state.
-  return <EntitiesContainer key={kind ?? ""} initialKind={kind} />;
+  return (
+    <EntitiesContainer key={kind ?? ""} initialKind={kind} initialSelectedId={select} />
+  );
 }
 
 export default function EntitiesPage() {
