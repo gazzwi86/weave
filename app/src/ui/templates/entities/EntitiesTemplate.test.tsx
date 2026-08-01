@@ -25,6 +25,7 @@ const ROW: EntityRow = {
   status: "published",
   steward: "Matty Young",
   updated: "2d ago",
+  violations: { violations: 0, warnings: 0 },
 };
 
 const DETAIL: EntitiesTemplateProps["inspector"] = {
@@ -39,6 +40,7 @@ const DETAIL: EntitiesTemplateProps["inspector"] = {
     relations: [],
     terms: [],
     wikiPage: null,
+    violations: [],
   },
 };
 
@@ -124,5 +126,67 @@ describe("EntitiesTemplate — gates", () => {
     fireEvent.click(rowDelete);
     expect(onEditEntity).not.toHaveBeenCalled();
     expect(onDeleteEntity).not.toHaveBeenCalled();
+  });
+});
+
+describe("EntitiesTemplate — violations column", () => {
+  it("renders — for a clean entity", () => {
+    renderEntities();
+    expect(screen.getByText("—")).toBeDefined();
+  });
+
+  it("renders both severities, plural, in the word not just the colour", () => {
+    renderEntities({
+      rows: [{ ...ROW, violations: { violations: 1, warnings: 2 } }],
+    });
+    expect(screen.getByText("1 violation")).toBeDefined();
+    expect(screen.getByText("2 warnings")).toBeDefined();
+  });
+});
+
+describe("EntitiesTemplate — inspector violations", () => {
+  it("renders the message, path and severity for each fail, before the Edit button", () => {
+    renderEntities({
+      inspector: {
+        state: "ready",
+        detail: {
+          id: "cmp-square",
+          name: "Square POS",
+          kindLabel: "Component",
+          kindColor: "#38BDF8",
+          stratumLabel: "Technology",
+          properties: [],
+          relations: [],
+          terms: [],
+          wikiPage: null,
+          violations: [
+            {
+              severity: "violation",
+              path: "https://ont.bellbird.coffee/owns",
+              message:
+                "Every component must have a domain or an actor accountable for it.",
+              sourceShape: "ComponentOwnerShape",
+            },
+          ],
+        },
+      },
+      onEditEntity: vi.fn(),
+    });
+    expect(
+      screen.getByText(
+        "Every component must have a domain or an actor accountable for it.",
+      ),
+    ).toBeDefined();
+    expect(screen.getByText("https://ont.bellbird.coffee/owns")).toBeDefined();
+    expect(screen.getByText("violation")).toBeDefined();
+    expect(screen.getByText("ComponentOwnerShape")).toBeDefined();
+  });
+
+  it("shows no Violations section for a clean entity", () => {
+    renderEntities();
+    // "Violations" is also the column header, so scope to the section heading style.
+    expect(
+      screen.queryAllByText("Violations").filter((el) => el.tagName === "DIV"),
+    ).toHaveLength(0);
   });
 });

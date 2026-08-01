@@ -99,6 +99,24 @@ export const ConnectorSchema = z.object({
 
 export const EntityStatusSchema = z.enum(["published", "draft"]);
 
+/** Per-entity SHACL result tally — always derived from the ~1h cached validation
+ * report (lib/shacl/cache.ts), never stored (§4: no denormalised counts). */
+export const ViolationCountsSchema = z.object({
+  violations: z.number().int(),
+  warnings: z.number().int(),
+});
+export type ViolationCounts = z.infer<typeof ViolationCountsSchema>;
+
+/** One `sh:ValidationResult` against a single entity, in the inspector's own shape —
+ * everything the steward needs to resolve the fail before hitting Edit. */
+export const EntityViolationSchema = z.object({
+  severity: z.enum(["violation", "warning", "info"]),
+  path: z.string().describe("sh:resultPath"),
+  message: z.string().describe("sh:resultMessage, verbatim"),
+  sourceShape: z.string().describe("sh:sourceShape, the shacl_shape.id"),
+});
+export type EntityViolation = z.infer<typeof EntityViolationSchema>;
+
 export const GraphNodeSchema = z.object({
   id: z.string(),
   iri: z
@@ -121,6 +139,9 @@ export const GraphNodeSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Free-form labels (weave:tag), zero to many — Explore filters on them"),
+  violations: ViolationCountsSchema.optional().describe(
+    "Present on the Entities list slice only — the canvas/explore graph doesn't validate per node",
+  ),
 });
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
 
@@ -194,6 +215,9 @@ export const EntityDetailSchema = z.object({
     z.object({ term: z.string(), definition: z.string(), status: z.string() }),
   ),
   wikiPage: z.object({ id: z.string(), title: z.string() }).nullable(),
+  violations: z
+    .array(EntityViolationSchema)
+    .describe("This entity's current SHACL fails — what to fix before Edit"),
 });
 export type EntityDetail = z.infer<typeof EntityDetailSchema>;
 

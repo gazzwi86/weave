@@ -47,6 +47,7 @@ import { constraintClause } from "@/lib/store/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
 import type {
   EntityDetail,
+  EntityViolation,
   ExploreGraphResponse,
   GraphNode,
   Kind,
@@ -175,11 +176,46 @@ export const exploreSlice = (): Promise<ExploreGraphResponse> =>
     },
   });
 
+/**
+ * Fixture twin of `store/graph.ts`'s `shaclByFocus` + `toEntityViolation`: the real
+ * store maps `sh:focusNode` IRIs to node ids through a query, but `governance.rules[].
+ * fails[].node` is already a node id here (governance.json is authored that way), so
+ * there's nothing to join — just a scan of the (tiny, fixture-sized) rule set.
+ */
+function nodeViolations(id: string): EntityViolation[] {
+  return governance.rules.flatMap((rule) =>
+    rule.fails
+      .filter((fail) => fail.node === id)
+      .map((fail) => ({
+        severity: rule.severity,
+        path: fail.path,
+        message: fail.message,
+        sourceShape: rule.id,
+      })),
+  );
+}
+
+function nodeViolationCounts(id: string): { violations: number; warnings: number } {
+  const fails = nodeViolations(id);
+  return {
+    violations: fails.filter((v) => v.severity === "violation").length,
+    warnings: fails.filter((v) => v.severity === "warning").length,
+  };
+}
+
 export const entitiesPage = (
   clauses: readonly FilterClause[],
   page: Page,
 ): Promise<{ rows: GraphNode[]; total: number }> =>
-  Promise.resolve(slice(applyFilter(graph.nodes, [...clauses]), page));
+  Promise.resolve(
+    slice(
+      applyFilter(graph.nodes, [...clauses]).map((n) => ({
+        ...n,
+        violations: nodeViolationCounts(n.id),
+      })),
+      page,
+    ),
+  );
 
 export function entityDetail(id: string): Promise<EntityDetail | null> {
   const entity = graph.nodes.find((n) => n.id === id);
@@ -207,6 +243,7 @@ export function entityDetail(id: string): Promise<EntityDetail | null> {
       .filter((t) => t.entities.includes(id))
       .map((t) => ({ term: t.term, definition: t.definition, status: t.status })),
     wikiPage: page ? { id: page.id, title: page.title } : null,
+    violations: nodeViolations(id),
   });
 }
 

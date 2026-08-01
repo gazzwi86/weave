@@ -6,14 +6,17 @@
 import { queryPage, type Page } from "../db/page";
 import { getPool, type Executor } from "../db/pool";
 import type { FilterClause } from "../api/filter";
+import type { ValidationResult } from "../shacl";
 import {
   ConnectorIdSchema,
   KindIdSchema,
   StratumIdSchema,
   type EntityDetail,
+  type EntityViolation,
   type ExploreGraphResponse,
   type Graph,
   type GraphNode,
+  type ViolationCounts,
 } from "../schemas/graph";
 import { governanceSlice, type ShaclValidator } from "./governance";
 import {
@@ -149,6 +152,60 @@ const ENTITIES_SQL = `
   WITH ${GRAPH_PIVOT}
   SELECT node, stratum, kind, name, id FROM nodes`;
 
+/**
+ * This entity's SHACL fails, by focus-node IRI, off the ~1h cached report
+ * (lib/shacl/cache.ts) — reused for both the entities list's per-row counts and
+ * one entity's inspector detail. Cost: one cache lookup (a recompute only on a
+ * cold/expired cache, same as the governance page pays), then one Map build over
+ * the WHOLE graph's results — O(results), not O(rows on this page) and never a
+ * per-row revalidation. A page of 20 or 2000 rows costs the same one report.
+ *
+ * Same resilience as governance.ts's `validated`: a validator that throws (cold
+ * oxigraph projection, a broken shape) reports "no violations yet" rather than
+ * failing the entities page.
+ */
+async function shaclByFocus(
+  x: Executor,
+): Promise<ReadonlyMap<string, ValidationResult[]>> {
+  try {
+    const [{ getReport }, { getStore }] = await Promise.all([
+      import("../shacl"),
+      import("../sparql/store"),
+    ]);
+    const { report } = await getReport(x, getStore(), MAIN_GRAPH);
+    const byIri = new Map<string, ValidationResult[]>();
+    for (const r of report.results) {
+      const list = byIri.get(r.focusNode);
+      if (list) list.push(r);
+      else byIri.set(r.focusNode, [r]);
+    }
+    return byIri;
+  } catch (error) {
+    console.warn("[shacl] validation unavailable, entities report no violations:", error);
+    return new Map();
+  }
+}
+
+/** Pure: a focus node's results, tallied by severity. */
+export function violationCounts(
+  results: readonly ValidationResult[] = [],
+): ViolationCounts {
+  return {
+    violations: results.filter((r) => r.resultSeverity === "Violation").length,
+    warnings: results.filter((r) => r.resultSeverity === "Warning").length,
+  };
+}
+
+/** Pure: one `sh:ValidationResult`, reshaped for the inspector's Violations section. */
+export function toEntityViolation(r: ValidationResult): EntityViolation {
+  return {
+    severity: r.resultSeverity.toLowerCase() as EntityViolation["severity"],
+    path: r.resultPath,
+    message: r.resultMessage,
+    sourceShape: r.sourceShape,
+  };
+}
+
 /** The Entities register: RFC 7644 filter in SQL, total from the same scan (§4). */
 export async function entitiesPage(
   clauses: readonly FilterClause[],
@@ -159,8 +216,17 @@ export async function entitiesPage(
   const where = clauses.map((c) => clauseSql(c, params));
   const filter = where.length === 0 ? "" : ` WHERE ${where.join(" AND ")}`;
   const sql = `${ENTITIES_SQL}${filter} ORDER BY ${NODE_ORDER}`;
-  const result = await queryPage<{ node: GraphNode }>(x, sql, params, page);
-  return { rows: result.rows.map((r) => r.node), total: result.total };
+  const [result, byIri] = await Promise.all([
+    queryPage<{ node: GraphNode }>(x, sql, params, page),
+    shaclByFocus(x),
+  ]);
+  return {
+    rows: result.rows.map((r) => ({
+      ...r.node,
+      violations: violationCounts(byIri.get(r.node.iri)),
+    })),
+    total: result.total,
+  };
 }
 
 /**
@@ -211,5 +277,9 @@ export async function entityDetail(
   x: Executor = getPool(),
 ): Promise<EntityDetail | null> {
   const { rows } = await x.query<{ detail: EntityDetail }>(ENTITY_SQL, [MAIN_GRAPH, id]);
-  return rows[0]?.detail ?? null;
+  if (rows.length === 0) return null;
+  const detail = rows[0].detail;
+  const byIri = await shaclByFocus(x);
+  const results = byIri.get(detail.entity.iri) ?? [];
+  return { ...detail, violations: results.map(toEntityViolation) };
 }

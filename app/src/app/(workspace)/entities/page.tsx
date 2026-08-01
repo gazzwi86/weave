@@ -114,6 +114,9 @@ function toEntityRow(node: GraphNode, graph: ExploreGraphResponse): EntityRow {
     status: node.status,
     steward: node.updatedBy,
     updated: node.updated,
+    // Absent off the explore-graph slice (canvas nodes, staged drafts) — clean is
+    // the correct default, not a loading state: neither has been validated per-node.
+    violations: node.violations ?? { violations: 0, warnings: 0 },
   };
 }
 
@@ -156,6 +159,7 @@ function toInspector(detail: EntityDetail): EntitiesInspector {
         definition: term.definition,
       })),
       wikiPage: detail.wikiPage,
+      violations: detail.violations,
     },
   };
 }
@@ -185,6 +189,8 @@ function draftInspector(node: GraphNode, graph: ExploreGraphResponse): EntitiesI
       relations: [],
       terms: [],
       wikiPage: null,
+      // A staged draft has never been validated server-side — nothing to arm yet.
+      violations: [],
     },
   };
 }
@@ -316,14 +322,17 @@ function useInspector(
   return toInspector(override === undefined ? detail : { ...detail, entity: override });
 }
 
-function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | null }>) {
+function EntitiesContainer({
+  initialKind,
+  initialSelected,
+}: Readonly<{ initialKind: KindId | null; initialSelected: string | null }>) {
   const router = useRouter();
   const gates = useGates();
   const [search, setSearch] = useState("");
   const [stratum, setStratum] = useState<StratumId | null>(null);
   const [kind, setKind] = useState<KindId | null>(initialKind);
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   // Local overlay for drawer EDITS only — creates are staged (see saveDrawerEdit).
   const [edits, setEdits] = useState<ReadonlyMap<string, GraphNode>>(new Map());
@@ -473,12 +482,23 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
   );
 }
 
+/** `?selected=` reads as "none" the same way an absent param does — an empty-string
+ * value can't select a row that doesn't exist. Pure so it's unit-testable without
+ * mounting the query-driven container. */
+export function initialSelectedId(params: URLSearchParams): string | null {
+  const raw = params.get("selected");
+  return raw === null || raw === "" ? null : raw;
+}
+
 function EntitiesFromParams() {
   const params = useSearchParams();
   const parsed = KindIdSchema.safeParse(params.get("kind"));
   const kind = parsed.success ? parsed.data : null;
+  const selected = initialSelectedId(params);
   // Key by the param so a fresh tile click resets the facet state.
-  return <EntitiesContainer key={kind ?? ""} initialKind={kind} />;
+  return (
+    <EntitiesContainer key={kind ?? ""} initialKind={kind} initialSelected={selected} />
+  );
 }
 
 export default function EntitiesPage() {
