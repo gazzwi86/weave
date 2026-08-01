@@ -17486,7 +17486,12 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         for (const r of RULES)
           for (const f of r.fails)
             if (f.node === id)
-              out.push({ severity: r.sev, message: r.msg, path: r.path, shape: r.id });
+              out.push({
+                severity: r.sev,
+                message: r.msg,
+                path: r.path,
+                shape: r.id,
+              });
         return out;
       }
 
@@ -17515,12 +17520,19 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
          not clear 4.5:1 as text on the row background. */
       function violCell(id) {
         const v = violsFor(id);
-        if (!v.length) return `<span style="color:var(--text-subtle);">—</span>`;
+        if (!v.length)
+          return `<span style="color:var(--text-subtle);">—</span>`;
         const bad = v.filter((x) => x.severity === "violation").length;
         const warn = v.length - bad;
         const parts = [];
-        if (bad) parts.push(`<span style="color:var(--danger);">${plural(bad, "violation")}</span>`);
-        if (warn) parts.push(`<span style="color:var(--warn);">${plural(warn, "warning")}</span>`);
+        if (bad)
+          parts.push(
+            `<span style="color:var(--danger);">${plural(bad, "violation")}</span>`,
+          );
+        if (warn)
+          parts.push(
+            `<span style="color:var(--warn);">${plural(warn, "warning")}</span>`,
+          );
         return parts.join(" · ");
       }
 
@@ -18043,7 +18055,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         if (needle === "") return true;
         if (hay.includes(needle)) return true;
         let i = 0;
-        for (const ch of hay) if (ch === needle[i] && ++i === needle.length) return true;
+        for (const ch of hay)
+          if (ch === needle[i] && ++i === needle.length) return true;
         return false;
       }
 
@@ -18069,7 +18082,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         const groups = Object.entries(STRATA)
           .map(([sid, s]) => {
             const rows = NODES.filter(
-              (n) => KINDS[n.kind].stratum === sid && termLinkMatches(n.name, q),
+              (n) =>
+                KINDS[n.kind].stratum === sid && termLinkMatches(n.name, q),
             );
             shown += rows.length;
             if (!rows.length) return "";
@@ -18077,7 +18091,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
               `<div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-subtle); margin:6px 0 3px;">${s.label}</div>` +
               rows
                 .map(
-                  (n) => `<label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:2px 0; cursor:pointer;">
+                  (
+                    n,
+                  ) => `<label style="display:flex; align-items:center; gap:8px; font-size:13px; padding:2px 0; cursor:pointer;">
             <input type="checkbox" value="${n.id}" ${termLinks.includes(n.id) ? "checked" : ""} onchange="toggleTermLink('${n.id}')" style="accent-color:var(--accent);">
             <span style="width:8px; height:8px; border-radius:50%; background:${KINDS[n.kind].color}; flex:none;"></span>${n.name}
           </label>`,
