@@ -15,23 +15,36 @@ const TYPE_ROWS: TypeRow[] = [
     stratumLabel: "Generics",
     stratumColor: "var(--color-stratum-generics)",
     description:
-      "A bounded area of the business that groups everything beneath it — e.g. Front of House.",
+      "A big area of the business that groups everything under it — e.g. Front of House.",
     solid: "cube",
     properties: [],
     count: 3,
     origin: "built-in",
   },
   {
-    id: "constraint",
+    id: "driver",
     label: "Driver",
     color: "#E879F9",
     stratumLabel: "Generics",
     stratumColor: "var(--color-stratum-generics)",
     description:
-      "A company-level rule, regulation or ambition that dictates or influences the layers below.",
-    solid: "cube",
+      "Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth.",
+    solid: "tetra",
     properties: [],
-    count: 4,
+    count: 1,
+    origin: "built-in",
+  },
+  {
+    id: "constraint",
+    label: "Constraint",
+    color: "#FB7185",
+    stratumLabel: "Generics",
+    stratumColor: "var(--color-stratum-generics)",
+    description:
+      "A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance.",
+    solid: "tetra",
+    properties: [],
+    count: 3,
     origin: "built-in",
   },
   {
@@ -40,7 +53,8 @@ const TYPE_ROWS: TypeRow[] = [
     color: "#F59E0B",
     stratumLabel: "Triggers",
     stratumColor: "var(--color-stratum-triggers)",
-    description: "A single unit of work in a flow, done by an actor or component.",
+    description:
+      "One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink.",
     solid: "cube",
     properties: [],
     count: 4,
@@ -64,7 +78,8 @@ const TYPE_ROWS: TypeRow[] = [
     color: "#34D399",
     stratumLabel: "Data",
     stratumColor: "var(--color-stratum-data)",
-    description: "A governed collection of records in the semantic layer.",
+    description:
+      "A governed, published collection of data — e.g. the sales tables everyone reports from.",
     solid: "cube",
     properties: [],
     count: 2,
@@ -141,7 +156,7 @@ const meta = {
     ),
   ],
   args: {
-    kindCount: 17,
+    kindCount: 21,
     connectorCount: 8,
     searchValue: "",
     onSearchChange: fn(),
@@ -172,14 +187,14 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args, canvas, userEvent }) => {
     // Origin pills: built-ins plain, the custom extension accented.
-    await expect(canvas.getAllByText("Built-in")).toHaveLength(5);
+    await expect(canvas.getAllByText("Built-in")).toHaveLength(6);
     await expect(canvas.getByText("Custom")).toBeInTheDocument();
     // The origin column ships its "?" explainer (wave-7 decision).
     await expect(
       canvas.getByRole("button", { name: /Origin — Built-in vs Custom/ }),
     ).toBeInTheDocument();
     // Honest pagination label + facet callback.
-    await expect(canvas.getByText("Showing 1–6 of 6")).toBeInTheDocument();
+    await expect(canvas.getByText("Showing 1–7 of 7")).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /Triggers/ }));
     await expect(args.onStratumToggle).toHaveBeenCalledWith("triggers");
   },

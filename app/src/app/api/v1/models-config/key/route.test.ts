@@ -1,11 +1,19 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { SetKeyResponse } from "@/lib/schemas/ask";
 
 const setProviderKey = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/keys", () => ({ setProviderKey }));
+const getProviderBaseUrl = vi.hoisted(() => vi.fn());
+const replaceProviderModels = vi.hoisted(() => vi.fn());
+const probeProvider = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ai/keys", () => ({
+  setProviderKey,
+  getProviderBaseUrl,
+  replaceProviderModels,
+}));
+vi.mock("@/lib/ai/catalog", () => ({ probeProvider }));
 
 import { POST } from "./route";
 
@@ -15,13 +23,86 @@ const post = (body: unknown) =>
   POST(jsonReq("/api/v1/models-config/key", "POST", body, asRole("owner")));
 
 describe("POST /api/v1/models-config/key", () => {
-  it("connects a key and reports the new status without echoing the key", async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getProviderBaseUrl.mockResolvedValue(null);
+  });
+
+  it("connects a key, stores the probed catalogue, and never echoes the key", async () => {
     setProviderKey.mockResolvedValueOnce(true);
+    probeProvider.mockResolvedValueOnce({
+      status: "connected",
+      detail: "Anthropic accepted the key.",
+      latencyMs: 42,
+      models: ["claude-fable-5", "claude-haiku-4-5"],
+    });
     const res = await post({ provider: "Anthropic", apiKey: "sk-ant-xyz12345" });
     expect(res.status).toBe(200);
     const body = await jsonOf<SetKeyResponse>(res);
-    expect(body).toEqual({ provider: "Anthropic", status: "connected" });
+    expect(body).toEqual({ provider: "Anthropic", status: "connected", modelCount: 2 });
     expect(JSON.stringify(body)).not.toContain("sk-ant");
+    expect(setProviderKey).toHaveBeenCalledWith("Anthropic", "sk-ant-xyz12345", {
+      baseUrl: undefined,
+      latencyMs: 42,
+    });
+    expect(replaceProviderModels).toHaveBeenCalledWith("Anthropic", [
+      "claude-fable-5",
+      "claude-haiku-4-5",
+    ]);
+  });
+
+  it("a failed probe still saves the key — Add saves untested — but no catalogue", async () => {
+    setProviderKey.mockResolvedValueOnce(true);
+    probeProvider.mockResolvedValueOnce({
+      status: "unreachable",
+      detail: "down",
+      models: [],
+    });
+    const body = await jsonOf<SetKeyResponse>(
+      await post({ provider: "Anthropic", apiKey: "sk-ant-xyz12345" }),
+    );
+    expect(body).toEqual({ provider: "Anthropic", status: "connected", modelCount: 0 });
+    expect(replaceProviderModels).not.toHaveBeenCalled();
+  });
+
+  it("connects keyless when the provider routes via a base URL (Ollama)", async () => {
+    getProviderBaseUrl.mockResolvedValue("http://host.docker.internal:11434/v1");
+    setProviderKey.mockResolvedValueOnce(true);
+    probeProvider.mockResolvedValueOnce({
+      status: "connected",
+      detail: "3 models",
+      latencyMs: 9,
+      models: ["llama3.3", "qwen3", "mistral"],
+    });
+    const body = await jsonOf<SetKeyResponse>(await post({ provider: "Ollama (local)" }));
+    expect(body).toEqual({
+      provider: "Ollama (local)",
+      status: "connected",
+      modelCount: 3,
+    });
+    expect(probeProvider).toHaveBeenCalledWith("Ollama (local)", {
+      apiKey: undefined,
+      baseUrl: "http://host.docker.internal:11434/v1",
+    });
+  });
+
+  it("refuses a keyless connect for a provider with no base URL", async () => {
+    const body = await expectProblem(
+      await post({ provider: "Google" }),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("needs an API key");
+    expect(setProviderKey).not.toHaveBeenCalled();
+  });
+
+  it("disconnects with apiKey null and no probe", async () => {
+    setProviderKey.mockResolvedValueOnce(true);
+    const body = await jsonOf<SetKeyResponse>(
+      await post({ provider: "Anthropic", apiKey: null }),
+    );
+    expect(body).toEqual({ provider: "Anthropic", status: "available" });
+    expect(probeProvider).not.toHaveBeenCalled();
   });
 
   it("404s an unknown provider", async () => {

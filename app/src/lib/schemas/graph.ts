@@ -4,24 +4,27 @@ export const StratumIdSchema = z.enum(["generics", "triggers", "technology", "da
 export type StratumId = z.infer<typeof StratumIdSchema>;
 
 export const KindIdSchema = z.enum([
+  "goal",
+  "driver",
+  "constraint",
   "domain",
   "capability",
+  "team",
   "actor",
-  "constraint",
-  "goal",
+  "product",
   "event",
+  "process",
   "task",
-  "subprocess",
   "gateway",
+  "location",
+  "node",
   "component",
   "func",
   "service",
-  "node",
   "artefact",
   "dataset",
-  "dimension",
-  "fact",
   "field",
+  "metric",
 ]);
 export type KindId = z.infer<typeof KindIdSchema>;
 
@@ -114,6 +117,10 @@ export const GraphNodeSchema = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe("Custom-property values, keyed by the type's PropertyDef.key"),
+  tags: z
+    .array(z.string())
+    .optional()
+    .describe("Free-form labels (weave:tag), zero to many — Explore filters on them"),
 });
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
 

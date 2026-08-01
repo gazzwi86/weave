@@ -130,7 +130,20 @@ const integrations = z
     ingestSources: z.array(z.string()),
   })
   .parse(integrationsJson);
-const models = ModelsConfigSchema.parse(modelsJson);
+// Mirrors MODELS_SQL (0021): tier options are the union of connected
+// providers' catalogues, which the seed keeps per provider under `models`.
+const offeredModels = modelsJson.providers
+  .filter((p) => p.status === "connected")
+  .flatMap((p) => ("models" in p ? p.models : []));
+const models = ModelsConfigSchema.parse({
+  ...modelsJson,
+  tiers: Object.fromEntries(
+    Object.entries(modelsJson.tiers).map(([tier, t]) => [
+      tier,
+      { ...t, options: offeredModels },
+    ]),
+  ),
+});
 let workspace = WorkspaceSchema.parse(workspaceJson);
 let notificationPrefs: NotificationPreferences = {};
 const interviews = InterviewsResponseSchema.parse(interviewsJson);
@@ -929,6 +942,17 @@ export const integrationsSlice = (): Promise<IntegrationsResponse> =>
   Promise.resolve(integrations);
 
 export const modelsSlice = (): Promise<ModelsConfig> => Promise.resolve(models);
+
+export const setModelTiers = (next: {
+  high: string;
+  fast: string;
+}): Promise<string | null> => {
+  const unknown = [next.high, next.fast].find((m) => !offeredModels.includes(m));
+  if (unknown !== undefined) return Promise.resolve(unknown);
+  models.tiers.high.selected = next.high;
+  models.tiers.fast.selected = next.fast;
+  return Promise.resolve(null);
+};
 
 export const interviewsSlice = (): Promise<InterviewsResponse> =>
   Promise.resolve(interviews);

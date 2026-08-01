@@ -56,7 +56,7 @@ genuinely can't replicate.
 ## Fast-for-SME vs safe-HITL
 
 The pitch is "build an ontology quickly, as a non-expert." The modelling
-language underneath is BPMN 2 plus ArchiMate plus the W3C RDF stack: 17 kinds,
+language underneath is BPMN 2 plus ArchiMate plus the W3C RDF stack: 21 kinds,
 8 typed connectors with names like `serving`, `assignment`, and `influences`.
 A café owner does not know "Serving" from "Assignment", and the human-in-the-loop
 safety model requires exactly that owner to review changes in their lane before

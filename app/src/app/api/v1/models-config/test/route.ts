@@ -1,21 +1,16 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { probeKey } from "@/lib/ai/anthropic";
+import { probeProvider } from "@/lib/ai/catalog";
+import { getProviderBaseUrl } from "@/lib/ai/keys";
 import { withChaos } from "@/lib/chaos";
 import { TestKeyRequestSchema, type TestKeyResponse } from "@/lib/schemas/ask";
 
 /**
- * Providers with a real, wired probe. Only Anthropic has an SDK client in this
- * codebase (src/lib/ai/anthropic.ts's own header: BYO-key is Anthropic-default,
- * a second provider earns a rethink, not a parameter). Every other catalogue
- * entry answers `not-wired` rather than faking a result.
- */
-const PROBEABLE = new Set(["Anthropic"]);
-
-/**
  * POST /api/v1/models-config/test — Owner-only via ROUTE_PERMISSIONS
  * ("settings:manage", same tier as .../key). Makes one real, cheap call against
- * the SUPPLIED key and reports the true outcome. Persists nothing — the key
- * route is the only storage path — and never echoes the key back.
+ * the SUPPLIED key (or keyless, for base-URL providers) and reports the true
+ * outcome. Persists nothing — the key route is the only storage path — and
+ * never echoes the key back. Providers with neither a wired probe nor a base
+ * URL answer `not-wired`, an honest non-result (src/lib/ai/catalog.ts).
  */
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;
@@ -28,16 +23,13 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       errors: zodIssuesToErrors(parsed.error.issues),
     });
   }
-  const { provider, apiKey } = parsed.data;
-  if (!PROBEABLE.has(provider)) {
-    const body: TestKeyResponse = {
-      provider,
-      status: "not-wired",
-      detail: `Weave cannot test ${provider} live yet — Add provider still saves the key untested.`,
-    };
-    return Response.json(body);
-  }
-  const probe = await probeKey(apiKey);
-  const body: TestKeyResponse = { provider, ...probe };
+  const { provider, apiKey, baseUrl } = parsed.data;
+  const probeUrl = baseUrl ?? (await getProviderBaseUrl(provider)) ?? undefined;
+  const probe = await probeProvider(provider, { apiKey, baseUrl: probeUrl });
+  const body: TestKeyResponse = {
+    provider,
+    status: probe.status,
+    detail: probe.detail,
+  };
   return Response.json(body);
 });

@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { TestKeyResponse } from "@/lib/schemas/ask";
 
-const probeKey = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ai/anthropic", () => ({ probeKey }));
+const probeProvider = vi.hoisted(() => vi.fn());
+const getProviderBaseUrl = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/ai/catalog", () => ({ probeProvider }));
+vi.mock("@/lib/ai/keys", () => ({ getProviderBaseUrl }));
 
 import { POST } from "./route";
 
@@ -15,7 +17,8 @@ const post = (body: unknown) =>
 
 describe("POST /api/v1/models-config/test", () => {
   beforeEach(() => {
-    probeKey.mockClear();
+    vi.clearAllMocks();
+    getProviderBaseUrl.mockResolvedValue(null);
   });
 
   it("403s a non-Owner before touching the provider (settings:manage boundary)", async () => {
@@ -28,13 +31,15 @@ describe("POST /api/v1/models-config/test", () => {
       }),
     );
     expect(res.status).toBe(403);
-    expect(probeKey).not.toHaveBeenCalled();
+    expect(probeProvider).not.toHaveBeenCalled();
   });
 
-  it("probes Anthropic for real and never echoes the key", async () => {
-    probeKey.mockResolvedValueOnce({
+  it("probes the provider for real and never echoes the key", async () => {
+    probeProvider.mockResolvedValueOnce({
       status: "connected",
       detail: "Anthropic accepted the key.",
+      latencyMs: 12,
+      models: ["claude-fable-5"],
     });
     const res = await post({ provider: "Anthropic", apiKey: "sk-ant-xyz12345" });
     expect(res.status).toBe(200);
@@ -45,13 +50,35 @@ describe("POST /api/v1/models-config/test", () => {
       detail: "Anthropic accepted the key.",
     });
     expect(JSON.stringify(body)).not.toContain("sk-ant");
-    expect(probeKey).toHaveBeenCalledWith("sk-ant-xyz12345");
+    expect(probeProvider).toHaveBeenCalledWith("Anthropic", {
+      apiKey: "sk-ant-xyz12345",
+      baseUrl: undefined,
+    });
+  });
+
+  it("probes keyless against the stored base URL (Ollama)", async () => {
+    getProviderBaseUrl.mockResolvedValue("http://host.docker.internal:11434/v1");
+    probeProvider.mockResolvedValueOnce({
+      status: "connected",
+      detail: "Ollama (local) answered with 4 models.",
+      latencyMs: 3,
+      models: ["llama3.3"],
+    });
+    const body = await jsonOf<TestKeyResponse>(
+      await post({ provider: "Ollama (local)" }),
+    );
+    expect(body.status).toBe("connected");
+    expect(probeProvider).toHaveBeenCalledWith("Ollama (local)", {
+      apiKey: undefined,
+      baseUrl: "http://host.docker.internal:11434/v1",
+    });
   });
 
   it("reports a rejected key without a fake success", async () => {
-    probeKey.mockResolvedValueOnce({
+    probeProvider.mockResolvedValueOnce({
       status: "rejected",
       detail: "Anthropic rejected the key (401) — paste a current one.",
+      models: [],
     });
     const body = await jsonOf<TestKeyResponse>(
       await post({ provider: "Anthropic", apiKey: "sk-ant-stale123" }),
@@ -59,17 +86,17 @@ describe("POST /api/v1/models-config/test", () => {
     expect(body.status).toBe("rejected");
   });
 
-  it("is honest about a provider with no wired probe, rather than faking one", async () => {
-    const body = await jsonOf<TestKeyResponse>(
-      await post({ provider: "OpenAI", apiKey: "sk-openai-xx" }),
-    );
-    expect(body).toEqual({
-      provider: "OpenAI",
+  it("passes through the probe's honest not-wired answer", async () => {
+    probeProvider.mockResolvedValueOnce({
       status: "not-wired",
       detail:
-        "Weave cannot test OpenAI live yet — Add provider still saves the key untested.",
+        "Weave cannot test Google live yet — Add provider still saves the key untested.",
+      models: [],
     });
-    expect(probeKey).not.toHaveBeenCalled();
+    const body = await jsonOf<TestKeyResponse>(
+      await post({ provider: "Google", apiKey: "google-key-123" }),
+    );
+    expect(body.status).toBe("not-wired");
   });
 
   it("rejects a too-short key before probing anything", async () => {
@@ -79,6 +106,6 @@ describe("POST /api/v1/models-config/test", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.detail).toContain("did not validate");
-    expect(probeKey).not.toHaveBeenCalled();
+    expect(probeProvider).not.toHaveBeenCalled();
   });
 });

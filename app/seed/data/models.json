@@ -4,7 +4,8 @@
       "name": "Anthropic",
       "status": "connected",
       "latencyMs": 128,
-      "host": "api.anthropic.com"
+      "host": "api.anthropic.com",
+      "models": ["claude-fable-5", "claude-opus-4-8", "claude-haiku-4-5"]
     },
     {
       "name": "OpenAI",
@@ -18,7 +19,7 @@
     {
       "name": "Ollama (local)",
       "status": "available",
-      "baseUrl": "http://localhost:11434/v1"
+      "baseUrl": "http://host.docker.internal:11434/v1"
     },
     {
       "name": "LiteLLM gateway",
@@ -39,12 +40,10 @@
   "tiers": {
     "high": {
       "selected": "claude-fable-5",
-      "options": ["claude-fable-5", "claude-opus-4-8", "gpt-5.2", "gemini-3-pro"],
       "hint": "Insight runs, drift checks, rule & ontology drafting."
     },
     "fast": {
       "selected": "claude-haiku-4-5",
-      "options": ["claude-haiku-4-5", "gpt-5-mini", "gemini-3-flash"],
       "hint": "Chat, autocomplete, classification, glossary suggestions."
     }
   },

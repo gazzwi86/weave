@@ -10,7 +10,7 @@ const change = (
   status: Proposal["changes"][number]["status"] = "pending",
 ): Proposal["changes"][number] => ({
   entity: "Thing",
-  kind: "Dimension",
+  kind: "Dataset",
   tag,
   note: "a note",
   status,

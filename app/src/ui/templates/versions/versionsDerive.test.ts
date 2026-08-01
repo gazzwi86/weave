@@ -145,7 +145,7 @@ describe("changeKinds", () => {
     const kinds = changeKinds([
       proposal({
         changes: [
-          { kind: "fact", entity: "e1", tag: "ADD", note: "" },
+          { kind: "dataset", entity: "e1", tag: "ADD", note: "" },
           { kind: "rule", entity: "e2", tag: "ADD", note: "" },
         ] as unknown as Proposal["changes"],
       }),
@@ -155,7 +155,7 @@ describe("changeKinds", () => {
         ] as unknown as Proposal["changes"],
       }),
     ]);
-    expect(kinds).toEqual(["component", "fact", "rule"]);
+    expect(kinds).toEqual(["component", "dataset", "rule"]);
   });
 
   it("is empty when there are no proposals", () => {

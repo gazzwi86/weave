@@ -22,8 +22,36 @@ describe("GET /api/v1/explore-graph", () => {
     expect(body.nodes).toHaveLength(body.stats.entities);
     expect(body.edges).toHaveLength(body.stats.relations);
     expect(body.currentVersion).toBe("v14");
-    expect(Object.keys(body.kinds)).toHaveLength(18);
+    expect(Object.keys(body.kinds)).toHaveLength(21);
     expect(Object.keys(body.connectors)).toHaveLength(8);
+    // Object key order IS display order: strata always read Generics → Triggers →
+    // Technology → Data, and kinds follow the rationalised meta-model order —
+    // jsonb_object_agg would otherwise emit length-then-bytewise key order.
+    expect(Object.keys(body.strata)).toEqual([
+      "generics",
+      "triggers",
+      "technology",
+      "data",
+    ]);
+    expect(Object.keys(body.kinds).slice(0, 8)).toEqual([
+      "goal",
+      "driver",
+      "constraint",
+      "domain",
+      "capability",
+      "team",
+      "actor",
+      "product",
+    ]);
+  });
+
+  it("carries seeded entity tags — the legend's tag rows filter on them", async () => {
+    const res = await GET(req("/api/v1/explore-graph"));
+    const body = await jsonOf<ExploreGraphResponse>(res);
+    const pci = body.nodes.find((n) => n.id === "con-pci");
+    expect(pci?.tags).toEqual(["compliance"]);
+    const untagged = body.nodes.find((n) => n.id === "dom-admin");
+    expect(untagged?.tags).toBeUndefined();
   });
 
   it("carries a seeded goal node — goals are a graph kind, not a bespoke page", async () => {

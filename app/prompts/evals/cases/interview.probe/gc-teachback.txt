@@ -1,6 +1,6 @@
 Classes (kinds):
 - <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Roaster, Packer. Nobody is recorded as owning wholesale despatch.
-- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
+- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
 - <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Fresho for wholesale orders, Square POS for retail.
 - <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — e.g. the despatch manifest printed each morning.
 

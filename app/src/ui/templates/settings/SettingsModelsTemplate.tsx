@@ -26,9 +26,11 @@ import { ProviderDrawer, type ProviderChoice } from "./ProviderDrawer";
  * (added one at a time via the ProviderDrawer, deleted per-row via the shared
  * ConfirmModal — both REAL, POST/DELETE-shaped through the container's
  * `onAddProvider`/`onTestProvider`/`onRemoveProvider`, which call
- * POST /api/v1/models-config/key and /test), plus model-tier pickers and the
- * budget card, both still the save-per-card dirty-state DEMO pattern (no
- * backing route yet — out of scope for the provider-drawer fix).
+ * POST /api/v1/models-config/key and /test), plus model-tier pickers (REAL —
+ * options are the models of connected providers, saved via
+ * POST /api/v1/models-config/tiers through `onSaveTiers`). The budget card is
+ * the last save-per-card dirty-state DEMO left here (no backing route yet,
+ * .TASKS.md "Budget enforcement").
  */
 export interface ProviderRow {
   name: string;
@@ -39,7 +41,9 @@ export interface ProviderRow {
 }
 
 export interface TierConfig {
-  selected: string;
+  /** Null while no connected provider offers a model. */
+  selected: string | null;
+  /** The union of connected providers' model catalogues. */
   options: readonly string[];
   hint: string;
 }
@@ -59,13 +63,24 @@ export interface SettingsModelsTemplateProps {
   budget: BudgetConfig;
   /** Owner-only gate (settings:manage, capability "models"). `{}` = may act. */
   gates?: Gates;
-  /** POST /api/v1/models-config/key — the only key-storage path. */
+  /** POST /api/v1/models-config/key — the only key-storage path. An empty
+   * apiKey means a keyless connect (base-URL providers). */
   onAddProvider: (
     provider: string,
     apiKey: string,
-  ) => Promise<{ ok: true } | { ok: false; detail: string }>;
+    baseUrl?: string,
+  ) => Promise<{ ok: true; modelCount?: number } | { ok: false; detail: string }>;
   /** POST /api/v1/models-config/test — never persists. */
-  onTestProvider: (provider: string, apiKey: string) => Promise<TestKeyResponse>;
+  onTestProvider: (
+    provider: string,
+    apiKey: string,
+    baseUrl?: string,
+  ) => Promise<TestKeyResponse>;
+  /** POST /api/v1/models-config/tiers — persists the tier pickers. */
+  onSaveTiers: (next: {
+    high: string;
+    fast: string;
+  }) => Promise<{ ok: true } | { ok: false; detail: string }>;
   /** POST /api/v1/models-config/key with `apiKey: null` — disconnects. */
   onRemoveProvider: (
     provider: string,
@@ -142,57 +157,76 @@ function ProviderLine({
   );
 }
 
-function TiersCard({ tiers }: Readonly<Pick<SettingsModelsTemplateProps, "tiers">>) {
-  const { toast } = useToast();
-  const [high, setHigh] = useState(tiers.high.selected);
-  const [fast, setFast] = useState(tiers.fast.selected);
-  const [dirty, setDirty] = useState(false);
+const TIERS_NOTE = "gate-tiers-card";
 
+function TiersCard({
+  tiers,
+  reason,
+  onSaveTiers,
+}: Readonly<
+  Pick<SettingsModelsTemplateProps, "tiers" | "onSaveTiers"> & { reason?: string }
+>) {
+  const { toast } = useToast();
+  const [high, setHigh] = useState(tiers.high.selected ?? "");
+  const [fast, setFast] = useState(tiers.fast.selected ?? "");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    const result = await onSaveTiers({ high, fast });
+    setSaving(false);
+    if (result.ok) {
+      setDirty(false);
+      toast("success", "Model tiers saved — new runs pick these up immediately.");
+    } else {
+      toast("error", result.detail);
+    }
+  };
+
+  const pickers: [string, string, TierConfig, (v: string) => void][] = [
+    ["High-reasoning", high, tiers.high, setHigh],
+    ["Fast", fast, tiers.fast, setFast],
+  ];
   return (
     <SideCard title="Model tiers" icon="sparkles">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Select
-          label="High-reasoning"
-          value={high}
-          helperText={tiers.high.hint}
-          onChange={(e) => {
-            setHigh(e.target.value);
-            setDirty(true);
-          }}
-        >
-          {tiers.high.options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </Select>
-        <Select
-          label="Fast"
-          value={fast}
-          helperText={tiers.fast.hint}
-          onChange={(e) => {
-            setFast(e.target.value);
-            setDirty(true);
-          }}
-        >
-          {tiers.fast.options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </Select>
+        {pickers.map(([label, value, tier, set]) => (
+          <Select
+            key={label}
+            label={label}
+            value={value}
+            helperText={tier.hint}
+            onChange={(e) => {
+              set(e.target.value);
+              setDirty(true);
+            }}
+          >
+            {value === "" && <option value="">Connect a provider…</option>}
+            {tier.options.map((o) => (
+              <option key={o}>{o}</option>
+            ))}
+          </Select>
+        ))}
       </div>
       <p className="mt-2.5 text-xs text-text-subtle">
-        Choices come from the validated allow-list — an unknown model halts the run rather
-        than silently swapping.
+        Choices are the models your connected providers offer — an unknown model halts the
+        run rather than silently swapping.
       </p>
+      <PermissionNote id={TIERS_NOTE} reason={reason} className="mt-2" />
       <div className="mt-3.5 flex justify-end">
         <Button
           variant="gradient"
           size="md"
-          disabled={!dirty}
-          onClick={() => {
-            setDirty(false);
-            toast("success", "Model tiers saved — new runs pick these up immediately.");
-          }}
+          // Never `disabled` while gated: the role reason must stay focusable
+          // (aria-disabled), or the keyboard loses the explanation with it.
+          disabled={
+            reason === undefined && (!dirty || saving || high === "" || fast === "")
+          }
+          {...gated(reason, TIERS_NOTE)}
+          onClick={() => void save()}
         >
-          Save
+          {saving ? "Saving…" : "Save"}
         </Button>
       </div>
     </SideCard>
@@ -302,6 +336,7 @@ export function SettingsModelsTemplate({
   onAddProvider,
   onTestProvider,
   onRemoveProvider,
+  onSaveTiers,
 }: Readonly<SettingsModelsTemplateProps>) {
   const { toast } = useToast();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -386,7 +421,7 @@ export function SettingsModelsTemplate({
           )}
         </SideCard>
 
-        <TiersCard tiers={tiers} />
+        <TiersCard tiers={tiers} reason={rowReason} onSaveTiers={onSaveTiers} />
         <BudgetCard budget={budget} />
       </div>
 

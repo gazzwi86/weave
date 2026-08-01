@@ -19,24 +19,31 @@ const STRATA: OverviewStratum[] = [
         label: "Domain",
         color: "#9054FF",
         description:
-          "A bounded area of the business that groups everything beneath it — e.g. Front of House.",
+          "A big area of the business that groups everything under it — e.g. Front of House.",
         count: 3,
       },
       {
         id: "actor",
         label: "Actor",
         color: "#C084FC",
-        description:
-          "A person, team or role that owns, performs or approves work — e.g. Barista.",
+        description: "A person or role that does, owns or approves work — e.g. Barista.",
         count: 5,
       },
       {
-        id: "constraint",
+        id: "driver",
         label: "Driver",
         color: "#E879F9",
         description:
-          "A company-level rule, regulation or ambition that dictates or influences the layers below.",
-        count: 4,
+          "Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth.",
+        count: 1,
+      },
+      {
+        id: "constraint",
+        label: "Constraint",
+        color: "#FB7185",
+        description:
+          "A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance.",
+        count: 3,
       },
     ],
   },
@@ -52,7 +59,7 @@ const STRATA: OverviewStratum[] = [
         label: "Task",
         color: "#F59E0B",
         description:
-          "A single unit of work in a flow, done by an actor or component — e.g. make drink.",
+          "One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink.",
         count: 4,
       },
       {
@@ -81,7 +88,7 @@ const meta = {
   args: {
     workspaceName: "Bellbird Coffee",
     entityCount: 43,
-    kindCount: 17,
+    kindCount: 21,
     currentVersion: "v14",
     strata: STRATA,
     health: [
@@ -136,9 +143,9 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args, canvas, userEvent }) => {
     // Derived copy renders and tiles navigate to the filtered Entities list.
-    await expect(canvas.getByText(/43 entities across 17 types/)).toBeInTheDocument();
+    await expect(canvas.getByText(/43 entities across 21 types/)).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: /Driver/ }));
-    await expect(args.onOpenKind).toHaveBeenCalledWith("constraint");
+    await expect(args.onOpenKind).toHaveBeenCalledWith("driver");
   },
 };
 

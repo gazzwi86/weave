@@ -312,20 +312,20 @@ async function seedModels(x, models) {
     })),
     ["name"],
   );
+  await upsert(
+    x,
+    "provider_model",
+    models.providers.flatMap((p) =>
+      (p.models ?? []).map((model) => ({ provider: p.name, model })),
+    ),
+    ["provider", "model"],
+  );
   const tiers = Object.entries(models.tiers);
   await upsert(
     x,
     "model_tier",
-    tiers.map(([tier, t]) => ({ tier, hint: t.hint })),
+    tiers.map(([tier, t]) => ({ tier, hint: t.hint, selected: t.selected })),
     ["tier"],
-  );
-  await upsert(
-    x,
-    "model_tier_option",
-    tiers.flatMap(([tier, t]) =>
-      t.options.map((model) => ({ tier, model, is_selected: model === t.selected })),
-    ),
-    ["tier", "model"],
   );
   await upsert(
     x,

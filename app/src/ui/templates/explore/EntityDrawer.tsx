@@ -9,6 +9,8 @@ import { TextInput } from "@ui/atoms/TextInput";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import type { StratumMeta } from "@ui/organisms/graph-canvas/model";
 
+import { Chip } from "@ui/atoms/Chip";
+
 import { CustomPropertyFields } from "./CustomPropertyFields";
 import type { ExploreKindMeta, NewEntityInput } from "./types";
 
@@ -26,6 +28,8 @@ export interface EntityDrawerProps {
   kinds: Readonly<Record<string, ExploreKindMeta>>;
   /** Existing domain names — derived from the node list by the caller. */
   domains: readonly string[];
+  /** Tags already in use — datalist suggestions, derived from the node list. */
+  allTags?: readonly string[];
   /** Prefill for edit mode; absent = a blank create form. */
   initial?: NewEntityInput;
   mode?: "create" | "edit";
@@ -59,11 +63,76 @@ function KindOptions({
   );
 }
 
+/** Free-form tag chips: type, Enter or Add to attach, × to detach. */
+function TagsField({
+  tags,
+  allTags,
+  onChange,
+}: Readonly<{
+  tags: readonly string[];
+  allTags: readonly string[];
+  onChange: (next: readonly string[]) => void;
+}>) {
+  const [draft, setDraft] = useState("");
+  const add = () => {
+    const tag = draft.trim();
+    setDraft("");
+    if (tag === "" || tags.includes(tag)) return;
+    onChange([...tags, tag]);
+  };
+  return (
+    <div>
+      <div className="flex items-end gap-2">
+        <TextInput
+          label="Tags"
+          className="flex-1"
+          placeholder="e.g. compliance — Enter adds it"
+          value={draft}
+          list="entity-tag-suggestions"
+          onChange={(event) => {
+            setDraft(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            add();
+          }}
+        />
+        {/* ponytail: fixed datalist id — one drawer mounts at a time. */}
+        <datalist id="entity-tag-suggestions">
+          {allTags
+            .filter((t) => !tags.includes(t))
+            .map((t) => (
+              <option key={t} value={t} />
+            ))}
+        </datalist>
+        <Button variant="line" size="md" className="mb-px" onClick={add}>
+          Add
+        </Button>
+      </div>
+      {tags.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {tags.map((tag) => (
+            <Chip
+              key={tag}
+              label={tag}
+              onRemove={() => {
+                onChange(tags.filter((t) => t !== tag));
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function EntityDrawer({
   open,
   strata,
   kinds,
   domains,
+  allTags = [],
   initial,
   mode = "create",
   onClose,
@@ -83,6 +152,7 @@ export function EntityDrawer({
   const [domain, setDomain] = useState(seed.domain);
   const [description, setDescription] = useState(seed.description);
   const [values, setValues] = useState<Record<string, string>>(initial?.values ?? {});
+  const [tags, setTags] = useState<readonly string[]>(initial?.tags ?? []);
   const [errors, setErrors] = useState<{ name?: string; kind?: string }>({});
 
   const activeKind = new Map(Object.entries(kinds)).get(kind);
@@ -96,8 +166,12 @@ export function EntityDrawer({
     setErrors(nextErrors);
     if (nextErrors.name !== undefined || nextErrors.kind !== undefined) return;
     const base = { name: name.trim(), kind, domain, description: description.trim() };
-    // Omit values when empty so property-less types keep their plain payload.
-    onSave(Object.keys(values).length > 0 ? { ...base, values } : base);
+    // Omit values/tags when empty so plain entities keep their plain payload.
+    onSave({
+      ...base,
+      ...(Object.keys(values).length > 0 ? { values } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+    });
   };
 
   const editing = mode === "edit";
@@ -160,6 +234,7 @@ export function EntityDrawer({
             setDescription(event.target.value);
           }}
         />
+        <TagsField tags={tags} allTags={allTags} onChange={setTags} />
         <CustomPropertyFields
           defs={propertyDefs}
           values={values}

@@ -1,11 +1,11 @@
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
 <https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <https://weave.io/ontology/rationale> "The PAR sheet sets the reorder thresholds that inventory levels are measured against." .
-<https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/fact/inventory-levels> .
+<https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/dataset/inventory-levels> .
 <https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
 <https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/artefact/par-sheet> .
 <https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/artefact/par-sheet> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/fact/inventory-levels> .
+<https://ont.bellbird.coffee/artefact/par-sheet> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/dataset/inventory-levels> .
 <https://ont.bellbird.coffee/edge/ev-stock-relates-task-reorder> <https://weave.io/ontology/rationale> "Stock dropping below PAR is the trigger that kicks off a reorder." .
 <https://ont.bellbird.coffee/edge/ev-stock-relates-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/task/raise-purchase-order> .
 <https://ont.bellbird.coffee/edge/ev-stock-relates-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
@@ -23,13 +23,43 @@
 <https://ont.bellbird.coffee/edge/ev-order-relates-gw-route> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/event/order-placed> .
 <https://ont.bellbird.coffee/edge/ev-order-relates-gw-route> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/event/order-placed> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/gateway/drink-or-food> .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://ont.bellbird.coffee/influences> <https://ont.bellbird.coffee/dimension/customers> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cmp-marketman> <https://weave.io/ontology/rationale> "MarketMan is where the weekly wastage log is measured." .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cmp-marketman> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/component/marketman> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cmp-marketman> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cmp-marketman> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/goal/wastage-under-4pct> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cmp-marketman> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/marketman> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cap-inventory> <https://weave.io/ontology/rationale> "Inventory is the capability whose discipline keeps wastage down." .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cap-inventory> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/capability/inventory> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cap-inventory> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cap-inventory> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/goal/wastage-under-4pct> .
+<https://ont.bellbird.coffee/edge/goal-wastage-relates-cap-inventory> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/capability/inventory> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-fact-loyal> <https://weave.io/ontology/rationale> "The loyalty ledger dataset is the measure this goal tracks." .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/dataset/loyalty-ledger> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/dataset/loyalty-ledger> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-cmp-loyal> <https://weave.io/ontology/rationale> "The loyalty platform is where active membership is measured." .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-cmp-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/component/loyalty-platform> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-cmp-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/relates> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-cmp-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-relates-cmp-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/loyalty-platform> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-realizes-con-loyalty> <https://weave.io/ontology/rationale> "Hitting the 5,000-member target is what realizes the loyalty growth initiative." .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/realizes> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> .
+<https://ont.bellbird.coffee/edge/goal-loyalty-5k-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://ont.bellbird.coffee/influences> <https://ont.bellbird.coffee/dataset/customers> .
 <https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <https://weave.io/ontology/rationale> "The loyalty initiative needs a customer of record, so it drives Salesforce CRM as the master." .
 <https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/component/salesforce-crm> .
 <https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/influences> .
-<https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/edge/con-loyalty-influences-cmp-sf> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://ont.bellbird.coffee/influences> <https://ont.bellbird.coffee/component/salesforce-crm> .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://ont.bellbird.coffee/influences> <https://ont.bellbird.coffee/component/salesforce-crm> .
 <https://ont.bellbird.coffee/edge/con-aws-influences-cmp-web> <https://weave.io/ontology/rationale> "Web ordering must sit on AWS ap-southeast-2 to satisfy the AWS-only residency rule." .
 <https://ont.bellbird.coffee/edge/con-aws-influences-cmp-web> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/component/web-ordering> .
 <https://ont.bellbird.coffee/edge/con-aws-influences-cmp-web> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/influences> .
@@ -68,13 +98,13 @@
 <https://ont.bellbird.coffee/edge/con-pci-influences-cmp-square> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/constraint/pci-dss-compliance> .
 <https://ont.bellbird.coffee/edge/con-pci-influences-cmp-square> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/constraint/pci-dss-compliance> <https://ont.bellbird.coffee/influences> <https://ont.bellbird.coffee/component/square-pos> .
-<https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <https://weave.io/ontology/rationale> "The loyalty platform is the technology that makes the loyalty growth initiative real." .
-<https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/realizes> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/component/loyalty-platform> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-realizes-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/component/loyalty-platform> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/component/loyalty-platform> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/edge/cmp-deputy-realizes-fn-roster> <https://weave.io/ontology/rationale> "Deputy is the concrete tool that implements the abstract Rostering function." .
 <https://ont.bellbird.coffee/edge/cmp-deputy-realizes-fn-roster> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/func/rostering> .
 <https://ont.bellbird.coffee/edge/cmp-deputy-realizes-fn-roster> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/realizes> .
@@ -82,30 +112,30 @@
 <https://ont.bellbird.coffee/edge/cmp-deputy-realizes-fn-roster> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/component/deputy> <https://ont.bellbird.coffee/realizes> <https://ont.bellbird.coffee/func/rostering> .
 <https://ont.bellbird.coffee/component/workday> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/staff-records> .
-<https://ont.bellbird.coffee/component/marketman> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/fact/inventory-levels> .
+<https://ont.bellbird.coffee/component/marketman> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/inventory-levels> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <https://weave.io/ontology/rationale> "The loyalty platform owns the ledger of points accrued and redeemed." .
-<https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/fact/loyalty-ledger> .
+<https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/dataset/loyalty-ledger> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/manages> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/component/loyalty-platform> .
 <https://ont.bellbird.coffee/edge/cmp-loyal-manages-fact-loyal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/component/loyalty-platform> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/fact/loyalty-ledger> .
-<https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <https://weave.io/ontology/rationale> "Salesforce CRM is the system of record for the Customers dimension — names, contacts, consent." .
-<https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/dimension/customers> .
+<https://ont.bellbird.coffee/component/loyalty-platform> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/loyalty-ledger> .
+<https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <https://weave.io/ontology/rationale> "Salesforce CRM is the system of record for the Customers dataset — names, contacts, consent." .
+<https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/dataset/customers> .
 <https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/manages> .
 <https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/component/salesforce-crm> .
 <https://ont.bellbird.coffee/edge/cmp-sf-manages-dim-cust> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/component/salesforce-crm> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dimension/customers> .
-<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dimension/menu-items> .
-<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/fact/sales-transactions> .
+<https://ont.bellbird.coffee/component/salesforce-crm> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/customers> .
+<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/menu-items> .
+<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/manages> <https://ont.bellbird.coffee/dataset/sales-transactions> .
 <https://ont.bellbird.coffee/node/aws-ap-southeast-2> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/component/snowflake> .
 <https://ont.bellbird.coffee/node/aws-ap-southeast-2> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/component/web-ordering> .
 <https://ont.bellbird.coffee/component/loyalty-platform> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/task/accrue-loyalty-points> .
 <https://ont.bellbird.coffee/component/marketman> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/task/raise-purchase-order> .
 <https://ont.bellbird.coffee/func/rostering> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/actor/shift-lead> .
-<https://ont.bellbird.coffee/component/workday> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/subprocess/payroll-run> .
-<https://ont.bellbird.coffee/component/snowflake> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> .
-<https://ont.bellbird.coffee/component/xero> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> .
-<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> .
+<https://ont.bellbird.coffee/component/workday> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/process/payroll-run> .
+<https://ont.bellbird.coffee/component/snowflake> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/process/end-of-day-reconciliation> .
+<https://ont.bellbird.coffee/component/xero> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/process/end-of-day-reconciliation> .
+<https://ont.bellbird.coffee/component/square-pos> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/process/end-of-day-reconciliation> .
 <https://ont.bellbird.coffee/component/web-ordering> <https://ont.bellbird.coffee/serving> <https://ont.bellbird.coffee/event/order-placed> .
 <https://ont.bellbird.coffee/edge/cmp-square-serving-ev-order> <https://weave.io/ontology/rationale> "Every in-store order is captured through Square, so the POS serves the order-placed event." .
 <https://ont.bellbird.coffee/edge/cmp-square-serving-ev-order> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/event/order-placed> .
@@ -127,7 +157,7 @@
 <https://ont.bellbird.coffee/edge/cap-inventory-composed-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/capability/inventory> .
 <https://ont.bellbird.coffee/edge/cap-inventory-composed-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/capability/inventory> <https://ont.bellbird.coffee/composed> <https://ont.bellbird.coffee/task/raise-purchase-order> .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://ont.bellbird.coffee/composed> <https://ont.bellbird.coffee/field/card-pan> .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://ont.bellbird.coffee/composed> <https://ont.bellbird.coffee/field/card-pan> .
 <https://ont.bellbird.coffee/edge/cmp-square-composed-svc-pay> <https://weave.io/ontology/rationale> "The Payments API is the card-processing component built into the Square POS system." .
 <https://ont.bellbird.coffee/edge/cmp-square-composed-svc-pay> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/service/payments-api> .
 <https://ont.bellbird.coffee/edge/cmp-square-composed-svc-pay> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/composed> .
@@ -140,8 +170,8 @@
 <https://ont.bellbird.coffee/edge/act-shift-assignment-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/actor/shift-lead> .
 <https://ont.bellbird.coffee/edge/act-shift-assignment-task-reorder> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/actor/shift-lead> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/task/raise-purchase-order> .
-<https://ont.bellbird.coffee/actor/payroll-officer> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/subprocess/payroll-run> .
-<https://ont.bellbird.coffee/actor/shift-lead> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> .
+<https://ont.bellbird.coffee/actor/payroll-officer> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/process/payroll-run> .
+<https://ont.bellbird.coffee/actor/shift-lead> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/process/end-of-day-reconciliation> .
 <https://ont.bellbird.coffee/actor/chef> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/task/prep-food> .
 <https://ont.bellbird.coffee/edge/act-barista-assignment-task-drink> <https://weave.io/ontology/rationale> "Baristas are the staff actually rostered to make drinks during a shift." .
 <https://ont.bellbird.coffee/edge/act-barista-assignment-task-drink> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/task/make-drink> .
@@ -150,11 +180,11 @@
 <https://ont.bellbird.coffee/edge/act-barista-assignment-task-drink> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/actor/barista> <https://ont.bellbird.coffee/assignment> <https://ont.bellbird.coffee/task/make-drink> .
 <https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <https://weave.io/ontology/rationale> "The Founder & GM sponsors the loyalty growth initiative and is accountable for its outcome." .
-<https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#object> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate> <https://ont.bellbird.coffee/owns> .
 <https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/actor/founder-gm> .
 <https://ont.bellbird.coffee/edge/act-gm-owns-con-loyalty> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
-<https://ont.bellbird.coffee/actor/founder-gm> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> .
+<https://ont.bellbird.coffee/actor/founder-gm> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> .
 <https://ont.bellbird.coffee/actor/founder-gm> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/domain/front-of-house> .
 <https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/component/workday> .
 <https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/component/xero> .
@@ -171,8 +201,9 @@
 <https://ont.bellbird.coffee/edge/dom-foh-owns-task-drink> <http://www.w3.org/1999/02/22-rdf-syntax-ns#subject> <https://ont.bellbird.coffee/domain/front-of-house> .
 <https://ont.bellbird.coffee/edge/dom-foh-owns-task-drink> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/1999/02/22-rdf-syntax-ns#Statement> .
 <https://ont.bellbird.coffee/domain/front-of-house> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/task/make-drink> .
-<https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> .
-<https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/subprocess/payroll-run> .
+<https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/process/end-of-day-reconciliation> .
+<https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/process/payroll-run> .
+<https://ont.bellbird.coffee/dataset/staff-records> <https://weave.io/ontology/tag> "pii" .
 <https://ont.bellbird.coffee/dataset/staff-records> <https://weave.io/ontology/updatedBy> "Chris Halley" .
 <https://ont.bellbird.coffee/dataset/staff-records> <https://weave.io/ontology/updated> "Jul 15" .
 <https://ont.bellbird.coffee/dataset/staff-records> <https://weave.io/ontology/domain> "Admin" .
@@ -187,29 +218,34 @@
 <https://ont.bellbird.coffee/artefact/par-sheet> <https://weave.io/ontology/nodeId> "art-par" .
 <https://ont.bellbird.coffee/artefact/par-sheet> <http://www.w3.org/2000/01/rdf-schema#label> "PAR sheet" .
 <https://ont.bellbird.coffee/artefact/par-sheet> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Artefact> .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://weave.io/ontology/updated> "Jul 14" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://weave.io/ontology/domain> "Front of House" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <https://weave.io/ontology/nodeId> "fact-loyal" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <http://www.w3.org/2000/01/rdf-schema#label> "Loyalty ledger" .
-<https://ont.bellbird.coffee/fact/loyalty-ledger> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Fact> .
-<https://ont.bellbird.coffee/dimension/customers> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
-<https://ont.bellbird.coffee/dimension/customers> <https://weave.io/ontology/updated> "Jul 17" .
-<https://ont.bellbird.coffee/dimension/customers> <https://weave.io/ontology/domain> "Front of House" .
-<https://ont.bellbird.coffee/dimension/customers> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/dimension/customers> <https://weave.io/ontology/nodeId> "dim-cust" .
-<https://ont.bellbird.coffee/dimension/customers> <http://www.w3.org/2000/01/rdf-schema#label> "Customers" .
-<https://ont.bellbird.coffee/dimension/customers> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dimension> .
-<https://ont.bellbird.coffee/dimension/menu-items> <https://weave.io/ontology/updatedBy> "Rod Sampera" .
-<https://ont.bellbird.coffee/dimension/menu-items> <https://weave.io/ontology/updated> "Jul 19" .
-<https://ont.bellbird.coffee/dimension/menu-items> <https://weave.io/ontology/domain> "Kitchen" .
-<https://ont.bellbird.coffee/dimension/menu-items> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/dimension/menu-items> <https://weave.io/ontology/nodeId> "dim-menu" .
-<https://ont.bellbird.coffee/dimension/menu-items> <http://www.w3.org/2000/01/rdf-schema#label> "Menu items" .
-<https://ont.bellbird.coffee/dimension/menu-items> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dimension> .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/tag> "loyalty" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/updated> "Jul 14" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/domain> "Front of House" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://weave.io/ontology/nodeId> "fact-loyal" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <http://www.w3.org/2000/01/rdf-schema#label> "Loyalty ledger" .
+<https://ont.bellbird.coffee/dataset/loyalty-ledger> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dataset> .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/tag> "loyalty" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/tag> "pii" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/updated> "Jul 17" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/domain> "Front of House" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/dataset/customers> <https://weave.io/ontology/nodeId> "dim-cust" .
+<https://ont.bellbird.coffee/dataset/customers> <http://www.w3.org/2000/01/rdf-schema#label> "Customers" .
+<https://ont.bellbird.coffee/dataset/customers> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dataset> .
+<https://ont.bellbird.coffee/dataset/menu-items> <https://weave.io/ontology/updatedBy> "Rod Sampera" .
+<https://ont.bellbird.coffee/dataset/menu-items> <https://weave.io/ontology/updated> "Jul 19" .
+<https://ont.bellbird.coffee/dataset/menu-items> <https://weave.io/ontology/domain> "Kitchen" .
+<https://ont.bellbird.coffee/dataset/menu-items> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/dataset/menu-items> <https://weave.io/ontology/nodeId> "dim-menu" .
+<https://ont.bellbird.coffee/dataset/menu-items> <http://www.w3.org/2000/01/rdf-schema#label> "Menu items" .
+<https://ont.bellbird.coffee/dataset/menu-items> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dataset> .
 <https://ont.bellbird.coffee/field/card-pan> <https://ont.bellbird.coffee/pii> "true" .
 <https://ont.bellbird.coffee/field/card-pan> <https://ont.bellbird.coffee/classification> "restricted" .
+<https://ont.bellbird.coffee/field/card-pan> <https://weave.io/ontology/tag> "pii" .
+<https://ont.bellbird.coffee/field/card-pan> <https://weave.io/ontology/tag> "compliance" .
 <https://ont.bellbird.coffee/field/card-pan> <http://www.w3.org/2000/01/rdf-schema#comment> "Tokenised card number — classification: restricted (PCI scope)." .
 <https://ont.bellbird.coffee/field/card-pan> <https://weave.io/ontology/updatedBy> "Matty Young" .
 <https://ont.bellbird.coffee/field/card-pan> <https://weave.io/ontology/updated> "Yesterday" .
@@ -218,20 +254,20 @@
 <https://ont.bellbird.coffee/field/card-pan> <https://weave.io/ontology/nodeId> "fld-pan" .
 <https://ont.bellbird.coffee/field/card-pan> <http://www.w3.org/2000/01/rdf-schema#label> "card_pan" .
 <https://ont.bellbird.coffee/field/card-pan> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Field> .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://weave.io/ontology/updatedBy> "Jordan Barnard" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://weave.io/ontology/updated> "Yesterday" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://weave.io/ontology/domain> "Front of House" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <https://weave.io/ontology/nodeId> "fact-sales" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <http://www.w3.org/2000/01/rdf-schema#label> "Sales transactions" .
-<https://ont.bellbird.coffee/fact/sales-transactions> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Fact> .
-<https://ont.bellbird.coffee/fact/inventory-levels> <https://weave.io/ontology/updatedBy> "Ben Melbourne" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <https://weave.io/ontology/updated> "Jul 14" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <https://weave.io/ontology/domain> "Company-wide" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <https://weave.io/ontology/nodeId> "fact-inv" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <http://www.w3.org/2000/01/rdf-schema#label> "Inventory levels" .
-<https://ont.bellbird.coffee/fact/inventory-levels> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Fact> .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://weave.io/ontology/updatedBy> "Jordan Barnard" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://weave.io/ontology/updated> "Yesterday" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://weave.io/ontology/domain> "Front of House" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <https://weave.io/ontology/nodeId> "fact-sales" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <http://www.w3.org/2000/01/rdf-schema#label> "Sales transactions" .
+<https://ont.bellbird.coffee/dataset/sales-transactions> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dataset> .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <https://weave.io/ontology/updatedBy> "Ben Melbourne" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <https://weave.io/ontology/updated> "Jul 14" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <https://weave.io/ontology/domain> "Company-wide" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <https://weave.io/ontology/nodeId> "fact-inv" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <http://www.w3.org/2000/01/rdf-schema#label> "Inventory levels" .
+<https://ont.bellbird.coffee/dataset/inventory-levels> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Dataset> .
 <https://ont.bellbird.coffee/component/deputy> <https://weave.io/ontology/updatedBy> "Ben Melbourne" .
 <https://ont.bellbird.coffee/component/deputy> <https://weave.io/ontology/updated> "Jul 20" .
 <https://ont.bellbird.coffee/component/deputy> <https://weave.io/ontology/domain> "Admin" .
@@ -260,6 +296,7 @@
 <https://ont.bellbird.coffee/component/marketman> <https://weave.io/ontology/nodeId> "cmp-marketman" .
 <https://ont.bellbird.coffee/component/marketman> <http://www.w3.org/2000/01/rdf-schema#label> "MarketMan" .
 <https://ont.bellbird.coffee/component/marketman> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Component> .
+<https://ont.bellbird.coffee/component/workday> <https://weave.io/ontology/tag> "back-office" .
 <https://ont.bellbird.coffee/component/workday> <https://weave.io/ontology/updatedBy> "Chris Halley" .
 <https://ont.bellbird.coffee/component/workday> <https://weave.io/ontology/updated> "Jul 15" .
 <https://ont.bellbird.coffee/component/workday> <https://weave.io/ontology/domain> "Admin" .
@@ -267,6 +304,7 @@
 <https://ont.bellbird.coffee/component/workday> <https://weave.io/ontology/nodeId> "cmp-workday" .
 <https://ont.bellbird.coffee/component/workday> <http://www.w3.org/2000/01/rdf-schema#label> "Workday" .
 <https://ont.bellbird.coffee/component/workday> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Component> .
+<https://ont.bellbird.coffee/component/xero> <https://weave.io/ontology/tag> "back-office" .
 <https://ont.bellbird.coffee/component/xero> <https://weave.io/ontology/updatedBy> "Jordan Barnard" .
 <https://ont.bellbird.coffee/component/xero> <https://weave.io/ontology/updated> "Jul 15" .
 <https://ont.bellbird.coffee/component/xero> <https://weave.io/ontology/domain> "Admin" .
@@ -288,6 +326,7 @@
 <https://ont.bellbird.coffee/component/salesforce-crm> <https://weave.io/ontology/nodeId> "cmp-sf" .
 <https://ont.bellbird.coffee/component/salesforce-crm> <http://www.w3.org/2000/01/rdf-schema#label> "Salesforce CRM" .
 <https://ont.bellbird.coffee/component/salesforce-crm> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Component> .
+<https://ont.bellbird.coffee/component/loyalty-platform> <https://weave.io/ontology/tag> "loyalty" .
 <https://ont.bellbird.coffee/component/loyalty-platform> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
 <https://ont.bellbird.coffee/component/loyalty-platform> <https://weave.io/ontology/updated> "2h ago" .
 <https://ont.bellbird.coffee/component/loyalty-platform> <https://weave.io/ontology/domain> "Front of House" .
@@ -304,6 +343,7 @@
 <https://ont.bellbird.coffee/service/payments-api> <https://weave.io/ontology/nodeId> "svc-pay" .
 <https://ont.bellbird.coffee/service/payments-api> <http://www.w3.org/2000/01/rdf-schema#label> "Payments API" .
 <https://ont.bellbird.coffee/service/payments-api> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Service> .
+<https://ont.bellbird.coffee/component/square-pos> <https://weave.io/ontology/tag> "customer-facing" .
 <https://ont.bellbird.coffee/component/square-pos> <https://weave.io/ontology/updatedBy> "Matty Young" .
 <https://ont.bellbird.coffee/component/square-pos> <https://weave.io/ontology/updated> "Yesterday" .
 <https://ont.bellbird.coffee/component/square-pos> <https://weave.io/ontology/domain> "Front of House" .
@@ -311,6 +351,7 @@
 <https://ont.bellbird.coffee/component/square-pos> <https://weave.io/ontology/nodeId> "cmp-square" .
 <https://ont.bellbird.coffee/component/square-pos> <http://www.w3.org/2000/01/rdf-schema#label> "Square POS" .
 <https://ont.bellbird.coffee/component/square-pos> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Component> .
+<https://ont.bellbird.coffee/component/web-ordering> <https://weave.io/ontology/tag> "customer-facing" .
 <https://ont.bellbird.coffee/component/web-ordering> <https://weave.io/ontology/updatedBy> "Matty Young" .
 <https://ont.bellbird.coffee/component/web-ordering> <https://weave.io/ontology/updated> "Jul 16" .
 <https://ont.bellbird.coffee/component/web-ordering> <https://weave.io/ontology/domain> "Front of House" .
@@ -332,20 +373,23 @@
 <https://ont.bellbird.coffee/event/stock-below-par> <https://weave.io/ontology/nodeId> "ev-stock" .
 <https://ont.bellbird.coffee/event/stock-below-par> <http://www.w3.org/2000/01/rdf-schema#label> "Stock below par" .
 <https://ont.bellbird.coffee/event/stock-below-par> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Event> .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <https://weave.io/ontology/updatedBy> "Chris Halley" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <https://weave.io/ontology/updated> "Jul 15" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <https://weave.io/ontology/domain> "Admin" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <https://weave.io/ontology/nodeId> "sub-payroll" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <http://www.w3.org/2000/01/rdf-schema#label> "Payroll run" .
-<https://ont.bellbird.coffee/subprocess/payroll-run> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Subprocess> .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <https://weave.io/ontology/updatedBy> "Jordan Barnard" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <https://weave.io/ontology/updated> "2h ago" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <https://weave.io/ontology/domain> "Admin" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <https://weave.io/ontology/nodeId> "sub-eod" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <http://www.w3.org/2000/01/rdf-schema#label> "End-of-day reconciliation" .
-<https://ont.bellbird.coffee/subprocess/end-of-day-reconciliation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Subprocess> .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/tag> "back-office" .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/updatedBy> "Chris Halley" .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/updated> "Jul 15" .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/domain> "Admin" .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/process/payroll-run> <https://weave.io/ontology/nodeId> "sub-payroll" .
+<https://ont.bellbird.coffee/process/payroll-run> <http://www.w3.org/2000/01/rdf-schema#label> "Payroll run" .
+<https://ont.bellbird.coffee/process/payroll-run> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Process> .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/tag> "back-office" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/updatedBy> "Jordan Barnard" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/updated> "2h ago" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/domain> "Admin" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <https://weave.io/ontology/nodeId> "sub-eod" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <http://www.w3.org/2000/01/rdf-schema#label> "End-of-day reconciliation" .
+<https://ont.bellbird.coffee/process/end-of-day-reconciliation> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Process> .
+<https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://weave.io/ontology/tag> "loyalty" .
 <https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
 <https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://weave.io/ontology/updated> "2h ago" .
 <https://ont.bellbird.coffee/task/accrue-loyalty-points> <https://weave.io/ontology/domain> "Front of House" .
@@ -381,6 +425,7 @@
 <https://ont.bellbird.coffee/gateway/drink-or-food> <https://weave.io/ontology/nodeId> "gw-route" .
 <https://ont.bellbird.coffee/gateway/drink-or-food> <http://www.w3.org/2000/01/rdf-schema#label> "Drink or food?" .
 <https://ont.bellbird.coffee/gateway/drink-or-food> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Gateway> .
+<https://ont.bellbird.coffee/event/order-placed> <https://weave.io/ontology/tag> "customer-facing" .
 <https://ont.bellbird.coffee/event/order-placed> <https://weave.io/ontology/updatedBy> "Shelley Hamer" .
 <https://ont.bellbird.coffee/event/order-placed> <https://weave.io/ontology/updated> "2d ago" .
 <https://ont.bellbird.coffee/event/order-placed> <https://weave.io/ontology/domain> "Front of House" .
@@ -452,14 +497,32 @@
 <https://ont.bellbird.coffee/domain/admin> <https://weave.io/ontology/nodeId> "dom-admin" .
 <https://ont.bellbird.coffee/domain/admin> <http://www.w3.org/2000/01/rdf-schema#label> "Admin" .
 <https://ont.bellbird.coffee/domain/admin> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Domain> .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <http://www.w3.org/2000/01/rdf-schema#comment> "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger." .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://weave.io/ontology/updatedBy> "Gareth Williams" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://weave.io/ontology/updated> "2h ago" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://weave.io/ontology/domain> "Company-wide" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://weave.io/ontology/status> "published" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <https://weave.io/ontology/nodeId> "con-loyalty" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <http://www.w3.org/2000/01/rdf-schema#label> "Loyalty growth initiative" .
-<https://ont.bellbird.coffee/constraint/loyalty-growth-initiative> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Constraint> .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <http://www.w3.org/2000/01/rdf-schema#comment> "Measure: weekly wastage log ÷ food cost < 4%." .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://weave.io/ontology/updatedBy> "Rod Sampera" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://weave.io/ontology/updated> "Jul 18" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://weave.io/ontology/domain> "Company-wide" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <https://weave.io/ontology/nodeId> "goal-wastage" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <http://www.w3.org/2000/01/rdf-schema#label> "Wastage under 4% of food cost" .
+<https://ont.bellbird.coffee/goal/wastage-under-4pct> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Goal> .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/tag> "loyalty" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <http://www.w3.org/2000/01/rdf-schema#comment> "Measure: active members in the loyalty ledger ≥ 5,000." .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/updatedBy> "Gareth Williams" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/updated> "2h ago" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/domain> "Company-wide" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <https://weave.io/ontology/nodeId> "goal-loyalty-5k" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <http://www.w3.org/2000/01/rdf-schema#label> "5,000 loyalty members by Q4" .
+<https://ont.bellbird.coffee/goal/loyalty-5k-by-q4> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Goal> .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/tag> "loyalty" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <http://www.w3.org/2000/01/rdf-schema#comment> "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger." .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/updatedBy> "Gareth Williams" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/updated> "2h ago" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/domain> "Company-wide" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/status> "published" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <https://weave.io/ontology/nodeId> "con-loyalty" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <http://www.w3.org/2000/01/rdf-schema#label> "Loyalty growth initiative" .
+<https://ont.bellbird.coffee/driver/loyalty-growth-initiative> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Driver> .
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <http://www.w3.org/2000/01/rdf-schema#comment> "All cloud workloads run in AWS ap-southeast-2 — no second provider without an exception record." .
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <https://weave.io/ontology/updatedBy> "Matty Young" .
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <https://weave.io/ontology/updated> "Jul 12" .
@@ -468,6 +531,7 @@
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <https://weave.io/ontology/nodeId> "con-aws" .
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <http://www.w3.org/2000/01/rdf-schema#label> "AWS-only cloud" .
 <https://ont.bellbird.coffee/constraint/aws-only-cloud> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Constraint> .
+<https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <https://weave.io/ontology/tag> "compliance" .
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <http://www.w3.org/2000/01/rdf-schema#comment> "Standard 3.2.2A: allergen matrix current, day dots on all prepped food, temperature logs kept three months." .
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <https://weave.io/ontology/updatedBy> "Rod Sampera" .
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <https://weave.io/ontology/updated> "Jul 18" .
@@ -476,6 +540,7 @@
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <https://weave.io/ontology/nodeId> "con-food" .
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <http://www.w3.org/2000/01/rdf-schema#label> "Food safety 3.2.2A" .
 <https://ont.bellbird.coffee/constraint/food-safety-3-2-2a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://weave.io/ontology/Constraint> .
+<https://ont.bellbird.coffee/constraint/pci-dss-compliance> <https://weave.io/ontology/tag> "compliance" .
 <https://ont.bellbird.coffee/constraint/pci-dss-compliance> <http://www.w3.org/2000/01/rdf-schema#comment> "Card data never touches our own servers — every payment path stays inside Square’s certified scope." .
 <https://ont.bellbird.coffee/constraint/pci-dss-compliance> <https://weave.io/ontology/updatedBy> "Matty Young" .
 <https://ont.bellbird.coffee/constraint/pci-dss-compliance> <https://weave.io/ontology/updated> "Yesterday" .
@@ -487,7 +552,7 @@
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2002/07/owl#inverseOf> <https://ont.bellbird.coffee/assignment> .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#range> <https://weave.io/ontology/Actor> .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/BehaviourElement> .
-<https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#comment> "The actor or role that carries out this task or sub-process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses." .
+<https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#comment> "The actor or role that carries out this task or process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses." .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#label> "Performed by" .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
 <https://ont.bellbird.coffee/realizes> <https://weave.io/ontology/sentenceTemplate> "{A} implements or delivers {B}" .
@@ -500,7 +565,7 @@
 <https://ont.bellbird.coffee/influences> <https://weave.io/ontology/sentenceTemplate> "{A} shapes or dictates {B}" .
 <https://ont.bellbird.coffee/influences> <https://weave.io/ontology/connectorId> "influences" .
 <https://ont.bellbird.coffee/influences> <http://www.w3.org/2000/01/rdf-schema#range> <https://weave.io/ontology/Element> .
-<https://ont.bellbird.coffee/influences> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Constraint> .
+<https://ont.bellbird.coffee/influences> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/MotivationElement> .
 <https://ont.bellbird.coffee/influences> <http://www.w3.org/2000/01/rdf-schema#comment> "A constraint or driver shapes — or dictates — the target." .
 <https://ont.bellbird.coffee/influences> <http://www.w3.org/2000/01/rdf-schema#label> "Influences" .
 <https://ont.bellbird.coffee/influences> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
@@ -546,6 +611,16 @@
 <https://ont.bellbird.coffee/owns> <http://www.w3.org/2000/01/rdf-schema#comment> "A domain or actor is accountable for the target." .
 <https://ont.bellbird.coffee/owns> <http://www.w3.org/2000/01/rdf-schema#label> "Owns" .
 <https://ont.bellbird.coffee/owns> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://weave.io/ontology/Metric> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
+<https://weave.io/ontology/Metric> <https://weave.io/ontology/kindId> "metric" .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2004/02/skos/core#definition> "A number tracked over time against a goal — e.g. wastage %, average ticket time." .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2004/02/skos/core#prefLabel> "Metric" .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2000/01/rdf-schema#comment> "A number tracked over time against a goal — e.g. wastage %, average ticket time." .
+<https://weave.io/ontology/Metric> <http://www.w3.org/2000/01/rdf-schema#label> "Metric" .
+<https://weave.io/ontology/Metric> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Metric> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://ont.bellbird.coffee/pii> <https://weave.io/ontology/required> "false" .
 <https://ont.bellbird.coffee/pii> <https://weave.io/ontology/propertyKind> "boolean" .
 <https://ont.bellbird.coffee/pii> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#boolean> .
@@ -565,63 +640,33 @@
 <https://weave.io/ontology/Field> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
 <https://weave.io/ontology/Field> <https://weave.io/ontology/kindId> "field" .
 <https://weave.io/ontology/Field> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Field> <http://www.w3.org/2004/02/skos/core#definition> "A single named column or attribute, carrying its data classification — e.g. card_pan (restricted)." .
+<https://weave.io/ontology/Field> <http://www.w3.org/2004/02/skos/core#definition> "A single column or attribute, carrying its data classification — e.g. card_pan (restricted)." .
 <https://weave.io/ontology/Field> <http://www.w3.org/2004/02/skos/core#prefLabel> "Field" .
 <https://weave.io/ontology/Field> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Field> <http://www.w3.org/2000/01/rdf-schema#comment> "A single named column or attribute, carrying its data classification — e.g. card_pan (restricted)." .
+<https://weave.io/ontology/Field> <http://www.w3.org/2000/01/rdf-schema#comment> "A single column or attribute, carrying its data classification — e.g. card_pan (restricted)." .
 <https://weave.io/ontology/Field> <http://www.w3.org/2000/01/rdf-schema#label> "Field" .
 <https://weave.io/ontology/Field> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Field> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://weave.io/ontology/Fact> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Fact> <https://weave.io/ontology/kindId> "fact" .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2004/02/skos/core#definition> "A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals." .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2004/02/skos/core#prefLabel> "Fact" .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2000/01/rdf-schema#comment> "A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals." .
-<https://weave.io/ontology/Fact> <http://www.w3.org/2000/01/rdf-schema#label> "Fact" .
-<https://weave.io/ontology/Fact> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
-<https://weave.io/ontology/Fact> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://weave.io/ontology/Dimension> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Dimension> <https://weave.io/ontology/kindId> "dimension" .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2004/02/skos/core#definition> "Who / what / where context for facts (star-schema dimension), served from the modelled layer." .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2004/02/skos/core#prefLabel> "Dimension" .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2000/01/rdf-schema#comment> "Who / what / where context for facts (star-schema dimension), served from the modelled layer." .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/2000/01/rdf-schema#label> "Dimension" .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
-<https://weave.io/ontology/Dimension> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Dataset> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
 <https://weave.io/ontology/Dataset> <https://weave.io/ontology/kindId> "dataset" .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Dataset> <http://www.w3.org/2004/02/skos/core#definition> "A governed, published collection — the semantic layer over the warehouse’s gold tables." .
+<https://weave.io/ontology/Dataset> <http://www.w3.org/2004/02/skos/core#definition> "A governed, published collection of data — e.g. the sales tables everyone reports from." .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/2004/02/skos/core#prefLabel> "Dataset" .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Dataset> <http://www.w3.org/2000/01/rdf-schema#comment> "A governed, published collection — the semantic layer over the warehouse’s gold tables." .
+<https://weave.io/ontology/Dataset> <http://www.w3.org/2000/01/rdf-schema#comment> "A governed, published collection of data — e.g. the sales tables everyone reports from." .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/2000/01/rdf-schema#label> "Dataset" .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Dataset> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Artefact> <https://weave.io/ontology/stratum> <https://weave.io/ontology/DataElement> .
 <https://weave.io/ontology/Artefact> <https://weave.io/ontology/kindId> "artefact" .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Artefact> <http://www.w3.org/2004/02/skos/core#definition> "A document or file the business produces and keeps — recipes, manuals, PAR sheets." .
+<https://weave.io/ontology/Artefact> <http://www.w3.org/2004/02/skos/core#definition> "A document or file the business keeps — recipes, manuals, PAR sheets." .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/2004/02/skos/core#prefLabel> "Artefact" .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/DataElement> .
-<https://weave.io/ontology/Artefact> <http://www.w3.org/2000/01/rdf-schema#comment> "A document or file the business produces and keeps — recipes, manuals, PAR sheets." .
+<https://weave.io/ontology/Artefact> <http://www.w3.org/2000/01/rdf-schema#comment> "A document or file the business keeps — recipes, manuals, PAR sheets." .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/2000/01/rdf-schema#label> "Artefact" .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Artefact> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://weave.io/ontology/Node> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
-<https://weave.io/ontology/Node> <https://weave.io/ontology/kindId> "node" .
-<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#definition> "The infrastructure a component runs on — server, region, device." .
-<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#prefLabel> "Node" .
-<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
-<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#comment> "The infrastructure a component runs on — server, region, device." .
-<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#label> "Node" .
-<https://weave.io/ontology/Node> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
-<https://weave.io/ontology/Node> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://ont.bellbird.coffee/owner> <https://weave.io/ontology/required> "false" .
 <https://ont.bellbird.coffee/owner> <https://weave.io/ontology/propertyKind> "text" .
 <https://ont.bellbird.coffee/owner> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
@@ -640,120 +685,180 @@
 <https://weave.io/ontology/Service> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
 <https://weave.io/ontology/Service> <https://weave.io/ontology/kindId> "service" .
 <https://weave.io/ontology/Service> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Service> <http://www.w3.org/2004/02/skos/core#definition> "An interface a component exposes for other things to call — e.g. the Payments API." .
+<https://weave.io/ontology/Service> <http://www.w3.org/2004/02/skos/core#definition> "An interface a component exposes for other systems to call — e.g. the Payments API." .
 <https://weave.io/ontology/Service> <http://www.w3.org/2004/02/skos/core#prefLabel> "Service" .
 <https://weave.io/ontology/Service> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
-<https://weave.io/ontology/Service> <http://www.w3.org/2000/01/rdf-schema#comment> "An interface a component exposes for other things to call — e.g. the Payments API." .
+<https://weave.io/ontology/Service> <http://www.w3.org/2000/01/rdf-schema#comment> "An interface a component exposes for other systems to call — e.g. the Payments API." .
 <https://weave.io/ontology/Service> <http://www.w3.org/2000/01/rdf-schema#label> "Service" .
 <https://weave.io/ontology/Service> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Service> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Func> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
 <https://weave.io/ontology/Func> <https://weave.io/ontology/kindId> "func" .
 <https://weave.io/ontology/Func> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Func> <http://www.w3.org/2004/02/skos/core#definition> "A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering." .
+<https://weave.io/ontology/Func> <http://www.w3.org/2004/02/skos/core#definition> "One thing a component does for the business — e.g. Deputy delivers Rostering." .
 <https://weave.io/ontology/Func> <http://www.w3.org/2004/02/skos/core#prefLabel> "Function" .
 <https://weave.io/ontology/Func> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
-<https://weave.io/ontology/Func> <http://www.w3.org/2000/01/rdf-schema#comment> "A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering." .
+<https://weave.io/ontology/Func> <http://www.w3.org/2000/01/rdf-schema#comment> "One thing a component does for the business — e.g. Deputy delivers Rostering." .
 <https://weave.io/ontology/Func> <http://www.w3.org/2000/01/rdf-schema#label> "Function" .
 <https://weave.io/ontology/Func> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Func> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Component> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
 <https://weave.io/ontology/Component> <https://weave.io/ontology/kindId> "component" .
 <https://weave.io/ontology/Component> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Component> <http://www.w3.org/2004/02/skos/core#definition> "A deployed piece of software — POS, CRM, warehouse, roster." .
+<https://weave.io/ontology/Component> <http://www.w3.org/2004/02/skos/core#definition> "A piece of software the business runs — POS, CRM, roster." .
 <https://weave.io/ontology/Component> <http://www.w3.org/2004/02/skos/core#prefLabel> "Component" .
 <https://weave.io/ontology/Component> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
-<https://weave.io/ontology/Component> <http://www.w3.org/2000/01/rdf-schema#comment> "A deployed piece of software — POS, CRM, warehouse, roster." .
+<https://weave.io/ontology/Component> <http://www.w3.org/2000/01/rdf-schema#comment> "A piece of software the business runs — POS, CRM, roster." .
 <https://weave.io/ontology/Component> <http://www.w3.org/2000/01/rdf-schema#label> "Component" .
 <https://weave.io/ontology/Component> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Component> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Node> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
+<https://weave.io/ontology/Node> <https://weave.io/ontology/kindId> "node" .
+<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#definition> "The infrastructure software runs on — a server, region or device." .
+<https://weave.io/ontology/Node> <http://www.w3.org/2004/02/skos/core#prefLabel> "Node" .
+<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
+<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#comment> "The infrastructure software runs on — a server, region or device." .
+<https://weave.io/ontology/Node> <http://www.w3.org/2000/01/rdf-schema#label> "Node" .
+<https://weave.io/ontology/Node> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Node> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Location> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TechnologyElement> .
+<https://weave.io/ontology/Location> <https://weave.io/ontology/kindId> "location" .
+<https://weave.io/ontology/Location> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Location> <http://www.w3.org/2004/02/skos/core#definition> "A physical place where work happens — a store, roastery or warehouse." .
+<https://weave.io/ontology/Location> <http://www.w3.org/2004/02/skos/core#prefLabel> "Location" .
+<https://weave.io/ontology/Location> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TechnologyElement> .
+<https://weave.io/ontology/Location> <http://www.w3.org/2000/01/rdf-schema#comment> "A physical place where work happens — a store, roastery or warehouse." .
+<https://weave.io/ontology/Location> <http://www.w3.org/2000/01/rdf-schema#label> "Location" .
+<https://weave.io/ontology/Location> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Location> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Gateway> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TriggerElement> .
 <https://weave.io/ontology/Gateway> <https://weave.io/ontology/kindId> "gateway" .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Gateway> <http://www.w3.org/2004/02/skos/core#definition> "A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?" .
+<https://weave.io/ontology/Gateway> <http://www.w3.org/2004/02/skos/core#definition> "A decision point that sends a flow one way or another (BPMN gateway) — e.g. drink or food?" .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/2004/02/skos/core#prefLabel> "Gateway" .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TriggerElement> .
-<https://weave.io/ontology/Gateway> <http://www.w3.org/2000/01/rdf-schema#comment> "A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?" .
+<https://weave.io/ontology/Gateway> <http://www.w3.org/2000/01/rdf-schema#comment> "A decision point that sends a flow one way or another (BPMN gateway) — e.g. drink or food?" .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/2000/01/rdf-schema#label> "Gateway" .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Gateway> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://weave.io/ontology/Subprocess> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TriggerElement> .
-<https://weave.io/ontology/Subprocess> <https://weave.io/ontology/kindId> "subprocess" .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2004/02/skos/core#definition> "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation." .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2004/02/skos/core#prefLabel> "Sub-process" .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/BehaviourElement> .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2000/01/rdf-schema#comment> "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation." .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/2000/01/rdf-schema#label> "Sub-process" .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
-<https://weave.io/ontology/Subprocess> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Task> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TriggerElement> .
 <https://weave.io/ontology/Task> <https://weave.io/ontology/kindId> "task" .
 <https://weave.io/ontology/Task> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Task> <http://www.w3.org/2004/02/skos/core#definition> "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink." .
+<https://weave.io/ontology/Task> <http://www.w3.org/2004/02/skos/core#definition> "One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink." .
 <https://weave.io/ontology/Task> <http://www.w3.org/2004/02/skos/core#prefLabel> "Task" .
 <https://weave.io/ontology/Task> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/BehaviourElement> .
-<https://weave.io/ontology/Task> <http://www.w3.org/2000/01/rdf-schema#comment> "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink." .
+<https://weave.io/ontology/Task> <http://www.w3.org/2000/01/rdf-schema#comment> "One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink." .
 <https://weave.io/ontology/Task> <http://www.w3.org/2000/01/rdf-schema#label> "Task" .
 <https://weave.io/ontology/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Process> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TriggerElement> .
+<https://weave.io/ontology/Process> <https://weave.io/ontology/kindId> "process" .
+<https://weave.io/ontology/Process> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Process> <http://www.w3.org/2004/02/skos/core#definition> "A start-to-finish flow of tasks with one outcome (BPMN process) — e.g. order-to-serve." .
+<https://weave.io/ontology/Process> <http://www.w3.org/2004/02/skos/core#prefLabel> "Process" .
+<https://weave.io/ontology/Process> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/BehaviourElement> .
+<https://weave.io/ontology/Process> <http://www.w3.org/2000/01/rdf-schema#comment> "A start-to-finish flow of tasks with one outcome (BPMN process) — e.g. order-to-serve." .
+<https://weave.io/ontology/Process> <http://www.w3.org/2000/01/rdf-schema#label> "Process" .
+<https://weave.io/ontology/Process> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Process> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Event> <https://weave.io/ontology/stratum> <https://weave.io/ontology/TriggerElement> .
 <https://weave.io/ontology/Event> <https://weave.io/ontology/kindId> "event" .
 <https://weave.io/ontology/Event> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Event> <http://www.w3.org/2004/02/skos/core#definition> "Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed." .
+<https://weave.io/ontology/Event> <http://www.w3.org/2004/02/skos/core#definition> "Something that happens and starts, ends or redirects a flow (BPMN event) — e.g. an order comes in." .
 <https://weave.io/ontology/Event> <http://www.w3.org/2004/02/skos/core#prefLabel> "Event" .
 <https://weave.io/ontology/Event> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TriggerElement> .
-<https://weave.io/ontology/Event> <http://www.w3.org/2000/01/rdf-schema#comment> "Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed." .
+<https://weave.io/ontology/Event> <http://www.w3.org/2000/01/rdf-schema#comment> "Something that happens and starts, ends or redirects a flow (BPMN event) — e.g. an order comes in." .
 <https://weave.io/ontology/Event> <http://www.w3.org/2000/01/rdf-schema#label> "Event" .
 <https://weave.io/ontology/Event> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Event> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
-<https://weave.io/ontology/Constraint> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
-<https://weave.io/ontology/Constraint> <https://weave.io/ontology/kindId> "constraint" .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#definition> "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance." .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#prefLabel> "Driver" .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#comment> "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance." .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#label> "Driver" .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
-<https://weave.io/ontology/Constraint> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Product> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Product> <https://weave.io/ontology/kindId> "product" .
+<https://weave.io/ontology/Product> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Product> <http://www.w3.org/2004/02/skos/core#definition> "Something the business sells or offers its customers — e.g. a flat white, retail beans." .
+<https://weave.io/ontology/Product> <http://www.w3.org/2004/02/skos/core#prefLabel> "Product" .
+<https://weave.io/ontology/Product> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Product> <http://www.w3.org/2000/01/rdf-schema#comment> "Something the business sells or offers its customers — e.g. a flat white, retail beans." .
+<https://weave.io/ontology/Product> <http://www.w3.org/2000/01/rdf-schema#label> "Product" .
+<https://weave.io/ontology/Product> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Product> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Actor> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
 <https://weave.io/ontology/Actor> <https://weave.io/ontology/kindId> "actor" .
 <https://weave.io/ontology/Actor> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Actor> <http://www.w3.org/2004/02/skos/core#definition> "A person, team or role that owns, performs or approves work — e.g. Barista." .
+<https://weave.io/ontology/Actor> <http://www.w3.org/2004/02/skos/core#definition> "A person or role that does, owns or approves work — e.g. Barista." .
 <https://weave.io/ontology/Actor> <http://www.w3.org/2004/02/skos/core#prefLabel> "Actor" .
 <https://weave.io/ontology/Actor> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
-<https://weave.io/ontology/Actor> <http://www.w3.org/2000/01/rdf-schema#comment> "A person, team or role that owns, performs or approves work — e.g. Barista." .
+<https://weave.io/ontology/Actor> <http://www.w3.org/2000/01/rdf-schema#comment> "A person or role that does, owns or approves work — e.g. Barista." .
 <https://weave.io/ontology/Actor> <http://www.w3.org/2000/01/rdf-schema#label> "Actor" .
 <https://weave.io/ontology/Actor> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Actor> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Team> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Team> <https://weave.io/ontology/kindId> "team" .
+<https://weave.io/ontology/Team> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Team> <http://www.w3.org/2004/02/skos/core#definition> "A named group of people who own work together — e.g. the Front-of-House crew." .
+<https://weave.io/ontology/Team> <http://www.w3.org/2004/02/skos/core#prefLabel> "Team" .
+<https://weave.io/ontology/Team> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Team> <http://www.w3.org/2000/01/rdf-schema#comment> "A named group of people who own work together — e.g. the Front-of-House crew." .
+<https://weave.io/ontology/Team> <http://www.w3.org/2000/01/rdf-schema#label> "Team" .
+<https://weave.io/ontology/Team> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Team> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Capability> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
 <https://weave.io/ontology/Capability> <https://weave.io/ontology/kindId> "capability" .
 <https://weave.io/ontology/Capability> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Capability> <http://www.w3.org/2004/02/skos/core#definition> "Something the business is able to do, independent of how or who — e.g. Inventory." .
+<https://weave.io/ontology/Capability> <http://www.w3.org/2004/02/skos/core#definition> "Something the business can do, no matter who does it or how — e.g. Inventory." .
 <https://weave.io/ontology/Capability> <http://www.w3.org/2004/02/skos/core#prefLabel> "Capability" .
 <https://weave.io/ontology/Capability> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
-<https://weave.io/ontology/Capability> <http://www.w3.org/2000/01/rdf-schema#comment> "Something the business is able to do, independent of how or who — e.g. Inventory." .
+<https://weave.io/ontology/Capability> <http://www.w3.org/2000/01/rdf-schema#comment> "Something the business can do, no matter who does it or how — e.g. Inventory." .
 <https://weave.io/ontology/Capability> <http://www.w3.org/2000/01/rdf-schema#label> "Capability" .
 <https://weave.io/ontology/Capability> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Capability> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Domain> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
 <https://weave.io/ontology/Domain> <https://weave.io/ontology/kindId> "domain" .
 <https://weave.io/ontology/Domain> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
-<https://weave.io/ontology/Domain> <http://www.w3.org/2004/02/skos/core#definition> "A bounded area of the business that groups everything beneath it — e.g. Front of House." .
+<https://weave.io/ontology/Domain> <http://www.w3.org/2004/02/skos/core#definition> "A big area of the business that groups everything under it — e.g. Front of House." .
 <https://weave.io/ontology/Domain> <http://www.w3.org/2004/02/skos/core#prefLabel> "Domain" .
 <https://weave.io/ontology/Domain> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
-<https://weave.io/ontology/Domain> <http://www.w3.org/2000/01/rdf-schema#comment> "A bounded area of the business that groups everything beneath it — e.g. Front of House." .
+<https://weave.io/ontology/Domain> <http://www.w3.org/2000/01/rdf-schema#comment> "A big area of the business that groups everything under it — e.g. Front of House." .
 <https://weave.io/ontology/Domain> <http://www.w3.org/2000/01/rdf-schema#label> "Domain" .
 <https://weave.io/ontology/Domain> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
 <https://weave.io/ontology/Domain> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Constraint> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Constraint> <https://weave.io/ontology/kindId> "constraint" .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#definition> "A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance." .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2004/02/skos/core#prefLabel> "Constraint" .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/MotivationElement> .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#comment> "A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance." .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/2000/01/rdf-schema#label> "Constraint" .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Constraint> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Driver> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Driver> <https://weave.io/ontology/kindId> "driver" .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2004/02/skos/core#definition> "Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth." .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2004/02/skos/core#prefLabel> "Driver" .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/MotivationElement> .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2000/01/rdf-schema#comment> "Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth." .
+<https://weave.io/ontology/Driver> <http://www.w3.org/2000/01/rdf-schema#label> "Driver" .
+<https://weave.io/ontology/Driver> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Driver> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/Goal> <https://weave.io/ontology/stratum> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Goal> <https://weave.io/ontology/kindId> "goal" .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2004/02/skos/core#inScheme> <https://weave.io/ontology/MetaModelScheme> .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2004/02/skos/core#definition> "A target with a number on it that the business is aiming for — e.g. 5,000 loyalty members by Q4." .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2004/02/skos/core#prefLabel> "Goal" .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2000/01/rdf-schema#comment> "A target with a number on it that the business is aiming for — e.g. 5,000 loyalty members by Q4." .
+<https://weave.io/ontology/Goal> <http://www.w3.org/2000/01/rdf-schema#label> "Goal" .
+<https://weave.io/ontology/Goal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#Concept> .
+<https://weave.io/ontology/Goal> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://ont.bellbird.coffee/BusinessGlossaryScheme> <http://www.w3.org/2000/01/rdf-schema#label> "Bellbird business glossary" .
 <https://ont.bellbird.coffee/BusinessGlossaryScheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#ConceptScheme> .
 <https://weave.io/ontology/MetaModelScheme> <http://www.w3.org/2000/01/rdf-schema#label> "Weave meta-model" .
 <https://weave.io/ontology/MetaModelScheme> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2004/02/skos/core#ConceptScheme> .
 <https://weave.io/ontology/DataElement> <https://weave.io/ontology/stratumId> "data" .
 <https://weave.io/ontology/DataElement> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/Element> .
-<https://weave.io/ontology/DataElement> <http://www.w3.org/2000/01/rdf-schema#comment> "What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse." .
+<https://weave.io/ontology/DataElement> <http://www.w3.org/2000/01/rdf-schema#comment> "What we know — the datasets, fields and metrics the business records, served as a semantic layer over the warehouse." .
 <https://weave.io/ontology/DataElement> <http://www.w3.org/2000/01/rdf-schema#label> "Data" .
 <https://weave.io/ontology/DataElement> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/TechnologyElement> <https://weave.io/ontology/stratumId> "technology" .
@@ -771,8 +876,12 @@
 <https://weave.io/ontology/GenericsElement> <http://www.w3.org/2000/01/rdf-schema#comment> "Who we are and why — domains, capabilities, actors, and the drivers that shape everything below." .
 <https://weave.io/ontology/GenericsElement> <http://www.w3.org/2000/01/rdf-schema#label> "Generics" .
 <https://weave.io/ontology/GenericsElement> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
+<https://weave.io/ontology/MotivationElement> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/GenericsElement> .
+<https://weave.io/ontology/MotivationElement> <http://www.w3.org/2000/01/rdf-schema#comment> "A generics-stratum element that motivates or restricts the layers below — a driver or a constraint. The class the Influences connector states its domain in terms of." .
+<https://weave.io/ontology/MotivationElement> <http://www.w3.org/2000/01/rdf-schema#label> "Motivation Element" .
+<https://weave.io/ontology/MotivationElement> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/BehaviourElement> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <https://weave.io/ontology/TriggerElement> .
-<https://weave.io/ontology/BehaviourElement> <http://www.w3.org/2000/01/rdf-schema#comment> "A trigger-stratum element that something can be assigned to carry out — a task or a sub-process, but not an event or a gateway." .
+<https://weave.io/ontology/BehaviourElement> <http://www.w3.org/2000/01/rdf-schema#comment> "A trigger-stratum element that something can be assigned to carry out — a task or a process, but not an event or a gateway." .
 <https://weave.io/ontology/BehaviourElement> <http://www.w3.org/2000/01/rdf-schema#label> "Behaviour Element" .
 <https://weave.io/ontology/BehaviourElement> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
 <https://weave.io/ontology/Element> <http://www.w3.org/2000/01/rdf-schema#comment> "Anything the model can name. The single root of the meta-model, so a connector whose endpoints are genuinely unrestricted has a named class to point at rather than owl:Thing." .

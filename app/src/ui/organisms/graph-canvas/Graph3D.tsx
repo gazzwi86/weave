@@ -42,6 +42,8 @@ export interface Graph3DProps {
   strata: Readonly<Record<string, StratumMeta>>;
   hiddenKinds?: readonly string[];
   hiddenConnectors?: readonly string[];
+  /** Toggled legend tags — nodes carrying none of them grey out (match ANY). */
+  activeTags?: readonly string[];
   stratumFocus?: string;
   spotlightIds?: readonly string[] | null;
   inferredEdges?: readonly CanvasEdge[];
@@ -235,6 +237,7 @@ export function Graph3D({
   strata,
   hiddenKinds = [],
   hiddenConnectors = [],
+  activeTags = [],
   stratumFocus = "all",
   spotlightIds = null,
   inferredEdges = [],
@@ -298,6 +301,7 @@ export function Graph3D({
       strata,
       hiddenKinds,
       hiddenConnectors,
+      activeTags,
       stratumFocus,
       spotlightIds,
       selectedId,
@@ -323,6 +327,7 @@ export function Graph3D({
     showInferred,
     hiddenKinds,
     hiddenConnectors,
+    activeTags,
     stratumFocus,
     spotlightIds,
     selectedId,

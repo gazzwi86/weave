@@ -79,6 +79,7 @@ describe("graph3DAccessors", () => {
     strata,
     hiddenKinds: ["task"],
     hiddenConnectors: ["serving"],
+    activeTags: [],
     stratumFocus: "all",
     spotlightIds: null,
     selectedId: "a",

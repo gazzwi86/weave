@@ -42,8 +42,8 @@ const ROWS: EntityRow[] = [
   {
     id: "fact-sales",
     name: "Sales transactions",
-    iri: "bellbird:fact/sales-transactions",
-    kindLabel: "Fact",
+    iri: "bellbird:dataset/sales-transactions",
+    kindLabel: "Dataset",
     kindColor: "#34D399",
     status: "published",
     steward: "Jordan Barnard",

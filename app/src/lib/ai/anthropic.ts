@@ -31,36 +31,6 @@ export async function complete(model: string, prompt: string): Promise<string> {
     .join("");
 }
 
-export interface KeyProbeResult {
-  status: "connected" | "rejected" | "unreachable";
-  detail: string;
-}
-
-/**
- * The real, cheap "Test connection" call (Settings → Models): lists models
- * rather than running a completion, so it spends no tokens. Takes the key
- * straight from the caller and never persists it — POST /api/v1/models-config/key
- * is the only storage path.
- */
-export async function probeKey(apiKey: string): Promise<KeyProbeResult> {
-  const client = new Anthropic({ apiKey });
-  try {
-    await client.models.list({ limit: 1 });
-    return { status: "connected", detail: "Anthropic accepted the key." };
-  } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) {
-      return {
-        status: "rejected",
-        detail: "Anthropic rejected the key (401) — paste a current one.",
-      };
-    }
-    return {
-      status: "unreachable",
-      detail: `Could not reach Anthropic: ${err instanceof Error ? err.message : "unknown error"}.`,
-    };
-  }
-}
-
 /** Model output sometimes arrives fenced; the payload is what's inside. */
 export function unfence(text: string): string {
   const t = text.trim();

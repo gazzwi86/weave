@@ -6,11 +6,14 @@
 import { queryPage, type Page } from "../db/page";
 import { getPool, type Executor } from "../db/pool";
 import type { FilterClause } from "../api/filter";
-import type {
-  EntityDetail,
-  ExploreGraphResponse,
-  Graph,
-  GraphNode,
+import {
+  ConnectorIdSchema,
+  KindIdSchema,
+  StratumIdSchema,
+  type EntityDetail,
+  type ExploreGraphResponse,
+  type Graph,
+  type GraphNode,
 } from "../schemas/graph";
 import { governanceSlice, type ShaclValidator } from "./governance";
 import {
@@ -46,12 +49,36 @@ const GRAPH_SQL = `
  * ceiling is the canvas', not the query's. Upgrade path when a model outgrows one
  * screen: a viewport-scoped variant of `nodes`/`edges`, a WHERE on the same CTEs.
  */
+/**
+ * `jsonb_object_agg` emits keys in jsonb's canonical order (length, then bytewise),
+ * so the meta-model's own order is restored here. Object key order IS the API's
+ * display order: legend, Explore filters and type pickers all iterate it, and the
+ * schema enums carry the rationalised order. Custom kinds follow the built-ins.
+ */
+const inOrder = <T>(
+  obj: Record<string, T>,
+  order: readonly string[],
+): Record<string, T> => {
+  const rest = Object.keys(obj)
+    .filter((k) => !order.includes(k))
+    .sort((a, b) => a.localeCompare(b));
+  return Object.fromEntries(
+    [...order.filter((k) => k in obj), ...rest].map((k) => [k, obj[k]]),
+  );
+};
+
 export async function loadGraph(
   x: Executor = getPool(),
   graph: string = MAIN_GRAPH,
 ): Promise<Graph> {
   const { rows } = await x.query<{ graph: Graph }>(GRAPH_SQL, [graph]);
-  return rows[0].graph;
+  const g = rows[0].graph;
+  return {
+    ...g,
+    strata: inOrder(g.strata, StratumIdSchema.options),
+    kinds: inOrder(g.kinds, KindIdSchema.options),
+    connectors: inOrder(g.connectors, ConnectorIdSchema.options),
+  };
 }
 
 /**

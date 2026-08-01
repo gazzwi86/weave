@@ -31,7 +31,7 @@ const KINDS: Record<string, ExploreKindMeta> = {
       { key: "port", label: "Port", kind: "number", required: false },
     ],
   },
-  fact: { label: "Fact", stratum: "data", color: "#34D399", shape: "circle" },
+  dataset: { label: "Dataset", stratum: "data", color: "#10B981", shape: "circle" },
 };
 
 const meta = {

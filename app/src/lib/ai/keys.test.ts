@@ -68,3 +68,37 @@ describe("getAnthropicKey", () => {
     expect(await getAnthropicKey(executorWith(null))).toBeNull();
   });
 });
+
+// -- setProviderKey ----------------------------------------------------------
+import { setProviderKey } from "./keys";
+
+describe("setProviderKey", () => {
+  // A seeded connected row (Anthropic, latency 128) otherwise trips the
+  // ai_provider_latency_needs_connection CHECK and the route 500s.
+  it("disconnect clears latency_ms and the provider's model catalogue", async () => {
+    const sql: string[] = [];
+    const x = {
+      query: (text: string) => {
+        sql.push(text);
+        return Promise.resolve({ rows: [{ name: "Anthropic" }] });
+      },
+    } as unknown as Executor;
+    expect(await setProviderKey("Anthropic", null, {}, x)).toBe(true);
+    expect(sql[0]).toMatch(/status = 'available'/);
+    expect(sql[0]).toMatch(/latency_ms\s*=\s*NULL/i);
+    expect(sql[1]).toMatch(/DELETE FROM provider_model/);
+  });
+
+  it("keyless connect stays scoped to base-URL providers (SQL guard)", async () => {
+    const sql: string[] = [];
+    const x = {
+      query: (text: string) => {
+        sql.push(text);
+        return Promise.resolve({ rows: [] });
+      },
+    } as unknown as Executor;
+    expect(await setProviderKey("Google", undefined, {}, x)).toBe(false);
+    expect(sql[0]).toMatch(/base_url IS NOT NULL/);
+    expect(sql[0]).toMatch(/status = 'connected'/);
+  });
+});

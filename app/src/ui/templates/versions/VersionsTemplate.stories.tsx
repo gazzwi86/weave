@@ -334,7 +334,7 @@ export const AdvancedDiff: Story = {
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await untilVisible(() => drawer.getByRole("img", { name: /Branch graph/ }));
-    await expect(drawer.getByText("bellbird:subprocess/order-handling")).toBeVisible();
+    await expect(drawer.getByText("bellbird:process/order-handling")).toBeVisible();
     // Derived add/remove chips for the draft diff (8 adds, 4 removals).
     await expect(drawer.getByText("+8")).toBeVisible();
     await expect(drawer.getByText("−4")).toBeVisible();

@@ -11,6 +11,13 @@ import { SettingsModelsTemplate, type ProviderRow } from "./SettingsModelsTempla
 
 const PROVIDERS = modelsJson.providers as unknown as readonly ProviderRow[];
 const NO_PROVIDERS = PROVIDERS.filter((p) => p.status === "available");
+// Options mirror what the slice serves: the connected provider's catalogue
+// (Anthropic is the seeded connected row, its `models` array in models.json).
+const OPTIONS = modelsJson.providers[0].models ?? [];
+const TIERS = {
+  high: { ...modelsJson.tiers.high, options: OPTIONS },
+  fast: { ...modelsJson.tiers.fast, options: OPTIONS },
+};
 
 const meta = {
   title: "Templates/Settings/SettingsModelsTemplate",
@@ -27,10 +34,11 @@ const meta = {
   ],
   args: {
     providers: PROVIDERS,
-    tiers: modelsJson.tiers,
+    tiers: TIERS,
     budget: modelsJson.budget,
     gates: {},
-    onAddProvider: fn(() => Promise.resolve({ ok: true as const })),
+    onAddProvider: fn(() => Promise.resolve({ ok: true as const, modelCount: 3 })),
+    onSaveTiers: fn(() => Promise.resolve({ ok: true as const })),
     onTestProvider: fn((provider: string) =>
       Promise.resolve<TestKeyResponse>({
         provider,
@@ -57,15 +65,22 @@ export const Default: Story = {
   },
 };
 
-/** Tier + budget cards use the save-per-card pattern; cap input validates. */
+/** Tier save goes through the real callback; budget stays demo and validates. */
 export const TiersAndBudgetSave: Story = {
-  play: async ({ canvasElement, userEvent }) => {
+  play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     const saves = canvas.getAllByRole("button", { name: "Save" });
     await expect(saves[0]).toBeDisabled();
-    await userEvent.selectOptions(canvas.getByLabelText("High-reasoning"), "gpt-5.2");
+    await userEvent.selectOptions(
+      canvas.getByLabelText("High-reasoning"),
+      "claude-opus-4-8",
+    );
     await expect(saves[0]).toBeEnabled();
     await userEvent.click(saves[0]);
+    await expect(args.onSaveTiers).toHaveBeenCalledWith({
+      high: "claude-opus-4-8",
+      fast: "claude-haiku-4-5",
+    });
     await waitFor(async () => {
       await expect(canvas.getByText(/Model tiers saved/)).toBeVisible();
     });
@@ -111,6 +126,7 @@ export const AddProviderDrawer: Story = {
     await expect(args.onTestProvider).toHaveBeenCalledWith(
       "Anthropic",
       "sk-ant-freshkey1",
+      undefined,
     );
     await waitFor(async () => {
       await expect(canvas.getByText("Anthropic accepted the key.")).toBeVisible();
@@ -120,6 +136,35 @@ export const AddProviderDrawer: Story = {
     await expect(args.onAddProvider).toHaveBeenCalledWith(
       "Anthropic",
       "sk-ant-freshkey1",
+      undefined,
+    );
+  },
+};
+
+/** A base-URL provider (Ollama) connects keyless — the key field is optional
+ * and Add passes the endpoint through so the server can list its models. */
+export const OllamaKeylessAdd: Story = {
+  play: async ({ args, canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Add provider" }));
+    await waitFor(async () => {
+      await expect(canvas.getByLabelText("Provider")).toBeVisible();
+    });
+    await userEvent.selectOptions(canvas.getByLabelText("Provider"), "Ollama (local)");
+    await waitFor(async () => {
+      await expect(canvas.getByLabelText("API key (optional)")).toBeVisible();
+    });
+    await expect(canvas.getByLabelText("Base URL")).toBeVisible();
+    // Testable keyless: the probe hits the endpoint's models list.
+    await expect(
+      canvas.getByRole("button", { name: "Test connection" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
+    const addButtons = canvas.getAllByRole("button", { name: "Add provider" });
+    await userEvent.click(addButtons[addButtons.length - 1]);
+    await expect(args.onAddProvider).toHaveBeenCalledWith(
+      "Ollama (local)",
+      "",
+      "http://host.docker.internal:11434/v1",
     );
   },
 };

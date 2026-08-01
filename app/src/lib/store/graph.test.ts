@@ -120,7 +120,16 @@ describe("entityDetail", () => {
 
 describe("loadGraph", () => {
   it("returns the queried graph row", async () => {
-    const graph = { currentVersion: "v1", nodes: [], edges: [] };
+    // ponytail: empty maps — loadGraph reorders their keys from the schema enums,
+    // and the real column always carries them (GRAPH_SQL builds all three).
+    const graph = {
+      currentVersion: "v1",
+      strata: {},
+      kinds: {},
+      connectors: {},
+      nodes: [],
+      edges: [],
+    };
     const x = fakeExecutor([{ graph }]);
     await expect(loadGraph(x)).resolves.toEqual(graph);
   });

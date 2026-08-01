@@ -88,6 +88,8 @@ export interface NewEntityInput {
   description: string;
   /** Custom-property values collected from the picked type's defined props. */
   values?: Record<string, string>;
+  /** Free-form labels, zero to many — staged as weave:tag triples. */
+  tags?: readonly string[];
 }
 
 export interface NewRelationshipInput {

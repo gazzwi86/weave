@@ -21,7 +21,7 @@ const base: ProvRow = {
     date: "2026-07-25",
     day: 6,
     dayFraction: 0.38,
-    used: ["Dimension"],
+    used: ["Dataset"],
     generated: ["a note"],
   },
   createdAt: "2026-07-25T09:12:00.000Z",
@@ -52,7 +52,7 @@ describe("provTriples", () => {
 
   it("emits used and generated per payload entry, and the target as an IRI", () => {
     const t = provTriples({ ...base, target: "urn:weave:entity:1" });
-    expect(found(t, "#used")).toEqual(["Dimension", "urn:weave:entity:1"]);
+    expect(found(t, "#used")).toEqual(["Dataset", "urn:weave:entity:1"]);
     expect(found(t, "generated")).toEqual(["a note"]);
   });
 

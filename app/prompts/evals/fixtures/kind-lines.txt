@@ -1,17 +1,21 @@
-- domain: Domain — A bounded area of the business that groups everything beneath it — e.g. Front of House.
-- capability: Capability — Something the business is able to do, independent of how or who — e.g. Inventory.
-- actor: Actor — A person, team or role that owns, performs or approves work — e.g. Barista.
-- constraint: Driver — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance.
-- event: Event — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed.
-- task: Task — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.
-- subprocess: Sub-process — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.
-- gateway: Gateway — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
-- component: Component — A deployed piece of software — POS, CRM, warehouse, roster.
-- func: Function — A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering.
-- service: Service — An interface a component exposes for other things to call — e.g. the Payments API.
-- node: Node — The infrastructure a component runs on — server, region, device.
-- artefact: Artefact — A document or file the business produces and keeps — recipes, manuals, PAR sheets.
-- dataset: Dataset — A governed, published collection — the semantic layer over the warehouse’s gold tables.
-- dimension: Dimension — Who / what / where context for facts (star-schema dimension), served from the modelled layer.
-- fact: Fact — A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals.
-- field: Field — A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).
+- goal: Goal — A target with a number on it that the business is aiming for — e.g. 5,000 loyalty members by Q4.
+- driver: Driver — Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth.
+- constraint: Constraint — A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance.
+- domain: Domain — A big area of the business that groups everything under it — e.g. Front of House.
+- capability: Capability — Something the business can do, no matter who does it or how — e.g. Inventory.
+- team: Team — A named group of people who own work together — e.g. the Front-of-House crew.
+- actor: Actor — A person or role that does, owns or approves work — e.g. Barista.
+- product: Product — Something the business sells or offers its customers — e.g. a flat white, retail beans.
+- event: Event — Something that happens and starts, ends or redirects a flow (BPMN event) — e.g. an order comes in.
+- process: Process — A start-to-finish flow of tasks with one outcome (BPMN process) — e.g. order-to-serve.
+- task: Task — One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink.
+- gateway: Gateway — A decision point that sends a flow one way or another (BPMN gateway) — e.g. drink or food?
+- location: Location — A physical place where work happens — a store, roastery or warehouse.
+- node: Node — The infrastructure software runs on — a server, region or device.
+- component: Component — A piece of software the business runs — POS, CRM, roster.
+- func: Function — One thing a component does for the business — e.g. Deputy delivers Rostering.
+- service: Service — An interface a component exposes for other systems to call — e.g. the Payments API.
+- artefact: Artefact — A document or file the business keeps — recipes, manuals, PAR sheets.
+- dataset: Dataset — A governed, published collection of data — e.g. the sales tables everyone reports from.
+- field: Field — A single column or attribute, carrying its data classification — e.g. card_pan (restricted).
+- metric: Metric — A number tracked over time against a goal — e.g. wastage %, average ticket time.

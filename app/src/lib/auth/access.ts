@@ -259,6 +259,13 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/models-config\/test$/,
     permission: "settings:manage",
   },
+  // The tier pickers route runs to models — the same Owner-only administration
+  // tier as the keys that make those models reachable.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/models-config\/tiers$/,
+    permission: "settings:manage",
+  },
   // Workspace identity (name/description) — same Owner-only tier as model
   // keys and integrations (.SPEC.md §2's "manage members and roles, model keys,
   // integrations" row).

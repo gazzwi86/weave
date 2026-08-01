@@ -99,8 +99,8 @@ which is why a draft is still there after a reload and shows up in Versions.
 | --- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 1   | Open `/types`, press `New custom type`                                                   | Drawer with `Type name *`, `Stratum`, `Description`, a solid picker and a `Custom properties` block      |
 | 2   | Create type `Roastery machine` with a required `text` property `serial`                  | Type appears in the register with a `Custom` pill                                                        |
-| 3   | Open `/explore`, press `New entity` in the dock                                          | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Description`                             |
-| 4   | Add entity `Probat P25 roaster`, press `Add to draft`                                    | The toast waits for the POST, then reads `staged as a draft`. The node lands on the canvas as a draft    |
+| 3   | Open `/explore`, press `New entity` in the dock                                          | Drawer with `Name *`, `Type *` (grouped by stratum), `Domain`, `Tags`, `Description`                     |
+| 4   | Add entity `Probat P25 roaster` with tag `roastery`, press `Add to draft`                | The toast waits for the POST, then reads `staged as a draft`. The node lands on the canvas as a draft    |
 | 5   | Dock chevron, `New relationship`, connect two draft entities                             | `Add to draft` stages the edge, toast names source, connector and target                                 |
 | 6   | Pick the same entity as source and target                                                | Error: `Pick two different entities to connect.`                                                         |
 | 7   | Open `/glossary`, press `+ New term`, create `Batch brew` with a one-sentence definition | Term appears with an unconfirmed status. This write is real: it persists as SKOS quads                   |
@@ -112,9 +112,17 @@ which is why a draft is still there after a reload and shows up in Versions.
 
 - How does the canvas behave with zero, one, and two nodes? Any layout jitter?
 - Try a term with aliases in `Also known as`. Where do aliases show up?
+- On a seeded database (not this story's empty one) `/types` lists the 21
+  built-in kinds. Driver and Constraint are separate types since the 2026-08-01
+  rationalisation, and Team, Process, Product, Location and Metric are new.
 - The register at `/entities` also offers `New entity`. It stages onto the same
   `Canvas drafts` proposal, so an entity drafted there is on the canvas too.
   Draft one from each screen and check both surfaces show both.
+- Tags are free-form, zero to many: Enter or `Add` attaches a chip, `×`
+  detaches, and the input suggests tags already in use. On a seeded database
+  the legend grows a `Tags` section: toggle `loyalty` and everything not
+  carrying it greys out. Toggle `compliance` too: a node showing needs ANY
+  selected tag, not all of them. `reset` clears the tag filter with the rest.
 
 **Edge cases:** a 200-character type name, a property `Key` with spaces, a
 glossary definition that is a single word.
@@ -153,9 +161,11 @@ the home for it.
 | --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Open `/settings/models`, press `Add provider`               | Drawer with `Provider`, `API key` (masked, with `Show`) and `Test connection`.                                                                                                                  |
 | 2   | Pick `Anthropic`, paste a real key, press `Test connection` | A real `POST /api/v1/models-config/test` call: a genuine key shows "Anthropic accepted the key.", a stale/revoked one shows the 401 rejection detail. Nothing is saved by this step.            |
-| 3   | Pick a provider other than `Anthropic` (e.g. `Google`)      | `Test connection` is `aria-disabled` with the reason `Weave cannot test Google live yet — Add provider still saves the key untested.` No fake pass, no fake fail.                               |
+| 3   | Pick `Google`                                               | `Test connection` is `aria-disabled` with the reason `Weave cannot test Google live yet — Add provider still saves the key untested.` No fake pass, no fake fail.                               |
 | 4   | Back on `Anthropic` with the same key, press `Add provider` | Drawer closes, toast confirms, the row shows `Connected`. `POST /api/v1/models-config/key` persisted it for real.                                                                               |
-| 5   | Reload `/ask` and `/overview`                               | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them) |
+| 5   | Pick `Ollama (local)` with Ollama running on your machine   | The key field reads `API key (optional)` and a Base URL field appears. `Test connection` works with no key, and `Add provider` connects keyless: the toast counts the models Ollama listed.     |
+| 6   | Open the `Model tiers` card                                 | The pickers offer exactly the models your connected providers answered with (Ollama = what is installed on that machine). Change one and press Save: it persists, and a reload keeps it.        |
+| 7   | Reload `/ask` and `/overview`                               | The connect-key notices are gone, and the Ask bar and `New interview`/`Open Interviews` controls lose their `aria-disabled` and note (they were already live if a role gate did not block them) |
 
 The key is encrypted at rest and never echoed back by either route. Only an
 Owner may add, test or remove a provider: both routes sit behind
@@ -165,7 +175,8 @@ Owner may add, test or remove a provider: both routes sit behind
 **Explore from here**
 
 - Press the `×` next to a configured provider to remove it (`apiKey: null`
-  under the hood). Do the connect-key notices return everywhere?
+  under the hood). Do the connect-key notices return everywhere? Its models
+  should also leave the tier pickers.
 - Try to add a provider with a key under 8 characters. Expect the inline
   validation error, no request sent.
 - Sign in as a non-Owner (Scenario 9) and revisit this screen: `Add provider`,
@@ -214,7 +225,7 @@ the tab mid-extraction and returning.
 ## Scenario 6: review, rules and a blocked merge (9 min)
 
 The idea: humans accept or reject every change, SHACL rules give the model
-teeth, and a `Violation` blocks the write while a `Warning` only reports.
+teeth, and a `Violation` blocks the merge while a `Warning` only reports.
 
 | #   | Do                                                                                                                                                                        | Expect                                                                                                                                                                                |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -222,7 +233,7 @@ teeth, and a `Violation` blocks the write while a `Warning` only reports.
 | 2   | Open `Triple diff`                                                                                                                                                        | Added and removed triples render. This control is never role-gated: a diff is a read                                                                                                  |
 | 3   | Accept one pending claim, reject another                                                                                                                                  | Accept sticks immediately. Reject opens a dialog that demands a reason and refuses an empty one (Esc/Cancel closes with no write). Both persist across reload (these are real writes) |
 | 4   | Open `/governance`, tab `Rules`, press `New rule`                                                                                                                         | The rule drawer opens with a plain-language box. `Draft with AI` calls a real model and validates the shape it returns, so an invented prefix is refused rather than pasted in        |
-| 5   | Build a rule by hand: `Applies to` your ingested type, `Property path` `description`, `Constraint type` `required (sh:minCount 1)`, `Severity` `Violation`, and a message | The severity explainer reads `Violation blocks the write at save · Warning / Info only report to the health dashboard.` A `Generated SHACL` preview shows the shape                   |
+| 5   | Build a rule by hand: `Applies to` your ingested type, `Property path` `description`, `Constraint type` `required (sh:minCount 1)`, `Severity` `Violation`, and a message | The severity explainer reads `Violation blocks the merge if it introduces a new violation on a node it touches · Warning / Info only report to the health dashboard.` A `Generated SHACL` preview shows the shape                   |
 | 6   | Commit the rule, then reload                                                                                                                                              | The rule row expands to per-target results (`sh:ValidationResult` rows) or `✓ Conforms`. Verify it survives the reload: if it does not, that is the rules **GAP** to file             |
 | 7   | Back on `/versions`, press `Merge into main` on the proposal that touches the ruled type                                                                                  | If the target violates the rule, the merge is refused inline: `Merge refused — N rules would break` and each `resultMessage`, no error toast. It is a normal outcome, not a crash     |
 | 8   | Clear the violation (accept a claim adding the missing property, or retire the rule), press `Merge into main` again                                                       | Toast confirms the merge and the added/removed triple counts. Repeating it a third time answers 409 `already merged`                                                                  |
@@ -299,7 +310,7 @@ Use a private window (or second browser) for the second account.
 | #   | Do                                                                                                          | Expect                                                                                                                                                          |
 | --- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Sign up a second account in the private window                                                              | It lands as **Reader** (only the first account bootstraps Owner)                                                                                                |
-| 2   | As the Reader, visit `/wiki`, `/glossary`, `/interviews`, `/versions`                                       | Controls are visible but blocked with reasons, for example `A Contributor edits the wiki — ask an Owner for the role.` Nothing is hidden                        |
+| 2   | As the Reader, visit `/wiki`, `/glossary`, `/interviews`, `/versions`                                       | Controls are visible but blocked with reasons, for example `A Contributor stages changes on a proposal — ask an Owner for the role.` (wiki edits gate on the same `stage` capability) Nothing is hidden                        |
 | 3   | As the Reader, call a write API directly (see below)                                                        | 403 problem+json: `Your role does not carry the '<permission>' permission required by this action.`                                                             |
 | 4   | As the Owner, open `/settings/members`, change the Reader's role to **Contributor**                         | The role select is a real write and persists                                                                                                                    |
 | 5   | As the (now) Contributor, open the merged proposal on `/versions`                                           | Staging works. `Merge into main` is blocked: `A Steward merges proposals — ask an Owner for the role.` Publish is blocked with the Steward reason too           |

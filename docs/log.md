@@ -11,7 +11,7 @@ Newest first, ISO-dated. An OKF-reserved file.
 
 ## 2026-07-30 — Explore: kind shelves + six-solid semiotics, 2D removed
 
-The 3D canvas is now the only Explore view. Each of the 17 types gets its own
+The 3D canvas is now the only Explore view. Each of the types (17 then, 21 since the 2026-08-01 10A rationalisation) gets its own
 shelf (outline rails) grouped inside its stratum band; nodes render as a
 six-solid semiotic vocabulary (sphere, cube, cylinder, octahedron,
 icosahedron, tetrahedron) fixed per type — custom types pick theirs in the

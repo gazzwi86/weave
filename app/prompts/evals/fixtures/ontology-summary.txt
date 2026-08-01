@@ -1,26 +1,30 @@
 Classes (kinds):
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista.
-- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — recipes, manuals, PAR sheets.
-- <https://weave.io/ontology/Capability> "Capability" — Something the business is able to do, independent of how or who — e.g. Inventory.
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — POS, CRM, warehouse, roster.
-- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance.
-- <https://weave.io/ontology/Dataset> "Dataset" — A governed, published collection — the semantic layer over the warehouse’s gold tables.
-- <https://weave.io/ontology/Dimension> "Dimension" — Who / what / where context for facts (star-schema dimension), served from the modelled layer.
-- <https://weave.io/ontology/Domain> "Domain" — A bounded area of the business that groups everything beneath it — e.g. Front of House.
-- <https://weave.io/ontology/Event> "Event" — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed.
-- <https://weave.io/ontology/Fact> "Fact" — A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals.
-- <https://weave.io/ontology/Field> "Field" — A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).
-- <https://weave.io/ontology/Func> "Function" — A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering.
-- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
-- <https://weave.io/ontology/Node> "Node" — The infrastructure a component runs on — server, region, device.
-- <https://weave.io/ontology/Service> "Service" — An interface a component exposes for other things to call — e.g. the Payments API.
-- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.
-- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.
+- <https://weave.io/ontology/Actor> "Actor" — A person or role that does, owns or approves work — e.g. Barista.
+- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business keeps — recipes, manuals, PAR sheets.
+- <https://weave.io/ontology/Capability> "Capability" — Something the business can do, no matter who does it or how — e.g. Inventory.
+- <https://weave.io/ontology/Component> "Component" — A piece of software the business runs — POS, CRM, roster.
+- <https://weave.io/ontology/Constraint> "Constraint" — A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance.
+- <https://weave.io/ontology/Dataset> "Dataset" — A governed, published collection of data — e.g. the sales tables everyone reports from.
+- <https://weave.io/ontology/Domain> "Domain" — A big area of the business that groups everything under it — e.g. Front of House.
+- <https://weave.io/ontology/Driver> "Driver" — Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth.
+- <https://weave.io/ontology/Event> "Event" — Something that happens and starts, ends or redirects a flow (BPMN event) — e.g. an order comes in.
+- <https://weave.io/ontology/Field> "Field" — A single column or attribute, carrying its data classification — e.g. card_pan (restricted).
+- <https://weave.io/ontology/Func> "Function" — One thing a component does for the business — e.g. Deputy delivers Rostering.
+- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that sends a flow one way or another (BPMN gateway) — e.g. drink or food?
+- <https://weave.io/ontology/Goal> "Goal" — A target with a number on it that the business is aiming for — e.g. 5,000 loyalty members by Q4.
+- <https://weave.io/ontology/Location> "Location" — A physical place where work happens — a store, roastery or warehouse.
+- <https://weave.io/ontology/Metric> "Metric" — A number tracked over time against a goal — e.g. wastage %, average ticket time.
+- <https://weave.io/ontology/Node> "Node" — The infrastructure software runs on — a server, region or device.
+- <https://weave.io/ontology/Process> "Process" — A start-to-finish flow of tasks with one outcome (BPMN process) — e.g. order-to-serve.
+- <https://weave.io/ontology/Product> "Product" — Something the business sells or offers its customers — e.g. a flat white, retail beans.
+- <https://weave.io/ontology/Service> "Service" — An interface a component exposes for other systems to call — e.g. the Payments API.
+- <https://weave.io/ontology/Task> "Task" — One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink.
+- <https://weave.io/ontology/Team> "Team" — A named group of people who own work together — e.g. the Front-of-House crew.
 
 Connectors (predicates between instances) [domain → range]:
 - <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process.
 - <https://ont.bellbird.coffee/composed> "Composed-of" [Element → Element] — The target is a structural part of the source.
-- <https://ont.bellbird.coffee/influences> "Influences" [Driver → Element] — A constraint or driver shapes — or dictates — the target.
+- <https://ont.bellbird.coffee/influences> "Influences" [Motivation Element → Element] — A constraint or driver shapes — or dictates — the target.
 - <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data.
 - <https://ont.bellbird.coffee/owns> "Owns" [Generics → Element] — A domain or actor is accountable for the target.
 - <https://ont.bellbird.coffee/realizes> "Realizes" [Element → Element] — The source implements or delivers the target.

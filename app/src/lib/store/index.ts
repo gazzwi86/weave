@@ -60,6 +60,7 @@ export {
   markNotificationRead,
   modelsSlice,
   notificationPreferencesSlice,
+  setModelTiers,
   notificationsSlice,
   setNotificationPreference,
   updateWorkspace,

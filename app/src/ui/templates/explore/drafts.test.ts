@@ -22,21 +22,37 @@ describe("entityChange", () => {
   it("states the whole entity, so nothing the drawer collected is lost", () => {
     const change = entityChange({
       name: "Gift card ledger",
-      kind: "fact",
+      kind: "dataset",
       domain: "Front of House",
       description: "Balances by card.",
       values: { grain: "one row per card", stale: "" },
     });
     expect(change.tag).toBe("ADD");
-    const subject = `${B}fact/gift-card-ledger`;
+    const subject = `${B}dataset/gift-card-ledger`;
     expect(change.triples?.every((t) => t.op === "add" && t.s === subject)).toBe(true);
     const by = new Map(change.triples?.map((t) => [t.p, t.o.value]));
-    expect(by.get("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")).toBe(`${W}Fact`);
+    expect(by.get("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")).toBe(`${W}Dataset`);
     expect(by.get(`${W}nodeId`)).toBe("draft-gift-card-ledger");
     expect(by.get(`${W}domain`)).toBe("Front of House");
     expect(by.get(`${B}grain`)).toBe("one row per card");
     // An empty custom-property value states nothing rather than an empty fact.
     expect(by.has(`${B}stale`)).toBe(false);
+  });
+
+  it("stages one weave:tag triple per tag and reads them back as a draft", () => {
+    const change = entityChange({
+      name: "Gift card ledger",
+      kind: "dataset",
+      domain: "Front of House",
+      description: "Balances by card.",
+      tags: ["loyalty", "back-office"],
+    });
+    const tagValues = change.triples
+      ?.filter((t) => t.p === `${W}tag`)
+      .map((t) => t.o.value);
+    expect(tagValues).toEqual(["loyalty", "back-office"]);
+    const { nodes } = draftsFrom([staged(change)], PUBLISHED);
+    expect(nodes[0].tags).toEqual(["loyalty", "back-office"]);
   });
 });
 
@@ -81,7 +97,7 @@ describe("draftsFrom", () => {
     const entity = staged(
       entityChange({
         name: "Gift card ledger",
-        kind: "fact",
+        kind: "dataset",
         domain: "Front of House",
         description: "Balances by card.",
       }),
@@ -93,7 +109,7 @@ describe("draftsFrom", () => {
         {
           id: "draft-gift-card-ledger",
           name: "Gift card ledger",
-          iri: "bellbird:fact/gift-card-ledger",
+          iri: "bellbird:dataset/gift-card-ledger",
         },
       ],
       "Manages",
@@ -105,8 +121,8 @@ describe("draftsFrom", () => {
     expect(drafts.nodes).toHaveLength(1);
     expect(drafts.nodes[0]).toMatchObject({
       id: "draft-gift-card-ledger",
-      iri: "bellbird:fact/gift-card-ledger",
-      kind: "fact",
+      iri: "bellbird:dataset/gift-card-ledger",
+      kind: "dataset",
       name: "Gift card ledger",
       status: "draft",
       domain: "Front of House",

@@ -164,7 +164,7 @@ bellbird:term/cash-up
     skos:prefLabel "Cash-up"@en ;
     skos:definition "Counting the till and reconciling takings at close."@en ;
     skos:inScheme bellbird:BusinessGlossaryScheme ;
-    weave:describes bellbird:subprocess/end-of-day-reconciliation ,
+    weave:describes bellbird:process/end-of-day-reconciliation ,
                     bellbird:component/square-pos .
 ```
 

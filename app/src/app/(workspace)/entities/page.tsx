@@ -198,6 +198,7 @@ function applyEdit(base: GraphNode, input: NewEntityInput): GraphNode {
     domain: input.domain,
     description: input.description === "" ? undefined : input.description,
     values: input.values,
+    tags: input.tags === undefined ? undefined : [...input.tags],
   };
 }
 
@@ -209,6 +210,7 @@ function toInput(node: GraphNode): NewEntityInput {
     domain: node.domain,
     description: node.description ?? "",
     values: { ...node.values },
+    tags: node.tags,
   };
 }
 
@@ -458,6 +460,7 @@ function EntitiesContainer({ initialKind }: Readonly<{ initialKind: KindId | nul
           strata={withStratumColors(graph.strata)}
           kinds={graph.kinds}
           domains={domains}
+          allTags={[...new Set(graph.nodes.flatMap((n) => n.tags ?? []))]}
           mode={drawer.mode}
           initial={editNode === undefined ? undefined : toInput(editNode)}
           onClose={() => {

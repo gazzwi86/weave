@@ -36,7 +36,7 @@ const DESCRIBE_RESULT: QueryResponse = {
   form: "DESCRIBE",
   tookMs: 1,
   triples: [
-    { s: `${BB}component/square-pos`, p: `${BB}manages`, o: `${BB}dimension/menu-items` },
+    { s: `${BB}component/square-pos`, p: `${BB}manages`, o: `${BB}dataset/menu-items` },
     { s: `${BB}component/square-pos`, p: `${BB}serving`, o: `${BB}event/order-placed` },
   ],
   truncated: false,
@@ -67,7 +67,7 @@ const meta = {
     activeExampleId: "select",
     onPickExample: fn(),
     entityByIri: {
-      [`${BB}dimension/menu-items`]: { id: "dim-menu", name: "Menu items" },
+      [`${BB}dataset/menu-items`]: { id: "dim-menu", name: "Menu items" },
       [`${BB}event/order-placed`]: { id: "evt-order", name: "Order placed" },
     },
     onOpenInExplore: fn(),

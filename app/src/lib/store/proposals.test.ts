@@ -7,10 +7,10 @@ import { changeTriples, reviewNotification } from "./proposals";
 import { iri } from "./triples";
 
 const S = iri("https://ont.bellbird.coffee/dimension/menu-items");
-const CLS = "https://weave.io/ontology/Dimension";
+const CLS = "https://weave.io/ontology/Dataset";
 const change = {
   entity: "Menu items",
-  kind: "Dimension",
+  kind: "Dataset",
   note: "allergen link now required",
 } as const;
 
@@ -44,7 +44,7 @@ describe("changeTriples", () => {
 
 const CHANGE: ProposalChange = {
   entity: "Menu items",
-  kind: "Dimension",
+  kind: "Dataset",
   tag: "MOD",
   note: "allergen link now required",
 };

@@ -1,0 +1,17 @@
+{
+  "prompt": "nl2sparql.generate",
+  "runs": 3,
+  "vars": {
+    "question": "Which functions does the model contain? Return one column, ?label, each function's rdfs:label.",
+    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "prefixes": { "@file": "../../fixtures/prefixes.txt" }
+  },
+  "checks": {
+    "must_not": ["weave:Function"],
+    "sparql": {
+      "fixture": "../../fixtures/graph.ttl",
+      "guard": true,
+      "expect": { "bindings": [{ "label": "Rostering" }] }
+    }
+  }
+}

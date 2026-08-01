@@ -106,7 +106,7 @@ export const LegendFilterToggles: Story = {
  */
 const DRAFT_ENTITY = entityChange({
   name: "Gift card ledger",
-  kind: "fact",
+  kind: "dataset",
   domain: "Company-wide",
   description: "Balances by card, drafted on the canvas.",
 });
@@ -117,7 +117,7 @@ const DRAFT_LINK = relationshipChange(
     {
       id: "draft-gift-card-ledger",
       name: "Gift card ledger",
-      iri: "bellbird:fact/gift-card-ledger",
+      iri: "bellbird:dataset/gift-card-ledger",
     },
   ],
   "Manages",
@@ -174,11 +174,11 @@ export const NewEntityFlow: Story = {
     await expect(args.onCreateEntity).not.toHaveBeenCalled();
     // Fill and save → callback + toast.
     await userEvent.type(canvas.getByLabelText("Name *"), "Gift card ledger");
-    await userEvent.selectOptions(canvas.getByLabelText("Type *"), "fact");
+    await userEvent.selectOptions(canvas.getByLabelText("Type *"), "dataset");
     await userEvent.click(canvas.getByRole("button", { name: "Add to draft" }));
     await expect(args.onCreateEntity).toHaveBeenCalledWith({
       name: "Gift card ledger",
-      kind: "fact",
+      kind: "dataset",
       domain: "Company-wide",
       description: "",
     });

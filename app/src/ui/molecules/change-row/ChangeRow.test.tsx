@@ -9,7 +9,7 @@ const setup = (props: Partial<ChangeRowProps> = {}) => {
   render(
     <ChangeRow
       entity="Order handling"
-      kind="Sub-process"
+      kind="Process"
       tag="ADD"
       note="groups the placed → served flow"
       {...props}
@@ -21,7 +21,7 @@ describe("ChangeRow", () => {
   it("renders entity, kind pill, tag and sentence", () => {
     setup();
     expect(screen.getByText("Order handling")).not.toBeNull();
-    expect(screen.getByText("Sub-process")).not.toBeNull();
+    expect(screen.getByText("Process")).not.toBeNull();
     expect(screen.getByText("ADD").className).toContain("text-success");
     expect(screen.getByText("groups the placed → served flow")).not.toBeNull();
   });

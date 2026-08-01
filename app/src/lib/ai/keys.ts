@@ -56,26 +56,75 @@ export async function getAnthropicKey(x: Executor = getPool()): Promise<string |
   return enc === null ? null : decryptKey(enc);
 }
 
+// The ::casts matter: these parameters are often null, and Postgres cannot
+// infer a type for a bare null parameter (42P08).
 const SET_KEY_SQL = `
-  UPDATE ai_provider SET api_key_enc = $2, status = 'connected' WHERE name = $1
-  RETURNING name`;
+  UPDATE ai_provider SET api_key_enc = $2, status = 'connected',
+    base_url = COALESCE($3::text, base_url), latency_ms = $4::int
+  WHERE name = $1 RETURNING name`;
 
-/** Stores (or with null, disconnects) a provider's key. Owner-gated at the route. */
+// Keyless connect is only meaningful when the request or the row supplies a
+// base URL — the endpoint is the credential boundary (Ollama, gateways).
+const CONNECT_KEYLESS_SQL = `
+  UPDATE ai_provider SET api_key_enc = NULL, status = 'connected',
+    base_url = COALESCE($2::text, base_url), latency_ms = $3::int
+  WHERE name = $1 AND ($2::text IS NOT NULL OR base_url IS NOT NULL) RETURNING name`;
+
+/**
+ * Stores (or with null, disconnects) a provider's key; `undefined` connects
+ * keyless (base-URL providers only). Owner-gated at the route.
+ */
 export async function setProviderKey(
   provider: string,
-  apiKey: string | null,
+  apiKey: string | null | undefined,
+  opts: { baseUrl?: string; latencyMs?: number } = {},
   x: Executor = getPool(),
 ): Promise<boolean> {
   if (apiKey === null) {
     const { rows } = await x.query<{ name: string }>(
-      `UPDATE ai_provider SET api_key_enc = NULL, status = 'available' WHERE name = $1 RETURNING name`,
+      // latency_ms must go too: the 0003 CHECK allows latency only while
+      // connected, so leaving a seeded measurement behind 500s the disconnect.
+      `UPDATE ai_provider SET api_key_enc = NULL, status = 'available', latency_ms = NULL WHERE name = $1 RETURNING name`,
       [provider],
     );
+    if (rows.length > 0) {
+      await x.query(`DELETE FROM provider_model WHERE provider = $1`, [provider]);
+    }
     return rows.length > 0;
   }
-  const { rows } = await x.query<{ name: string }>(SET_KEY_SQL, [
-    provider,
-    encryptKey(apiKey),
-  ]);
+  const params = [provider, opts.baseUrl ?? null, opts.latencyMs ?? null];
+  const { rows } = await x.query<{ name: string }>(
+    apiKey === undefined ? CONNECT_KEYLESS_SQL : SET_KEY_SQL,
+    apiKey === undefined
+      ? params
+      : [provider, encryptKey(apiKey), opts.baseUrl ?? null, opts.latencyMs ?? null],
+  );
   return rows.length > 0;
+}
+
+/** The stored base URL, for probing when the request carries no override. */
+export async function getProviderBaseUrl(
+  provider: string,
+  x: Executor = getPool(),
+): Promise<string | null> {
+  const { rows } = await x.query<{ base_url: string | null }>(
+    `SELECT base_url FROM ai_provider WHERE name = $1`,
+    [provider],
+  );
+  return rows[0]?.base_url ?? null;
+}
+
+/** Replaces a provider's live catalogue (0021) after a successful connect. */
+export async function replaceProviderModels(
+  provider: string,
+  models: readonly string[],
+  x: Executor = getPool(),
+): Promise<void> {
+  await x.query(`DELETE FROM provider_model WHERE provider = $1`, [provider]);
+  if (models.length === 0) return;
+  await x.query(
+    `INSERT INTO provider_model (provider, model)
+     SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING`,
+    [provider, [...new Set(models)]],
+  );
 }

@@ -6,10 +6,10 @@
  * add/test/remove are REAL writes: `onAddProvider`/`onRemoveProvider` both go
  * through POST /api/v1/models-config/key (the only key-storage path — apiKey
  * null disconnects), `onTestProvider` through POST /api/v1/models-config/test,
- * which probes the supplied key live and persists nothing. Model tiers and the
- * budget card stay template-local demo state — neither has a backing route
- * yet, and that gap is unrelated to the provider-drawer fix this container
- * makes real (.TASKS.md "Demo-local UI: wire to the BFF").
+ * which probes the supplied key live and persists nothing. Tier pickers are
+ * real too: `onSaveTiers` → POST /api/v1/models-config/tiers, options being
+ * the models connected providers offer. Only the budget card stays
+ * template-local demo state (.TASKS.md "Budget enforcement").
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -35,10 +35,20 @@ export default function SettingsModelsRoute() {
   });
 
   const setKey = useMutation({
-    mutationFn: ({ provider, apiKey }: { provider: string; apiKey: string | null }) =>
+    // An empty apiKey from the drawer means "connect keyless" — the schema
+    // spells that as an OMITTED field, null stays "disconnect".
+    mutationFn: ({
+      provider,
+      apiKey,
+      baseUrl,
+    }: {
+      provider: string;
+      apiKey: string | null;
+      baseUrl?: string;
+    }) =>
       api<SetKeyResponse>("/api/v1/models-config/key", {
         method: "POST",
-        body: JSON.stringify({ provider, apiKey }),
+        body: JSON.stringify({ provider, ...(apiKey === "" ? {} : { apiKey }), baseUrl }),
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: MODELS_CONFIG_KEY });
@@ -46,11 +56,30 @@ export default function SettingsModelsRoute() {
   });
 
   const testKey = useMutation({
-    mutationFn: ({ provider, apiKey }: { provider: string; apiKey: string }) =>
+    mutationFn: ({
+      provider,
+      apiKey,
+      baseUrl,
+    }: {
+      provider: string;
+      apiKey: string;
+      baseUrl?: string;
+    }) =>
       api<TestKeyResponse>("/api/v1/models-config/test", {
         method: "POST",
-        body: JSON.stringify({ provider, apiKey }),
+        body: JSON.stringify({ provider, ...(apiKey === "" ? {} : { apiKey }), baseUrl }),
       }),
+  });
+
+  const saveTiers = useMutation({
+    mutationFn: (next: { high: string; fast: string }) =>
+      api<{ high: string; fast: string }>("/api/v1/models-config/tiers", {
+        method: "POST",
+        body: JSON.stringify(next),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: MODELS_CONFIG_KEY });
+    },
   });
 
   if (query.isPending) return <LoadingPane label="Loading models & AI" />;
@@ -67,10 +96,10 @@ export default function SettingsModelsRoute() {
       tiers={tiers}
       budget={budget}
       gates={gates}
-      onAddProvider={async (provider, apiKey) => {
+      onAddProvider={async (provider, apiKey, baseUrl) => {
         try {
-          await setKey.mutateAsync({ provider, apiKey });
-          return { ok: true };
+          const res = await setKey.mutateAsync({ provider, apiKey, baseUrl });
+          return { ok: true, modelCount: res.data.modelCount };
         } catch (err) {
           return {
             ok: false,
@@ -89,15 +118,26 @@ export default function SettingsModelsRoute() {
           };
         }
       }}
-      onTestProvider={async (provider, apiKey) => {
+      onTestProvider={async (provider, apiKey, baseUrl) => {
         try {
-          const res = await testKey.mutateAsync({ provider, apiKey });
+          const res = await testKey.mutateAsync({ provider, apiKey, baseUrl });
           return res.data;
         } catch (err) {
           return {
             provider,
             status: "unreachable",
             detail: toProblem(err).detail ?? "Could not reach the provider.",
+          };
+        }
+      }}
+      onSaveTiers={async (next) => {
+        try {
+          await saveTiers.mutateAsync(next);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            detail: toProblem(err).detail ?? "Could not save the model tiers.",
           };
         }
       }}

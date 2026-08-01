@@ -271,6 +271,53 @@ const roleOf = async (
  * Serial, and no Idempotency-Key: a stored 409 replayed on a later run would pass
  * without the guard ever firing.
  */
+test.describe("Meta-model order survives the database", () => {
+  /*
+   * Object key order IS display order — the legend, Explore filters and type
+   * pickers iterate it. Postgres's jsonb_object_agg emits keys in jsonb's
+   * length-then-bytewise order, so the store reorders from the schema enums;
+   * the unit route tests mock the pool with plain objects and cannot see this.
+   */
+  test("strata and kinds arrive in the rationalised order", async ({ request }) => {
+    const res = await request.get("/api/v1/explore-graph");
+    expect(res.status()).toBe(200);
+    const body = (await res.json()) as {
+      strata: Record<string, unknown>;
+      kinds: Record<string, unknown>;
+    };
+    expect(Object.keys(body.strata)).toEqual([
+      "generics",
+      "triggers",
+      "technology",
+      "data",
+    ]);
+    expect(Object.keys(body.kinds).slice(0, 8)).toEqual([
+      "goal",
+      "driver",
+      "constraint",
+      "domain",
+      "capability",
+      "team",
+      "actor",
+      "product",
+    ]);
+  });
+
+  /* Tags ride the same quad pivot (`weave:tag`, multi-valued) — the mocked unit
+   * fixture can't prove the SQL aggregation, so the real database does. */
+  test("seeded entity tags survive the quad store", async ({ request }) => {
+    const res = await request.get("/api/v1/explore-graph");
+    expect(res.status()).toBe(200);
+    const body = (await res.json()) as {
+      nodes: { id: string; tags?: string[] }[];
+    };
+    const pci = body.nodes.find((n) => n.id === "con-pci");
+    expect(pci?.tags).toEqual(["compliance"]);
+    const cust = body.nodes.find((n) => n.id === "dim-cust");
+    expect(cust?.tags?.slice().sort()).toEqual(["loyalty", "pii"]);
+  });
+});
+
 test.describe("The last Owner cannot be demoted", () => {
   test.describe.configure({ mode: "serial" });
 

@@ -53,6 +53,9 @@ export interface LegendPanelProps {
   inferredCount?: number;
   showInferred?: boolean;
   onToggleInferred?: () => void;
+  /** Toggled tags — nodes carrying none of them grey out (match ANY). */
+  activeTags: readonly string[];
+  onToggleTag: (tag: string) => void;
   propertyFilters: readonly PropertyFilter[];
   onAddPropertyFilter: (filter: PropertyFilter) => void;
   onRemovePropertyFilter: (index: number) => void;
@@ -231,6 +234,8 @@ export function LegendPanel({
   inferredCount,
   showInferred = false,
   onToggleInferred,
+  activeTags,
+  onToggleTag,
   propertyFilters,
   onAddPropertyFilter,
   onRemovePropertyFilter,
@@ -249,6 +254,12 @@ export function LegendPanel({
     edges.filter((e) => e.connector === id).length;
   const hiddenKindSet = new Set(hiddenKinds);
   const hiddenConnSet = new Set(hiddenConnectors);
+  // Tags in use, with live counts off the same node array the canvas draws.
+  const allTags = [...new Set(nodes.flatMap((n) => n.tags ?? []))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const tagCount = (tag: string): number =>
+    nodes.filter((n) => n.tags?.includes(tag) ?? false).length;
   // Custom-property keys defined across the types — feed the filter suggestions.
   const propertyDefs = Object.values(kinds).flatMap((k) => k.properties ?? []);
   const propertyKeys = [...new Set(propertyDefs.map((d) => d.key))];
@@ -363,6 +374,42 @@ export function LegendPanel({
                 title="Toggle — matching edges grey out"
               />
             ))}
+            {allTags.length > 0 && (
+              <>
+                <div
+                  className="flex items-center gap-1.5 px-1.5 pt-2 pb-[3px] text-2xs font-bold tracking-[.08em] text-text-muted uppercase"
+                  title="Free-form labels on entities — toggle one and everything not carrying it greys out."
+                >
+                  Tags
+                  <span className="font-medium text-text-subtle">{allTags.length}</span>
+                </div>
+                {allTags.map((tag) => (
+                  <LegendRow
+                    key={tag}
+                    // Inverse of the kind rows: nothing toggled = no filter, so
+                    // a row reads "off" only once other tags are selected.
+                    off={activeTags.length > 0 && !activeTags.includes(tag)}
+                    onToggle={() => {
+                      onToggleTag(tag);
+                    }}
+                    sample={
+                      <span
+                        aria-hidden
+                        className={cx(
+                          "h-[9px] w-[9px] shrink-0 rounded-full border",
+                          activeTags.includes(tag)
+                            ? "border-accent bg-accent"
+                            : "border-text-subtle",
+                        )}
+                      />
+                    }
+                    name={tag}
+                    count={String(tagCount(tag))}
+                    title="Toggle — nodes without this tag grey out (any selected tag matches)"
+                  />
+                ))}
+              </>
+            )}
             {inferredCount !== undefined && onToggleInferred !== undefined && (
               <LegendRow
                 off={!showInferred}

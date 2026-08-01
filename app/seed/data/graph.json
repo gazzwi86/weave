@@ -17,7 +17,7 @@
     },
     "data": {
       "label": "Data",
-      "description": "What we know — the datasets, facts and fields the business records, served as a semantic layer over the warehouse.",
+      "description": "What we know — the datasets, fields and metrics the business records, served as a semantic layer over the warehouse.",
       "class": "DataElement"
     }
   },
@@ -28,18 +28,49 @@
     },
     "BehaviourElement": {
       "label": "Behaviour Element",
-      "description": "A trigger-stratum element that something can be assigned to carry out — a task or a sub-process, but not an event or a gateway.",
+      "description": "A trigger-stratum element that something can be assigned to carry out — a task or a process, but not an event or a gateway.",
       "subClassOf": "TriggerElement"
+    },
+    "MotivationElement": {
+      "label": "Motivation Element",
+      "description": "A generics-stratum element that motivates or restricts the layers below — a driver or a constraint. The class the Influences connector states its domain in terms of.",
+      "subClassOf": "GenericsElement"
     }
   },
   "kinds": {
+    "goal": {
+      "label": "Goal",
+      "stratum": "generics",
+      "color": "#34D399",
+      "shape": "flag",
+      "solid": "octa",
+      "description": "A target with a number on it that the business is aiming for — e.g. 5,000 loyalty members by Q4."
+    },
+    "driver": {
+      "label": "Driver",
+      "stratum": "generics",
+      "color": "#E879F9",
+      "shape": "shield",
+      "solid": "tetra",
+      "description": "Something pushing the business in a direction — an ambition, trend or pressure. E.g. Loyalty growth.",
+      "superClass": "MotivationElement"
+    },
+    "constraint": {
+      "label": "Constraint",
+      "stratum": "generics",
+      "color": "#FB7185",
+      "shape": "shield",
+      "solid": "tetra",
+      "description": "A rule the business must not break — a law, regulation or hard policy. E.g. PCI-DSS compliance.",
+      "superClass": "MotivationElement"
+    },
     "domain": {
       "label": "Domain",
       "stratum": "generics",
       "color": "#9054FF",
       "shape": "hexagon",
       "solid": "icosa",
-      "description": "A bounded area of the business that groups everything beneath it — e.g. Front of House."
+      "description": "A big area of the business that groups everything under it — e.g. Front of House."
     },
     "capability": {
       "label": "Capability",
@@ -47,7 +78,15 @@
       "color": "#A78BFA",
       "shape": "roundsquare",
       "solid": "cube",
-      "description": "Something the business is able to do, independent of how or who — e.g. Inventory."
+      "description": "Something the business can do, no matter who does it or how — e.g. Inventory."
+    },
+    "team": {
+      "label": "Team",
+      "stratum": "generics",
+      "color": "#7C3AED",
+      "shape": "circle",
+      "solid": "sphere",
+      "description": "A named group of people who own work together — e.g. the Front-of-House crew."
     },
     "actor": {
       "label": "Actor",
@@ -55,23 +94,15 @@
       "color": "#C084FC",
       "shape": "circle",
       "solid": "sphere",
-      "description": "A person, team or role that owns, performs or approves work — e.g. Barista."
+      "description": "A person or role that does, owns or approves work — e.g. Barista."
     },
-    "constraint": {
-      "label": "Driver",
+    "product": {
+      "label": "Product",
       "stratum": "generics",
-      "color": "#E879F9",
-      "shape": "shield",
-      "solid": "tetra",
-      "description": "A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. PCI-DSS compliance."
-    },
-    "goal": {
-      "label": "Goal",
-      "stratum": "generics",
-      "color": "#34D399",
-      "shape": "flag",
-      "solid": "octa",
-      "description": "A measurable target the company is aiming at — e.g. 5,000 loyalty members by Q4."
+      "color": "#2DD4BF",
+      "shape": "roundsquare",
+      "solid": "cube",
+      "description": "Something the business sells or offers its customers — e.g. a flat white, retail beans."
     },
     "event": {
       "label": "Event",
@@ -79,7 +110,16 @@
       "color": "#FBBF24",
       "shape": "ring",
       "solid": "sphere",
-      "description": "Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed."
+      "description": "Something that happens and starts, ends or redirects a flow (BPMN event) — e.g. an order comes in."
+    },
+    "process": {
+      "label": "Process",
+      "stratum": "triggers",
+      "color": "#EA580C",
+      "shape": "subproc",
+      "solid": "icosa",
+      "superClass": "BehaviourElement",
+      "description": "A start-to-finish flow of tasks with one outcome (BPMN process) — e.g. order-to-serve."
     },
     "task": {
       "label": "Task",
@@ -87,16 +127,7 @@
       "color": "#F59E0B",
       "shape": "roundrect",
       "solid": "cube",
-      "description": "A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. make drink.",
-      "superClass": "BehaviourElement"
-    },
-    "subprocess": {
-      "label": "Sub-process",
-      "stratum": "triggers",
-      "color": "#FB923C",
-      "shape": "subproc",
-      "solid": "icosa",
-      "description": "A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. end-of-day reconciliation.",
+      "description": "One unit of work in a flow, done by a person or a system (BPMN task) — e.g. make drink.",
       "superClass": "BehaviourElement"
     },
     "gateway": {
@@ -105,7 +136,23 @@
       "color": "#F97316",
       "shape": "diamond",
       "solid": "octa",
-      "description": "A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?"
+      "description": "A decision point that sends a flow one way or another (BPMN gateway) — e.g. drink or food?"
+    },
+    "location": {
+      "label": "Location",
+      "stratum": "technology",
+      "color": "#818CF8",
+      "shape": "box3d",
+      "solid": "icosa",
+      "description": "A physical place where work happens — a store, roastery or warehouse."
+    },
+    "node": {
+      "label": "Node",
+      "stratum": "technology",
+      "color": "#6366F1",
+      "shape": "box3d",
+      "solid": "icosa",
+      "description": "The infrastructure software runs on — a server, region or device."
     },
     "component": {
       "label": "Component",
@@ -113,7 +160,7 @@
       "color": "#3272FB",
       "shape": "component",
       "solid": "cube",
-      "description": "A deployed piece of software — POS, CRM, warehouse, roster."
+      "description": "A piece of software the business runs — POS, CRM, roster."
     },
     "func": {
       "label": "Function",
@@ -121,7 +168,7 @@
       "color": "#22D3EE",
       "shape": "chevron",
       "solid": "tetra",
-      "description": "A capability a component delivers — what it does, not what it is. E.g. Deputy delivers Rostering."
+      "description": "One thing a component does for the business — e.g. Deputy delivers Rostering."
     },
     "service": {
       "label": "Service",
@@ -129,7 +176,7 @@
       "color": "#0EA5E9",
       "shape": "pill",
       "solid": "cylinder",
-      "description": "An interface a component exposes for other things to call — e.g. the Payments API.",
+      "description": "An interface a component exposes for other systems to call — e.g. the Payments API.",
       "properties": [
         {
           "key": "sla",
@@ -146,21 +193,13 @@
         }
       ]
     },
-    "node": {
-      "label": "Node",
-      "stratum": "technology",
-      "color": "#6366F1",
-      "shape": "box3d",
-      "solid": "icosa",
-      "description": "The infrastructure a component runs on — server, region, device."
-    },
     "artefact": {
       "label": "Artefact",
       "stratum": "data",
       "color": "#34D399",
       "shape": "doc",
       "solid": "icosa",
-      "description": "A document or file the business produces and keeps — recipes, manuals, PAR sheets."
+      "description": "A document or file the business keeps — recipes, manuals, PAR sheets."
     },
     "dataset": {
       "label": "Dataset",
@@ -168,23 +207,7 @@
       "color": "#10B981",
       "shape": "cylinder",
       "solid": "cylinder",
-      "description": "A governed, published collection — the semantic layer over the warehouse’s gold tables."
-    },
-    "dimension": {
-      "label": "Dimension",
-      "stratum": "data",
-      "color": "#A3E635",
-      "shape": "parallelogram",
-      "solid": "octa",
-      "description": "Who / what / where context for facts (star-schema dimension), served from the modelled layer."
-    },
-    "fact": {
-      "label": "Fact",
-      "stratum": "data",
-      "color": "#16A34A",
-      "shape": "cube",
-      "solid": "cube",
-      "description": "A measurable event captured at a grain (star-schema fact) — e.g. one till transaction. Sales, stock counts, loyalty accruals."
+      "description": "A governed, published collection of data — e.g. the sales tables everyone reports from."
     },
     "field": {
       "label": "Field",
@@ -192,7 +215,7 @@
       "color": "#84CC16",
       "shape": "tag",
       "solid": "tetra",
-      "description": "A single named column or attribute, carrying its data classification — e.g. card_pan (restricted).",
+      "description": "A single column or attribute, carrying its data classification — e.g. card_pan (restricted).",
       "properties": [
         {
           "key": "classification",
@@ -208,6 +231,14 @@
           "required": false
         }
       ]
+    },
+    "metric": {
+      "label": "Metric",
+      "stratum": "data",
+      "color": "#A3E635",
+      "shape": "parallelogram",
+      "solid": "octa",
+      "description": "A number tracked over time against a goal — e.g. wastage %, average ticket time."
     }
   },
   "connectors": {
@@ -284,7 +315,7 @@
       "markerStart": "",
       "markerEnd": "open",
       "weight": "",
-      "domain": "Constraint",
+      "domain": "MotivationElement",
       "range": "Element",
       "template": "{A} shapes or dictates {B}"
     },
@@ -304,7 +335,7 @@
     "performedBy": {
       "of": "assignment",
       "label": "Performed by",
-      "description": "The actor or role that carries out this task or sub-process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses.",
+      "description": "The actor or role that carries out this task or process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses.",
       "domain": "BehaviourElement",
       "range": "Actor"
     }
@@ -321,7 +352,8 @@
       "updated": "Yesterday",
       "updatedBy": "Matty Young",
       "domain": "Company-wide",
-      "description": "Card data never touches our own servers — every payment path stays inside Square’s certified scope."
+      "description": "Card data never touches our own servers — every payment path stays inside Square’s certified scope.",
+      "tags": ["compliance"]
     },
     {
       "id": "con-food",
@@ -334,7 +366,8 @@
       "updated": "Jul 18",
       "updatedBy": "Rod Sampera",
       "domain": "Company-wide",
-      "description": "Standard 3.2.2A: allergen matrix current, day dots on all prepped food, temperature logs kept three months."
+      "description": "Standard 3.2.2A: allergen matrix current, day dots on all prepped food, temperature logs kept three months.",
+      "tags": ["compliance"]
     },
     {
       "id": "con-aws",
@@ -351,8 +384,8 @@
     },
     {
       "id": "con-loyalty",
-      "iri": "bellbird:constraint/loyalty-growth-initiative",
-      "kind": "constraint",
+      "iri": "bellbird:driver/loyalty-growth-initiative",
+      "kind": "driver",
       "name": "Loyalty growth initiative",
       "x": 897,
       "y": 196,
@@ -360,7 +393,8 @@
       "updated": "2h ago",
       "updatedBy": "Gareth Williams",
       "domain": "Company-wide",
-      "description": "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger."
+      "description": "Double active loyalty members by Q4 — every customer-facing system feeds the loyalty ledger.",
+      "tags": ["loyalty"]
     },
     {
       "id": "goal-loyalty-5k",
@@ -373,7 +407,8 @@
       "updated": "2h ago",
       "updatedBy": "Gareth Williams",
       "domain": "Company-wide",
-      "description": "Measure: active members in the loyalty ledger ≥ 5,000."
+      "description": "Measure: active members in the loyalty ledger ≥ 5,000.",
+      "tags": ["loyalty"]
     },
     {
       "id": "goal-wastage",
@@ -507,7 +542,8 @@
       "status": "published",
       "updated": "2d ago",
       "updatedBy": "Shelley Hamer",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["customer-facing"]
     },
     {
       "id": "gw-route",
@@ -567,31 +603,34 @@
       "status": "draft",
       "updated": "2h ago",
       "updatedBy": "Shelley Hamer",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["loyalty"]
     },
     {
       "id": "sub-eod",
-      "iri": "bellbird:subprocess/end-of-day-reconciliation",
-      "kind": "subprocess",
+      "iri": "bellbird:process/end-of-day-reconciliation",
+      "kind": "process",
       "name": "End-of-day reconciliation",
       "x": 1086,
       "y": 294,
       "status": "published",
       "updated": "2h ago",
       "updatedBy": "Jordan Barnard",
-      "domain": "Admin"
+      "domain": "Admin",
+      "tags": ["back-office"]
     },
     {
       "id": "sub-payroll",
-      "iri": "bellbird:subprocess/payroll-run",
-      "kind": "subprocess",
+      "iri": "bellbird:process/payroll-run",
+      "kind": "process",
       "name": "Payroll run",
       "x": 1180,
       "y": 294,
       "status": "published",
       "updated": "Jul 15",
       "updatedBy": "Chris Halley",
-      "domain": "Admin"
+      "domain": "Admin",
+      "tags": ["back-office"]
     },
     {
       "id": "ev-stock",
@@ -627,7 +666,8 @@
       "status": "published",
       "updated": "Jul 16",
       "updatedBy": "Matty Young",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["customer-facing"]
     },
     {
       "id": "cmp-square",
@@ -639,7 +679,8 @@
       "status": "published",
       "updated": "Yesterday",
       "updatedBy": "Matty Young",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["customer-facing"]
     },
     {
       "id": "svc-pay",
@@ -667,7 +708,8 @@
       "status": "published",
       "updated": "2h ago",
       "updatedBy": "Shelley Hamer",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["loyalty"]
     },
     {
       "id": "cmp-sf",
@@ -703,7 +745,8 @@
       "status": "published",
       "updated": "Jul 15",
       "updatedBy": "Jordan Barnard",
-      "domain": "Admin"
+      "domain": "Admin",
+      "tags": ["back-office"]
     },
     {
       "id": "cmp-workday",
@@ -715,7 +758,8 @@
       "status": "published",
       "updated": "Jul 15",
       "updatedBy": "Chris Halley",
-      "domain": "Admin"
+      "domain": "Admin",
+      "tags": ["back-office"]
     },
     {
       "id": "cmp-marketman",
@@ -767,8 +811,8 @@
     },
     {
       "id": "fact-inv",
-      "iri": "bellbird:fact/inventory-levels",
-      "kind": "fact",
+      "iri": "bellbird:dataset/inventory-levels",
+      "kind": "dataset",
       "name": "Inventory levels",
       "x": 428,
       "y": 710,
@@ -779,8 +823,8 @@
     },
     {
       "id": "fact-sales",
-      "iri": "bellbird:fact/sales-transactions",
-      "kind": "fact",
+      "iri": "bellbird:dataset/sales-transactions",
+      "kind": "dataset",
       "name": "Sales transactions",
       "x": 527,
       "y": 710,
@@ -804,12 +848,13 @@
       "values": {
         "classification": "restricted",
         "pii": "true"
-      }
+      },
+      "tags": ["compliance", "pii"]
     },
     {
       "id": "dim-menu",
-      "iri": "bellbird:dimension/menu-items",
-      "kind": "dimension",
+      "iri": "bellbird:dataset/menu-items",
+      "kind": "dataset",
       "name": "Menu items",
       "x": 625,
       "y": 710,
@@ -820,27 +865,29 @@
     },
     {
       "id": "dim-cust",
-      "iri": "bellbird:dimension/customers",
-      "kind": "dimension",
+      "iri": "bellbird:dataset/customers",
+      "kind": "dataset",
       "name": "Customers",
       "x": 822,
       "y": 710,
       "status": "published",
       "updated": "Jul 17",
       "updatedBy": "Shelley Hamer",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["pii", "loyalty"]
     },
     {
       "id": "fact-loyal",
-      "iri": "bellbird:fact/loyalty-ledger",
-      "kind": "fact",
+      "iri": "bellbird:dataset/loyalty-ledger",
+      "kind": "dataset",
       "name": "Loyalty ledger",
       "x": 921,
       "y": 710,
       "status": "published",
       "updated": "Jul 14",
       "updatedBy": "Shelley Hamer",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "tags": ["loyalty"]
     },
     {
       "id": "art-par",
@@ -864,7 +911,8 @@
       "status": "published",
       "updated": "Jul 15",
       "updatedBy": "Chris Halley",
-      "domain": "Admin"
+      "domain": "Admin",
+      "tags": ["pii"]
     }
   ],
   "edges": [
@@ -1046,7 +1094,7 @@
       "source": "cmp-sf",
       "target": "dim-cust",
       "connector": "manages",
-      "rationale": "Salesforce CRM is the system of record for the Customers dimension — names, contacts, consent."
+      "rationale": "Salesforce CRM is the system of record for the Customers dataset — names, contacts, consent."
     },
     {
       "source": "cmp-loyal",
@@ -1154,7 +1202,7 @@
       "source": "goal-loyalty-5k",
       "target": "fact-loyal",
       "connector": "relates",
-      "rationale": "The loyalty fact table is the measure this goal tracks."
+      "rationale": "The loyalty ledger dataset is the measure this goal tracks."
     },
     {
       "source": "goal-wastage",

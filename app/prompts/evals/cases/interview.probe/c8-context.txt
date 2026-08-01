@@ -12,4 +12,4 @@ Excerpt of the graph context given to the prompt:
 Classes (kinds):
 - <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
 - <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. pull test shot, make drink.
-- <https://weave.io/ontology/Subprocess> "Sub-process" — A named flow of tasks that collapses to one shape (BPMN sub-process) — e.g. morning grinder dial-in, end-of-day reconciliation.
+- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. morning grinder dial-in, end-of-day reconciliation.

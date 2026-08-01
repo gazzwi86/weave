@@ -11,14 +11,14 @@
       "changes": [
         {
           "entity": "Winter mushroom toastie",
-          "kind": "Dimension",
+          "kind": "Dataset",
           "tag": "ADD",
           "note": "new Menu items row with allergen links",
           "status": "accepted"
         },
         {
           "entity": "Oat-milk hot chocolate",
-          "kind": "Dimension",
+          "kind": "Dataset",
           "tag": "ADD",
           "note": "new menu item — dairy-free flag set",
           "status": "accepted"
@@ -32,14 +32,14 @@
         },
         {
           "entity": "Menu items",
-          "kind": "Dimension",
+          "kind": "Dataset",
           "tag": "MOD",
           "note": "definition changed — allergen link now required",
           "status": "accepted"
         },
         {
           "entity": "Order handling",
-          "kind": "Sub-process",
+          "kind": "Process",
           "tag": "ADD",
           "note": "groups the placed → served flow; owner set on this branch",
           "status": "pending"
@@ -136,9 +136,9 @@
       "changes": [
         {
           "entity": "Loyalty tier",
-          "kind": "Dimension",
+          "kind": "Dataset",
           "tag": "ADD",
-          "note": "new dimension — bronze / silver / gold",
+          "note": "new dataset — bronze / silver / gold",
           "status": "accepted"
         },
         {
@@ -151,7 +151,7 @@
         },
         {
           "entity": "Loyalty ledger",
-          "kind": "Fact",
+          "kind": "Dataset",
           "tag": "MOD",
           "note": "tier column added",
           "status": "pending"
@@ -199,7 +199,7 @@
         },
         {
           "entity": "Inventory levels",
-          "kind": "Fact",
+          "kind": "Dataset",
           "tag": "MOD",
           "note": "unit_cost sourced from price list",
           "status": "accepted"
@@ -238,7 +238,7 @@
           ]
         },
         {
-          "subject": "bellbird:subprocess/order-handling",
+          "subject": "bellbird:process/order-handling",
           "provenance": "prov:wasAttributedTo Shelley Hamer · owner picked at merge",
           "triples": [
             {
@@ -260,7 +260,7 @@
           ]
         },
         {
-          "subject": "bellbird:dimension/menu-items",
+          "subject": "bellbird:dataset/menu-items",
           "provenance": "prov:wasRevisionOf the v14 node",
           "triples": [
             {
@@ -306,7 +306,7 @@
             },
             {
               "op": "add",
-              "text": "bellbird:realizes bellbird:constraint/loyalty-growth-initiative ;"
+              "text": "bellbird:realizes bellbird:driver/loyalty-growth-initiative ;"
             },
             {
               "op": "add",
@@ -328,12 +328,12 @@
             },
             {
               "op": "add",
-              "text": "^bellbird:composedOf bellbird:fact/sales-transactions ."
+              "text": "^bellbird:composedOf bellbird:dataset/sales-transactions ."
             }
           ]
         },
         {
-          "subject": "bellbird:subprocess/end-of-day-reconciliation",
+          "subject": "bellbird:process/end-of-day-reconciliation",
           "provenance": "prov:wasAttributedTo Jordan Barnard",
           "triples": [
             {
@@ -379,7 +379,7 @@
             },
             {
               "op": "add",
-              "text": "bellbird:manages bellbird:fact/sales-transactions ."
+              "text": "bellbird:manages bellbird:dataset/sales-transactions ."
             }
           ]
         },

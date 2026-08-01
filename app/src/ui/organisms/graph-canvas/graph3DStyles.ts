@@ -36,6 +36,7 @@ export type Graph3DAccessorParams = Readonly<{
   strata: Readonly<Record<string, StratumMeta>>;
   hiddenKinds: readonly string[];
   hiddenConnectors: readonly string[];
+  activeTags: readonly string[];
   stratumFocus: string;
   spotlightIds: readonly string[] | null;
   selectedId: string | null;
@@ -47,7 +48,9 @@ const isDimmed = (n: Node3D, p: Graph3DAccessorParams): boolean =>
     kind: n.kind,
     stratum: n.stratum,
     id: n.id,
+    tags: n.tags,
     hiddenKinds: p.hiddenKinds,
+    activeTags: p.activeTags,
     stratumFocus: p.stratumFocus,
     spotlightIds: p.spotlightIds,
   });

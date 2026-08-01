@@ -29,12 +29,13 @@ export interface ProviderChoice {
 }
 
 /**
- * Providers with a real, wired probe (src/lib/ai/anthropic.ts `probeKey`) — only
- * Anthropic has an SDK client in this codebase. Every other catalogue entry gets
- * an honest `not-wired` note instead of a faked pass, matching the server's own
- * POST /api/v1/models-config/test.
+ * Providers with a real, wired probe (src/lib/ai/catalog.ts): Anthropic and
+ * OpenAI by name, plus every base-URL provider (Ollama, gateways — probed via
+ * the OpenAI-compatible models endpoint, keyless if no key is given). Anything
+ * else gets an honest `not-wired` note instead of a faked pass, matching the
+ * server's own POST /api/v1/models-config/test.
  */
-const PROBEABLE = new Set(["Anthropic"]);
+const PROBEABLE = new Set(["Anthropic", "OpenAI"]);
 
 export interface ProviderDrawerProps {
   open: boolean;
@@ -43,18 +44,52 @@ export interface ProviderDrawerProps {
   preset?: string;
   /** Owner-only gate (settings:manage capability "models"). `{}` = may act. */
   gates?: Gates;
-  /** POST .../key — the only key-storage path. Never throws: failures come back `ok: false`. */
+  /** POST .../key — the only key-storage path. An empty apiKey means a keyless
+   * connect (base-URL providers). Never throws: failures come back `ok: false`. */
   onAdd: (
     provider: string,
     apiKey: string,
-  ) => Promise<{ ok: true } | { ok: false; detail: string }>;
+    baseUrl?: string,
+  ) => Promise<{ ok: true; modelCount?: number } | { ok: false; detail: string }>;
   /** POST .../test — never persists. Never throws: engine/network failures still
    * resolve to a `TestKeyResponse` so the drawer can render the true outcome. */
-  onTest: (provider: string, apiKey: string) => Promise<TestKeyResponse>;
+  onTest: (
+    provider: string,
+    apiKey: string,
+    baseUrl?: string,
+  ) => Promise<TestKeyResponse>;
   onClose: () => void;
 }
 
 const DRAWER_NOTE = "gate-provider-drawer";
+
+/** Which provider the drawer is on: explicit pick, then preset, then the first choice. */
+function activeName(
+  selected: string | undefined,
+  preset: string | undefined,
+  choices: readonly ProviderChoice[],
+): string {
+  return selected ?? preset ?? choices.at(0)?.name ?? "";
+}
+
+/** The Add success toast — model count when the probe listed one, honesty otherwise. */
+function addedToast(name: string, modelCount?: number): string {
+  return modelCount !== undefined && modelCount > 0
+    ? `${name} connected — ${String(modelCount)} models now appear in the tier pickers.`
+    : `${name} connected — its models appear in the tier pickers once it answers a probe.`;
+}
+
+/** Why "Test connection" is blocked, if it is — module-level to keep the
+ * component's cyclomatic complexity under the gate's ceiling. */
+function testReasonFor(
+  name: string,
+  hasBaseUrl: boolean,
+  roleReason?: string,
+): string | undefined {
+  if (roleReason !== undefined) return roleReason;
+  if (PROBEABLE.has(name) || hasBaseUrl) return undefined;
+  return `Weave cannot test ${name} live yet — Add provider still saves the key untested.`;
+}
 
 /** The one-line outcome under the key field — pulled out of the component body
  * to keep its cyclomatic complexity under the gate's threshold. */
@@ -88,17 +123,17 @@ export function ProviderDrawer({
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<TestKeyResponse>();
 
-  const name = selected ?? preset ?? choices.at(0)?.name ?? "";
+  const name = activeName(selected, preset, choices);
   const choice = choices.find((c) => c.name === name);
+  const hasBaseUrl = choice?.baseUrl !== undefined;
+  // Base-URL providers (Ollama, gateways) carry the credential in the endpoint
+  // itself — the key is optional, and connecting lists that endpoint's models.
+  const keyOptional = hasBaseUrl;
   const roleReason = gates.models;
   // The role reason wins: it blocks BOTH controls outright. Once the role
   // allows, "Test connection" still needs to say when there is no real probe
   // for this provider — that is an honesty note, not a permission gate.
-  const testReason =
-    roleReason ??
-    (PROBEABLE.has(name)
-      ? undefined
-      : `Weave cannot test ${name} live yet — Add provider still saves the key untested.`);
+  const testReason = testReasonFor(name, hasBaseUrl, roleReason);
 
   const reset = () => {
     setSelected(undefined);
@@ -115,13 +150,13 @@ export function ProviderDrawer({
   };
 
   const testConnection = async () => {
-    if (apiKey.trim() === "") {
+    if (apiKey.trim() === "" && !keyOptional) {
       setKeyError("Paste an API key to test.");
       return;
     }
     setTesting(true);
     setTestResult(undefined);
-    const result = await onTest(name, apiKey);
+    const result = await onTest(name, apiKey.trim(), baseUrl ?? choice?.baseUrl);
     setTesting(false);
     setTestResult(result);
     if (result.status === "rejected") setKeyError(result.detail);
@@ -129,18 +164,18 @@ export function ProviderDrawer({
   };
 
   const add = async () => {
-    if (apiKey.trim() === "") {
+    if (apiKey.trim() === "" && !keyOptional) {
       setKeyError("Paste an API key for this provider.");
       return;
     }
     setSaving(true);
-    const result = await onAdd(name, apiKey);
+    const result = await onAdd(name, apiKey.trim(), baseUrl ?? choice?.baseUrl);
     setSaving(false);
     if (!result.ok) {
       setKeyError(result.detail);
       return;
     }
-    toast("success", `${name} connected — its models now appear in the tier pickers.`);
+    toast("success", addedToast(name, result.modelCount));
     close();
   };
 
@@ -203,10 +238,12 @@ export function ProviderDrawer({
       )}
       <div className="mt-3 flex items-end gap-2">
         <TextInput
-          label="API key"
+          label={keyOptional ? "API key (optional)" : "API key"}
           className="flex-1"
           type={showKey ? "text" : "password"}
-          placeholder="sk-…"
+          placeholder={
+            keyOptional ? "Leave empty for a local or gateway endpoint" : "sk-…"
+          }
           value={apiKey}
           error={keyError}
           onChange={(e) => {

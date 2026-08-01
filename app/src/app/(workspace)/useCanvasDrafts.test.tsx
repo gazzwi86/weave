@@ -90,7 +90,7 @@ afterEach(() => {
 const STAGED = {
   ...entityChange({
     name: "Gift card ledger",
-    kind: "fact",
+    kind: "dataset",
     domain: "Company-wide",
     description: "Balances by card.",
   }),
@@ -107,7 +107,7 @@ describe("useCanvasDrafts", () => {
 
     await result.current.stageEntity({
       name: "Gift card ledger",
-      kind: "fact",
+      kind: "dataset",
       domain: "Company-wide",
       description: "",
     });
@@ -123,7 +123,7 @@ describe("useCanvasDrafts", () => {
 
     await result.current.stageEntity({
       name: "Gift card ledger",
-      kind: "fact",
+      kind: "dataset",
       domain: "Company-wide",
       description: "",
     });
@@ -169,7 +169,7 @@ describe("useCanvasDrafts", () => {
 
     await result.current.stageEntity({
       name: "Gift card ledger",
-      kind: "fact",
+      kind: "dataset",
       domain: "Company-wide",
       description: "",
     });

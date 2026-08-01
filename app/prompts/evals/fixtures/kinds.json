@@ -5,15 +5,19 @@
   "component",
   "constraint",
   "dataset",
-  "dimension",
   "domain",
+  "driver",
   "event",
-  "fact",
   "field",
   "func",
   "gateway",
+  "goal",
+  "location",
+  "metric",
   "node",
+  "process",
+  "product",
   "service",
-  "subprocess",
-  "task"
+  "task",
+  "team"
 ]

@@ -6,7 +6,7 @@
  */
 import { getPool, type Executor } from "../db/pool";
 import type { IntegrationsResponse } from "../schemas/integrations";
-import type { ModelsConfig } from "../schemas/models";
+import type { ModelsConfig, SetTiersRequest } from "../schemas/models";
 import type { NotificationsResponse } from "../schemas/notifications";
 import type { NotificationPreferences } from "../schemas/notification-preferences";
 import type { Workspace } from "../schemas/workspace";
@@ -118,11 +118,15 @@ const MODELS_SQL = `
         'host', host, 'baseUrl', base_url
       )) ORDER BY name) FROM ai_provider), '[]'::jsonb),
     'tiers', (
+      -- Options are the union of connected providers' catalogues (0021): the
+      -- same list serves both tiers, and an empty union is '[]', the honest
+      -- "nothing connected offers a model yet" state.
       SELECT jsonb_object_agg(t.tier, jsonb_build_object(
-        'selected', (SELECT o.model FROM model_tier_option o
-                     WHERE o.tier = t.tier AND o.is_selected),
-        'options', (SELECT jsonb_agg(o.model ORDER BY o.model) FROM model_tier_option o
-                    WHERE o.tier = t.tier),
+        'selected', t.selected,
+        'options', COALESCE((
+          SELECT jsonb_agg(DISTINCT m.model)
+          FROM provider_model m JOIN ai_provider p ON p.name = m.provider
+          WHERE p.status = 'connected'), '[]'::jsonb),
         'hint', t.hint
       )) FROM model_tier t),
     'budget', (
@@ -141,6 +145,27 @@ const MODELS_SQL = `
 export async function modelsSlice(x: Executor = getPool()): Promise<ModelsConfig> {
   const { rows } = await x.query<{ slice: ModelsConfig }>(MODELS_SQL);
   return rows[0].slice;
+}
+
+// "selected is one of the options" is validated here rather than by constraint
+// (0021): options are the live union of connected providers' catalogues.
+const OFFERED_SQL = `
+  SELECT model FROM provider_model m JOIN ai_provider p ON p.name = m.provider
+  WHERE p.status = 'connected' AND m.model = ANY($1)`;
+
+/** Persists the tier pickers; returns the first unoffered model, or null on success. */
+export async function setModelTiers(
+  next: SetTiersRequest,
+  x: Executor = getPool(),
+): Promise<string | null> {
+  const wanted = [next.high, next.fast];
+  const { rows } = await x.query<{ model: string }>(OFFERED_SQL, [wanted]);
+  const offered = new Set(rows.map((r) => r.model));
+  const unknown = wanted.find((m) => !offered.has(m));
+  if (unknown !== undefined) return unknown;
+  await x.query(`UPDATE model_tier SET selected = $1 WHERE tier = 'high'`, [next.high]);
+  await x.query(`UPDATE model_tier SET selected = $1 WHERE tier = 'fast'`, [next.fast]);
+  return null;
 }
 
 // ── workspace (Settings → General) ──────────────────────────────────────────

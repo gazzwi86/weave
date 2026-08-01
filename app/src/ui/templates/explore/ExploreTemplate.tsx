@@ -97,9 +97,9 @@ export interface ExploreTemplateProps {
   initialGapsOn?: boolean;
 }
 
-/* ponytail: the governance layer is the Driver kind + its Influences edges —
-   ids fixed by the meta-model, so the toggle just reuses grey-out filtering. */
-const GOV_KIND = "constraint";
+/* ponytail: the governance layer is the driver + constraint kinds + their Influences
+   edges — ids fixed by the meta-model, so the toggle just reuses grey-out filtering. */
+const GOV_KINDS = ["driver", "constraint"];
 const GOV_CONNECTOR = "influences";
 
 const FALLBACK_KIND: KindMeta = {
@@ -224,6 +224,7 @@ function useCanvasFilters(graph: ExploreGraphData) {
   const [hiddenConnectors, setHiddenConnectors] = useState<readonly string[]>([]);
   const [stratumFocus, setStratumFocus] = useState("all");
   const [showInferred, setShowInferred] = useState(false);
+  const [activeTags, setActiveTags] = useState<readonly string[]>([]);
   const [propertyFilters, setPropertyFilters] = useState<readonly PropertyFilter[]>([]);
   return {
     hiddenKinds,
@@ -231,11 +232,13 @@ function useCanvasFilters(graph: ExploreGraphData) {
     stratumFocus,
     setStratumFocus,
     showInferred,
+    activeTags,
     propertyFilters,
     active:
       hiddenKinds.length > 0 ||
       hiddenConnectors.length > 0 ||
       stratumFocus !== "all" ||
+      activeTags.length > 0 ||
       propertyFilters.length > 0,
     /** Spread straight onto LegendPanel. */
     handlers: {
@@ -260,6 +263,9 @@ function useCanvasFilters(graph: ExploreGraphData) {
       onToggleInferred: () => {
         setShowInferred((on) => !on);
       },
+      onToggleTag: (tag: string) => {
+        setActiveTags((list) => toggleIn(list, tag));
+      },
       onAddPropertyFilter: (filter: PropertyFilter) => {
         setPropertyFilters((list) => [...list, filter]);
       },
@@ -270,6 +276,7 @@ function useCanvasFilters(graph: ExploreGraphData) {
         setHiddenKinds([]);
         setHiddenConnectors([]);
         setStratumFocus("all");
+        setActiveTags([]);
         setPropertyFilters([]);
       },
     },
@@ -447,7 +454,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   );
   const filters = useCanvasFilters(graph);
   const { hiddenKinds, hiddenConnectors, stratumFocus } = filters;
-  const { showInferred, propertyFilters } = filters;
+  const { showInferred, activeTags, propertyFilters } = filters;
   const [openPanel, setOpenPanel] = useState<DockPanelId | null>(null);
   const [entityDrawerOpen, setEntityDrawerOpen] = useState(false);
   const [relDrawer, setRelDrawer] = useState<{ open: boolean; source: string }>({
@@ -464,8 +471,10 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   const termTipMap = new Map(Object.entries(props.termTips));
   const gapIds = graph.nodes.filter((n) => !termTipMap.has(n.id)).map((n) => n.id);
 
-  // Governance layer off = the Driver kind + Influences edges grey out (one mechanism).
-  const effHiddenKinds = govOn ? hiddenKinds : [...new Set([...hiddenKinds, GOV_KIND])];
+  // Governance layer off = the driver/constraint kinds + Influences edges grey out (one mechanism).
+  const effHiddenKinds = govOn
+    ? hiddenKinds
+    : [...new Set([...hiddenKinds, ...GOV_KINDS])];
   const effHiddenConnectors = govOn
     ? hiddenConnectors
     : [...new Set([...hiddenConnectors, GOV_CONNECTOR])];
@@ -481,7 +490,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
   });
   const selectedNode = graph.nodes.find((n) => n.id === selectedId);
   const domains = [...new Set(["Company-wide", ...graph.nodes.map((n) => n.domain)])];
-  const govCount = graph.nodes.filter((n) => n.kind === GOV_KIND).length;
+  const govCount = graph.nodes.filter((n) => GOV_KINDS.includes(n.kind)).length;
   const nodeName = (id: string): string =>
     graph.nodes.find((n) => n.id === id)?.name ?? id;
 
@@ -596,6 +605,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         strata={graph.strata}
         hiddenKinds={effHiddenKinds}
         hiddenConnectors={effHiddenConnectors}
+        activeTags={activeTags}
         stratumFocus={stratumFocus}
         spotlightIds={spotlight}
         inferredEdges={props.inferredEdges}
@@ -634,6 +644,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
         hiddenConnectors={hiddenConnectors}
         inferredCount={props.inferredEdges.length}
         showInferred={showInferred}
+        activeTags={activeTags}
         propertyFilters={propertyFilters}
         resetVisible={filters.active}
         meta={`${String(Object.keys(graph.kinds).length)} types · published ${currentVersion}`}
@@ -690,6 +701,7 @@ export function ExploreTemplate(props: Readonly<ExploreTemplateProps>) {
           strata={graph.strata}
           kinds={graph.kinds}
           domains={domains}
+          allTags={[...new Set(graph.nodes.flatMap((n) => n.tags ?? []))]}
           onClose={() => {
             setEntityDrawerOpen(false);
           }}

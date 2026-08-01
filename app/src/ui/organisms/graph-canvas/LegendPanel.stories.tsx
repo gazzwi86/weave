@@ -32,6 +32,8 @@ const meta = {
     inferredCount: 3,
     showInferred: false,
     onToggleInferred: fn(),
+    activeTags: [],
+    onToggleTag: fn(),
     propertyFilters: [],
     onAddPropertyFilter: fn(),
     onRemovePropertyFilter: fn(),
@@ -47,12 +49,16 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ args, canvas, userEvent }) => {
     // Live counts derive from the node/edge arrays (45 entities, 65 edges).
-    await expect(canvas.getByText("18 types · published v14")).toBeInTheDocument();
+    await expect(canvas.getByText("21 types · published v14")).toBeInTheDocument();
     // Click-to-toggle: a kind row and a connector row report their ids.
     await userEvent.click(canvas.getByRole("button", { name: /^Task/ }));
     await expect(args.onToggleKind).toHaveBeenCalledWith("task");
     await userEvent.click(canvas.getByRole("button", { name: /Serving/ }));
     await expect(args.onToggleConnector).toHaveBeenCalledWith("serving");
+    // Seeded tags render as legend rows with live counts and report toggles.
+    await expect(canvas.getByText("Tags")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("button", { name: /^loyalty/ }));
+    await expect(args.onToggleTag).toHaveBeenCalledWith("loyalty");
   },
 };
 

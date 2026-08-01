@@ -218,6 +218,8 @@ function nodeTriples(nodes) {
     add(s, iri(`${WEAVE}updatedBy`), lit(node.updatedBy));
     if (node.description !== undefined)
       add(s, iri(`${RDFS}comment`), lit(node.description));
+    // Free-form labels, zero to many — one weave:tag triple per tag.
+    for (const tag of node.tags ?? []) add(s, iri(`${WEAVE}tag`), lit(tag));
     for (const [key, value] of Object.entries(node.values ?? {})) {
       add(s, iri(BELLBIRD + key), lit(value));
     }

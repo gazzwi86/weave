@@ -152,24 +152,27 @@
                       "propertyNames": {
                         "type": "string",
                         "enum": [
+                          "goal",
+                          "driver",
+                          "constraint",
                           "domain",
                           "capability",
+                          "team",
                           "actor",
-                          "constraint",
-                          "goal",
+                          "product",
                           "event",
+                          "process",
                           "task",
-                          "subprocess",
                           "gateway",
+                          "location",
+                          "node",
                           "component",
                           "func",
                           "service",
-                          "node",
                           "artefact",
                           "dataset",
-                          "dimension",
-                          "fact",
-                          "field"
+                          "field",
+                          "metric"
                         ]
                       },
                       "additionalProperties": {
@@ -269,24 +272,27 @@
                         "additionalProperties": false
                       },
                       "required": [
+                        "goal",
+                        "driver",
+                        "constraint",
                         "domain",
                         "capability",
+                        "team",
                         "actor",
-                        "constraint",
-                        "goal",
+                        "product",
                         "event",
+                        "process",
                         "task",
-                        "subprocess",
                         "gateway",
+                        "location",
+                        "node",
                         "component",
                         "func",
                         "service",
-                        "node",
                         "artefact",
                         "dataset",
-                        "dimension",
-                        "fact",
-                        "field"
+                        "field",
+                        "metric"
                       ]
                     },
                     "connectors": {
@@ -363,24 +369,27 @@
                           "kind": {
                             "type": "string",
                             "enum": [
+                              "goal",
+                              "driver",
+                              "constraint",
                               "domain",
                               "capability",
+                              "team",
                               "actor",
-                              "constraint",
-                              "goal",
+                              "product",
                               "event",
+                              "process",
                               "task",
-                              "subprocess",
                               "gateway",
+                              "location",
+                              "node",
                               "component",
                               "func",
                               "service",
-                              "node",
                               "artefact",
                               "dataset",
-                              "dimension",
-                              "fact",
-                              "field"
+                              "field",
+                              "metric"
                             ]
                           },
                           "name": {
@@ -419,6 +428,13 @@
                               "type": "string"
                             },
                             "additionalProperties": {
+                              "type": "string"
+                            }
+                          },
+                          "tags": {
+                            "description": "Free-form labels (weave:tag), zero to many — Explore filters on them",
+                            "type": "array",
+                            "items": {
                               "type": "string"
                             }
                           }
@@ -604,24 +620,27 @@
                       "kind": {
                         "type": "string",
                         "enum": [
+                          "goal",
+                          "driver",
+                          "constraint",
                           "domain",
                           "capability",
+                          "team",
                           "actor",
-                          "constraint",
-                          "goal",
+                          "product",
                           "event",
+                          "process",
                           "task",
-                          "subprocess",
                           "gateway",
+                          "location",
+                          "node",
                           "component",
                           "func",
                           "service",
-                          "node",
                           "artefact",
                           "dataset",
-                          "dimension",
-                          "fact",
-                          "field"
+                          "field",
+                          "metric"
                         ]
                       },
                       "name": {
@@ -660,6 +679,13 @@
                           "type": "string"
                         },
                         "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "tags": {
+                        "description": "Free-form labels (weave:tag), zero to many — Explore filters on them",
+                        "type": "array",
+                        "items": {
                           "type": "string"
                         }
                       }
@@ -787,24 +813,27 @@
                         "kind": {
                           "type": "string",
                           "enum": [
+                            "goal",
+                            "driver",
+                            "constraint",
                             "domain",
                             "capability",
+                            "team",
                             "actor",
-                            "constraint",
-                            "goal",
+                            "product",
                             "event",
+                            "process",
                             "task",
-                            "subprocess",
                             "gateway",
+                            "location",
+                            "node",
                             "component",
                             "func",
                             "service",
-                            "node",
                             "artefact",
                             "dataset",
-                            "dimension",
-                            "fact",
-                            "field"
+                            "field",
+                            "metric"
                           ]
                         },
                         "name": {
@@ -843,6 +872,13 @@
                             "type": "string"
                           },
                           "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "tags": {
+                          "description": "Free-form labels (weave:tag), zero to many — Explore filters on them",
+                          "type": "array",
+                          "items": {
                             "type": "string"
                           }
                         }
@@ -949,24 +985,27 @@
                         "id": {
                           "type": "string",
                           "enum": [
+                            "goal",
+                            "driver",
+                            "constraint",
                             "domain",
                             "capability",
+                            "team",
                             "actor",
-                            "constraint",
-                            "goal",
+                            "product",
                             "event",
+                            "process",
                             "task",
-                            "subprocess",
                             "gateway",
+                            "location",
+                            "node",
                             "component",
                             "func",
                             "service",
-                            "node",
                             "artefact",
                             "dataset",
-                            "dimension",
-                            "fact",
-                            "field"
+                            "field",
+                            "metric"
                           ]
                         }
                       },
@@ -1021,24 +1060,27 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "goal",
+                                  "driver",
+                                  "constraint",
                                   "domain",
                                   "capability",
+                                  "team",
                                   "actor",
-                                  "constraint",
-                                  "goal",
+                                  "product",
                                   "event",
+                                  "process",
                                   "task",
-                                  "subprocess",
                                   "gateway",
+                                  "location",
+                                  "node",
                                   "component",
                                   "func",
                                   "service",
-                                  "node",
                                   "artefact",
                                   "dataset",
-                                  "dimension",
-                                  "fact",
-                                  "field"
+                                  "field",
+                                  "metric"
                                 ]
                               }
                             },
@@ -2321,24 +2363,27 @@
                         "targetKindId": {
                           "type": "string",
                           "enum": [
+                            "goal",
+                            "driver",
+                            "constraint",
                             "domain",
                             "capability",
+                            "team",
                             "actor",
-                            "constraint",
-                            "goal",
+                            "product",
                             "event",
+                            "process",
                             "task",
-                            "subprocess",
                             "gateway",
+                            "location",
+                            "node",
                             "component",
                             "func",
                             "service",
-                            "node",
                             "artefact",
                             "dataset",
-                            "dimension",
-                            "fact",
-                            "field"
+                            "field",
+                            "metric"
                           ]
                         },
                         "path": {
@@ -2505,6 +2550,12 @@
                         "connected",
                         "available"
                       ]
+                    },
+                    "modelCount": {
+                      "description": "How many models the connect probe listed — absent on disconnect",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -2580,6 +2631,7 @@
                     "minLength": 1
                   },
                   "apiKey": {
+                    "description": "null disconnects; omitted connects keyless (base-URL providers only)",
                     "anyOf": [
                       {
                         "type": "string",
@@ -2588,13 +2640,16 @@
                       {
                         "type": "null"
                       }
-                    ],
-                    "description": "null disconnects the provider"
+                    ]
+                  },
+                  "baseUrl": {
+                    "description": "Overrides the provider's stored base URL on connect",
+                    "type": "string",
+                    "format": "uri"
                   }
                 },
                 "required": [
-                  "provider",
-                  "apiKey"
+                  "provider"
                 ]
               }
             }
@@ -2697,13 +2752,119 @@
                     "minLength": 1
                   },
                   "apiKey": {
+                    "description": "Optional for base-URL providers, which can be probed keyless",
                     "type": "string",
                     "minLength": 8
+                  },
+                  "baseUrl": {
+                    "description": "Probe this endpoint instead of the stored one",
+                    "type": "string",
+                    "format": "uri"
                   }
                 },
                 "required": [
-                  "provider",
-                  "apiKey"
+                  "provider"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models-config/tiers": {
+      "post": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Persist the model-tier pickers",
+        "operationId": "post-models-config-tiers",
+        "responses": {
+          "200": {
+            "description": "The saved picks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "high": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "fast": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "high",
+                    "fast"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Your role does not carry the permission this action requires (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "Owner-only (settings:manage). Each pick must be a model some connected provider offers — 'unknown models halt the run' starts at this boundary.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "high": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "fast": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "high",
+                  "fast"
                 ]
               }
             }
@@ -3956,24 +4117,27 @@
                           "targetKind": {
                             "type": "string",
                             "enum": [
+                              "goal",
+                              "driver",
+                              "constraint",
                               "domain",
                               "capability",
+                              "team",
                               "actor",
-                              "constraint",
-                              "goal",
+                              "product",
                               "event",
+                              "process",
                               "task",
-                              "subprocess",
                               "gateway",
+                              "location",
+                              "node",
                               "component",
                               "func",
                               "service",
-                              "node",
                               "artefact",
                               "dataset",
-                              "dimension",
-                              "fact",
-                              "field"
+                              "field",
+                              "metric"
                             ]
                           },
                           "targetLabel": {
@@ -5813,14 +5977,22 @@
                           "type": "object",
                           "properties": {
                             "selected": {
-                              "type": "string"
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null while no connected provider offers a model"
                             },
                             "options": {
                               "type": "array",
                               "items": {
                                 "type": "string"
                               },
-                              "description": "Validated allow-list — unknown models halt the run"
+                              "description": "The union of connected providers' model catalogues (0021)"
                             },
                             "hint": {
                               "type": "string"
@@ -5837,14 +6009,22 @@
                           "type": "object",
                           "properties": {
                             "selected": {
-                              "type": "string"
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null while no connected provider offers a model"
                             },
                             "options": {
                               "type": "array",
                               "items": {
                                 "type": "string"
                               },
-                              "description": "Validated allow-list — unknown models halt the run"
+                              "description": "The union of connected providers' model catalogues (0021)"
                             },
                             "hint": {
                               "type": "string"

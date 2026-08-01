@@ -45,7 +45,7 @@ function confidenceBand(confidence: number): { label: string; className: string 
 export interface ChangeRowProps {
   /** Entity (or wiki page) the change touches. */
   entity: string;
-  /** Its kind — e.g. "Dimension", "Task". */
+  /** Its kind — e.g. "Dataset", "Task". */
   kind: string;
   tag: ChangeRowTag;
   /** Human sentence of what changed. */

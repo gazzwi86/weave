@@ -28,16 +28,32 @@ export const AskResponseSchema = z.object({
 });
 export type AskResponse = z.infer<typeof AskResponseSchema>;
 
-/** POST /api/v1/models-config/key — Owner-only BYO-key management (§10 P5). */
+/** POST /api/v1/models-config/key — Owner-only BYO-key management (§10 P5).
+ * `apiKey` omitted connects WITHOUT a key — allowed only for base-URL providers
+ * (Ollama, gateways), where the endpoint itself is the credential boundary. */
 export const SetKeyRequestSchema = z.object({
   provider: z.string().min(1),
-  apiKey: z.string().min(8).nullable().describe("null disconnects the provider"),
+  apiKey: z
+    .string()
+    .min(8)
+    .nullable()
+    .optional()
+    .describe("null disconnects; omitted connects keyless (base-URL providers only)"),
+  baseUrl: z
+    .url()
+    .optional()
+    .describe("Overrides the provider's stored base URL on connect"),
 });
 export type SetKeyRequest = z.infer<typeof SetKeyRequestSchema>;
 
 export const SetKeyResponseSchema = z.object({
   provider: z.string(),
   status: z.enum(["connected", "available"]),
+  modelCount: z
+    .number()
+    .int()
+    .optional()
+    .describe("How many models the connect probe listed — absent on disconnect"),
 });
 export type SetKeyResponse = z.infer<typeof SetKeyResponseSchema>;
 
@@ -48,7 +64,12 @@ export type SetKeyResponse = z.infer<typeof SetKeyResponseSchema>;
  */
 export const TestKeyRequestSchema = z.object({
   provider: z.string().min(1),
-  apiKey: z.string().min(8),
+  apiKey: z
+    .string()
+    .min(8)
+    .optional()
+    .describe("Optional for base-URL providers, which can be probed keyless"),
+  baseUrl: z.url().optional().describe("Probe this endpoint instead of the stored one"),
 });
 export type TestKeyRequest = z.infer<typeof TestKeyRequestSchema>;
 

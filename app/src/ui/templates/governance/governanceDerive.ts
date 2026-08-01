@@ -50,7 +50,7 @@ export function humaniseKind(label: string, description: string): string {
   return `${label} — ${first.charAt(0).toLowerCase()}${first.slice(1)}`;
 }
 
-/** bellbird IRI class for a kind label — "Sub-process" → "bellbird:SubProcess". */
+/** bellbird IRI class for a kind label — "Roastery machine" → "bellbird:Roasterymachine". */
 export function kindIri(label: string): string {
   return `bellbird:${label.replace(/[^A-Za-z]/g, "")}`;
 }

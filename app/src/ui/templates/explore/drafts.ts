@@ -76,6 +76,7 @@ export function entityChange(input: NewEntityInput): NewChange {
       add(`${RDFS}comment`, lit(note)),
       add(`${W}status`, lit("draft")),
       add(`${W}domain`, lit(input.domain)),
+      ...(input.tags ?? []).map((tag) => add(`${W}tag`, lit(tag))),
       // Custom-property values live in the bellbird namespace with literal
       // objects — exactly what the VALUES pivot (store/triples.ts) reads back.
       ...Object.entries(input.values ?? {}).flatMap(([key, value]) =>
@@ -143,6 +144,11 @@ function draftNodeOf(
   const by = new Map(adds.map((t) => [t.p, t.o]));
   const id = literalAt(by, `${W}nodeId`);
   if (id === undefined) return null;
+  // Multi-valued: the map above keeps one term per predicate, so tags are
+  // collected off the full triple list instead.
+  const tags = adds.flatMap((t) =>
+    t.p === `${W}tag` && t.o.type === "literal" ? [t.o.value] : [],
+  );
   const subject = adds[0].s;
   const values = Object.fromEntries(
     adds.flatMap((t) =>
@@ -166,6 +172,7 @@ function draftNodeOf(
     domain: literalAt(by, `${W}domain`) ?? "Company-wide",
     description: literalAt(by, `${RDFS}comment`),
     values: Object.keys(values).length > 0 ? values : undefined,
+    tags: tags.length > 0 ? tags : undefined,
   };
 }
 

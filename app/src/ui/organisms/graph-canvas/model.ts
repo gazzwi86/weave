@@ -12,6 +12,8 @@ export interface CanvasNode {
   /** Layout position in the 1240×800 viewBox. */
   x: number;
   y: number;
+  /** Free-form labels — the legend's tag rows filter on them. */
+  tags?: readonly string[];
 }
 
 /** One typed edge — `connector` keys into the connectors record. */
@@ -65,6 +67,7 @@ export interface Node3D {
   kind: string;
   stratum: string;
   name: string;
+  tags?: readonly string[];
   x: number;
   y: number;
   z: number;
@@ -154,6 +157,7 @@ export function strata3DLayout(args: {
       kind: n.kind,
       stratum,
       name: n.name,
+      tags: n.tags,
       x,
       y,
       z,
@@ -179,16 +183,22 @@ export function strata3DLayout(args: {
   return { nodes, links };
 }
 
-/** True when a node is greyed by the active kind/stratum/spotlight filters (3D dim). */
+/** True when a node is greyed by the active kind/stratum/tag/spotlight filters (3D dim). */
 export function node3DDimmed(args: {
   kind: string;
   stratum: string;
   id: string;
+  tags?: readonly string[];
   hiddenKinds: readonly string[];
+  /** Toggled legend tags — match ANY: a node showing needs one of them. */
+  activeTags?: readonly string[];
   stratumFocus: string;
   spotlightIds: readonly string[] | null;
 }): boolean {
   if (args.spotlightIds !== null) return !args.spotlightIds.includes(args.id);
   if (args.hiddenKinds.includes(args.kind)) return true;
+  const active = args.activeTags ?? [];
+  if (active.length > 0 && !(args.tags ?? []).some((t) => active.includes(t)))
+    return true;
   return args.stratumFocus !== "all" && args.stratum !== args.stratumFocus;
 }

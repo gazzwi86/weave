@@ -429,8 +429,8 @@ export function EntitiesTemplate({
           tooltip={
             <Tooltip title="Entities">
               An entity is one real thing of a type — “End-of-day reconciliation” is an
-              entity of type Sub-process. Each gets a permanent identifier (IRI), so links
-              to it never break even if it is renamed.
+              entity of type Process. Each gets a permanent identifier (IRI), so links to
+              it never break even if it is renamed.
             </Tooltip>
           }
           sub="Every entity in the model — filter by stratum and type, inspect, and jump to the canvas."

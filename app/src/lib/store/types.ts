@@ -1,6 +1,6 @@
 /**
  * Types slice: a custom type is a kind — an `owl:Class`/`skos:Concept`-punned
- * individual in `MAIN_GRAPH`, exactly like the 17 built-in kinds `scripts/seed.mjs`
+ * individual in `MAIN_GRAPH`, exactly like the 21 built-in kinds `scripts/seed.mjs`
  * writes (docs/standards/semantic-web.md's punning pattern).
  *
  * TYPE LIFECYCLE ROUTES THROUGH PROPOSALS (2026-07-31, decision 7B). Create/edit/

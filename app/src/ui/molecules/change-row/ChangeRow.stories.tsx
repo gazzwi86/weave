@@ -11,14 +11,14 @@ import { ReviewProgress, reviewCounts } from "./ReviewProgress";
 const menuRefreshChanges: ChangeRowProps[] = [
   {
     entity: "Winter mushroom toastie",
-    kind: "Dimension",
+    kind: "Dataset",
     tag: "ADD",
     note: "new Menu items row with allergen links",
     status: "accepted",
   },
   {
     entity: "Oat-milk hot chocolate",
-    kind: "Dimension",
+    kind: "Dataset",
     tag: "ADD",
     note: "new menu item — dairy-free flag set",
     status: "accepted",
@@ -32,14 +32,14 @@ const menuRefreshChanges: ChangeRowProps[] = [
   },
   {
     entity: "Menu items",
-    kind: "Dimension",
+    kind: "Dataset",
     tag: "MOD",
     note: "definition changed — allergen link now required",
     status: "accepted",
   },
   {
     entity: "Order handling",
-    kind: "Sub-process",
+    kind: "Process",
     tag: "ADD",
     note: "groups the placed → served flow; owner set on this branch",
     status: "pending",

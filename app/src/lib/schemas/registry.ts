@@ -48,7 +48,7 @@ import {
   MembersResponseSchema,
   PatchMemberSchema,
 } from "./members.ts";
-import { ModelsConfigSchema } from "./models.ts";
+import { ModelsConfigSchema, SetTiersRequestSchema } from "./models.ts";
 import {
   NotificationPreferencesSchema,
   PatchNotificationPreferenceSchema,
@@ -382,6 +382,21 @@ const ROUTES_RAW: RouteDef[] = [
     body: TestKeyRequestSchema,
     responses: [
       { status: 200, description: "Probe outcome", schema: TestKeyResponseSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/models-config/tiers",
+    tag: "Models & AI",
+    summary: "Persist the model-tier pickers",
+    description:
+      "Owner-only (settings:manage). Each pick must be a model some connected " +
+      "provider offers — 'unknown models halt the run' starts at this boundary.",
+    body: SetTiersRequestSchema,
+    responses: [
+      { status: 200, description: "The saved picks", schema: SetTiersRequestSchema },
       PROBLEM_400,
       PROBLEM_403,
     ],

@@ -205,7 +205,8 @@ const NODES = `
              'updatedBy', sj.v->>'${W}updatedBy',
              'domain', sj.v->>'${W}domain',
              'description', sj.v->>'${RDFS}comment',
-             'values', vl.obj
+             'values', vl.obj,
+             'tags', sj.vs->'${W}tag'
            )) AS node
     FROM subj sj
     JOIN kinds k ON k.iri = sj.v->>'${RDF}type'

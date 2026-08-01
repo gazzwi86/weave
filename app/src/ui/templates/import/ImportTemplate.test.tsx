@@ -42,7 +42,7 @@ const item = (over: Partial<ImportQueueItem> = {}): ImportQueueItem => ({
   seq: 1,
   filename: "menu.md",
   entity: "Gift card ledger",
-  kind: "fact",
+  kind: "dataset",
   tag: "ADD",
   note: "Balances by card.",
   confidence: 0.95,

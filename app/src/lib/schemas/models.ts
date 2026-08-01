@@ -12,12 +12,22 @@ export const AiProviderSchema = z.object({
 });
 
 const TierSchema = z.object({
-  selected: z.string(),
+  selected: z
+    .string()
+    .nullable()
+    .describe("Null while no connected provider offers a model"),
   options: z
     .array(z.string())
-    .describe("Validated allow-list — unknown models halt the run"),
+    .describe("The union of connected providers' model catalogues (0021)"),
   hint: z.string(),
 });
+
+/** POST /api/v1/models-config/tiers — persist the tier pickers. */
+export const SetTiersRequestSchema = z.object({
+  high: z.string().min(1),
+  fast: z.string().min(1),
+});
+export type SetTiersRequest = z.infer<typeof SetTiersRequestSchema>;
 
 const UsageRowSchema = z.object({
   group: z.string(),

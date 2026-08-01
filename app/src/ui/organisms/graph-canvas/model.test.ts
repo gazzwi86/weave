@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { kindShelves, SHELF_GAP, type KindMeta } from "./model";
+import { kindShelves, node3DDimmed, SHELF_GAP, type KindMeta } from "./model";
 
 const kind = (stratum: string): KindMeta => ({
   label: "Kind",
@@ -28,5 +28,28 @@ describe("kindShelves", () => {
 
   it("puts an unknown stratum's shelf at the origin", () => {
     expect(kindShelves({ loose: kind("nowhere") })[0].y).toBe(0);
+  });
+});
+
+describe("node3DDimmed — tag filter", () => {
+  const base = {
+    kind: "task",
+    stratum: "triggers",
+    id: "n1",
+    hiddenKinds: [],
+    stratumFocus: "all",
+    spotlightIds: null,
+  };
+
+  it("no toggled tags = no tag filter", () => {
+    expect(node3DDimmed({ ...base, tags: ["loyalty"], activeTags: [] })).toBe(false);
+    expect(node3DDimmed({ ...base, activeTags: [] })).toBe(false);
+  });
+
+  it("match ANY: carrying one of the toggled tags keeps the node lit", () => {
+    const activeTags = ["loyalty", "compliance"];
+    expect(node3DDimmed({ ...base, tags: ["compliance"], activeTags })).toBe(false);
+    expect(node3DDimmed({ ...base, tags: ["back-office"], activeTags })).toBe(true);
+    expect(node3DDimmed({ ...base, activeTags })).toBe(true); // untagged
   });
 });

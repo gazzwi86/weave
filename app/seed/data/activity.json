@@ -53,7 +53,7 @@
       "date": "2026-07-23",
       "day": 6,
       "dayFraction": 0.42,
-      "used": ["sub-process: End-of-day reconciliation"],
+      "used": ["process: End-of-day reconciliation"],
       "generated": ["draft"]
     },
     {
@@ -240,7 +240,7 @@
       "dayFraction": 0.3,
       "used": ["menu-items.csv"],
       "generated": ["12 proposed entities"],
-      "plan": "Parse the menu export. Propose Dimension rows for new menu items, link each to the Menu items dimension, and flag price fields for PCI review. Stage for human approval."
+      "plan": "Parse the menu export. Propose rows for new menu items, link each to the Menu items dataset, and flag price fields for PCI review. Stage for human approval."
     },
     {
       "id": "act-017",
