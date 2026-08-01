@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CanvasEdge } from "@ui/organisms/graph-canvas/model";
 
-import { expandAround, isolateToggle, spotlightFor } from "./ExploreTemplate";
+import { expandAround, isolatedIn, isolateToggle, spotlightFor } from "./ExploreTemplate";
 
 const EDGES: CanvasEdge[] = [
   { source: "a", target: "b", connector: "serving" },
@@ -111,9 +111,6 @@ describe("spotlightFor — the gaps priority branch", () => {
     searchAround: null,
     gapsOn: false,
     gapIds: ["gap-1", "gap-2"],
-    impactOn: false,
-    selectedId: null,
-    edges: EDGES,
   };
 
   it("returns the gap ids when gapsOn and nothing higher-priority is active", () => {
@@ -137,13 +134,27 @@ describe("spotlightFor — the gaps priority branch", () => {
     ).toEqual(["s-1"]);
   });
 
-  it("gapsOn wins over the impact overlay", () => {
-    expect(
-      spotlightFor({ ...base, gapsOn: true, impactOn: true, selectedId: "a" }),
-    ).toEqual(["gap-1", "gap-2"]);
-  });
-
   it("falls through to null when nothing is active", () => {
     expect(spotlightFor(base)).toBeNull();
+  });
+});
+
+describe("isolatedIn", () => {
+  const ALL = ["driver", "capability", "constraint", "outcome"];
+
+  it("reports the one visible id when everything else is hidden", () => {
+    expect(isolatedIn(["capability", "constraint", "outcome"], ALL)).toBe("driver");
+  });
+
+  it("is null when nothing is hidden", () => {
+    expect(isolatedIn([], ALL)).toBeNull();
+  });
+
+  it("is null when more than one id is still visible", () => {
+    expect(isolatedIn(["capability"], ALL)).toBeNull();
+  });
+
+  it("is null when everything is hidden (not an isolate — a wipeout)", () => {
+    expect(isolatedIn(ALL, ALL)).toBeNull();
   });
 });

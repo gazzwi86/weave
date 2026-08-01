@@ -115,16 +115,6 @@ function linkTermBody(current: Term, nodeId: string): UpdateTerm {
   };
 }
 
-/** The `?select=` deep link, honored only when it names a real node. */
-function initialSelectedIdFor(
-  selectParam: string | null,
-  nodes: readonly GraphNode[],
-): string | undefined {
-  return selectParam !== null && nodes.some((n) => n.id === selectParam)
-    ? selectParam
-    : undefined;
-}
-
 /**
  * nodeId → tooltip: published terms plus this session's AI-drafted-but-
  * unconfirmed ones. Pulled out of the container for the same complexity-
@@ -170,8 +160,9 @@ function ExploreContainer() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const workspaceName = useWorkspaceNameOrFallback();
-  // ?select=<node id> — entity jumps from other screens land selected, inspector open.
-  const selectParam = searchParams.get("select");
+  // ?select=<node id>/?isolateKind=<id>/?stratum=<id> are read directly inside
+  // ExploreTemplate now (it needs write access to `?select=` too, to push a
+  // selection back onto the URL) — not threaded through here as tokens.
   // ?newEntity=/?newRelationship=<token> — the Topbar's New-entity control (and the
   // palette's matching actions) fire these; ExploreTemplate opens the drawer whenever
   // the token changes, including on a fresh mount (see ExploreTemplate.tsx).
@@ -317,7 +308,6 @@ function ExploreContainer() {
         ask.mutate(question);
       }}
       ready={ready}
-      initialSelectedId={initialSelectedIdFor(selectParam, nodes)}
       openNewEntityToken={newEntityToken}
       openNewRelationshipToken={newRelationshipToken}
       initialGapsOn={gapsParam}

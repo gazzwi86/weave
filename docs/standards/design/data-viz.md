@@ -1,7 +1,7 @@
 ---
 type: DesignStandard
 title: Data Visualisation — Coding Standard
-description: "The visual aesthetic for Weave's data surfaces: the BPMO living graph (node/edge styling using the 14 kind colours + shapes, spotlight/trace/heatmap/diff overlays, force vs C4 modes on Cytoscape.js), chart styling for the data widgets (KPI/line/bar/heatmap/pie) including a defined categorical series palette and a sequential heat ramp, and the accessible-data-viz rules (never colour-alone: shapes, glyphs, dash patterns, direct labels, legends)."
+description: "The visual aesthetic for Weave's data surfaces: the BPMO living graph (node/edge styling using the 14 kind colours + shapes, spotlight/heatmap/diff overlays, force vs C4 modes on Cytoscape.js), chart styling for the data widgets (KPI/line/bar/heatmap/pie) including a defined categorical series palette and a sequential heat ramp, and the accessible-data-viz rules (never colour-alone: shapes, glyphs, dash patterns, direct labels, legends)."
 tags: [standards, design, data-viz, graph, cytoscape, charts, accessibility]
 timestamp: 2026-06-30T00:00:00Z
 resource: docs/standards/design/data-viz.md
@@ -51,7 +51,7 @@ Ground all styling in what Cytoscape actually does, not DOM metaphors.
 ### Edges
 
 - **Default low-contrast, brighten on focus.** Resting edges use `--color-border` / `--color-border-soft`
-  so the graph reads calm. Edges in a spotlight neighbourhood or trace brighten to
+  so the graph reads calm. Edges in a spotlight neighbourhood brighten to
   `--color-text-muted` / the overlay accent. This is the brand's "edges recede, the structure you
   touch lights up" behaviour.
 - Relationship-type → stroke styling (e.g. dashed for membership vs solid for dependency) is the
@@ -65,7 +65,7 @@ The `livingGraph` keyframe ([`tokens.md`](tokens.md)) animates the canvas into l
 GPU-friendly (transform/opacity) and has a `prefers-reduced-motion` static-layout fallback: the graph
 appears already settled, no entrance animation.
 
-## Overlays: spotlight, trace, heatmap, diff
+## Overlays: spotlight, heatmap, diff
 
 These are the Explorer's visual overlays (PRD Epics 1, 2, 4). Each must satisfy SC 1.4.1: colour is
 never the sole carrier.
@@ -77,16 +77,6 @@ opacity (tunable). The PRD calls the highlight "spotlight blue". That is **proto
 this design system the spotlight/selected accent is the **brand cyan** (`--color-accent-primary`) with
 `--glow-brand`, not a one-off blue. Naming this so the implementation uses the brand accent, not a
 literal blue. Dimming uses opacity (GPU-friendly), and reduced-motion applies it without transition.
-
-### Impact / dependency trace (E2-S3, E4-S3)
-
-The trace highlight is a **distinct amber overlay**, deliberately separate from the cyan spotlight.
-`This is the impact chain` must never read as `this is selected`. Amber maps to `--color-warn`. A
-pinned impact view persists through pan/zoom and is clearable. Off-canvas dependencies surface a
-counted badge: the trace never silently truncates.
-
-Because amber-vs-cyan is a colour distinction, the trace also carries a visible "Impact trace"
-overlay label/legend so the two overlays are distinguishable without colour.
 
 ### Heatmap overlay (E4-S1): the sequential heat ramp (new tokens)
 
@@ -181,8 +171,7 @@ axe gate live in [`accessibility.md`](../accessibility.md). This file states the
 
 - **Never colour-alone (SC 1.4.1) anywhere:** graph nodes = shape + glyph + label (`color.md`).
   Diff = colour + `+`/`−`/`~` glyph, KPI delta = colour + ▲/▼, multi-line series = colour + dash
-  pattern, pie = direct labels, heatmap + legend, trace vs spotlight = labelled overlays. Every
-  overlay ships a **legend**.
+  pattern, pie = direct labels, heatmap + legend. Every overlay ships a **legend**.
 - **Direct labelling over legend lookup** where space allows (reduces the colour-matching burden).
 - **Canvas keyboard equivalents**: the force canvas is the one surface exempt from full
   screen-reader navigability in v1. It must not trap focus. It must provide a keyboard equivalent
@@ -204,7 +193,7 @@ axe gate live in [`accessibility.md`](../accessibility.md). This file states the
       prototype hexes).
 - [ ] Graph nodes render kind colour **+ shape + glyph** (`color.md`). Selected = brand cyan +
       `--glow-brand`, not literal blue.
-- [ ] Every overlay (spotlight, trace, heatmap, diff) carries a legend / glyph so meaning survives
+- [ ] Every overlay (spotlight, heatmap, diff) carries a legend / glyph so meaning survives
       greyscale (SC 1.4.1). Diff = `+`/`−`/`~`, KPI delta = ▲/▼, multi-series = dash patterns.
 - [ ] Node glow uses Cytoscape canvas styling (`shadow-*`/halo), not DOM `box-shadow`.
 - [ ] Heatmap unmatched values → `--color-heat-none` + counted in the legend, never dropped.

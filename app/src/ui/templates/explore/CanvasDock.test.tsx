@@ -6,9 +6,9 @@ import type { ExploreVersion } from "./types";
 import { CanvasDock, type CanvasDockProps } from "./CanvasDock";
 
 /**
- * CanvasDock — the tab stack (Layers/Overlays/Versions) plus the single open
- * panel. Covers all three panel bodies, their toggles, and the optional
- * navigate-out buttons that only render when the container wires them.
+ * CanvasDock — the tab stack (Layers/Versions) plus the single open panel.
+ * Covers both panel bodies, their toggles, and the optional navigate-out
+ * buttons that only render when the container wires them.
  */
 
 const BASE: CanvasDockProps = {
@@ -17,8 +17,6 @@ const BASE: CanvasDockProps = {
   govOn: false,
   govCount: 3,
   onToggleGov: vi.fn(),
-  impactOn: false,
-  onToggleImpact: vi.fn(),
   versions: [],
 };
 
@@ -31,7 +29,6 @@ describe("CanvasDock", () => {
   it("shows no panel body when nothing is open", () => {
     render(<CanvasDock {...BASE} />);
     expect(screen.queryByText("Model layers")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Overlays" })).toBeNull();
     expect(screen.queryByText("Model versions")).toBeNull();
   });
 
@@ -43,9 +40,9 @@ describe("CanvasDock", () => {
   });
 
   it("marks the open tab pressed", () => {
-    render(<CanvasDock {...BASE} openPanel="overlays" />);
-    const overlaysTab = screen.getAllByRole("button", { pressed: true })[0];
-    expect(overlaysTab.textContent).toContain("Overlays");
+    render(<CanvasDock {...BASE} openPanel="versions" />);
+    const versionsTab = screen.getAllByRole("button", { pressed: true })[0];
+    expect(versionsTab.textContent).toContain("Versions");
   });
 
   it("layers panel: toggles the constraints layer and shows the governance count", () => {
@@ -82,36 +79,6 @@ describe("CanvasDock", () => {
     );
     fireEvent.click(screen.getByText("Open provenance trails (Activity)"));
     expect(onOpenActivityHistory).toHaveBeenCalledTimes(1);
-  });
-
-  it("overlays panel: toggles the impact-of-selection overlay", () => {
-    const onToggleImpact = vi.fn();
-    render(
-      <CanvasDock
-        {...BASE}
-        openPanel="overlays"
-        impactOn
-        onToggleImpact={onToggleImpact}
-      />,
-    );
-    const sw = screen.getByRole("switch", { name: "Impact of selection overlay" });
-    expect(sw.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(sw);
-    expect(onToggleImpact).toHaveBeenCalledWith(false);
-  });
-
-  it("overlays panel: hides the version-diff link with no handler, shows it with one", () => {
-    const { rerender } = render(
-      <CanvasDock {...BASE} openPanel="overlays" onOpenVersions={undefined} />,
-    );
-    expect(screen.queryByText("Open version diff (Versions)")).toBeNull();
-
-    const onOpenVersions = vi.fn();
-    rerender(
-      <CanvasDock {...BASE} openPanel="overlays" onOpenVersions={onOpenVersions} />,
-    );
-    fireEvent.click(screen.getByText("Open version diff (Versions)"));
-    expect(onOpenVersions).toHaveBeenCalledTimes(1);
   });
 
   it("versions panel: lists every version, marking only the current one 'latest'", () => {
