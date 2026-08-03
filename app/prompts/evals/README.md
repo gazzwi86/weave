@@ -103,7 +103,21 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
 
 - `pnpm evals` runs every suite. `pnpm evals ingest.extract` runs one.
   `pnpm evals smoke` runs the smoke-tagged subset, one run per case.
-- Needs `ANTHROPIC_API_KEY` in the environment (BYO key, never the DB key).
+- **Provider-agnostic, routed like the app.** With `DATABASE_URL` set (the
+  compose stack always sets it), each case resolves its model through the same
+  tier/provider join `src/lib/ai/complete.ts` uses. A connected provider that
+  catalogues a prompt's `eval_model` gets that model. Otherwise the case falls
+  back to whatever the workspace selected for the prompt's `tier`. The suite
+  then grades whatever is actually connected, an Ollama-only workspace
+  included, instead of refusing to run. A keyless base_url provider needs no
+  key.
+- Anthropic calls still read `ANTHROPIC_API_KEY` from the environment only,
+  never the DB-stored key (BYO key). Without `DATABASE_URL` (CI has no compose
+  stack), a case falls back to the earlier contract: `eval_model` is a literal
+  Anthropic model id, called straight with `ANTHROPIC_API_KEY`. Judge
+  dimensions (`checks.judge[].model`) pin a fixed model with no tier of their
+  own. When no connected provider offers that model, the judge **abstains**
+  (`pass: null`, see Scoring) instead of failing the run.
 - `mcp.tools` cases also need a running stack: `WEAVE_MCP_TOKEN` (mint over
   `/api/v1/agent-tokens`, see `docs/contributing/setup.md` §5) and optionally
   `WEAVE_BASE_URL` (default `http://localhost:3000`). Without a token the
