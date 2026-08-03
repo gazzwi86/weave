@@ -151,6 +151,22 @@ describe("checkContradictions (DB-free)", () => {
     const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
     expect(await checkContradictions(x)).toEqual([]);
   });
+
+  it("strips ~400 chars of commentary glm4 tacks on after the closing fence", async () => {
+    // Captured, glm4:9b on drift.detect: the model closes the ```json fence
+    // and then keeps talking. The old private regex here anchored `$` right
+    // after the fence, so the trailing commentary survived into JSON.parse.
+    const commentary =
+      " ".repeat(0) +
+      "Note: I reviewed each edge against the wiki excerpts provided above and found no direct contradictions between the recorded rationale and the current documentation. ".repeat(
+        3,
+      );
+    complete.mockResolvedValueOnce(
+      `\`\`\`json\n{"contradictions": []}\n\`\`\`\n\n${commentary}`,
+    );
+    const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
+    expect(await checkContradictions(x)).toEqual([]);
+  });
 });
 
 describe.skipIf(!process.env.DATABASE_URL)("checkContradictions (Postgres)", () => {

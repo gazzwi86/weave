@@ -18,7 +18,7 @@
  * graph mid-conversation rather than being handed a pre-computed graph_context) —
  * until then it is a bigger dependency for the same one-shot completion.
  */
-import { complete, unfence } from "@/lib/ai/complete";
+import { complete, unfenceJson } from "@/lib/ai/complete";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
@@ -168,7 +168,7 @@ export async function distillClaims(
     ontology_summary: summary,
   });
   const { text: raw } = await complete(rendered.meta.tier, rendered.text);
-  const parsed = ClaimsSchema.parse(JSON.parse(unfence(raw)) as unknown);
+  const parsed = ClaimsSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 
   const out: DistilledClaim[] = [];
   for (const c of parsed.claims) {

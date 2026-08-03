@@ -67,7 +67,21 @@ export interface Completion {
   outputTokens: number;
 }
 
-const MAX_TOKENS = 2000;
+// Reasoning models (qwen3.5, deepseek-r1...) spend thousands of tokens
+// thinking before they write the answer — 2000 was a Claude-era number that
+// starved them mid-thought (finish_reason: "length", zero content). Local
+// inference is free, so there's no cost argument for keeping it low.
+const MAX_TOKENS = 8000;
+
+// Ollama loading a model at its full configured context (e.g. 131072) can run
+// at a fraction of a token/sec. Left uncapped, that reads as a hung request
+// until undici's headersTimeout fires ~5 minutes in with an unrecognised
+// error. This gives it a name and a shorter, configurable ceiling. Read at
+// call time (like the ANTHROPIC_API_KEY override below), not at module load,
+// so it stays configurable without a restart-order dependency.
+function aiTimeoutMs(): number {
+  return Number(process.env.AI_TIMEOUT_MS ?? 120_000);
+}
 
 // One row per tier always exists (0003); the provider join is LEFT so that
 // "selected but nobody offers it" arrives as a null provider rather than as no
@@ -161,18 +175,37 @@ async function completeOpenAiCompatible(
   prompt: string,
 ): Promise<Completion> {
   const url = `${baseUrl.replace(/\/$/, "")}/chat/completions`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(route.apiKey === undefined ? {} : { authorization: `Bearer ${route.apiKey}` }),
-    },
-    body: JSON.stringify({
-      model: route.model,
-      max_tokens: MAX_TOKENS,
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
+  const startedAt = Date.now();
+  const timeoutMs = aiTimeoutMs();
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(route.apiKey === undefined
+          ? {}
+          : { authorization: `Bearer ${route.apiKey}` }),
+      },
+      body: JSON.stringify({
+        model: route.model,
+        max_tokens: MAX_TOKENS,
+        messages: [{ role: "user", content: prompt }],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      const elapsedSecs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      throw new ModelUnavailableError(
+        `${route.provider} did not answer for '${route.model}' within ${String(timeoutMs)}ms ` +
+          `(waited ${elapsedSecs}s). A likely cause on Ollama is the model loading at a large ` +
+          `configured context (OLLAMA_CONTEXT_LENGTH) — that can spend tens of GB of RAM and drop ` +
+          `throughput to a fraction of a token/sec. Lower OLLAMA_CONTEXT_LENGTH, or raise AI_TIMEOUT_MS.`,
+      );
+    }
+    throw e;
+  }
   if (!res.ok) {
     const detail = await res.text();
     throw new ModelUnavailableError(
@@ -242,13 +275,82 @@ function requireBaseUrl(route: Route): string {
   return route.baseUrl;
 }
 
-/** Model output sometimes arrives fenced; the payload is what's inside. */
+/** The model returned nothing usable once reasoning and fences were stripped. */
+export class EmptyModelOutputError extends Error {
+  constructor() {
+    super("The model's reply was empty after removing reasoning and code fences.");
+    this.name = "EmptyModelOutputError";
+  }
+}
+
+// Some gateways put reasoning inline in `content` (Ollama's own /v1 puts it in
+// a separate `message.reasoning` field instead — see complete.test.ts — but
+// nothing here can rely on that across every OpenAI-compatible endpoint). A
+// model that hits the token ceiling mid-thought leaves the opener with no
+// closer, so that case is dropped from the opener to end of string too.
+const CLOSED_THINK_RE = /<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi;
+const OPEN_THINK_RE = /<think(?:ing)?>[\s\S]*$/gi;
+
+function stripReasoning(text: string): string {
+  return text.replace(CLOSED_THINK_RE, "").replace(OPEN_THINK_RE, "").trim();
+}
+
+// Anywhere in the string, not just at position 0 — local models routinely wrap
+// the answer in a preamble and/or a postscript. Hand-scanned rather than a
+// single regex: an optional `\w*\n?` language tag followed by `[\s\S]*?`
+// content is exactly the adjacent-overlapping-quantifier shape linters (and
+// real engines) flag for catastrophic backtracking.
+function firstFence(text: string): string | null {
+  const start = text.indexOf("```");
+  if (start === -1) return null;
+  let contentStart = start + 3;
+  const nextNewline = text.indexOf("\n", contentStart);
+  // A bare word (the language tag, e.g. "json") before the newline belongs to
+  // the opener, not the content.
+  if (nextNewline !== -1 && /^\w*$/.test(text.slice(contentStart, nextNewline))) {
+    contentStart = nextNewline + 1;
+  }
+  const end = text.indexOf("```", contentStart);
+  if (end === -1) return null;
+  return text.slice(contentStart, end).trim();
+}
+
+/** The first balanced `{...}` substring, for JSON callers with no fence at all. */
+function firstBalancedBraces(text: string): string | null {
+  const start = text.indexOf("{");
+  if (start === -1) return null;
+  let depth = 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}") {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Model output sometimes arrives fenced, wrapped in prose, or both. The
+ * payload is whatever's inside the first fence; with no fence at all, it's the
+ * whole (reasoning-stripped) reply, same as before — callers that need JSON
+ * out of unfenced prose want `unfenceJson`, not this.
+ */
 export function unfence(text: string): string {
-  const t = text.trim();
-  return t.startsWith("```")
-    ? t
-        .replace(/^```\w*\n/, "")
-        .replace(/\n?```$/, "")
-        .trim()
-    : t;
+  const stripped = stripReasoning(text);
+  const out = firstFence(stripped) ?? stripped;
+  if (out === "") throw new EmptyModelOutputError();
+  return out;
+}
+
+/**
+ * Same as `unfence`, but for JSON callers only: with no fence, fall back to
+ * the first balanced `{...}` rather than handing raw prose to `JSON.parse`.
+ * SPARQL callers must not get this heuristic — a `{` is meaningless there.
+ */
+export function unfenceJson(text: string): string {
+  const stripped = stripReasoning(text);
+  const out = firstFence(stripped) ?? firstBalancedBraces(stripped) ?? stripped;
+  if (out === "") throw new EmptyModelOutputError();
+  return out;
 }

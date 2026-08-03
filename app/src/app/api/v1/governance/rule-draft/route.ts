@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, isAiPaused, unfence } from "@/lib/ai/complete";
+import { complete, isAiPaused, unfenceJson } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { STYLE_BLOCK } from "@/lib/prose/validate";
 import { renderPrompt } from "@/lib/prompts";
@@ -76,7 +76,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       style_block: STYLE_BLOCK,
     });
     const drafted = await complete(rendered.meta.tier, rendered.text);
-    const reply = ModelReplySchema.safeParse(JSON.parse(unfence(drafted.text)));
+    const reply = ModelReplySchema.safeParse(JSON.parse(unfenceJson(drafted.text)));
     if (!reply.success) {
       return problem("validationFailed", {
         detail: "The drafted shape did not validate against the rule drawer's fields.",

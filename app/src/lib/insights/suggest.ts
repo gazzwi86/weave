@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 
-import { complete, isAiPaused, unfence } from "../ai/complete";
+import { complete, isAiPaused, unfenceJson } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 import type { InsightCard, InsightCitation } from "../schemas/insights";
@@ -106,7 +106,7 @@ function citationsOf(
 
 /** Parses one model answer against the pack. Exported for the parser's own tests. */
 export function cardsFromAnswer(pack: EvidencePack, raw: string): DraftCard[] {
-  const parsed = CardsSchema.parse(JSON.parse(unfence(raw)) as unknown);
+  const parsed = CardsSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
   const byRef = new Map(
     [...pack.graph, ...pack.wiki, ...pack.documents, ...pack.claims].map((line) => [
       line.ref,
