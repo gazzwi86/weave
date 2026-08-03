@@ -5,14 +5,24 @@ import { renderPrompt } from "@/lib/prompts";
 import { AskRequestSchema, type AskResponse } from "@/lib/schemas/ask";
 import { QueryFormSchema } from "@/lib/schemas/query";
 import { checkQuery, guardedQuery, QueryTimeoutError } from "@/lib/sparql/guarded";
-import { ontologySummary, PROMPT_PREFIXES } from "@/lib/store/ontology";
+import { unknownVocabulary, unknownVocabularyError } from "@/lib/sparql/vocabulary";
+import {
+  ontologySummary,
+  ontologyVocabulary,
+  type OntologyVocabulary,
+  PROMPT_PREFIXES,
+} from "@/lib/store/ontology";
 
 /**
  * POST /api/v1/ask — plain language in, an inspectable generated SPARQL query out
  * (§5 Query; §10 P5 decisions). The loop is deliberately shallow: generate, run,
- * ONE repair on an engine error, then stop and show the failure — a longer loop
- * hides prompt weaknesses the user is trying to tune out (prompts/nl2sparql.*.md).
- * Empty results are a data-coverage statement, never a retry.
+ * ONE repair, then stop and show the failure — a longer loop hides prompt
+ * weaknesses the user is trying to tune out (prompts/nl2sparql.*.md). A repair is
+ * triggered by either of two failures: the engine throwing, or the query parsing
+ * and running clean but referencing weave:/bellbird: vocabulary the ontology does
+ * not define (a 14B model inventing a plausible class name) — both get the one
+ * repair attempt, never more. Empty results are a data-coverage statement, never
+ * a retry, unless the vocabulary check names the real culprit instead.
  */
 
 interface RunOutcome {
@@ -51,18 +61,94 @@ const withPrefixes = (sparql: string): string => `${PROMPT_PREFIXES}\n${sparql}`
 
 const hasGraphClause = (sparql: string): boolean => /\bGRAPH\b/i.test(sparql);
 
-/** The note for an empty-but-successful result: an honest empty, or an unscoped query. */
-const emptyResultNote = (sparql: string): string =>
-  hasGraphClause(sparql)
+/** The note for an empty-but-successful result: an honest empty, an unscoped
+ * query, or — after the repair pass had its one shot and the query still
+ * references made-up vocabulary — the real culprit named outright. */
+const emptyResultNote = (sparql: string, unknown: string[]): string => {
+  if (unknown.length > 0) {
+    // The repair pass already had its one attempt and either couldn't fix
+    // this or replaced it with more invented vocabulary — say what's
+    // actually wrong instead of blaming graph coverage for a term that was
+    // never in the ontology to begin with.
+    const verb = unknown.length === 1 ? "isn't" : "aren't";
+    return `${unknown.join(", ")} ${verb} a class or connector in this ontology — that's why the query holds no data, not a coverage gap.`;
+  }
+  return hasGraphClause(sparql)
     ? // Honest empties: the graph is thin (6 of 43 nodes carry a description) —
       // say so instead of letting an empty table read as a broken query.
       "The query ran but the model holds no data matching it — likely a " +
-      "coverage gap in the graph rather than a wrong question."
+        "coverage gap in the graph rather than a wrong question."
     : // A query with no GRAPH clause reads the (empty) default graph — that
       // reads as "no data" but is actually "wrong query shape"; reporting it
       // as a data-coverage gap would be silently wrong.
       "The query did not scope to the main graph (no GRAPH clause), so it " +
-      "can't see the instance data — that's a malformed query, not thin data.";
+        "can't see the instance data — that's a malformed query, not thin data.";
+};
+
+/** Runs a query and, if it ran clean, checks its weave:/bellbird: vocabulary
+ * against the ontology in the same step — the two conditions that can send
+ * this to the repair pass, bundled so the caller doesn't juggle them twice. */
+async function runChecked(
+  sparql: string,
+  vocabulary: OntologyVocabulary,
+): Promise<{ outcome: RunOutcome; unknown: string[] }> {
+  const outcome = await run(sparql);
+  const unknown =
+    outcome.ok && outcome.result !== undefined
+      ? unknownVocabulary(sparql, vocabulary)
+      : [];
+  return { outcome, unknown };
+}
+
+async function answer(question: string): Promise<AskResponse> {
+  // ponytail: two separate reads over the same kind/connector rows
+  // (ontologySummary formats them for the prompt, ontologyVocabulary sets
+  // them up for the post-run check) rather than plumbing one shared fetch
+  // through both call sites — simpler, and this route isn't hot enough for
+  // the extra round trip to matter.
+  const [summary, vocabulary] = await Promise.all([
+    ontologySummary(),
+    ontologyVocabulary(),
+  ]);
+  const generate = await renderPrompt("nl2sparql.generate", {
+    question,
+    ontology_summary: summary,
+    prefixes: PROMPT_PREFIXES,
+  });
+  let sparql = withPrefixes(
+    unfence((await complete(generate.meta.tier, generate.text)).text),
+  );
+  let repaired = false;
+
+  let { outcome, unknown } = await runChecked(sparql, vocabulary);
+
+  if ((!outcome.ok && outcome.error !== undefined) || unknown.length > 0) {
+    const error = outcome.error ?? unknownVocabularyError(unknown, vocabulary);
+    const repair = await renderPrompt("nl2sparql.repair", {
+      question,
+      failed_query: sparql,
+      error,
+      prefixes: PROMPT_PREFIXES,
+    });
+    const fixed = unfence((await complete(repair.meta.tier, repair.text)).text);
+    repaired = true;
+    if (fixed !== "CANNOT_REPAIR") {
+      sparql = withPrefixes(fixed);
+      ({ outcome, unknown } = await runChecked(sparql, vocabulary));
+    }
+  }
+
+  const body: AskResponse = { sparql, repaired };
+  if (outcome.ok && outcome.result !== undefined) {
+    body.result = outcome.result;
+    if (isEmpty(outcome.result)) {
+      body.note = emptyResultNote(sparql, unknown);
+    }
+  } else {
+    body.note = `The generated query could not run: ${outcome.error ?? "unknown error"}`;
+  }
+  return body;
+}
 
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;
@@ -75,46 +161,9 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       errors: zodIssuesToErrors(parsed.error.issues),
     });
   }
-  const { question } = parsed.data;
 
   try {
-    const summary = await ontologySummary();
-    const generate = await renderPrompt("nl2sparql.generate", {
-      question,
-      ontology_summary: summary,
-      prefixes: PROMPT_PREFIXES,
-    });
-    let sparql = withPrefixes(
-      unfence((await complete(generate.meta.tier, generate.text)).text),
-    );
-    let repaired = false;
-
-    let outcome = await run(sparql);
-    if (!outcome.ok && outcome.error !== undefined) {
-      const repair = await renderPrompt("nl2sparql.repair", {
-        question,
-        failed_query: sparql,
-        error: outcome.error,
-        prefixes: PROMPT_PREFIXES,
-      });
-      const fixed = unfence((await complete(repair.meta.tier, repair.text)).text);
-      repaired = true;
-      if (fixed !== "CANNOT_REPAIR") {
-        sparql = withPrefixes(fixed);
-        outcome = await run(sparql);
-      }
-    }
-
-    const body: AskResponse = { sparql, repaired };
-    if (outcome.ok && outcome.result !== undefined) {
-      body.result = outcome.result;
-      if (isEmpty(outcome.result)) {
-        body.note = emptyResultNote(sparql);
-      }
-    } else {
-      body.note = `The generated query could not run: ${outcome.error ?? "unknown error"}`;
-    }
-    return Response.json(body);
+    return Response.json(await answer(parsed.data.question));
   } catch (e) {
     if (isAiConfigError(e)) {
       return problem("validationFailed", { detail: e.message, instance });
