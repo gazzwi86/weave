@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 import { isGate, runChecks } from "./lib/checks.mjs";
 import { runJudge } from "./lib/judge.mjs";
-import { complete, requireKey, unfence } from "./lib/model.mjs";
+import { complete, unfence } from "./lib/model.mjs";
 import { loadPrompt, render } from "./lib/render.mjs";
 import {
   isSessionGate,
@@ -60,7 +60,11 @@ async function runOnce(suite, suiteDir, kase) {
     return results;
   }
   const prompt = await loadPrompt(kase.prompt ?? suite);
-  const output = await complete(prompt.meta.eval_model, render(prompt, kase.vars ?? {}));
+  const output = await complete(
+    prompt.meta.tier,
+    prompt.meta.eval_model,
+    render(prompt, kase.vars ?? {}),
+  );
   const checks = kase.checks ?? {};
   const results = runChecks(checks, output, kase.vars ?? {});
   if (checks.sparql) {
@@ -193,7 +197,6 @@ for (const suite of suites) {
       skipped += 1;
       continue;
     }
-    requireKey();
     const runs = smoke ? 1 : (kase.runs ?? 3);
     const perRun = [];
     for (let i = 0; i < runs; i += 1) perRun.push(await runOnce(suite, suiteDir, kase));

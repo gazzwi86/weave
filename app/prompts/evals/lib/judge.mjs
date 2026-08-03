@@ -10,7 +10,12 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { complete, unfence } from "./model.mjs";
+import {
+  complete,
+  ModelUnavailableError,
+  NoProviderConnectedError,
+  unfence,
+} from "./model.mjs";
 
 const rubricsDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -36,9 +41,25 @@ export async function runJudge(spec, output, judgeContext) {
   ].join("\n");
 
   const id = `judge:${spec.dim}`;
+  let raw;
+  try {
+    // Judges pin a fixed model (no tier of their own — see model.mjs). No
+    // connected provider offering it is a workspace-shape gap, not a bad
+    // verdict: abstain (pass: null) rather than fail or crash the run, the
+    // same escape hatch a judge's own "cannot tell" verdict uses.
+    raw = await complete(undefined, spec.model, prompt);
+  } catch (error) {
+    if (
+      error instanceof NoProviderConnectedError ||
+      error instanceof ModelUnavailableError
+    ) {
+      return { id, pass: null, detail: `judge abstained: ${error.message}` };
+    }
+    throw error;
+  }
   let verdict;
   try {
-    verdict = JSON.parse(unfence(await complete(spec.model, prompt)));
+    verdict = JSON.parse(unfence(raw));
   } catch (error) {
     return { id, pass: false, detail: `judge verdict unparseable: ${error}` };
   }
