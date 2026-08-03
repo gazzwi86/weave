@@ -57,19 +57,46 @@ const line = (row: SummaryRow): string => {
   return `${head}${dr}${note}`;
 };
 
-/** Prompt-ready text: classes then connectors, one line each. */
-export async function ontologySummary(x: Executor = getPool()): Promise<string> {
+async function fetchOntologyRows(
+  x: Executor,
+): Promise<{ kinds: SummaryRow[]; connectors: SummaryRow[] }> {
   const [kinds, connectors] = await Promise.all([
     x.query<SummaryRow>(KINDS_SQL),
     x.query<SummaryRow>(CONNECTORS_SQL),
   ]);
+  return { kinds: kinds.rows, connectors: connectors.rows };
+}
+
+/** Prompt-ready text: classes then connectors, one line each. */
+export async function ontologySummary(x: Executor = getPool()): Promise<string> {
+  const { kinds, connectors } = await fetchOntologyRows(x);
   return [
     "Classes (kinds):",
-    ...kinds.rows.map(line),
+    ...kinds.map(line),
     "",
     "Connectors (predicates between instances) [domain → range]:",
-    ...connectors.rows.map(line),
+    ...connectors.map(line),
   ].join("\n");
+}
+
+/** The real weave:/bellbird: IRIs this ontology defines, split by kind vs
+ * connector — the same rows ontologySummary renders into the generate
+ * prompt, exposed as sets instead of text. The ask route's vocabulary check
+ * (src/lib/sparql/vocabulary.ts) diffs a generated query against this
+ * instead of a second, invented source of truth. */
+export interface OntologyVocabulary {
+  classes: Set<string>;
+  connectors: Set<string>;
+}
+
+export async function ontologyVocabulary(
+  x: Executor = getPool(),
+): Promise<OntologyVocabulary> {
+  const { kinds, connectors } = await fetchOntologyRows(x);
+  return {
+    classes: new Set(kinds.map((r) => r.iri)),
+    connectors: new Set(connectors.map((r) => r.iri)),
+  };
 }
 
 // Pure PREFIX declarations, nothing else: the ask route prepends this verbatim
