@@ -40,6 +40,30 @@ const isEmpty = (result: NonNullable<AskResponse["result"]>): boolean =>
   (result.triples?.length ?? 0) === 0 &&
   result.boolean !== true;
 
+// Models routinely omit PREFIX declarations despite the prompt, or the ontology
+// summary listing them — prompt hardening here is a treadmill, so prepend them
+// unconditionally rather than sniffing for existing PREFIX lines. SPARQL 1.1
+// says the last declaration of a prefix wins, so re-declaring one the model
+// already emitted is legal, which makes the unconditional prepend both smaller
+// and more robust than a "does it already have PREFIX" check. Must run before
+// checkQuery so the read-only guard still inspects the query's real form.
+const withPrefixes = (sparql: string): string => `${PROMPT_PREFIXES}\n${sparql}`;
+
+const hasGraphClause = (sparql: string): boolean => /\bGRAPH\b/i.test(sparql);
+
+/** The note for an empty-but-successful result: an honest empty, or an unscoped query. */
+const emptyResultNote = (sparql: string): string =>
+  hasGraphClause(sparql)
+    ? // Honest empties: the graph is thin (6 of 43 nodes carry a description) —
+      // say so instead of letting an empty table read as a broken query.
+      "The query ran but the model holds no data matching it — likely a " +
+      "coverage gap in the graph rather than a wrong question."
+    : // A query with no GRAPH clause reads the (empty) default graph — that
+      // reads as "no data" but is actually "wrong query shape"; reporting it
+      // as a data-coverage gap would be silently wrong.
+      "The query did not scope to the main graph (no GRAPH clause), so it " +
+      "can't see the instance data — that's a malformed query, not thin data.";
+
 export const POST = withChaos(async (req: Request): Promise<Response> => {
   const instance = new URL(req.url).pathname;
   const raw: unknown = await req.json().catch(() => null);
@@ -60,7 +84,9 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       ontology_summary: summary,
       prefixes: PROMPT_PREFIXES,
     });
-    let sparql = unfence((await complete(generate.meta.tier, generate.text)).text);
+    let sparql = withPrefixes(
+      unfence((await complete(generate.meta.tier, generate.text)).text),
+    );
     let repaired = false;
 
     let outcome = await run(sparql);
@@ -69,11 +95,12 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
         question,
         failed_query: sparql,
         error: outcome.error,
+        prefixes: PROMPT_PREFIXES,
       });
       const fixed = unfence((await complete(repair.meta.tier, repair.text)).text);
       repaired = true;
       if (fixed !== "CANNOT_REPAIR") {
-        sparql = fixed;
+        sparql = withPrefixes(fixed);
         outcome = await run(sparql);
       }
     }
@@ -82,11 +109,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     if (outcome.ok && outcome.result !== undefined) {
       body.result = outcome.result;
       if (isEmpty(outcome.result)) {
-        // Honest empties: the graph is thin (6 of 43 nodes carry a description) —
-        // say so instead of letting an empty table read as a broken query.
-        body.note =
-          "The query ran but the model holds no data matching it — likely a " +
-          "coverage gap in the graph rather than a wrong question.";
+        body.note = emptyResultNote(sparql);
       }
     } else {
       body.note = `The generated query could not run: ${outcome.error ?? "unknown error"}`;
