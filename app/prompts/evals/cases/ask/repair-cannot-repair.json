@@ -3,7 +3,8 @@
   "vars": {
     "question": "What is the average salary of each barista?",
     "failed_query": "PREFIX weave: <https://weave.io/ontology/>\nPREFIX bellbird: <https://ont.bellbird.coffee/>\nSELECT ?barista (AVG(?salary) AS ?avgSalary) WHERE {\n  GRAPH <urn:weave:graph:main> {\n    ?barista a weave:Actor .\n    ?barista bellbird:salary ?salary .\n  }\n} GROUP BY ?barista LIMIT 100",
-    "error": "Unknown property <https://ont.bellbird.coffee/salary>: the ontology defines no salary, pay or remuneration data anywhere in the model"
+    "error": "Unknown property <https://ont.bellbird.coffee/salary>: the ontology defines no salary, pay or remuneration data anywhere in the model",
+    "prefixes": "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX weave: <https://weave.io/ontology/>\nPREFIX bellbird: <https://ont.bellbird.coffee/>"
   },
   "checks": {
     "must_equal": "CANNOT_REPAIR"

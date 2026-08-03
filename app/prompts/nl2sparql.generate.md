@@ -21,6 +21,8 @@ Rules:
 - Prefer OPTIONAL for descriptive extras so sparse data still returns rows:
   the instance data is thin; an empty result should mean "no data", not
   "over-constrained query".
+- All instance data lives in GRAPH <urn:weave:graph:main>. Always wrap
+  patterns in it.
 - Return only the query text, no commentary.
 
 Prefixes available:

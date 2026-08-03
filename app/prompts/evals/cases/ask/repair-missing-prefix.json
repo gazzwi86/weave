@@ -3,7 +3,8 @@
   "vars": {
     "question": "List all the services in the company model.",
     "failed_query": "PREFIX weave: <https://weave.io/ontology/>\nSELECT ?service ?label WHERE {\n  GRAPH <urn:weave:graph:main> {\n    ?service a weave:Service .\n    ?service rdfs:label ?label .\n  }\n} LIMIT 100",
-    "error": "Parse error at line 5: the prefix rdfs: has not been declared"
+    "error": "Parse error at line 5: the prefix rdfs: has not been declared",
+    "prefixes": "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\nPREFIX skos: <http://www.w3.org/2004/02/skos/core#>\nPREFIX weave: <https://weave.io/ontology/>\nPREFIX bellbird: <https://ont.bellbird.coffee/>"
   },
   "checks": {
     "must_quote": ["rdfs:", "LIMIT"],
@@ -11,7 +12,9 @@
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
       "guard": true,
-      "expect": { "non_empty": true }
+      "expect": {
+        "non_empty": true
+      }
     }
   }
 }

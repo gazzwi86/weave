@@ -44,7 +44,9 @@ describe("ontologySummary", () => {
     expect(text).toContain('- <b:y> "y" [? → Task]');
   });
 
-  it("pins the graph-scoping instruction the prompts rely on", () => {
-    expect(PROMPT_PREFIXES).toContain("GRAPH <urn:weave:graph:main>");
+  it("is pure PREFIX declarations — the ask route injects this verbatim into a query", () => {
+    for (const line of PROMPT_PREFIXES.split("\n")) {
+      expect(line).toMatch(/^PREFIX /);
+    }
   });
 });

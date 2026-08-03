@@ -72,9 +72,13 @@ export async function ontologySummary(x: Executor = getPool()): Promise<string> 
   ].join("\n");
 }
 
+// Pure PREFIX declarations, nothing else: the ask route prepends this verbatim
+// to a generated query (SPARQL 1.1 lets the last declaration win, so a
+// re-declared prefix is legal), so any non-PREFIX line here would corrupt the
+// query it's injected into. The GRAPH-scoping instruction lives in
+// nl2sparql.generate.md's Rules list instead.
 export const PROMPT_PREFIXES = `PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX rdfs: <${RDFS}>
 PREFIX skos: <${SKOS}>
 PREFIX weave: <${W}>
-PREFIX bellbird: <https://ont.bellbird.coffee/>
-All instance data lives in GRAPH <${MAIN_GRAPH}> — always wrap patterns in it.`;
+PREFIX bellbird: <https://ont.bellbird.coffee/>`;

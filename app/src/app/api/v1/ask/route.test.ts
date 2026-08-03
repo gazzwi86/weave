@@ -41,25 +41,63 @@ describe("POST /api/v1/ask", () => {
 
   it("returns the generated query inspectably, with an honest-empty note", async () => {
     complete.mockResolvedValueOnce(
-      "```sparql\nSELECT ?s WHERE { ?s ?p ?o } LIMIT 5\n```",
+      "```sparql\nSELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s ?p ?o } } LIMIT 5\n```",
     );
     const res = await post("which systems have no owner?");
     expect(res.status).toBe(200);
     const body = await jsonOf<AskResponse>(res);
-    expect(body.sparql).toBe("SELECT ?s WHERE { ?s ?p ?o } LIMIT 5");
+    expect(body.sparql).toBe(
+      "PREFIX x: <http://x#>\nSELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s ?p ?o } } LIMIT 5",
+    );
     expect(body.repaired).toBe(false);
     expect(body.result?.form).toBe("SELECT");
     expect(body.note).toContain("coverage gap");
   });
 
+  // Fix 1: models (qwen2.5-coder, glm4) routinely omit PREFIX declarations
+  // despite the prompt saying to include them — the route must inject the
+  // block itself rather than trusting the model.
+  it("injects PROMPT_PREFIXES so a prefix-less generated query still runs", async () => {
+    complete.mockResolvedValueOnce(
+      "SELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s a x:Thing } } LIMIT 5",
+    );
+    const body = await jsonOf<AskResponse>(await post("anything"));
+    expect(body.sparql.startsWith("PREFIX x: <http://x#>\n")).toBe(true);
+    expect(complete).toHaveBeenCalledTimes(1); // no repair pass needed
+    expect(body.note).not.toContain("could not run");
+  });
+
+  // Fix 3: an empty result with no GRAPH clause is a malformed query (default
+  // graph is empty on purpose), not a genuine coverage gap — reporting it as
+  // one would be silently wrong.
+  it("reports a query with no GRAPH clause as unscoped, not as a coverage gap", async () => {
+    complete.mockResolvedValueOnce("SELECT ?s WHERE { ?s a x:Team } LIMIT 5");
+    const body = await jsonOf<AskResponse>(await post("which teams own which products?"));
+    expect(body.result).toBeDefined();
+    expect(body.note).toContain("did not scope to the main graph");
+    expect(body.note).not.toContain("coverage gap");
+  });
+
   it("repairs once on an engine error, then stops", async () => {
     complete
       .mockResolvedValueOnce("SELECT ?s WHERE { broken (") // parse error
-      .mockResolvedValueOnce("ASK { ?s ?p ?o }"); // the one repair
+      .mockResolvedValueOnce("ASK { GRAPH <urn:weave:graph:main> { ?s ?p ?o } }"); // the one repair
     const body = await jsonOf<AskResponse>(await post("anything"));
     expect(complete).toHaveBeenCalledTimes(2);
     expect(body.repaired).toBe(true);
     expect(body.result?.form).toBe("ASK");
+  });
+
+  // Fix 2: the repair prompt is told the failed query and the engine error but,
+  // without the prefix block, has no way to know what an undeclared prefix like
+  // `weave:` expands to — pass PROMPT_PREFIXES into the repair call too.
+  it("gives the repair pass the prefixes it needs to fix a missing-PREFIX error", async () => {
+    complete
+      .mockResolvedValueOnce("SELECT ?s WHERE { broken (")
+      .mockResolvedValueOnce("ASK { GRAPH <urn:weave:graph:main> { ?s ?p ?o } }");
+    await post("anything");
+    const repairPromptText = complete.mock.calls[1]?.[1] as string;
+    expect(repairPromptText).toContain("PREFIX x: <http://x#>");
   });
 
   it("shows the failure when the repair also fails", async () => {
