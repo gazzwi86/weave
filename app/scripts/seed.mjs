@@ -7,12 +7,18 @@
  * This turns it into rows: the ontology and the glossary become quads, wiki pages
  * become wiki_page rows, and everything operational lands in the tables 0003 added.
  *
- * IDEMPOTENT, and structurally rather than by convention. Every statement is an
- * upsert against a natural key, so running it twice leaves exactly the row counts
- * one run leaves. Quads go through `addQuads` from src/lib/db — the same function
- * the app writes with — which appends `change_log` in the same statement as the
- * quad and inserts nothing on a re-add, so a second run also logs nothing and the
- * oxigraph projection watermark stays honest.
+ * IDEMPOTENT for demo content, structurally rather than by convention: almost every
+ * statement is an upsert against a natural key, so running it twice leaves exactly
+ * the row counts one run leaves. Quads go through `addQuads` from src/lib/db — the
+ * same function the app writes with — which appends `change_log` in the same
+ * statement as the quad and inserts nothing on a re-add, so a second run also logs
+ * nothing and the oxigraph projection watermark stays honest.
+ *
+ * The one deliberate exception: `ai_provider`, `provider_model`, `model_tier` and
+ * `ai_budget` (seedModels below) are runtime configuration, not demo content — a
+ * human sets them through the UI once the deployment is up, and re-asserting the
+ * fixture over that on every rebuild is a bug, not idempotence. Those four are
+ * written once, on the first run against an empty database, and never touched again.
  *
  * The whole load is ONE transaction: a seed that fails halfway leaves an empty
  * database rather than a half-modelled ontology nobody can tell is incomplete.
@@ -299,7 +305,27 @@ async function seedIntegrations(x, data) {
   );
 }
 
-async function seedModels(x, models) {
+/**
+ * `ai_provider`, `provider_model`, `model_tier` and `ai_budget` are RUNTIME
+ * CONFIGURATION, not demo content, despite living beside it in models.json: which
+ * provider is connected, its key and base URL, which models each tier points at, and
+ * the budget policy are all things a human sets through the UI (settings.ts,
+ * models-config/budget/route.ts) after the seed has run once. `provider_model` for a
+ * connected provider is worse than stale seed data — it is overwritten from a LIVE
+ * catalogue probe on every connect, so re-inserting the fixture's fictional models
+ * clobbers a real probe result, not just a demo fixture.
+ *
+ * Upserting these on every run (as the rest of this file does for actual demo
+ * content) means every `docker compose up --build` reasserts the fixture over
+ * whatever the user has since configured. So this writes them ONCE: if `ai_provider`
+ * already has a row, this deployment's config has already left the seed's hands
+ * (either from a prior seed or from someone connecting a provider) and nothing here
+ * is touched again. A first run against an empty database still seeds all four.
+ */
+export async function seedModels(x, models) {
+  const { rows: seeded } = await x.query("SELECT 1 FROM ai_provider LIMIT 1");
+  if (seeded.length > 0) return;
+
   await upsert(
     x,
     "ai_provider",
@@ -900,7 +926,13 @@ const run = async () => {
   console.log("(zero on a re-run is the point — everything else upserts in place)");
 };
 
-run().catch((err) => {
-  console.error(err.message);
-  process.exit(1);
-});
+// Guarded so `seedModels` (exported above) can be imported and unit-tested against a
+// fake `x.query` without also running the whole seed against DATABASE_URL — that part
+// of the CLI behaviour only fires when this file is the process entrypoint, exactly as
+// `node scripts/seed.mjs` invokes it.
+if (import.meta.url === `file://${process.argv[1]}`) {
+  run().catch((err) => {
+    console.error(err.message);
+    process.exit(1);
+  });
+}
