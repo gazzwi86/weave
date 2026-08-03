@@ -12,9 +12,12 @@ import type { Executor } from "../db/pool";
 import {
   BudgetExceededError,
   complete,
+  EmptyModelOutputError,
   isAiPaused,
   ModelUnavailableError,
   NoModelKeyError,
+  unfence,
+  unfenceJson,
 } from "./complete";
 import { encryptKey } from "./keys";
 
@@ -247,5 +250,80 @@ describe("complete", () => {
     expect(isAiPaused(new BudgetExceededError("spent"))).toBe(true);
     expect(isAiPaused(new NoModelKeyError())).toBe(true);
     expect(isAiPaused(new ModelUnavailableError("no"))).toBe(false);
+  });
+
+  it("sends 8000 max_tokens — 2000 starves reasoning models mid-thought", async () => {
+    // Captured, qwen3.5:9b on insights.suggest: finish_reason "length" at 2000
+    // completion_tokens with 8345 chars of reasoning and zero content.
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+    await complete("fast", "say hi", route({}));
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ max_tokens: 8000 });
+  });
+
+  it("raises ModelUnavailableError, not a hang, when the endpoint never answers", async () => {
+    vi.stubEnv("AI_TIMEOUT_MS", "10");
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error("aborted"), { name: "TimeoutError" })),
+    );
+    await expect(complete("fast", "p", route({}))).rejects.toThrow(ModelUnavailableError);
+    await expect(complete("fast", "p", route({}))).rejects.toThrow(
+      /qwen2\.5-coder:14b.*within 10ms.*OLLAMA_CONTEXT_LENGTH/s,
+    );
+  });
+});
+
+describe("unfence", () => {
+  it("returns the whole trimmed reply when there's no fence at all", () => {
+    expect(unfence("  SELECT * WHERE { ?s ?p ?o }  ")).toBe(
+      "SELECT * WHERE { ?s ?p ?o }",
+    );
+  });
+
+  it("extracts a fence that isn't at position 0 (prose before AND after it)", () => {
+    // Shape of the captured /api/v1/ask failure: the guard ended up parsing
+    // the model's English ("got 'THE'") because the fence wasn't at index 0.
+    const raw =
+      "Here is the SPARQL query you asked for:\n\n```sparql\nSELECT * WHERE { ?s ?p ?o }\n```\n\nLet me know if you need anything else.";
+    expect(unfence(raw)).toBe("SELECT * WHERE { ?s ?p ?o }");
+  });
+
+  it("drops a closed <think> block before looking for a fence", () => {
+    const raw =
+      "<think>let me plan this out...</think>\n```sparql\nSELECT * WHERE { ?s ?p ?o }\n```";
+    expect(unfence(raw)).toBe("SELECT * WHERE { ?s ?p ?o }");
+  });
+
+  it("drops an unclosed <thinking> opener — the model hit the token ceiling mid-thought", () => {
+    const raw = "<thinking>still working through the schema and never got to finish";
+    expect(() => unfence(raw)).toThrow(EmptyModelOutputError);
+  });
+
+  it("does not apply JSON heuristics — a stray brace in prose is not treated as a fence", () => {
+    const raw = "The query would need a { in a filter, but I won't write one.";
+    expect(unfence(raw)).toBe(raw);
+  });
+});
+
+describe("unfenceJson", () => {
+  it("extracts a fence wrapped in preamble AND postscript prose", () => {
+    // Captured, qwen2.5-coder:14b on ingest.extract.
+    const raw =
+      'extracted candidate facts based on provided company document:\n\n```json\n{\n  "candidates": []\n}\n```\n\nIn JSON object:\n- `subject`, `predicate`, `object` represent elements identified in document.';
+    expect(unfenceJson(raw)).toBe('{\n  "candidates": []\n}');
+  });
+
+  it("falls back to the first balanced {...} when there is no fence", () => {
+    const raw = 'Sure, here is the JSON: {"candidates": [{"a": 1}]} — hope that helps!';
+    expect(unfenceJson(raw)).toBe('{"candidates": [{"a": 1}]}');
+  });
+
+  it("throws a named error instead of handing JSON.parse an empty string", () => {
+    expect(() => unfenceJson("")).toThrow(EmptyModelOutputError);
+    expect(() => unfenceJson("   ")).toThrow(EmptyModelOutputError);
   });
 });

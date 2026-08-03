@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import { complete, isAiPaused } from "../ai/complete";
+import { complete, isAiPaused, unfenceJson } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 
@@ -178,14 +178,7 @@ export async function checkContradictions(
     throw e;
   }
 
-  const parsed = ContradictionsSchema.parse(
-    JSON.parse(
-      raw
-        .trim()
-        .replace(/^```json\n?/, "")
-        .replace(/\n?```$/, ""),
-    ),
-  );
+  const parsed = ContradictionsSchema.parse(JSON.parse(unfenceJson(raw)));
   const bySubject = new Map(edges.map((e) => [e.id, e]));
   return parsed.contradictions.flatMap((c) => {
     const edge = bySubject.get(c.edge_id);

@@ -13,7 +13,7 @@
 import { z } from "zod";
 
 import { captureAnchor } from "@/lib/annotation/anchor";
-import { complete, unfence } from "@/lib/ai/complete";
+import { complete, unfenceJson } from "@/lib/ai/complete";
 import { withTransaction, type Executor } from "@/lib/db/pool";
 import { registerJobHandler } from "@/lib/jobs/boss";
 import { renderPrompt } from "@/lib/prompts";
@@ -184,7 +184,7 @@ export async function runIngestExtraction(documentId: string): Promise<void> {
       rejected_claims: JSON.stringify(rejected),
     });
     const { text: raw } = await complete(rendered.meta.tier, rendered.text);
-    const parsed = ExtractionSchema.parse(JSON.parse(unfence(raw)) as unknown);
+    const parsed = ExtractionSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 
     await withTransaction(async (tx) => {
       const proposalId = await openIngestProposal(
