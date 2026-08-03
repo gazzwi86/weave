@@ -13,7 +13,7 @@ import {
   BudgetExceededError,
   complete,
   EmptyModelOutputError,
-  isAiPaused,
+  isAiConfigError,
   ModelUnavailableError,
   NoModelKeyError,
   unfence,
@@ -244,12 +244,15 @@ describe("complete", () => {
     expect(out.text).toBe("hello from ollama");
   });
 
-  it("puts a budget refusal in the same 4xx family as a missing key", () => {
-    // Every catch site that turns NoModelKeyError into a 400 must turn this
-    // into one too — otherwise a spent budget reads to the user as a crash.
-    expect(isAiPaused(new BudgetExceededError("spent"))).toBe(true);
-    expect(isAiPaused(new NoModelKeyError())).toBe(true);
-    expect(isAiPaused(new ModelUnavailableError("no"))).toBe(false);
+  it("puts every config-recoverable failure in the same 4xx family", () => {
+    // Every catch site that turns NoModelKeyError into a 400 must turn all of
+    // these into one too — otherwise a spent budget, a wrong-tier route, a
+    // timeout, or an empty reply reads to the user as a crash.
+    expect(isAiConfigError(new BudgetExceededError("spent"))).toBe(true);
+    expect(isAiConfigError(new NoModelKeyError())).toBe(true);
+    expect(isAiConfigError(new ModelUnavailableError("no"))).toBe(true);
+    expect(isAiConfigError(new EmptyModelOutputError())).toBe(true);
+    expect(isAiConfigError(new Error("some other bug"))).toBe(false);
   });
 
   it("sends 8000 max_tokens — 2000 starves reasoning models mid-thought", async () => {

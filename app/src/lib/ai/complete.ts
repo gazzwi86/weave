@@ -52,11 +52,19 @@ export class ModelUnavailableError extends Error {
 /**
  * The "AI cannot run, and it is workspace configuration rather than a bug"
  * family — the failures every call site turns into a 4xx (or a quiet skip)
- * instead of letting them 500. Both members are recoverable by an Owner
- * changing a setting, and neither is worth a retry.
+ * instead of letting them 500. Every member is recoverable by someone changing
+ * a setting (connect a key, pick a model that's actually served, lower
+ * OLLAMA_CONTEXT_LENGTH, pick a model that doesn't come back empty) and none
+ * is worth a retry. `ModelUnavailableError` covers a connected-but-wrong-tier
+ * routing failure AND the request-timeout path; `EmptyModelOutputError` is a
+ * model returning nothing usable, which the user fixes the same way — pick a
+ * different model in Settings — not a server fault.
  */
-export const isAiPaused = (e: unknown): e is Error =>
-  e instanceof NoModelKeyError || e instanceof BudgetExceededError;
+export const isAiConfigError = (e: unknown): e is Error =>
+  e instanceof NoModelKeyError ||
+  e instanceof BudgetExceededError ||
+  e instanceof ModelUnavailableError ||
+  e instanceof EmptyModelOutputError;
 
 export interface Completion {
   text: string;

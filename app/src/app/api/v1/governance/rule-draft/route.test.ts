@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
-import { NoModelKeyError } from "@/lib/ai/complete";
+import { ModelUnavailableError, NoModelKeyError } from "@/lib/ai/complete";
 import type { RuleDraftResponse } from "@/lib/schemas/governance";
 
 /*
@@ -117,6 +117,18 @@ describe("POST /api/v1/governance/rule-draft", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.detail).toContain("connect a key");
+  });
+
+  it("answers a wrong-tier/model config problem with a 4xx, not a 500", async () => {
+    complete.mockRejectedValueOnce(
+      new ModelUnavailableError("No connected provider offers 'claude-haiku-4-5'."),
+    );
+    const body = await expectProblem(
+      await post("anything"),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("No connected provider offers");
   });
 
   it("rejects an empty description", async () => {
