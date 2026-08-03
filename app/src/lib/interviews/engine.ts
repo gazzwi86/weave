@@ -8,7 +8,8 @@
  * "does the ontology define this kind/connector", not two).
  *
  * AGENT SDK FINDING (ponytail — see .notes-interviews.md for the long version):
- * `@anthropic-ai/claude-agent-sdk` shells out to a `claude-code` CLI binary
+ * `@anthropic-ai/claude-agent-sdk` was evaluated and rejected, so it is not a
+ * dependency here. It shells out to a `claude-code` CLI binary
  * (`pathToClaudeCodeExecutable` in sdk.mjs) rather than calling the API in-process.
  * A Next.js route handler is not a place to spawn and manage a child process per
  * request, and the existing `complete()` single-shot wrapper already has a proven

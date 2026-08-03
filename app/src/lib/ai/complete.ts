@@ -1,6 +1,7 @@
 /**
  * The one place a model gets called for single-shot prompts (extraction,
- * NL→SPARQL, distillation). Interviews use the Agent SDK on the worker instead.
+ * NL→SPARQL, distillation, interviews). The Agent SDK was evaluated and rejected
+ * for interviews (see engine.ts) — interviews call this same function per turn.
  *
  * A prompt asks for a TIER, never a model id: `high` or `fast` resolves at call
  * time to whatever Settings → Models has selected (`model_tier.selected`), and
