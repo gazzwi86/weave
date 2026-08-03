@@ -35,6 +35,15 @@ describe("runInsights", () => {
   });
 });
 
+describe("an unexpected failure", () => {
+  it("marks the run degraded (never leaves it 'running' forever) and rethrows for pg-boss", async () => {
+    const boom = new Error("ModelUnavailableError: did not answer within 120000ms");
+    suggestCards.mockRejectedValueOnce(boom);
+    await expect(runInsights("run-4")).rejects.toThrow(boom);
+    expect(finishRun).toHaveBeenCalledWith("run-4", "degraded", []);
+  });
+});
+
 describe("the registered job handler", () => {
   it("registers under the insights.suggest queue and runs the job's runId", async () => {
     expect(registerJobHandler).toHaveBeenCalledWith(

@@ -1,5 +1,5 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, isAiPaused, unfence } from "@/lib/ai/complete";
+import { complete, isAiConfigError, unfence } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { renderPrompt } from "@/lib/prompts";
 import { AskRequestSchema, type AskResponse } from "@/lib/schemas/ask";
@@ -116,7 +116,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     }
     return Response.json(body);
   } catch (e) {
-    if (isAiPaused(e)) {
+    if (isAiConfigError(e)) {
       return problem("validationFailed", { detail: e.message, instance });
     }
     throw e;

@@ -1,4 +1,4 @@
-import { isAiPaused } from "@/lib/ai/complete";
+import { isAiConfigError } from "@/lib/ai/complete";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { sessionActor } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";
@@ -32,9 +32,10 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   try {
     opening = await openingTurn(pool, session.id);
   } catch (e) {
-    // The §7 degraded state, same shape as /ask: no key is a 400 the UI can
-    // render as ConnectKeyNotice, never a 500.
-    if (isAiPaused(e)) {
+    // The §7 degraded state plus every model-config failure (wrong tier,
+    // timeout, empty reply), same shape as /ask: a 400 the UI can render as
+    // ConnectKeyNotice or the message itself, never a 500.
+    if (isAiConfigError(e)) {
       return problem("validationFailed", { detail: e.message, instance });
     }
     throw e;

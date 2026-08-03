@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 
-import { NoModelKeyError } from "@/lib/ai/complete";
+import { ModelUnavailableError, NoModelKeyError } from "@/lib/ai/complete";
 import { asRole, ctx, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 
 vi.mock("@/lib/auth/access", async (importOriginal) => {
@@ -70,5 +70,17 @@ describe("POST /api/v1/interviews/sessions/{id}/finish", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.detail).toContain("connect a key");
+  });
+
+  it("answers a wrong-tier/model config problem with a 4xx, not a 500", async () => {
+    finishSession.mockRejectedValueOnce(
+      new ModelUnavailableError("No connected provider offers 'claude-haiku-4-5'."),
+    );
+    const body = await expectProblem(
+      await post(),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("No connected provider offers");
   });
 });

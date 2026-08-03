@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 
-import { complete, isAiPaused, unfenceJson } from "../ai/complete";
+import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 import type { InsightCard, InsightCitation } from "../schemas/insights";
@@ -153,7 +153,7 @@ export async function suggestCards(x: Executor = getPool()): Promise<DraftCard[]
   try {
     answer = (await complete(meta.tier, text)).text;
   } catch (e) {
-    if (isAiPaused(e)) return null;
+    if (isAiConfigError(e)) return null;
     throw e;
   }
   return cardsFromAnswer(pack, answer);

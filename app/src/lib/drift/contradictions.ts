@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import { complete, isAiPaused, unfenceJson } from "../ai/complete";
+import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
 import { getPool, type Executor } from "../db/pool";
 import { renderPrompt } from "../prompts";
 
@@ -174,7 +174,7 @@ export async function checkContradictions(
   try {
     raw = (await complete(meta.tier, text)).text;
   } catch (e) {
-    if (isAiPaused(e)) return null;
+    if (isAiConfigError(e)) return null;
     throw e;
   }
 

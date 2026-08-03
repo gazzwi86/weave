@@ -18,7 +18,7 @@ import { createWorkspaceNotification } from "../store/notifications";
 
 /**
  * The cap is spent and the hard stop is on, so this run does not happen. Loud
- * and distinct like NoModelKeyError, and in the same 4xx family (`isAiPaused`):
+ * and distinct like NoModelKeyError, and in the same 4xx family (`isAiConfigError`):
  * the workspace has to change something, there is nothing to retry.
  */
 export class BudgetExceededError extends Error {

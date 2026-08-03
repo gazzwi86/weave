@@ -13,7 +13,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { NoModelKeyError } from "@/lib/ai/complete";
+import { ModelUnavailableError, NoModelKeyError } from "@/lib/ai/complete";
 import { asRole, expectProblem, jsonOf, jsonReq } from "@/lib/api/test-utils";
 import type { SessionCreated } from "@/lib/schemas/interviews";
 
@@ -154,5 +154,26 @@ describe("POST /api/v1/interviews/sessions", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.detail).toContain("connect a key");
+  });
+
+  it("answers a wrong-tier/model config problem with a 4xx, not a 500", async () => {
+    createSession.mockResolvedValueOnce({
+      id: "s3",
+      topic: "T",
+      technique: "laddering",
+      subject: "S",
+      createdBy: "C",
+      status: "in_progress",
+      proposalId: null,
+    });
+    openingTurn.mockRejectedValueOnce(
+      new ModelUnavailableError("No connected provider offers 'claude-haiku-4-5'."),
+    );
+    const body = await expectProblem(
+      await post({ topic: "T", technique: "laddering", subject: "S" }),
+      400,
+      "https://weave.dev/problems/validation-failed",
+    );
+    expect(body.detail).toContain("No connected provider offers");
   });
 });
