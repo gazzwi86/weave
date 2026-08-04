@@ -54,8 +54,8 @@ from its section 19 guide and track those instead.
 | G1 | 1 | HUMAN: rule on the query engine question | n/a | `done` | human, 2026-08-04 | Two engines: oxigraph in production, EYE dev-only. Plan rewritten in the same change |
 | T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0024 + 0025, backfill, `shapes.ts` deleted | G1, G2 | `done` | sonnet agent in worktree, harvested by main thread 2026-08-04 | `pnpm gate: PASS`, 1511 tests. `pnpm test`: 1913 passed. Coverage 87.28/82.76/85.25/89. `pnpm crap`: worst 30.0, **0 over threshold**, nothing excluded. `pnpm e2e`: app 38/38 serially; contracts 28/28, cmp-deputy guard included. `pnpm e2e:visual`: 4/4, `entities.png` unchanged. Commits `9e0a675`, `203404e` |
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
-| T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
-| T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1566 tests. `pnpm test`: 1972 passed. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 71 passed. `pnpm e2e:visual`: 4/4. Commits `c95f5d0`, `7332059` |
+| T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `done` | sonnet agent, harvested 2026-08-04 | Same merged-tree run as T2B. Visual baselines for glossary and entities regenerated on purpose: the diff is only the sidebar. Commits `f38b213`, `9c0b974` |
 | T3B | 3b | Three tab panels fan out after T3A. Vocabulary and Questions are editable, with live enforceability verdicts | T3A, T2 | `todo` | | |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
@@ -92,6 +92,27 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: T3A and T2B harvested and merged. `/rules` exists with five tabs,
+  `/governance` is gone and redirects, the Model group is Explore, Types,
+  Entities, Rules, Ask, Glossary, and the permissions matrix is in Settings.
+  Three things worth carrying:
+  1. **My own provenance guard caused an outage.** Yesterday's fix threw on a bad
+     activity target in `provTriples`, which also replays history: one row written
+     before the guard existed took the projection down on every bootstrap, and
+     glossary and entities rendered empty. The visual suite caught it, nothing
+     else did. Split now: `provTriples` skips what it cannot express because it
+     cannot unwrite the past, `activityRow` refuses it at the write path.
+  2. **Visual baselines for glossary and entities were regenerated deliberately.**
+     The diff is entirely the new sidebar. I looked at the diff image first; page
+     content is unchanged.
+  3. **Two e2e specs and 106 storybook tests failed only under load.** All pass in
+     isolation, and the storybook failure was a dead vite server mid-run. A shared
+     dev stack plus four agents building images is not an environment a suite can
+     be judged in. Judge serially, or in an isolated stack like T3A used.
+  T2B also found a real trap: `docker compose -f docker-compose.e2e.yml` resolves
+  `context: ./app` relative to `--project-directory`, not the current directory,
+  so building from a worktree silently tests the main checkout. It got a false
+  pass that way before catching it.
 - 2026-08-04: T8 harvested. Two traps worth carrying forward, and one real bug.
   1. **`pnpm crap` reads `coverage/coverage-final.json` and does not regenerate
      it.** A CRAP number is only as fresh as the `pnpm test` before it. Two agents
