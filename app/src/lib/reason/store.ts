@@ -123,6 +123,22 @@ export async function listAxioms(
   return rows as AxiomRow[];
 }
 
+/** One axiom by its full IRI, or `null` — `compile_policy`'s (policy/cedar.ts)
+ *  only reader of `axiom`: it needs `kind` (a derivation/vocabulary axiom is
+ *  refused, not compiled) and `label` (the compiled policy's header comment),
+ *  neither of which `listAxioms` filters by iri. */
+export async function getAxiom(
+  iri: string,
+  x: Executor = getPool(),
+): Promise<AxiomRow | null> {
+  const { rows } = await x.query<AxiomDbRow>(
+    `SELECT iri, kind, label, graph, enabled, severity, source, quote
+     FROM axiom WHERE iri = $1`,
+    [iri],
+  );
+  return rows.length === 0 ? null : (rows[0] as AxiomRow);
+}
+
 const RULE_SPARQL = `
   PREFIX sh: <http://www.w3.org/ns/shacl#>
   SELECT ?shape ?construct WHERE { ?shape sh:rule ?rule . ?rule sh:construct ?construct }`;

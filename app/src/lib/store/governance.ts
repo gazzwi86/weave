@@ -463,6 +463,37 @@ export async function createStatement(input: NewStatement): Promise<Statement | 
   });
 }
 
+/** The policy-document sentence that justifies one axiom: `compile_policy`'s
+ *  (policy/cedar.ts) only provenance source. `axiom.source`/`axiom.quote`
+ *  (0024) are not it — the seed/backfill scripts (seed.mjs, backfill-shapes.mjs)
+ *  never split "PCI-DSS SAQ-A §3.4" into a document/section pair and never
+ *  write `axiom.quote` at all, so the real document/section/quote triple lives
+ *  only on `gov_statement`, joined back to the axiom via `axiom_iri`. `null`
+ *  when no statement cites this axiom (an axiom the drawer authored by hand,
+ *  never linked to a document): `compile_policy` refuses rather than compile a
+ *  policy with no sentence behind it. Picks one row (`LIMIT 1`) if more than
+ *  one statement cites the same shape — provenance to A quoted sentence, not
+ *  necessarily the only one.
+ */
+export interface AxiomProvenance {
+  document: string;
+  section: string;
+  quote: string;
+}
+
+const SELECT_PROVENANCE_FOR_AXIOM_SQL = `
+  SELECT document, section, quote FROM gov_statement WHERE axiom_iri = $1 LIMIT 1`;
+
+export async function provenanceForAxiom(
+  axiomIri: string,
+  x: Executor = getPool(),
+): Promise<AxiomProvenance | null> {
+  const { rows } = await x.query<AxiomProvenance>(SELECT_PROVENANCE_FOR_AXIOM_SQL, [
+    axiomIri,
+  ]);
+  return rows.length === 0 ? null : rows[0];
+}
+
 // `shape` is the raw `axiom_iri` here — `updateStatement` converts it to the
 // bare id `Statement.shape` has always carried (`shapeId()`, same contract
 // as `governanceSlice`'s statements mapping above).

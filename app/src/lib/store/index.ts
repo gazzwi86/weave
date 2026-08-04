@@ -30,8 +30,10 @@ export {
   createStatement,
   deleteStatement,
   governanceSlice,
+  provenanceForAxiom,
   retireRule,
   updateStatement,
+  type AxiomProvenance,
   type ShaclResults,
   type ShaclValidator,
 } from "./governance";
