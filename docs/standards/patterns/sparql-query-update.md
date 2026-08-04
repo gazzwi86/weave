@@ -61,22 +61,23 @@ WHERE {
 }
 ```
 
-**UPDATE**: rename a process in the draft graph. `wg:draft` resolves to the same IRI as
-`weave:graph/draft` (a slash inside a prefixed-name local part is not valid Turtle/SPARQL, so
-the graph namespace gets its own prefix). Process IRI and new label arrive as `VALUES` bindings:
+**UPDATE**: rename a process. Every quad lives in the single named graph
+`urn:weave:graph:main` (`docs/standards/semantic-web.md`, `app/src/lib/store/triples.ts`).
+There is no separate draft graph. A slash inside a prefixed-name local part is not valid
+Turtle/SPARQL, so the query gives the graph a full `<...>` IRI instead of a prefixed name.
+Process IRI and new label arrive as `VALUES` bindings:
 
 ```sparql
 PREFIX weave: <https://weave.io/ontology/>
-PREFIX wg:    <https://weave.io/ontology/graph/>
 PREFIX xsd:   <http://www.w3.org/2001/XMLSchema#>
 
 DELETE {
-  GRAPH wg:draft {
+  GRAPH <urn:weave:graph:main> {
     ?process weave:label ?oldLabel .
   }
 }
 INSERT {
-  GRAPH wg:draft {
+  GRAPH <urn:weave:graph:main> {
     ?process weave:label ?newLabel .
   }
 }
@@ -84,7 +85,7 @@ WHERE {
   VALUES ( ?process ?newLabel ) {
     ( <https://weave.io/instances/process-invoicing> "Customer Billing"^^xsd:string )
   }
-  GRAPH wg:draft {
+  GRAPH <urn:weave:graph:main> {
     ?process weave:label ?oldLabel .
   }
 }
@@ -93,8 +94,10 @@ WHERE {
 **Why.** `SELECT` returns bindings, `CONSTRUCT` returns triples you can splice straight into the
 graph explorer, and the `DELETE`/`INSERT`/`WHERE` form is the atomic idiom for a mutation:
 remove the old value and add the new one in one operation, guarded by the `WHERE` so it no-ops
-when the precondition is absent. Writes target `weave:graph/draft` only. Published version
-graphs are immutable. Complex queries live in `queries/*.sparql` files, loaded at startup:
+when the precondition is absent. Writes target the single `urn:weave:graph:main` graph.
+Publishing tags a version over it rather than snapshotting a separate graph
+(`docs/standards/semantic-web.md`). Complex queries live in `queries/*.sparql` files, loaded
+at startup:
 
 ```ts
 const FIND_BY_TYPE = await readFile(
@@ -121,7 +124,8 @@ PROV-O activity per write. Never issue UPDATE directly from a route handler.
   untrusted input into a query: the classic injection hole. Use `VALUES` / parameterised
   bindings.
 - Running UPDATE from a route handler, bypassing the ontology store and its PROV-O record.
-- Writing into a published `weave:graph/<semver>` graph (immutable) instead of the draft.
+- Assuming a separate immutable per-version graph exists to write into. It does not: publishing
+  tags `urn:weave:graph:main`, it does not snapshot it (`docs/standards/semantic-web.md`).
 - An unbounded read query with no `LIMIT` on the paginated read surface.
-- A slash in a prefixed-name local part (`weave:graph/draft` as written): invalid syntax. Give
-  the graph namespace its own prefix (`wg:draft`) or use a full `<...>` IRI.
+- A slash in a prefixed-name local part of a graph name: invalid Turtle/SPARQL syntax. Use a
+  full `<...>` IRI for a graph name instead, as in the examples above.

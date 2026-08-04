@@ -7,7 +7,7 @@ timestamp: 2026-07-01
 resource: docs/standards/patterns/semantic-web/owl-turtle-ontology.md
 topic: semantic-web
 stack: rdf
-verification: "rdflib Turtle parse OK (syntax only; OWL 2 DL profile is enforced separately by HermiT in CI, not by this parse)"
+verification: "rdflib Turtle parse OK (syntax only; no CI reasoner enforces OWL 2 DL profile conformance — see docs/standards/semantic-web.md)"
 ---
 
 # Semantic Web: OWL 2 DL Ontology (rdf)
@@ -108,4 +108,5 @@ rule.
 - Hard-coding "8" / "13" / "14" kinds anywhere. Resolve the kind set from the
   `GET /api/ontology/types` route handler.
 - Trusting a bare `rdflib`/parser call as an OWL 2 DL check: it verifies **syntax only**.
-  HermiT / `owl-api-tools` check profile conformance and consistency in CI.
+  No CI reasoner checks profile conformance or consistency. DL-shape stays an authoring
+  discipline only (`docs/standards/semantic-web.md`).
