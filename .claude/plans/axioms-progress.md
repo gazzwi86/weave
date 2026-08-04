@@ -61,11 +61,11 @@ from its section 19 guide and track those instead.
 | T3B.3 | 3b | Vocabulary panel: sentences, CRUD, live enforceability verdict | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1725 tests. `pnpm test`: exit 0, branches 81.46% against an 81% floor. `pnpm crap`: worst 30.0, 0 over. Commits `26050d3`, `2733242` |
 | T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1754 tests. `pnpm test`: 2162 passed, branches 81.21%. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 74 passed. `pnpm e2e:visual`: 4/4. Migration `0027`. Commits `ddcfec2`, `6b2df99` |
 | T4.1 | 4 | Tasks 1-5: exclusions, apply as one proposal, proof API, readability, merge clears the derived graph | T2, T3B | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1786 tests. `pnpm crap`: 0 over. All four binding warnings verified by hand: `ChangeTagSchema` untouched, no visited set, exclusions keyed by conclusion, premises format pinned with a tripwire test |
-| T4.2 | 4 | Task 6: the Why drawer, the live review loop, dashed derived rendering on Explore | T4.1 | `running` | sonnet agent, claimed 2026-08-05 | |
+| T4.2 | 4 | Task 6: the Why drawer, the live review loop, dashed derived rendering on Explore | T4.1 | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1832 tests. `pnpm test`: branches 81.08%. `pnpm crap`: 0 over. Agent ran e2e serially in its own stack, 78/78. No cycle check, no free prose in the proof tree, both verified by hand |
 | T4.3 | 4 | Tasks 7-8: `explain_fact`, `apply_derivation`, `impact_of`, and the end-to-end loop test | T4.1 | `running` | sonnet agent, claimed 2026-08-05 | |
-| T5A | 5 | `axiom.propose`, `ontologySlice` with datatype properties, evals | T3B | `running` | sonnet agent, claimed 2026-08-04 | |
+| T5A | 5 | `axiom.propose`, `ontologySlice` with datatype properties, evals | T3B | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1816 tests. Candidates compile through the REAL SHACL parser and monotonicity gate, verified by import. No keyed eval run, declared not skipped |
 | T5B | 5 | Code binding: three `artefact` properties plus `bind_code` | T3B | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1765 tests. `pnpm test`: 2167 passed, branches 81.24%, the first RISE today. `pnpm crap`: worst 30.0, 0 over. No routes or UI, so no e2e required. Commits `9e471e9`, `7dd938b` |
-| T6 | 6 | Bidirectional interviews | T5A | `todo` | | Genuinely blocked: the probe turn needs `axiom.propose` |
+| T6 | 6 | Bidirectional interviews | T5A | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1829 tests. `pnpm crap`: 0 over after lifting the drafting guards from 30.0 to 10.0. Drafting runs INSIDE `checkpointIfDue` before `distillClaims`, verified by reading the call site |
 | T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T3B | `done` | sonnet agent, harvested 2026-08-05 | Merged tree: `pnpm gate: PASS`, 1802 tests. `pnpm test`: branches 81.12%. `pnpm crap`: 0 over. Commits `ba30447`, `ed443dd` |
 | T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `done` | sonnet agent, harvested 2026-08-04 | `pnpm gate: PASS`, 1537 tests. `pnpm crap`: worst 30.0, 0 over threshold, on FRESH coverage. `pnpm e2e` api suite serially: 30 passed, only the 4 environment-dependent `ai-degraded` tests failing. Commits `fa6c040`, `5460d6f` |
 
@@ -98,6 +98,19 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-05: **the Why panel exists.** All four things the spec promised are now
+  built: OWL reasoning, real SHACL validation, MCP tools an agent can ask what
+  constrains an action, and a person able to see why a fact nobody typed is true.
+  Two harvest lessons worth keeping.
+  1. **A worktree merge can hide the work.** T6's agent had merged `main` into its
+     worktree without committing, so `git status` showed the dependency staged and
+     its own edits unstaged. Committing without `git add -A` produced a merge that
+     carried the dependency and none of the phase. The gate passed at exactly the
+     pre-merge test count, which is the tell. Check a merge landed by grepping for
+     a symbol it should have added, never by the gate going green.
+  2. **CRAP sitting exactly on the threshold is a merge away from breaching it.**
+     `draftAxiomsIfDue` scored 30.0, passing, with two merges pending. Three
+     DB-free guard tests took it to 10.0.
 - 2026-08-05: T4 came back with tasks 1 to 5 done and 6 to 8 untouched, stopping
   on effort budget and saying so plainly rather than half-building the UI. That is
   the right call and the split is cheap: task 6 is the Why drawer, tasks 7 and 8
