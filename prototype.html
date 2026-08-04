@@ -4483,8 +4483,17 @@
     .deriv-facts summary {
       cursor: pointer;
       font-size: var(--text-sm);
+      font-family: inherit;
       color: var(--text-muted);
       margin-bottom: 6px;
+    }
+    .fact-row input[type="checkbox"],
+    .ap-bulk input[type="checkbox"],
+    .data-table input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      flex: none;
     }
     .fact-row {
       display: flex;
@@ -4578,10 +4587,12 @@
       margin-bottom: 14px;
     }
     .cq-score .n {
-      font-size: 44px;
-      font-weight: 700;
+      /* matches .stat-card .sv, the largest number the product already uses */
+      font-size: 32px;
+      font-weight: 600;
       line-height: 1;
       font-family: var(--font-mono);
+      color: var(--accent);
     }
     /* ============ wave2c: integrations grid + PROV ledger/timeline ============ */
     .intg-grid {
@@ -6908,6 +6919,43 @@
                     </div>
                     <div class="nd"></div>
                   </div>
+                  <!-- mock-ahead: an agent hit a human-only row and staged its work. The
+                   notification IS the ask; approving happens on the proposal, not here. -->
+                  <div
+                    class="notif-row"
+                    data-cat="system"
+                    style="cursor: pointer"
+                    onclick="
+                      pageNotifRead(this);
+                      switchSection('constitution');
+                      showSub('versions', 'Versions &amp; changes');
+                      openProposal('derived-governed');
+                    "
+                  >
+                    <div class="ni" style="color: var(--accent)">
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <use href="#i-brain" />
+                      </svg>
+                    </div>
+                    <div class="nt">
+                      <b>Ops agent staged 41 derived facts for your approval</b>
+                      — applying a derivation run is human-only, so it did the
+                      work and stopped before writing. Review it like any other
+                      proposal.<span class="when"
+                        >Rules · Derivations · just now</span
+                      >
+                    </div>
+                    <div class="nd"></div>
+                  </div>
                   <div
                     class="notif-row"
                     data-cat="system"
@@ -6935,7 +6983,7 @@
                       <b>DatasetClassificationShape violation</b> — the staff
                       dataset is missing a data classification.<span
                         class="when"
-                        >Axioms · Checks · 1h ago</span
+                        >Rules · Checks · 1h ago</span
                       >
                     </div>
                     <div class="nd"></div>
@@ -9363,151 +9411,31 @@ SELECT ?entity WHERE {
               </div>
             </div>
 
-            <!-- POLICY SOURCES (wave4a: Documents → Statements) -->
-            <div class="subscreen content-page" id="sub-governance">
-              <div class="content-inner">
-                <div class="page-eyebrow">Constitution</div>
-                <div
-                  style="
-                    display: flex;
-                    align-items: flex-start;
-                    justify-content: space-between;
-                    gap: 16px;
-                  "
-                >
-                  <div>
-                    <h1 class="page-title">
-                      Policy sources<span data-qt="governance"></span>
-                    </h1>
-                    <!-- impl-sync 2026-07-31: renamed from "Governance" (GovernanceTemplate.tsx title, nav, palette; route unchanged) -->
-                    <!-- mock-ahead: renamed again to "Policy sources" and the Rules tab is DELETED here — rule content lives on Axioms → Checks. GovernanceTemplate.tsx keeps the /governance route. -->
-                    <p class="page-sub">
-                      How the business governs itself — the source documents and
-                      the statements extracted from them.
-                    </p>
-                  </div>
-                  <button
-                    class="ghost-btn"
-                    style="height: 32px; font-size: var(--text-md)"
-                    id="gov-new-btn"
-                    onclick="govNew()"
-                  >
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.4"
-                      stroke-linecap="round"
-                    >
-                      <use href="#i-plus" /></svg
-                    ><span id="gov-new-label">Add document</span>
-                  </button>
-                </div>
-                <div
-                  style="
-                    display: flex;
-                    align-items: center;
-                    gap: 7px;
-                    flex-wrap: wrap;
-                    font-size: var(--text-md);
-                    color: var(--text-muted);
-                    background: var(--surface);
-                    border: 1px solid var(--border);
-                    border-radius: var(--radius-lg);
-                    padding: 9px 14px;
-                    margin-bottom: 14px;
-                  "
-                >
-                  <b style="color: var(--text)">Documents</b
-                  ><span style="color: var(--text-subtle)">→</span
-                  ><b style="color: var(--text)">Statements</b>
-                  <span
-                    >— sources are extracted into statements; the checkable ones
-                    become Checks on the Axioms screen.</span
-                  >
-                </div>
-                <div class="tabs">
-                  <button
-                    class="tab active"
-                    data-govtab="docs"
-                    onclick="govTab('docs')"
-                  >
-                    Documents<span data-qt="gov-docs"></span>
-                  </button>
-                  <button
-                    class="tab"
-                    data-govtab="statements"
-                    onclick="govTab('statements')"
-                  >
-                    Statements<span data-qt="gov-statements"></span>
-                  </button>
-                </div>
-
-                <div id="gov-docs">
-                  <div class="doc-cards" id="src-doc-cards"></div>
-                  <p
-                    style="
-                      font-size: var(--text-sm);
-                      color: var(--text-subtle);
-                      margin-top: 10px;
-                    "
-                  >
-                    Each document is a named policy graph. Switch one off and
-                    its statements — and any shapes compiled from them — stop
-                    applying (<span
-                      class="mono"
-                      style="font-size: var(--text-xs)"
-                      >sh:deactivated</span
-                    >).
-                  </p>
-                </div>
-
-                <div id="gov-statements" style="display: none">
-                  <p
-                    class="cell-desc"
-                    style="margin: 0 0 12px; max-width: none"
-                  >
-                    One card per governing sentence, quoted verbatim with its
-                    source (<span class="mono" style="font-size: var(--text-xs)"
-                      >dcterms:source</span
-                    >
-                    ·
-                    <span class="mono" style="font-size: var(--text-xs)"
-                      >prov:wasQuotedFrom</span
-                    >). MUST / SHOULD / MAY maps to Violation / Warning / Info.
-                  </p>
-                  <div
-                    style="
-                      display: flex;
-                      gap: 6px;
-                      flex-wrap: wrap;
-                      align-items: center;
-                      margin-bottom: 14px;
-                    "
-                    id="gov-stmt-chips"
-                  ></div>
-                  <div id="statement-list"></div>
-                </div>
-
-              </div>
-            </div>
-
             <!-- AXIOMS -->
-            <!-- mock-ahead: MODEL → Axioms, four tabs; lands as app/src/app/(workspace)/axioms/page.tsx (AxiomsTemplate), absorbs /governance?tab=rules -->
+            <!-- mock-ahead: MODEL → Rules, five tabs; lands as app/src/app/(workspace)/rules/page.tsx
+             (AxiomsTemplate), and absorbs the whole /governance screen. The UI word is "Rules";
+             the code keeps the axiom noun, so /axioms redirects to /rules. -->
             <div class="subscreen content-page" id="sub-axioms">
               <div class="content-inner">
                 <div class="page-eyebrow">Constitution</div>
-                <h1 class="page-title">Axioms</h1>
+                <h1 class="page-title">Rules</h1>
                 <p class="page-sub">
-                  The rules the model carries itself. Checks reject bad data.
+                  Every rule the model carries, from the sentence it came from
+                  to the thing that runs. Statements are the governing
+                  sentences, quoted from their source. Checks reject bad data.
                   Derivations work out new facts. Vocabulary states what the
                   types mean. Questions asks whether the model is finished.
                 </p>
                 <div class="tabs">
                   <button
                     class="tab active"
+                    data-axtab="statements"
+                    onclick="axTab('statements')"
+                  >
+                    Statements<span data-qt="gov-statements"></span>
+                  </button>
+                  <button
+                    class="tab"
                     data-axtab="checks"
                     onclick="axTab('checks')"
                   >
@@ -9536,8 +9464,38 @@ SELECT ?entity WHERE {
                   </button>
                 </div>
 
+                <!-- mock-ahead: moved verbatim from the deleted Policy sources screen.
+                 A statement is prose with provenance; the check it compiled into is one
+                 tab across. Documents themselves are uploaded on Import. -->
+                <div id="ax-statements">
+                  <p
+                    class="cell-desc"
+                    style="margin: 0 0 12px; max-width: none"
+                  >
+                    One card per governing sentence, quoted verbatim with its
+                    source (<span class="mono" style="font-size: var(--text-xs)"
+                      >dcterms:source</span
+                    >
+                    ·
+                    <span class="mono" style="font-size: var(--text-xs)"
+                      >prov:wasQuotedFrom</span
+                    >). MUST / SHOULD / MAY maps to Violation / Warning / Info.
+                  </p>
+                  <div
+                    style="
+                      display: flex;
+                      gap: 6px;
+                      flex-wrap: wrap;
+                      align-items: center;
+                      margin-bottom: 14px;
+                    "
+                    id="gov-stmt-chips"
+                  ></div>
+                  <div id="statement-list"></div>
+                </div>
+                <!-- /ax-statements -->
                 <!-- mock-ahead: moved verbatim from #gov-rules; app impl reuses GovernanceTemplate's rules table -->
-                <div id="ax-checks">
+                <div id="ax-checks" style="display: none">
                   <div class="kpi-row">
                     <div
                       class="stat-card"
@@ -9621,20 +9579,6 @@ SELECT ?entity WHERE {
               </div>
             </div>
 
-            <!-- AGENT PERMISSIONS -->
-            <!-- mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point -->
-            <div class="subscreen content-page" id="sub-agent-permissions">
-              <div class="content-inner">
-                <div class="page-eyebrow">Constitution</div>
-                <h1 class="page-title">Agent permissions</h1>
-                <p class="page-sub">
-                  Which tasks an agent may run on its own, and which need a
-                  person. An agent reads this before it acts.
-                </p>
-                <div id="ap-body"></div>
-              </div>
-            </div>
-
             <!-- INGEST -->
             <div class="subscreen content-page" id="sub-ce-ingest">
               <div class="content-inner" style="max-width: 1200px">
@@ -9646,6 +9590,69 @@ SELECT ?entity WHERE {
                   the source passage that justified each one. Nothing commits
                   until you approve it onto a proposal.
                 </p>
+                <!-- mock-ahead: the Documents view, moved verbatim off the deleted Policy
+                 sources screen. Import is now the ONE place a document enters the system;
+                 the statements extracted from it live on Rules → Statements. -->
+                <div class="tabs">
+                  <button
+                    class="tab active"
+                    data-imptab="queue"
+                    onclick="impTab('queue')"
+                  >
+                    Staged changes
+                  </button>
+                  <button
+                    class="tab"
+                    data-imptab="docs"
+                    onclick="impTab('docs')"
+                  >
+                    Documents<span data-qt="gov-docs"></span>
+                  </button>
+                </div>
+                <div id="imp-docs" style="display: none">
+                  <div
+                    style="
+                      display: flex;
+                      justify-content: flex-end;
+                      margin-bottom: 12px;
+                    "
+                  >
+                    <button
+                      class="ghost-btn"
+                      style="height: 32px; font-size: var(--text-md)"
+                      onclick="govNewDoc()"
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                      >
+                        <use href="#i-plus" /></svg
+                      >Add document
+                    </button>
+                  </div>
+                  <div class="doc-cards" id="src-doc-cards"></div>
+                  <p
+                    style="
+                      font-size: var(--text-sm);
+                      color: var(--text-subtle);
+                      margin-top: 10px;
+                    "
+                  >
+                    Each document is a named policy graph. Switch one off and
+                    its statements — and any shapes compiled from them — stop
+                    applying (<span
+                      class="mono"
+                      style="font-size: var(--text-xs)"
+                      >sh:deactivated</span
+                    >).
+                  </p>
+                </div>
+                <div id="imp-queue">
                 <!-- impl-sync 2026-07-30: ConnectKeyNotice (ImportTemplate) — hidden while a key is connected;
                  demoNoKey() previews. Extraction is the AI half; the review queue below still reads fine. -->
                 <div
@@ -10020,6 +10027,8 @@ SELECT ?entity WHERE {
                   validated write path as manual edits. Rules run before merge,
                   provenance recorded.
                 </p>
+                </div>
+                <!-- /imp-queue -->
               </div>
             </div>
 
@@ -11076,7 +11085,113 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
             <div class="drawer-foot">
               <button class="btn-line" id="why-rule-btn">View rule</button>
-              <button class="btn-grad" onclick="closeWhy()">Done</button>
+              <button
+                class="btn-grad"
+                style="
+                  padding: 7px 14px;
+                  border-radius: 7px;
+                  font-size: var(--text-md);
+                  font-weight: 600;
+                "
+                onclick="closeWhy()"
+              >
+                Done
+              </button>
+            </div>
+          </aside>
+
+          <!-- mock-ahead: VocabDrawer / QuestionDrawer, one shell. Same live-verdict wiring
+           as the rule editor below: a hand-written axiom must prove the system can act on
+           it BEFORE it counts. Vocabulary is checked against the terms the model knows;
+           a question is checked for terms its query names. Unenforceable saves anyway,
+           flagged inert, and starts working the day the missing term appears. -->
+          <div
+            class="drawer-backdrop"
+            id="ax-edit-backdrop"
+            onclick="closeAxEdit()"
+          ></div>
+          <aside class="drawer" id="ax-edit-drawer" style="width: 480px">
+            <div class="drawer-head">
+              <div
+                class="fh-icon"
+                style="
+                  background: color-mix(
+                    in srgb,
+                    var(--k-policy) 18%,
+                    transparent
+                  );
+                  color: var(--k-policy);
+                "
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <use href="#i-brain" />
+                </svg>
+              </div>
+              <div class="t" id="ax-edit-title">Add vocabulary</div>
+              <button
+                class="icon-btn"
+                style="width: 28px; height: 28px"
+                onclick="closeAxEdit()"
+                aria-label="Close"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <use href="#i-x" />
+                </svg>
+              </button>
+            </div>
+            <div class="drawer-body">
+              <label class="fld-label" for="ax-edit-text" id="ax-edit-label"
+                >Say it as a sentence</label
+              >
+              <input
+                id="ax-edit-text"
+                type="text"
+                spellcheck="false"
+                oninput="updateAxVerdict()"
+                style="
+                  width: 100%;
+                  font-size: var(--text-md);
+                  padding: 9px 11px;
+                  border-radius: var(--radius-md);
+                  border: 1px solid var(--border);
+                  background: var(--surface);
+                  color: var(--text);
+                "
+              />
+              <div class="mono-verdict" id="ax-edit-verdict"></div>
+              <p class="hint" id="ax-edit-hint"></p>
+            </div>
+            <div class="drawer-foot">
+              <button class="btn-line" onclick="closeAxEdit()">Cancel</button>
+              <button
+                class="btn-grad"
+                style="
+                  padding: 7px 14px;
+                  border-radius: 7px;
+                  font-size: var(--text-md);
+                  font-weight: 600;
+                "
+                id="ax-edit-save"
+              >
+                Save
+              </button>
             </div>
           </aside>
 
@@ -11135,6 +11250,7 @@ Every dataset and field must carry a data classification — pick public, intern
               <textarea
                 id="deriv-rule-body"
                 class="mono"
+                aria-label="Rule body"
                 rows="10"
                 spellcheck="false"
                 oninput="updateMonotonicity()"
@@ -11159,7 +11275,18 @@ Every dataset and field must carry a data classification — pick public, intern
               <button class="btn-line" onclick="closeRuleEditor()">
                 Cancel
               </button>
-              <button class="btn-grad" id="deriv-repreview">Re-preview</button>
+              <button
+                class="btn-grad"
+                style="
+                  padding: 7px 14px;
+                  border-radius: 7px;
+                  font-size: var(--text-md);
+                  font-weight: 600;
+                "
+                id="deriv-repreview"
+              >
+                Re-preview
+              </button>
             </div>
           </aside>
 
@@ -14127,6 +14254,33 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                     </button>
                   </div>
                 </div>
+                <!-- mock-ahead: Agent permissions moved OFF the Constitution nav and INTO
+                 Settings → Models & AI, beside the providers and tiers it constrains.
+                 Lands as a section of SettingsModelsTemplate, backed by the operation
+                 policy properties of plan §19.4. Bulk edit is the point. -->
+                <div class="side-card" id="card-agent-perms">
+                  <h6>
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href="#i-shield" /></svg
+                    >Agent permissions
+                  </h6>
+                  <p class="cell-desc" style="margin: 0 0 12px">
+                    Which tasks an agent may run on its own, and which need a
+                    person. An agent reads this before it acts. A human-only
+                    task is still done by the agent — it stages the work as a
+                    proposal and waits for you.
+                  </p>
+                  <div id="ap-body"></div>
+                </div>
               </div>
             </div>
 
@@ -15676,9 +15830,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
 
         ${item("i-tag", "Types", "", "", "types")}
         ${item("i-table", "Entities", "", "", "instances")}
+        ${item("i-brain", "Rules", "", "", "axioms")}  <!-- mock-ahead: MODEL → Rules, five tabs; lands as app/src/app/(workspace)/rules/page.tsx (AxiomsTemplate), absorbs /governance entirely. UI says Rules, the code keeps the axiom noun: axiom table, axiom.propose, AxiomsTemplate. -->
         ${item("i-sparkles", "Ask", "", "", "query")}
-        ${item("i-brain", "Axioms", "", "", "axioms")}  <!-- mock-ahead: MODEL → Axioms, four tabs; lands as app/src/app/(workspace)/axioms/page.tsx (AxiomsTemplate), absorbs /governance?tab=rules -->
-        ${item("i-shield", "Agent permissions", "", "", "agent-permissions")}  <!-- mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point -->
+        ${item("i-book", "Glossary", "", "", "glossary")}
       </div>
       <div class="sb-group"><div class="sb-group-label">Wiki</div>
         ${item("i-scroll", "Wiki", "", "", "wiki")}
@@ -15686,12 +15840,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       <div class="sb-group"><div class="sb-group-label">Changes</div>
         ${item("i-git", "Versions & changes", "", "", "versions")}
       </div>
-      <div class="sb-group"><div class="sb-group-label">Governance</div>
-        ${item("i-book", "Glossary", "", "", "glossary")}
-        ${item("i-shield", "Policy sources", "", "", "governance")}  <!-- impl-sync 2026-07-31: renamed from "Governance" (nav + palette + page title; /governance route unchanged). Goals & drivers page DELETED — goals are graph nodes now (kind goal, generics stratum) on the canvas and Entities register. -->
-      </div>
       <div class="sb-group"><div class="sb-group-label">Tools</div>
-        ${item("i-upload", "Import", "", "", "ce-ingest")}
+        ${item("i-upload", "Import", "", "", "ce-ingest")}  <!-- mock-ahead: Import absorbs the old Policy sources screen as its Documents tab — one place documents enter the system. The statements they produce live on Rules → Statements. -->
+
         ${item("i-msg", "Interviews", "", "", "ce-interviews")}
         ${item("i-brain", "Insights", "", "", "ce-reasoning")}
       </div>`,
@@ -19063,7 +19214,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       /* source-doc badge — clickable back into the Statements tab, pre-filtered to its document */
       const srcChip = (src) => {
         const d = SRC_DOCS.find((x) => src.startsWith(x.name));
-        return `<span class="echip" style="font-family:var(--font-mono); font-size:var(--text-xs);${d ? " cursor:pointer;" : ""}" title="dcterms:source${d ? " — view this document’s statements" : ""}"${d ? ` onclick="event.stopPropagation();govJump('statements','${d.name}')"` : ""}>${src}</span>`;
+        return `<span class="echip" style="font-family:var(--font-mono); font-size:var(--text-xs);${d ? " cursor:pointer;" : ""}" title="dcterms:source${d ? " — view this document’s statements" : ""}"${d ? ` onclick="event.stopPropagation();axJump('statements','${d.name}')"` : ""}>${src}</span>`;
       };
       const rfcBadge = (rfc) =>
         `<span class="rfc-badge rfc-${rfc.toLowerCase()}" title="RFC-2119 → severity: MUST→Violation · SHOULD→Warning · MAY→Info">${rfc}</span>`;
@@ -19086,50 +19237,38 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scroll"/></svg>View document</button>
           <button class="ghost-btn" style="height:28px;" onclick="toast('info','Re-reading ${d.name} — comparing its statements against the model and rules…','View queue',()=>{showSub('ce-ingest','Import')})">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-sparkles"/></svg>Reconcile with AI</button>
-          <button class="ghost-btn" style="height:28px;" onclick="govJump('statements','${d.name}')">View statements</button>
+          <button class="ghost-btn" style="height:28px;" onclick="axJump('statements','${d.name}')">View statements</button>
           <button class="ghost-btn" style="height:28px;" title="This document is a typed wiki page (type: policy-doc) — one substrate, two surfaces" onclick="wkOpenGov('${d.name}')"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-scroll"/></svg>Wiki page</button>
         </div>
       </div>`;
           },
         ).join("");
       }
-      let govTabState = "docs";
-      function govTab(which) {
-        govTabState = which;
+      /* mock-ahead: the Policy sources screen is DELETED. Its documents view is the
+     Documents tab on Import, and its statements view is the Statements tab on Rules.
+     govTab/govJump are gone; impTab and axJump replace them. */
+      let impTabState = "queue";
+      function impTab(which) {
+        impTabState = which;
         document
-          .querySelectorAll("#sub-governance .tab")
+          .querySelectorAll("#sub-ce-ingest .tab")
           .forEach((t) =>
-            t.classList.toggle("active", t.dataset.govtab === which),
+            t.classList.toggle("active", t.dataset.imptab === which),
           );
-        ["docs", "statements"].forEach(
+        ["queue", "docs"].forEach(
           (k) =>
-            (document.getElementById("gov-" + k).style.display =
+            (document.getElementById("imp-" + k).style.display =
               k === which ? "block" : "none"),
         );
-        document.getElementById("gov-new-label").textContent =
-          which === "statements" ? "New statement" : "Add document";
       }
-      function govNew() {
-        if (govTabState === "statements")
-          openStatementDrawer(
-            null,
-          ); /* impl-sync 2026-07-31: StatementDrawer.tsx */
-        else
-          govNewDoc(); /* wave7: docs ARE wiki pages — open page creation preset to type: policy-doc (defined in the wave6a wiki block) */
-      }
-      /* deep link: showSub('governance') + govJump(tab[, docFilter]) */
-      function govJump(tab, doc) {
+      /* deep link: showSub('ce-ingest') + impJump(tab) */
+      function impJump(tab) {
         switchSection("constitution");
-        showSub("governance", "Policy sources");
-        if (doc !== undefined) {
-          govDocFilter = doc || "all";
-          govStatusFilter = "all";
-          buildStatements();
-        }
-        govTab(tab);
+        showSub("ce-ingest", "Import");
+        impTab(tab);
       }
-      /* mock-ahead: AxiomsTemplate tab switch; mirrors govTab() */
-      let axTabState = "checks";
+      /* mock-ahead: AxiomsTemplate tab switch */
+      let axTabState = "statements";
       function axTab(which) {
         axTabState = which;
         document
@@ -19137,20 +19276,30 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           .forEach((t) =>
             t.classList.toggle("active", t.dataset.axtab === which),
           );
-        ["checks", "derivations", "vocabulary", "questions"].forEach(
+        [
+          "statements",
+          "checks",
+          "derivations",
+          "vocabulary",
+          "questions",
+        ].forEach(
           (k) =>
             (document.getElementById("ax-" + k).style.display =
               k === which ? "block" : "none"),
         );
       }
-      /* deep link: showSub('axioms') + axJump(tab) */
-      function axJump(tab) {
+      /* deep link: showSub('axioms') + axJump(tab[, docFilter]) */
+      function axJump(tab, doc) {
         switchSection("constitution");
-        showSub("axioms", "Axioms");
+        showSub("axioms", "Rules");
         buildAxioms();
+        if (doc !== undefined) {
+          govDocFilter = doc || "all";
+          govStatusFilter = "all";
+          buildStatements();
+        }
         axTab(tab);
       }
-
       /* ---------- mock-ahead: axioms — Derivations, Vocabulary, Questions ----------
      Seeded inline like SRC_DOCS and STATEMENTS. Nothing here talks to a backend.
      Derivations land as DerivationReviewCard; review is BY RULE, never by fact
@@ -19344,37 +19493,104 @@ WHERE {
           ],
         },
       };
+      /* Each line is one OWL axiom, written as a sentence. `terms` are the model
+     terms it names: the enforceability check is "do these all exist?". A line the
+     model cannot support saves anyway, flagged inert, and starts working the day
+     its terms appear. */
       const VOCAB = [
         {
+          kind: "disjoint",
           type: "Disjoint classes",
           note: "catches 0",
-          lines: ["Nothing is both a Task and a Gateway"],
+          lines: [
+            {
+              id: "v-task-gateway",
+              text: "Nothing is both a Task and a Gateway",
+              terms: ["Task", "Gateway"],
+            },
+          ],
         },
         {
+          kind: "inverse",
           type: "Inverse properties",
           note: "derived 18 facts",
-          lines: ["owns is the inverse of owned by"],
+          lines: [
+            {
+              id: "v-owns-inverse",
+              text: "owns is the inverse of owned by",
+              terms: ["owns", "owned by"],
+            },
+          ],
         },
         {
+          kind: "transitive",
           type: "Transitive properties",
           note: "derived 9 facts",
-          lines: ["part of chains upward"],
+          lines: [
+            {
+              id: "v-part-of",
+              text: "part of chains upward",
+              terms: ["part of"],
+            },
+          ],
         },
       ];
+      /* Everything the model actually knows the name of. The enforceability verdict
+     is a set membership test against this, nothing cleverer. */
+      const MODEL_TERMS = [
+        "Task",
+        "Gateway",
+        "Component",
+        "Service",
+        "Staff",
+        "Site",
+        "Supplier",
+        "Purchase",
+        "owns",
+        "owned by",
+        "part of",
+        "runs",
+        "in suburb",
+        "in region",
+        "governed",
+      ];
+      /* A competency question is a saved query the model must be able to answer.
+     `fix` names the screen that closes the gap. `inert` means the question itself
+     cannot run yet, which is a different failure from running and returning nothing. */
       const COMPETENCY = [
-        { q: "Who owns the Payments API?", pass: true },
-        { q: "Which sites sell the seasonal blend?", pass: true },
-        { q: "What breaks if the roastery goes offline?", pass: true },
+        { id: "cq-owner", q: "Who owns the Payments API?", pass: true },
+        { id: "cq-blend", q: "Which sites sell the seasonal blend?", pass: true },
         {
+          id: "cq-roastery",
+          q: "What breaks if the roastery goes offline?",
+          pass: true,
+        },
+        {
+          id: "cq-training",
           q: "Which staff are trained for the espresso station?",
           pass: false,
           gap: "Missing: nothing links Staff to their training records.",
+          fix: { label: "Add the link", go: "types" },
         },
-        { q: "Which policies govern customer data?", pass: true },
         {
+          id: "cq-policies",
+          q: "Which policies govern customer data?",
+          pass: true,
+        },
+        {
+          id: "cq-cost",
           q: "What did we pay per kilo, by supplier, last quarter?",
           pass: false,
           gap: "Missing: purchases carry no price, so cost cannot be totalled.",
+          fix: { label: "Add the property", go: "types" },
+        },
+        {
+          id: "cq-allergen",
+          q: "Which menu items contain nuts?",
+          pass: false,
+          inert: true,
+          gap: "Cannot run: no allergen property exists, so the question has nothing to match.",
+          fix: { label: "Add the property", go: "types" },
         },
       ];
       /* mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point.
@@ -19484,7 +19700,7 @@ WHERE {
       </details>
       <div style="display:flex; gap:8px;">
         <button class="ghost-btn" style="height:28px;" onclick="openRuleEditor('${d.id}')">Edit rule and re-preview</button>
-        <button class="btn-grad" style="height:28px;" onclick="derivApply('${d.id}')">Apply ${derivApplyCount(d)} facts as one proposal</button>
+        <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:var(--text-md); font-weight:600;" onclick="derivApply('${d.id}')">Apply ${derivApplyCount(d)} facts as one proposal</button>
       </div>
     </div>`;
           }).join("");
@@ -19502,15 +19718,22 @@ WHERE {
           .querySelectorAll("#ax-derivations details")
           .forEach((el, i) => (el.open = open[i] || false));
       }
+      /* Applying a run is human-only in Agent permissions, so this stages a proposal
+     and stops. Same path whether a person or an agent pressed it; only the chip on
+     the card differs. */
       function derivApply(ruleId) {
         const d = DERIVATIONS.find((x) => x.id === ruleId);
+        const t = AGENT_TASKS.find((x) => x.id === "apply-derivation");
         toast(
           "success",
-          `Staged ${derivApplyCount(d)} derived facts as one proposal, attributed to “${d.title}”.`,
+          t.agent
+            ? `Applied ${derivApplyCount(d)} derived facts, attributed to “${d.title}”.`
+            : `Staged ${derivApplyCount(d)} derived facts as one proposal, attributed to “${d.title}”. ${t.escalates} approves it.`,
           "View proposal",
           () => {
             switchSection("constitution");
             showSub("versions", "Versions & changes");
+            openProposal("derived-governed");
           },
         );
       }
@@ -19521,28 +19744,97 @@ WHERE {
             (g) => `<div class="doc-card" style="margin-bottom:10px;">
       <div class="dc-head"><b>${g.type}</b><span class="pill">${g.lines.length}</span>
         <span class="mono" style="margin-left:auto; font-size:var(--text-2xs); color:var(--text-subtle);">${g.note}</span></div>
-      ${g.lines.map((l) => `<p class="cell-desc" style="margin:0;">${l}</p>`).join("")}
+      ${g.lines
+        .map((l) => {
+          const v = enforceableVocab(l.terms);
+          return `<div class="fact-row">
+          <span style="flex:1; min-width:0;${v.ok ? "" : " color:var(--text-subtle);"}">${l.text}${v.ok ? "" : ` <span class="pill" title="${v.why}">inert</span>`}</span>
+          <div class="row-actions">
+            <button class="icon-btn" style="width:26px;height:26px;" onclick="openVocabDrawer('${g.kind}','${l.id}')" aria-label="Edit ${l.text}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pencil"/></svg></button>
+            <button class="icon-btn" style="width:26px;height:26px;" onclick="vocabDelete('${l.id}')" aria-label="Delete ${l.text}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></button>
+          </div></div>`;
+        })
+        .join("")}
+      <button class="ghost-btn" style="margin-top:9px;" onclick="openVocabDrawer('${g.kind}')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>Add ${g.type.toLowerCase()}</button>
     </div>`,
           ).join("") +
           `<p class="hint">These are ordinary facts in the main graph. Edit them through a proposal, like any other fact.</p>`;
       }
+      /* The enforceability test, and it is deliberately dull: every term the sentence
+     names must exist in the model. A sentence that names nothing real can never fire,
+     so calling it a rule would be a lie. */
+      function enforceableVocab(terms) {
+        const missing = (terms || []).filter((t) => !MODEL_TERMS.includes(t));
+        return missing.length
+          ? {
+              ok: false,
+              why: `Blocked: no ${missing.length === 1 ? "term" : "terms"} named ${missing.map((m) => `“${m}”`).join(", ")}. Nothing would ever fire.`,
+            }
+          : { ok: true, why: "Enforceable: every term it names exists." };
+      }
+      function vocabDelete(id) {
+        VOCAB.forEach((g) => {
+          g.lines = g.lines.filter((l) => l.id !== id);
+        });
+        buildVocabulary();
+        toast(
+          "success",
+          "Removed from the vocabulary — staged on a proposal, like any other fact.",
+        );
+      }
       function buildQuestions() {
         const pass = COMPETENCY.filter((c) => c.pass).length;
         document.getElementById("ax-questions").innerHTML =
-          `<div class="cq-score"><div class="n">${41}</div>
-      <div><b style="font-size:var(--text-lg);">of 47 competency questions answered</b>
-      <div class="cell-desc">A competency question is a question the model must be able to answer. Six still cannot be answered, and each names what is missing.</div></div></div>` +
+          `<div class="cq-score"><div class="n">41</div>
+      <div><b style="font-size:var(--text-base);">of 47 competency questions answered</b>
+      <div class="cell-desc">A competency question is a question the model must be able to answer. You do not answer it here: you close the gap it names, and it turns green by itself.</div></div></div>` +
           `<div class="table-card"><table class="data-table"><thead><tr>
-      <th>Question</th><th style="width:90px;">Answered</th><th style="width:44%;">What is missing</th></tr></thead><tbody>` +
+      <th>Question</th><th style="width:90px;">Answered</th><th style="width:38%;">What is missing</th><th style="width:190px;"></th></tr></thead><tbody>` +
           COMPETENCY.map(
             (c) => `<tr>
         <td class="cell-desc">${c.q}</td>
-        <td><span class="sev sev-${c.pass ? "normal" : "violation"}" style="${c.pass ? "color:var(--success);" : ""}">${c.pass ? "pass" : "fail"}</span></td>
+        <td><span class="sev sev-${c.pass ? "normal" : c.inert ? "warning" : "violation"}" style="${c.pass ? "color:var(--success);" : ""}">${c.pass ? "pass" : c.inert ? "inert" : "fail"}</span></td>
         <td class="cell-desc" style="color:${c.pass ? "var(--text-subtle)" : "var(--text-muted)"};">${c.gap || "—"}</td>
+        <td><div class="row-actions" style="justify-content:flex-end;">
+          ${c.fix ? `<button class="ghost-btn" onclick="cqFix('${c.id}')">${c.fix.label} →</button>` : ""}
+          <button class="ghost-btn" onclick="cqRun('${c.id}')">Run</button>
+          <button class="icon-btn" style="width:26px;height:26px;" onclick="openQuestionDrawer('${c.id}')" aria-label="Edit ${c.q}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pencil"/></svg></button>
+          <button class="icon-btn" style="width:26px;height:26px;" onclick="cqDelete('${c.id}')" aria-label="Delete ${c.q}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></button>
+        </div></td>
       </tr>`,
           ).join("") +
           `</tbody></table></div>
-      <p class="hint">Sampled from the 47 recorded questions. ${pass} of the ${COMPETENCY.length} shown pass.</p>`;
+      <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+        <button class="ghost-btn" onclick="openQuestionDrawer()"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>Add a question</button>
+        <span class="hint" style="margin:0;">Sampled from the 47 recorded questions. ${pass} of the ${COMPETENCY.length} shown pass. <b>Inert</b> means the question cannot run at all yet — a different problem from running and finding nothing.</span>
+      </div>`;
+      }
+      /* The gap is the point: send the person to the screen that closes it. */
+      function cqFix(id) {
+        const c = COMPETENCY.find((x) => x.id === id);
+        switchSection("constitution");
+        showSub(c.fix.go, "Types");
+        toast(
+          "info",
+          `${c.gap} Add it here, and “${c.q}” starts passing on its own.`,
+        );
+      }
+      function cqRun(id) {
+        const c = COMPETENCY.find((x) => x.id === id);
+        toast(
+          c.pass ? "success" : "error",
+          c.pass
+            ? `“${c.q}” — answered, 4 rows.`
+            : c.inert
+              ? `“${c.q}” — could not run. ${c.gap}`
+              : `“${c.q}” — ran, 0 rows. ${c.gap}`,
+        );
+      }
+      function cqDelete(id) {
+        const i = COMPETENCY.findIndex((x) => x.id === id);
+        COMPETENCY.splice(i, 1);
+        buildQuestions();
+        toast("success", "Question removed.");
       }
       function apSelected() {
         return [
@@ -19595,7 +19887,146 @@ WHERE {
       </tr>`,
           ).join("") +
           `</tbody></table></div>
-      <p class="hint">An agent reads this before it acts: <span class="mono" style="font-size:var(--text-xs);">operation_policy(task)</span> answers with the row, and a human-only row tells the agent who to ask.</p>`;
+      <p class="hint">An agent reads this before it acts: <span class="mono" style="font-size:var(--text-xs);">operation_policy(task)</span> answers with the row. On a human-only row the agent still does the work — it stages a proposal, rings your bell and waits. <span class="lnk" style="color:var(--accent); cursor:pointer;" onclick="switchSection('constitution');showSub('versions','Versions &amp; changes');openProposal('derived-governed')">One is waiting now</span>.</p>`;
+      }
+
+      /* mock-ahead: the hand-authoring path for vocabulary and questions. The verdict
+     recomputes on every keystroke, exactly like updateShaclPreview() and the
+     monotonicity check. Nothing is blocked from saving: unenforceable saves inert,
+     because a question you cannot answer yet is still worth writing down. */
+      let axEditMode = "vocab",
+        axEditKind = null,
+        axEditId = null;
+      function openVocabDrawer(kind, id) {
+        axEditMode = "vocab";
+        axEditKind = kind;
+        axEditId = id || null;
+        const line = id
+          ? VOCAB.flatMap((g) => g.lines).find((l) => l.id === id)
+          : null;
+        document.getElementById("ax-edit-title").textContent = id
+          ? "Edit vocabulary"
+          : "Add vocabulary";
+        document.getElementById("ax-edit-label").textContent =
+          "Say it as a sentence";
+        document.getElementById("ax-edit-text").value = line ? line.text : "";
+        document.getElementById("ax-edit-hint").textContent =
+          "Name types and properties the model already has. “owns is the inverse of owned by” works because both properties exist.";
+        document.getElementById("ax-edit-save").onclick = saveAxEdit;
+        updateAxVerdict();
+        openAxEdit();
+      }
+      function openQuestionDrawer(id) {
+        axEditMode = "question";
+        axEditId = id || null;
+        const c = id ? COMPETENCY.find((x) => x.id === id) : null;
+        document.getElementById("ax-edit-title").textContent = id
+          ? "Edit question"
+          : "Add a question";
+        document.getElementById("ax-edit-label").textContent =
+          "Ask it in plain English";
+        document.getElementById("ax-edit-text").value = c ? c.q : "";
+        document.getElementById("ax-edit-hint").textContent =
+          "A question passes when the model can answer it. If it names something the model has no word for, it saves inert and starts checking itself once that word exists.";
+        document.getElementById("ax-edit-save").onclick = saveAxEdit;
+        updateAxVerdict();
+        openAxEdit();
+      }
+      function openAxEdit() {
+        document.getElementById("ax-edit-backdrop").classList.add("show");
+        document.getElementById("ax-edit-drawer").classList.add("show");
+        document.getElementById("ax-edit-text").focus();
+      }
+      function closeAxEdit() {
+        document.getElementById("ax-edit-backdrop").classList.remove("show");
+        document.getElementById("ax-edit-drawer").classList.remove("show");
+      }
+      /* Which model terms does this sentence name? Whole-word match against what the
+     model knows, longest first so "owned by" beats "owns". */
+      function termsNamed(text) {
+        const t = text.toLowerCase();
+        return [...MODEL_TERMS]
+          .sort((a, b) => b.length - a.length)
+          .filter((m) => t.includes(m.toLowerCase()));
+      }
+      function updateAxVerdict() {
+        const text = document.getElementById("ax-edit-text").value.trim();
+        const el = document.getElementById("ax-edit-verdict");
+        const named = termsNamed(text);
+        let v;
+        if (!text) {
+          v = { ok: false, why: "Nothing written yet." };
+        } else if (named.length === 0) {
+          v = {
+            ok: false,
+            why:
+              axEditMode === "vocab"
+                ? "Blocked: this names no type or property the model has. Nothing would ever fire."
+                : "Inert: this names nothing the model has a word for, so the query cannot run.",
+          };
+        } else {
+          v = {
+            ok: true,
+            why:
+              axEditMode === "vocab"
+                ? `Enforceable: names ${named.map((n) => `“${n}”`).join(", ")}, all of which exist.`
+                : `Runnable: names ${named.map((n) => `“${n}”`).join(", ")}, all of which exist.`,
+          };
+        }
+        el.className = `mono-verdict ${v.ok ? "safe" : "blocked"}`;
+        el.textContent = v.why;
+        document.getElementById("ax-edit-save").textContent = v.ok
+          ? "Save"
+          : "Save as inert";
+      }
+      function saveAxEdit() {
+        const text = document.getElementById("ax-edit-text").value.trim();
+        if (!text) {
+          toast("error", "Write the sentence first.");
+          return;
+        }
+        const named = termsNamed(text);
+        if (axEditMode === "vocab") {
+          const g = VOCAB.find((x) => x.kind === axEditKind) || VOCAB[0];
+          if (axEditId) {
+            const l = g.lines.find((x) => x.id === axEditId);
+            l.text = text;
+            l.terms = named;
+          } else {
+            g.lines.push({
+              id: `v-${Date.now()}`,
+              text,
+              terms: named,
+            });
+          }
+          buildVocabulary();
+        } else {
+          const inert = named.length === 0;
+          if (axEditId) {
+            const c = COMPETENCY.find((x) => x.id === axEditId);
+            c.q = text;
+            c.inert = inert;
+          } else {
+            COMPETENCY.push({
+              id: `cq-${Date.now()}`,
+              q: text,
+              pass: false,
+              inert,
+              gap: inert
+                ? "Cannot run: this names nothing the model has a word for."
+                : "Not answered yet — run it to see what is missing.",
+              fix: { label: "Add the property", go: "types" },
+            });
+          }
+          buildQuestions();
+        }
+        closeAxEdit();
+        toast(
+          "success",
+          named.length
+            ? "Saved, staged on a proposal like any other fact."
+            : "Saved as inert — it will start working the day the missing term exists.",
+        );
       }
 
       /* mock-ahead: WhyPanel over justify.ts proof trees (plan §7.4) */
@@ -20312,47 +20743,48 @@ WHERE {
         },
         /* impl-sync 2026-07-31: "Constitution rules" (renamed from Governance, paletteItems.ts);
        Goals & drivers page entry deleted — goals live on the canvas as `goal` nodes. */
-        /* mock-ahead: renamed again to "Policy sources"; the third entry now points at
-       Axioms → Checks, and two new entries cover Axioms and Agent permissions. */
+        /* mock-ahead: the Policy sources entries now point at Import → Documents and
+       Rules → Statements, because that screen is deleted. Agent permissions moved to
+       Settings → Models & AI, so it has no page entry of its own. */
         {
           group: "Pages",
           icon: "i-shield",
-          name: "Policy sources — Documents",
+          name: "Import — Documents",
           type: "Constitution",
-          go: () => govJump("docs"),
+          go: () => impJump("docs"),
+        },
+        {
+          group: "Pages",
+          icon: "i-brain",
+          name: "Rules — Statements",
+          type: "Constitution",
+          go: () => axJump("statements"),
         },
         {
           group: "Pages",
           icon: "i-shield",
-          name: "Policy sources — Statements",
-          type: "Constitution",
-          go: () => govJump("statements"),
-        },
-        {
-          group: "Pages",
-          icon: "i-shield",
-          name: "Axioms — Checks",
+          name: "Rules — Checks",
           type: "Constitution",
           go: () => axJump("checks"),
         },
         {
           group: "Pages",
           icon: "i-brain",
-          name: "Axioms — Derivations",
+          name: "Rules — Derivations",
           type: "Constitution",
           go: () => axJump("derivations"),
         },
         {
           group: "Pages",
           icon: "i-brain",
-          name: "Axioms — Vocabulary",
+          name: "Rules — Vocabulary",
           type: "Constitution",
           go: () => axJump("vocabulary"),
         },
         {
           group: "Pages",
           icon: "i-brain",
-          name: "Axioms — Questions",
+          name: "Rules — Questions",
           type: "Constitution",
           go: () => axJump("questions"),
         },
@@ -20907,6 +21339,43 @@ WHERE {
 
       /* ---------- proposals (Q1=C hybrid, Q2=C) ---------- */
       const PROPOSALS = [
+        /* mock-ahead: an agent hit a human-only row in Agent permissions, did the work,
+       and stopped before writing. There is no separate approvals queue: a request from
+       an agent is an ordinary proposal wearing an agent chip, reviewed the same way. */
+        {
+          id: "derived-governed",
+          name: "Owned components are governed",
+          status: "open",
+          owner: "Ops agent",
+          agent: "Ops agent",
+          opened: "today",
+          intent:
+            "Derivation run. 41 facts across 12 entities, two excluded and kept as exceptions. Applying a derivation run is human-only, so this is staged, not written.",
+          approvals: 0,
+          changes: [
+            {
+              e: "Payments API",
+              k: "Component",
+              tag: "ADD",
+              note: "governed = true — derived, not asserted",
+              st: "pending",
+            },
+            {
+              e: "Roastery SCADA",
+              k: "Component",
+              tag: "ADD",
+              note: "governed = true — derived, not asserted",
+              st: "pending",
+            },
+            {
+              e: "Till Sync",
+              k: "Component",
+              tag: "ADD",
+              note: "governed = true — derived, not asserted",
+              st: "pending",
+            },
+          ],
+        },
         {
           id: "menu",
           name: "Menu refresh Q3",
@@ -21171,6 +21640,7 @@ WHERE {
           <span class="av-sm" title="${p.owner}">${initials(p.owner)}</span>
           <span class="pn">${p.name}</span>
           ${statusPill(p.status)}
+          ${p.agent ? `<span class="pill" title="An agent did the work and stopped before writing. Approving it merges the proposal; rejecting it throws the work away.">requested by ${p.agent}</span>` : ""}
           ${counts.ADD ? `<span class="chg-tag chg-add">+${counts.ADD}</span>` : ""}
           ${counts.MOD ? `<span class="chg-tag chg-mod">~${counts.MOD}</span>` : ""}
           ${counts.DEL ? `<span class="chg-tag chg-del">−${counts.DEL}</span>` : ""}
@@ -22572,10 +23042,10 @@ WHERE {
           "The model holds rules and relationships; the wiki holds rationale, culture and context as typed markdown pages (Open Knowledge Format). Frontmatter links each page to the entities it explains, so AI can answer from both layers at once.",
           "Page edits become PAGE changes on the same proposals as model edits — one review, one history.",
         ],
-        governance: [
-          "Policy sources",
-          "Where the rules come from: the source documents and the individual statements extracted from them. The checkable statements become Checks on the Axioms screen.",
-          "Documents → Statements — each tab is one step of that pipeline.",
+        axioms: [
+          "Rules",
+          "Every rule the model carries, in the order they come into being: a statement quoted from a document, the check it compiles into, the derivations that work out new facts, the vocabulary that says what the types mean, and the questions the model must be able to answer.",
+          "Documents are uploaded on Import; the sentences pulled out of them arrive here as Statements.",
         ],
         "gov-docs": [
           "Documents",
@@ -24411,7 +24881,7 @@ WHERE {
               items
                 .map(
                   (s) =>
-                    `<div class="dv-stub-row" title="Open this statement's card" onclick="closeDocView();govJump('statements','${name}')"><b style="flex:none;">${s.name}</b>${rfcBadge(s.rfc)}<span class="cell-desc" style="min-width:0;">“${s.quote}”</span></div>`,
+                    `<div class="dv-stub-row" title="Open this statement's card" onclick="closeDocView();axJump('statements','${name}')"><b style="flex:none;">${s.name}</b>${rfcBadge(s.rfc)}<span class="cell-desc" style="min-width:0;">“${s.quote}”</span></div>`,
                 )
                 .join("") +
               `<p style="font-size:var(--text-sm); color:var(--text-subtle); margin-top:14px;">This document has no wiki page yet — create one from the Wiki area to give it a body.</p>`);
@@ -24460,13 +24930,12 @@ WHERE {
             `Versions — ${open} open proposal${open === 1 ? "" : "s"}`,
           glossary: () =>
             `Glossary — ${TERMS.length} terms, ${glossaryGapNodes().length} uncovered entities`,
-          governance: () =>
-            `Policy sources — ${{ docs: "Documents", statements: "Statements" }[govTabState]} tab`,
           axioms: () =>
-            `Axioms — ${{ checks: "Checks", derivations: "Derivations", vocabulary: "Vocabulary", questions: "Questions" }[axTabState]} tab`,
-          "agent-permissions": () =>
-            `Agent permissions — ${AGENT_TASKS.length} tasks`,
-          "ce-ingest": () => `Import — ${MUTS.length} staged changes`,
+            `Rules — ${{ statements: "Statements", checks: "Checks", derivations: "Derivations", vocabulary: "Vocabulary", questions: "Questions" }[axTabState]} tab`,
+          "ce-ingest": () =>
+            impTabState === "docs"
+              ? `Import — ${SRC_DOCS.length} documents`
+              : `Import — ${MUTS.length} staged changes`,
           "ce-reasoning": () =>
             `Insights — ${INSIGHT_CARDS.length} suggestions`,
         };
@@ -24743,9 +25212,9 @@ WHERE {
         w5CloseInspector();
         cpSync();
       };
-      const w5GovTab = govTab;
-      govTab = function (w) {
-        w5GovTab(w);
+      const w5AxTab = axTab;
+      axTab = function (w) {
+        w5AxTab(w);
         cpSync();
       };
 
@@ -25123,7 +25592,7 @@ WHERE {
             .replace(/\{\{stmt:([^}]+)\}\}/g, (_, name) => {
               const st = STATEMENTS.find((x) => x.name === name);
               if (!st) return name;
-              return `<span class="wk-stmt"${inert ? "" : ` onclick="govJump('statements','${st.doc}')"`}>${st.quote}<span class="anno" onclick="event.stopPropagation()"><b style="color:var(--text); display:block; margin-bottom:3px;">Extracted statement${st.shape ? ` → ${st.shape}` : " — recorded only"}</b><span class="mono" style="font-size:var(--text-xs);">oa:Annotation · prov:wasQuotedFrom · ${st.doc} ${st.sec}</span><span style="display:block; margin-top:5px;">${st.rfc} → ${st.rfc === "MUST" ? "Violation" : st.rfc === "SHOULD" ? "Warning" : "Info"} · click to open its card in Governance.</span></span></span>`;
+              return `<span class="wk-stmt"${inert ? "" : ` onclick="axJump('statements','${st.doc}')"`}>${st.quote}<span class="anno" onclick="event.stopPropagation()"><b style="color:var(--text); display:block; margin-bottom:3px;">Extracted statement${st.shape ? ` → ${st.shape}` : " — recorded only"}</b><span class="mono" style="font-size:var(--text-xs);">oa:Annotation · prov:wasQuotedFrom · ${st.doc} ${st.sec}</span><span style="display:block; margin-top:5px;">${st.rfc} → ${st.rfc === "MUST" ? "Violation" : st.rfc === "SHOULD" ? "Warning" : "Info"} · click to open its card in Governance.</span></span></span>`;
             })
         );
       }
@@ -25322,7 +25791,7 @@ WHERE {
         govDoc
           ? `<div class="side-card"><h6><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-shield"/></svg>Governance</h6>
         <p style="font-size:var(--text-sm); color:var(--text-muted); margin:0 0 8px; line-height:1.55;">This page <b>is</b> the governance document — one substrate, two surfaces. Its extracted statements and compiled rules live on the Governance tabs.</p>
-        <button class="ghost-btn" style="width:100%; justify-content:center;" onclick="govJump('statements','${govDoc}')">View its statements</button>
+        <button class="ghost-btn" style="width:100%; justify-content:center;" onclick="axJump('statements','${govDoc}')">View its statements</button>
       </div>`
           : ""
       }`;
@@ -25614,7 +26083,7 @@ WHERE {
             "success",
             `“${p.title}” added — it now appears in Governance → Documents and here in the wiki tree.`,
             "View in Governance",
-            () => govJump("docs"),
+            () => impJump("docs"),
           );
           return;
         }
