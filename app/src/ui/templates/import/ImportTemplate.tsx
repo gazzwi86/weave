@@ -13,11 +13,18 @@ import { RejectReasonModal } from "@ui/templates/versions/RejectReasonModal";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import { Tabs } from "@ui/molecules/tabs/Tabs";
 import type { ToastType } from "@ui/organisms/feedback/ToastProvider";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
+import { AddDocumentDrawer } from "@ui/templates/ingest/AddDocumentDrawer";
+import { DocumentsPanel } from "@ui/templates/ingest/DocumentsPanel";
+import { DocumentViewerDrawer } from "@ui/templates/ingest/DocumentViewerDrawer";
+import type { EntityRef } from "@ui/templates/axioms/axiomsDerive";
 
+import type { GovernanceResponse, Statement } from "@/lib/schemas/governance";
 import type { IngestDocument, IngestStatus } from "@/lib/schemas/ingest";
 import type { ImportQueueItem } from "@/lib/schemas/import";
+import type { WikiPage } from "@/lib/schemas/wiki";
 
 import type { Gates } from "../permissions";
 
@@ -97,6 +104,27 @@ export interface ImportTemplateProps {
   documents?: readonly IngestDocument[];
   /** Where an upload's finished proposal can be reviewed — usually "/versions". */
   proposalHref?: (proposalId: string) => string;
+  /**
+   * Documents tab (Phase 3a — moved off the deleted /governance page).
+   * Named `govDocuments` (not `documents`) because `documents` above already
+   * means something different here — this template's own upload history.
+   */
+  govDocuments?: GovernanceResponse["documents"];
+  govStatements?: readonly Statement[];
+  /** Named-graph active state per policy document name. */
+  activeGraphs?: Readonly<Partial<Record<string, boolean>>>;
+  onToggleGraph?: (docName: string) => void;
+  /** Wiki page per governance document name (W2 one substrate). */
+  docPages?: Readonly<Partial<Record<string, WikiPage>>>;
+  /** Node id → name/hue for `{{ent:…}}` chips in document bodies. */
+  entities?: Readonly<Partial<Record<string, EntityRef>>>;
+  onOpenEntity?: (id: string) => void;
+  onOpenWikilink?: (path: string) => void;
+  onEditDocument?: (docName: string) => void;
+  /** Jump to Rules' Statements tab — no doc filter carried across the route
+   *  (that deep link didn't exist before this tab moved off /governance;
+   *  wiring one is out of scope for Phase 3a). */
+  onViewStatements?: (docName: string) => void;
 }
 
 const SECTION_H =
@@ -235,61 +263,65 @@ function DocumentRow({
   );
 }
 
-export function ImportTemplate({
-  sources,
-  items = [],
-  gates = {},
-  onReviewChange,
-  aiDisabled = false,
+/**
+ * The "Staged changes" tab body — connector scan chips, dropzone/upload,
+ * the review queue and the upload-history "Documents" list. Split out of
+ * ImportTemplate (Phase 3a) purely to keep the parent under the complexity
+ * ceiling once the Documents tab (DocumentsPanel) was added alongside it —
+ * no behavioural change from what used to be ImportTemplate's own JSX.
+ */
+function QueuePanel({
+  aiDisabled,
   onConnectKey,
+  sources,
+  source,
+  setSource,
+  scan,
+  gates = {},
+  dropzoneNoteId,
+  toast,
+  uploadInputId,
   uploads = [],
   onUploadFile,
+  uploadNoteId,
+  items = [],
+  bulkApproveNoteId,
+  approveHigh,
   documents = [],
   proposalHref = (proposalId) => `/versions?proposal=${proposalId}`,
-}: Readonly<ImportTemplateProps>) {
-  const { toast } = useToast();
-  const uploadInputId = useId();
-  const dropzoneNoteId = useId();
-  const uploadNoteId = useId();
-  const bulkApproveNoteId = useId();
-  const [source, setSource] = useState(sources[0]?.name ?? "");
-  // The row being rejected, and the sentence the modal names it by. Rejecting requires
-  // a reason, so the modal collects it — `window.prompt` used to, which is neither
-  // focus-trapped, styleable, nor available to a screen reader on the same terms.
-  const [rejecting, setRejecting] = useState<{
-    item: ImportQueueItem;
-    subject: string;
-  } | null>(null);
-
-  const scan = () => {
-    toast(
-      "info",
-      `Weave can’t scan ${source} for changes yet — connector execution is on the ` +
-        `backlog (.SPEC.md §10). Upload a document instead, or check ` +
-        `Settings → Integrations for its connection status.`,
-    );
-  };
-
-  const approveHigh = () => {
-    if (onReviewChange === undefined) return;
-    const eligible = items.filter((i) => (i.confidence ?? 0) >= 0.9);
-    if (eligible.length === 0) {
-      toast("info", "Everything ≥90% confidence is already approved.");
-      return;
-    }
-    eligible.forEach((i) => {
-      onReviewChange(i.proposalId, i.seq, "accepted");
-    });
-    toast("success", `${String(eligible.length)} changes ≥90% confidence approved.`);
-  };
-
+  rejecting,
+  setRejecting,
+  onReviewChange,
+}: Readonly<{
+  aiDisabled: boolean;
+  onConnectKey?: () => void;
+  sources: readonly ImportSource[];
+  source: string;
+  setSource: (name: string) => void;
+  scan: () => void;
+  gates?: Gates;
+  dropzoneNoteId: string;
+  toast: (type: ToastType, message: string) => void;
+  uploadInputId: string;
+  uploads?: readonly IngestUploadState[];
+  onUploadFile?: (file: File) => void;
+  uploadNoteId: string;
+  items?: readonly ImportQueueItem[];
+  bulkApproveNoteId: string;
+  approveHigh: () => void;
+  documents?: readonly IngestDocument[];
+  proposalHref?: (proposalId: string) => string;
+  rejecting: { item: ImportQueueItem; subject: string } | null;
+  setRejecting: (value: { item: ImportQueueItem; subject: string } | null) => void;
+  onReviewChange?: (
+    proposalId: string,
+    seq: number,
+    status: "accepted" | "rejected",
+    reviewNote?: string,
+  ) => void;
+}>) {
   return (
-    <main className="mx-auto max-w-[1200px] px-8 py-7">
-      <PageHeader
-        eyebrow="Constitution"
-        title="Import"
-        sub="Bring what you already have — files and connected systems become typed, staged model changes with a confidence score and the source passage that justified each one. Nothing commits until you approve it onto a proposal."
-      />
+    <>
       {aiDisabled && (
         <ConnectKeyNotice
           className="mb-4"
@@ -469,6 +501,184 @@ export function ImportTemplate({
         Accepted changes stay on their proposal — the same reviewed, validated write path
         as manual edits. Rules run before merge, provenance recorded.
       </p>
+    </>
+  );
+}
+
+export function ImportTemplate({
+  sources,
+  items,
+  gates,
+  onReviewChange,
+  aiDisabled = false,
+  onConnectKey,
+  uploads,
+  onUploadFile,
+  documents,
+  proposalHref,
+  govDocuments = [],
+  govStatements = [],
+  activeGraphs = {},
+  onToggleGraph,
+  docPages = {},
+  entities = {},
+  onOpenEntity,
+  onOpenWikilink,
+  onEditDocument,
+  onViewStatements,
+}: Readonly<ImportTemplateProps>) {
+  const { toast } = useToast();
+  const uploadInputId = useId();
+  const dropzoneNoteId = useId();
+  const uploadNoteId = useId();
+  const bulkApproveNoteId = useId();
+  const [source, setSource] = useState(sources[0]?.name ?? "");
+  const [tab, setTab] = useState<"queue" | "docs">("queue");
+  const [viewingDoc, setViewingDoc] = useState<string | null>(null);
+  const [addDocOpen, setAddDocOpen] = useState(false);
+  const openEntity =
+    onOpenEntity ??
+    ((id: string) => {
+      toast("info", `Opening ${entities[id]?.label ?? id} on the canvas.`);
+    });
+  // The row being rejected, and the sentence the modal names it by. Rejecting requires
+  // a reason, so the modal collects it — `window.prompt` used to, which is neither
+  // focus-trapped, styleable, nor available to a screen reader on the same terms.
+  const [rejecting, setRejecting] = useState<{
+    item: ImportQueueItem;
+    subject: string;
+  } | null>(null);
+
+  const scan = () => {
+    toast(
+      "info",
+      `Weave can’t scan ${source} for changes yet — connector execution is on the ` +
+        `backlog (.SPEC.md §10). Upload a document instead, or check ` +
+        `Settings → Integrations for its connection status.`,
+    );
+  };
+
+  const approveHigh = () => {
+    if (onReviewChange === undefined) return;
+    const eligible = (items ?? []).filter((i) => (i.confidence ?? 0) >= 0.9);
+    if (eligible.length === 0) {
+      toast("info", "Everything ≥90% confidence is already approved.");
+      return;
+    }
+    eligible.forEach((i) => {
+      onReviewChange(i.proposalId, i.seq, "accepted");
+    });
+    toast("success", `${String(eligible.length)} changes ≥90% confidence approved.`);
+  };
+
+  return (
+    <main className="mx-auto max-w-[1200px] px-8 py-7">
+      <PageHeader
+        eyebrow="Constitution"
+        title="Import"
+        sub="Bring what you already have — files and connected systems become typed, staged model changes with a confidence score and the source passage that justified each one. Nothing commits until you approve it onto a proposal."
+        actions={
+          tab === "docs" ? (
+            <Button
+              size="md"
+              onClick={() => {
+                setAddDocOpen(true);
+              }}
+            >
+              <Icon name="zap" size={12} />
+              Add document
+            </Button>
+          ) : undefined
+        }
+      />
+      <Tabs
+        tabs={[
+          { id: "queue", label: "Staged changes" },
+          { id: "docs", label: "Documents" },
+        ]}
+        activeId={tab}
+        label="Import tabs"
+        onChange={(id) => {
+          setTab(id as "queue" | "docs");
+        }}
+      />
+      {tab === "docs" ? (
+        <DocumentsPanel
+          documents={govDocuments}
+          statements={govStatements}
+          activeGraphs={activeGraphs}
+          onToggleGraph={(docName) => {
+            onToggleGraph?.(docName);
+          }}
+          onViewDocument={setViewingDoc}
+          onReconcile={(name) => {
+            toast(
+              "info",
+              `Re-reading ${name} — comparing its statements against the model and rules…`,
+            );
+          }}
+          onViewStatements={(docName) => {
+            onViewStatements?.(docName);
+          }}
+          onEditDocument={onEditDocument}
+        />
+      ) : (
+        <QueuePanel
+          aiDisabled={aiDisabled}
+          onConnectKey={onConnectKey}
+          sources={sources}
+          source={source}
+          setSource={setSource}
+          scan={scan}
+          gates={gates}
+          dropzoneNoteId={dropzoneNoteId}
+          toast={toast}
+          uploadInputId={uploadInputId}
+          uploads={uploads}
+          onUploadFile={onUploadFile}
+          uploadNoteId={uploadNoteId}
+          items={items}
+          bulkApproveNoteId={bulkApproveNoteId}
+          approveHigh={approveHigh}
+          documents={documents}
+          proposalHref={proposalHref}
+          rejecting={rejecting}
+          setRejecting={setRejecting}
+          onReviewChange={onReviewChange}
+        />
+      )}
+      <DocumentViewerDrawer
+        documents={govDocuments}
+        viewingDoc={viewingDoc}
+        statements={govStatements}
+        docPages={docPages}
+        activeGraphs={activeGraphs}
+        entities={entities}
+        onClose={() => {
+          setViewingDoc(null);
+        }}
+        onViewStatements={(docName) => {
+          setViewingDoc(null);
+          onViewStatements?.(docName);
+        }}
+        onEntity={openEntity}
+        onOpenWikilink={onOpenWikilink}
+        onEditDocument={onEditDocument}
+      />
+      <AddDocumentDrawer
+        open={addDocOpen}
+        categories={[...new Set(govDocuments.map((d) => d.category))]}
+        onClose={() => {
+          setAddDocOpen(false);
+        }}
+        onCreate={(title) => {
+          setAddDocOpen(false);
+          toast(
+            "success",
+            `Draft policy page “${title}” created — statements are extracted for review once it's saved in the Wiki.`,
+          );
+        }}
+      />
     </main>
   );
 }

@@ -91,6 +91,9 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
   const OWNER_AXE_ROUTES = [
     "/wiki",
     "/governance?tab=rules",
+    // Rules (Phase 3a) — the real route now; /governance?tab=rules above stays
+    // only as a redirect-chain regression check.
+    "/rules",
     "/interviews",
     "/settings/members",
     "/settings/models",
@@ -167,6 +170,7 @@ const GATED_SURFACES = [
   "/glossary",
   "/wiki",
   "/governance?tab=rules",
+  "/rules",
   "/interviews",
   "/settings/members",
   "/settings/models",

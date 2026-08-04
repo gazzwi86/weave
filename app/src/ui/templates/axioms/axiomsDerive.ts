@@ -1,35 +1,39 @@
-import type { ConstraintType, Rule, Statement } from "@/lib/schemas/governance";
+import type { ConstraintType, Rule } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse, KindId } from "@/lib/schemas/graph";
 
 /**
- * Derivations for the Governance page — doc-card counts, humanised kind
- * pickers (wave-7 item 2), entity lookups and the SHACL preview. Shared by
- * the route container, the template and its stories.
+ * Derivations for the Rules page (UI word "Rules" — code word stays `axiom`,
+ * see AxiomsTemplate.tsx's header comment for why). Tab pipeline, humanised
+ * kind pickers, entity lookups and the SHACL preview. Shared by the route
+ * container, the template and its stories.
+ *
+ * Moved from governance/governanceDerive.ts when Governance was deleted
+ * (Phase 3a, .claude/plans/axioms-and-reasoner.md §19.5). `docStats` and
+ * `wikiPathForDoc` went to ui/templates/ingest/documentsDerive.ts instead —
+ * they describe the Documents tab, which landed on Import, not here.
  */
+
+/** The five Rules tabs, in pipeline order — a rule starts life as a
+ *  Statement, compiles to a Check, and (Phase 3b/4) fires Derivations against
+ *  a Vocabulary the Questions tab tests. */
+export type AxTab = "statements" | "checks" | "derivations" | "vocabulary" | "questions";
+
+export const AXIOM_TABS: readonly { id: AxTab; label: string }[] = [
+  { id: "statements", label: "Statements" },
+  { id: "checks", label: "Checks" },
+  { id: "derivations", label: "Derivations" },
+  { id: "vocabulary", label: "Vocabulary" },
+  { id: "questions", label: "Questions" },
+];
+
+/** `?tab=` query param → the tab it names; an unknown or absent value falls
+ *  back to Statements. */
+export function tabFromParam(raw: string | null): AxTab {
+  return AXIOM_TABS.find((t) => t.id === raw)?.id ?? "statements";
+}
 
 /** Re-exported for existing consumers — the schema now owns the alias. */
 export type { GovDocument } from "@/lib/schemas/governance";
-
-export interface DocStats {
-  statements: number;
-  compiled: number;
-  recorded: number;
-}
-
-/** Per-document counts, derived from the statements list (never stored). */
-export function docStats(docName: string, statements: readonly Statement[]): DocStats {
-  const items = statements.filter((s) => s.document === docName);
-  const compiled = items.filter((s) => s.shape !== null).length;
-  return { statements: items.length, compiled, recorded: items.length - compiled };
-}
-
-/** Governance documents ARE typed wiki pages (W2): doc name → wiki path. */
-export function wikiPathForDoc(name: string): string {
-  return `governance/${name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")}`;
-}
 
 /** "Task — a single unit of work in a flow, done by an actor or component". */
 export function humaniseKind(label: string, description: string): string {
@@ -97,7 +101,7 @@ export interface EntityRef {
   color?: string;
 }
 
-/** Node id → display name + kind hue, for `{{ent:…}}` chips in doc bodies. */
+/** Node id → display name + kind hue, for `{{ent:…}}` chips in statement/doc chips. */
 export function entityLookup(
   graph: Pick<ExploreGraphResponse, "kinds" | "nodes">,
 ): Partial<Record<string, EntityRef>> {

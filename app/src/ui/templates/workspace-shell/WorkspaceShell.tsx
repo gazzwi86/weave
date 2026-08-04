@@ -62,7 +62,7 @@ export interface WorkspaceShellProps {
   onPaletteOpen: () => void;
   /** Live entities/relations/violations counts, shown on every route — see Topbar.tsx. */
   counts?: TopbarCounts;
-  /** Violations count → Governance's rules tab. */
+  /** Violations count → Rules' checks tab. */
   onViolationsClick: () => void;
   /** Entities count → the Entities list. */
   onEntitiesClick: () => void;

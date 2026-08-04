@@ -123,7 +123,7 @@ export function StatementCard({
       </div>
       <blockquote className="my-2 rounded-r-lg border-l-[3px] border-kind-policy bg-overlay px-3 py-2 text-md italic leading-relaxed text-text">
         “{quote}”
-        <span className="mt-[5px] block font-mono text-2xs not-italic text-text-subtle">
+        <span className="mt-[5px] block font-mono text-2xs not-italic text-text-muted">
           prov:wasQuotedFrom · {doc} {section} · dcterms:source
         </span>
       </blockquote>

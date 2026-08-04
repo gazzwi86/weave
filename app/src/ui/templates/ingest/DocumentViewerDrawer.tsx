@@ -1,17 +1,20 @@
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
+import type { EntityRef } from "@ui/templates/axioms/axiomsDerive";
+
 import type { GovernanceResponse, Statement } from "@/lib/schemas/governance";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { DocViewerDrawer } from "./DocViewerDrawer";
-import type { EntityRef } from "./governanceDerive";
 
 /**
- * GovernanceViewerDrawer — wraps DocViewerDrawer with its "is a document even
- * selected" + fallback-handler branches, extracted out of GovernanceTemplate
- * to keep that function's cyclomatic complexity down.
+ * DocumentViewerDrawer — wraps DocViewerDrawer with its "is a document even
+ * selected" + fallback-handler branches, extracted out of ImportTemplate (was
+ * GovernanceTemplate before the Documents tab moved here in Phase 3a) to keep
+ * that function's cyclomatic complexity down. Renamed from
+ * GovernanceViewerDrawer to match its new file name.
  */
-export interface GovernanceViewerDrawerProps {
+export interface DocumentViewerDrawerProps {
   documents: GovernanceResponse["documents"];
   viewingDoc: string | null;
   statements: readonly Statement[];
@@ -25,7 +28,7 @@ export interface GovernanceViewerDrawerProps {
   onEditDocument?: (docName: string) => void;
 }
 
-export function GovernanceViewerDrawer({
+export function DocumentViewerDrawer({
   documents,
   viewingDoc,
   statements,
@@ -37,7 +40,7 @@ export function GovernanceViewerDrawer({
   onEntity,
   onOpenWikilink,
   onEditDocument,
-}: Readonly<GovernanceViewerDrawerProps>) {
+}: Readonly<DocumentViewerDrawerProps>) {
   const { toast } = useToast();
   const viewing = documents.find((d) => d.name === viewingDoc);
   if (viewing === undefined) return null;

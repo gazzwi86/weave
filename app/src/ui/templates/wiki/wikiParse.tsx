@@ -5,7 +5,7 @@ import type { WikiBlock, WikiSpan } from "@ui/molecules/wiki-page/WikiPageRender
  * (`## ` headings, `<b>/<i>`, `[[path|label]]` wikilinks, `{{ent:id}}` entity
  * chips, `{{stmt:Name}}` extracted-statement annotations, `{{gap:name}}`
  * unlinked mentions) into the typed block model `WikiPageRenderer` renders.
- * Index-based scanning, like `templates/governance/docBody.ts` (the sonar
+ * Index-based scanning, like `templates/ingest/docBody.ts` (the sonar
  * super-linear-regex rule bans the regex tokenizer version).
  */
 export interface WikiEntityRef {

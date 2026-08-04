@@ -6,13 +6,13 @@ import type { RuleDrawerSeed } from "./RuleDrawer";
 import type { StatementDrawerSeed } from "./StatementDrawer";
 
 /**
- * useGovernanceDrawers — the drawer/modal states (doc viewer, add-doc, rule
- * drawer, statement drawer, retire-confirm, delete-statement-confirm) grouped
- * into one hook so GovernanceTemplate declares fewer top-level useState calls.
+ * useAxiomsDrawers — the drawer/modal states (rule drawer, statement drawer,
+ * retire-confirm, delete-statement-confirm) grouped into one hook so
+ * AxiomsTemplate declares fewer top-level useState calls. Split off
+ * useGovernanceDrawers.ts's `viewingDoc`/`addDocOpen` state, which moved to
+ * Import's Documents tab with the panel they belong to.
  */
-export function useGovernanceDrawers() {
-  const [viewingDoc, setViewingDoc] = useState<string | null>(null);
-  const [addDocOpen, setAddDocOpen] = useState(false);
+export function useAxiomsDrawers() {
   const [ruleDrawer, setRuleDrawer] = useState<{
     open: boolean;
     seed: RuleDrawerSeed | null;
@@ -25,10 +25,6 @@ export function useGovernanceDrawers() {
   const [deletingStatement, setDeletingStatement] = useState<Statement | null>(null);
 
   return {
-    viewingDoc,
-    setViewingDoc,
-    addDocOpen,
-    setAddDocOpen,
     ruleDrawer,
     openRuleDrawer: (seed: RuleDrawerSeed | null) => {
       setRuleDrawer({ open: true, seed });

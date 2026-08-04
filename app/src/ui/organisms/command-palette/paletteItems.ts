@@ -22,7 +22,6 @@ const PAGE_LABELS: Readonly<Record<string, { name: string; section: string }>> =
   wiki: { name: "Wiki", section: "Constitution" },
   versions: { name: "Versions & changes", section: "Constitution" },
   glossary: { name: "Glossary", section: "Constitution" },
-  governance: { name: "Constitution rules", section: "Constitution" },
   "ce-ingest": { name: "Import", section: "Constitution" },
   "ce-interviews": { name: "Interviews", section: "Constitution" },
   "ce-reasoning": { name: "Insights", section: "Constitution" },
@@ -38,14 +37,62 @@ const PAGE_LABELS: Readonly<Record<string, { name: string; section: string }>> =
   "set-profile": { name: "Settings — Profile & preferences", section: "Settings" },
 };
 
-export const STATIC_PAGE_ITEMS: readonly PaletteItem[] = Object.entries(PAGE_LABELS).map(
-  ([id, { name, section }]) => ({
+/**
+ * Rules' five tabs and Import's Documents tab each need their own row —
+ * unlike every other PAGE_LABELS entry, "Rules" has no single destination of
+ * its own, so these carry a `?tab=` query string PAGE_LABELS' generic
+ * `id → route` mapping can't express. Mirrors prototype.html's PALETTE_ITEMS
+ * (Phase 3a) — Agent permissions deliberately has no row here; it moved to
+ * Settings → Models & AI (Phase 2b), so it has no page entry of its own.
+ */
+const TAB_PAGE_ITEMS: readonly PaletteItem[] = [
+  {
+    id: "page:/import?tab=docs",
+    group: "Pages",
+    name: "Import — Documents",
+    type: "Constitution",
+  },
+  {
+    id: "page:/rules?tab=statements",
+    group: "Pages",
+    name: "Rules — Statements",
+    type: "Constitution",
+  },
+  {
+    id: "page:/rules?tab=checks",
+    group: "Pages",
+    name: "Rules — Checks",
+    type: "Constitution",
+  },
+  {
+    id: "page:/rules?tab=derivations",
+    group: "Pages",
+    name: "Rules — Derivations",
+    type: "Constitution",
+  },
+  {
+    id: "page:/rules?tab=vocabulary",
+    group: "Pages",
+    name: "Rules — Vocabulary",
+    type: "Constitution",
+  },
+  {
+    id: "page:/rules?tab=questions",
+    group: "Pages",
+    name: "Rules — Questions",
+    type: "Constitution",
+  },
+];
+
+export const STATIC_PAGE_ITEMS: readonly PaletteItem[] = [
+  ...Object.entries(PAGE_LABELS).map(([id, { name, section }]) => ({
     id: `page:${ITEM_ROUTES[id] ?? "/overview"}`,
     group: "Pages",
     name,
     type: section,
-  }),
-);
+  })),
+  ...TAB_PAGE_ITEMS,
+];
 
 /** The global "New" menu's six create actions — same six as Topbar's New menu
  *  (Topbar.tsx's `NEW_MENU_ITEMS`), reachable from the palette too. */

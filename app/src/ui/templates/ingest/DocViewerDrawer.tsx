@@ -6,12 +6,13 @@ import { Pill } from "@ui/atoms/Pill";
 import { PencilIcon } from "@ui/molecules/mutation-card/icons";
 import { WikiPageRenderer } from "@ui/molecules/wiki-page/WikiPageRenderer";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
+import type { EntityRef } from "@ui/templates/axioms/axiomsDerive";
 
 import type { Statement } from "@/lib/schemas/governance";
 import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { parseDocBody } from "./docBody";
-import type { EntityRef, GovDocument } from "./governanceDerive";
+import type { GovDocument } from "./documentsDerive";
 
 /**
  * DocViewerDrawer — "View document" as a wiki-page-style read (W2 one

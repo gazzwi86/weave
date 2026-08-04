@@ -1,8 +1,7 @@
 import type { WikiBlock, WikiSpan } from "@ui/molecules/wiki-page/WikiPageRenderer";
+import type { EntityRef } from "@ui/templates/axioms/axiomsDerive";
 
 import type { Statement } from "@/lib/schemas/governance";
-
-import type { EntityRef } from "./governanceDerive";
 
 /**
  * Minimal parser turning a stored policy-doc wiki body (the mock's markdown
