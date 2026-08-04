@@ -5,16 +5,37 @@
  * records the tool-call transcript. Everything the agent stages lands on a
  * proposal branch like any other caller; an eval run never merges.
  *
- * Needs a live stack: WEAVE_MCP_TOKEN (mint one over /api/v1/agent-tokens or in
- * Settings) and optionally WEAVE_BASE_URL (default http://localhost:3000). The
- * harness skips session cases loudly when the token is absent, because CI's
- * evals job has a key but not a running app.
+ * Unlike the rest of the harness (lib/model.mjs), this driver is NOT
+ * provider-agnostic — it always spends real Anthropic tokens (decided
+ * 2026-08-04: an OpenAI-compatible tool-calling port is out of scope, CI stays
+ * hardcoded to Anthropic). That means it needs its own explicit opt-in,
+ * separate from merely having a key lying around: WEAVE_MCP_TOKEN (mint one
+ * over /api/v1/agent-tokens or in Settings), ANTHROPIC_API_KEY, AND
+ * EVALS_ALLOW_ANTHROPIC=1. Any one missing is a loud, named skip — never a
+ * crash and never a silent spend. CI's evals job sets all three deliberately;
+ * a dev running `pnpm evals` locally against Ollama, with an ANTHROPIC_API_KEY
+ * left in .env for the app's own AI features, does NOT have the opt-in set,
+ * so this stays a no-op for them.
  */
 import Anthropic from "@anthropic-ai/sdk";
 
 const DRIVER_MODEL = "claude-sonnet-5";
 
-export const sessionEnvReady = () => Boolean(process.env.WEAVE_MCP_TOKEN);
+/** Null when ready to run; otherwise the reason, named, for a loud skip. */
+export function sessionSkipReason() {
+  if (!process.env.WEAVE_MCP_TOKEN) {
+    return "needs WEAVE_MCP_TOKEN + a running app";
+  }
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return "needs ANTHROPIC_API_KEY (this suite drives a real Anthropic model)";
+  }
+  if (!process.env.EVALS_ALLOW_ANTHROPIC) {
+    return "needs EVALS_ALLOW_ANTHROPIC=1 (explicit opt-in: this suite spends real Anthropic tokens)";
+  }
+  return null;
+}
+
+export const sessionEnvReady = () => sessionSkipReason() === null;
 
 export async function runSession(session) {
   const baseUrl = process.env.WEAVE_BASE_URL ?? "http://localhost:3000";

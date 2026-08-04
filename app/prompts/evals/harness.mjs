@@ -18,13 +18,13 @@ import { fileURLToPath } from "node:url";
 
 import { isGate, runChecks } from "./lib/checks.mjs";
 import { runJudge } from "./lib/judge.mjs";
-import { complete, unfence } from "./lib/model.mjs";
+import { complete, resolveRoute, unfence } from "./lib/model.mjs";
 import { loadPrompt, render } from "./lib/render.mjs";
 import {
   isSessionGate,
   runSession,
   runSessionChecks,
-  sessionEnvReady,
+  sessionSkipReason,
 } from "./lib/session.mjs";
 import { runSparqlCheck } from "./lib/sparql.mjs";
 
@@ -51,6 +51,16 @@ const resolveFiles = async (value, suiteDir) => {
   }
   return value;
 };
+
+// Named per-case, printed alongside PASS/FAIL/SKIP so a run mixing providers
+// (an Ollama-connected workspace grading some cases against a pinned
+// Anthropic judge, say) never reads as one undifferentiated run.
+async function caseProvider(suite, kase) {
+  if (kase.session) return "Anthropic (mcp.tools driver, hardcoded)";
+  const prompt = await loadPrompt(kase.prompt ?? suite);
+  const route = await resolveRoute(prompt.meta.tier, prompt.meta.eval_model);
+  return route.provider;
+}
 
 async function runOnce(suite, suiteDir, kase) {
   if (kase.session) {
@@ -192,11 +202,15 @@ for (const suite of suites) {
       suiteDir,
     );
     if (smoke && kase.smoke !== true) continue;
-    if (kase.session && !sessionEnvReady()) {
-      console.log(`  SKIP ${file}: session case needs WEAVE_MCP_TOKEN + a running app`);
-      skipped += 1;
-      continue;
+    if (kase.session) {
+      const reason = sessionSkipReason();
+      if (reason) {
+        console.log(`  SKIP ${file}: session case ${reason}`);
+        skipped += 1;
+        continue;
+      }
     }
+    const provider = await caseProvider(suite, kase);
     const runs = smoke ? 1 : (kase.runs ?? 3);
     const perRun = [];
     for (let i = 0; i < runs; i += 1) perRun.push(await runOnce(suite, suiteDir, kase));
@@ -204,10 +218,10 @@ for (const suite of suites) {
     const failures = aggregate(kase, perRun);
     ran += 1;
     if (failures.length === 0) {
-      console.log(`  PASS ${file} (${runs} run${runs === 1 ? "" : "s"})`);
+      console.log(`  PASS ${file} (${runs} run${runs === 1 ? "" : "s"}) [${provider}]`);
     } else {
       failed += 1;
-      console.log(`  FAIL ${file}`);
+      console.log(`  FAIL ${file} [${provider}]`);
       for (const failure of failures) console.log(`       ${failure}`);
     }
   }

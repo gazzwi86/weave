@@ -120,9 +120,41 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
   (`pass: null`, see Scoring) instead of failing the run.
 - `mcp.tools` cases also need a running stack: `WEAVE_MCP_TOKEN` (mint over
   `/api/v1/agent-tokens`, see `docs/contributing/setup.md` §5) and optionally
-  `WEAVE_BASE_URL` (default `http://localhost:3000`). Without a token the
-  harness skips those cases loudly instead of failing them, because CI has a
-  key but no app.
+  `WEAVE_BASE_URL` (default `http://localhost:3000`). Its driver
+  (`lib/session.mjs`) hardcodes Anthropic (see "Cost story" below), so it also
+  needs `ANTHROPIC_API_KEY` and `EVALS_ALLOW_ANTHROPIC=1`. A missing
+  one produces a loud, named skip (`SKIP <file>: session case needs …`), not a
+  crash and not a silent spend.
+- **Every PASS/FAIL line names the provider it ran against**, for example
+  `PASS clean-single-owner.json (3 runs) [Ollama]` or `[Anthropic (mcp.tools
+driver, hardcoded)]`. This exists so a run that grades some cases on Ollama
+  and others on Anthropic never reads as one undifferentiated run: check the
+  provider column before trusting a result.
+
+### Cost story: dev vs. CI
+
+- **Dev**: run the compose stack, connect Ollama in Settings → Models, and
+  leave `EVALS_ALLOW_ANTHROPIC` unset. Every non-`mcp.tools` case then routes
+  through the DB, provider-agnostic, the same as the app: Ollama, when a
+  workspace connects it, never Anthropic by accident even when
+  `ANTHROPIC_API_KEY` sits in `.env` for the app's own AI features. `mcp.tools`
+  cases skip loudly (named above) until someone deliberately sets
+  `EVALS_ALLOW_ANTHROPIC=1`, because that suite has no local-model path: it
+  hardcodes Anthropic and always spends real tokens when it runs. Judge
+  dimensions that pin an Anthropic-only model (for example `claude-haiku-4-5`)
+  abstain (`pass: null`) on an Ollama-only workspace rather than falling back
+  to a paid call. See Scoring.
+- **CI**: no `DATABASE_URL` exists, so every case falls back to the
+  pre-existing literal-Anthropic-model contract, gated behind the `evals`
+  environment's required reviewer (see below) so nothing runs unattended. CI
+  also sets `EVALS_ALLOW_ANTHROPIC=1`, but `mcp.tools` stays skipped there
+  regardless: CI has the key but no running app, so `WEAVE_MCP_TOKEN` stays
+  unset.
+- The knob that matters day to day is `EVALS_ALLOW_ANTHROPIC`. It gates only
+  the `mcp.tools` driver. Every other suite's cost safety comes from whether
+  `DATABASE_URL` exists and which provider a workspace connects: spending
+  Anthropic tokens there is a Settings → Models choice, not an eval-harness
+  one.
 - Exit code is non-zero on any failing case. Skips and zero cases exit 0.
   Deliberately NOT part of `pnpm gate`.
 - **In CI: a skippable, human-approved stage.** `.github/workflows/evals.yml`
@@ -174,3 +206,8 @@ hands it the task, records the tool-call transcript, and applies the checks to
 transcript + final answer. Everything the agent stages lands on a proposal
 branch like any other caller: an eval run never merges, and there is no merge
 tool to call.
+
+Unlike every other suite, this one is not provider-agnostic: it is always
+Anthropic, always a real spend, by deliberate choice (the team ruled out a
+full OpenAI-compatible tool-calling port). See "Cost story" above for the
+three things it needs to run at all, and why the local default is a no-op.
