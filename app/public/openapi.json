@@ -577,6 +577,44 @@
                         "warnings"
                       ],
                       "additionalProperties": false
+                    },
+                    "derivedEdges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "connector": {
+                            "type": "string",
+                            "enum": [
+                              "owns",
+                              "assignment",
+                              "serving",
+                              "relates",
+                              "manages",
+                              "composed",
+                              "influences",
+                              "realizes"
+                            ]
+                          },
+                          "rationale": {
+                            "description": "Why this relationship holds — the ontology's own 'why', so the graph carries reasoning, not just the wiki",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "target",
+                          "connector"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The last main-graph derivation run's fired facts, as edges"
                     }
                   },
                   "required": [
@@ -587,7 +625,8 @@
                     "nodes",
                     "edges",
                     "versions",
-                    "stats"
+                    "stats",
+                    "derivedEdges"
                   ],
                   "additionalProperties": false
                 }

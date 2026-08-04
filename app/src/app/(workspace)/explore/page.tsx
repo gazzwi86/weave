@@ -21,7 +21,6 @@ import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import {
   askAnswerFromResult,
-  inferredEdgesFrom,
   termTipsFrom,
   wikiIndexFrom,
   withStratumColors,
@@ -293,7 +292,7 @@ function ExploreContainer() {
       currentVersion={response.currentVersion}
       termTips={termTips}
       wikiPages={wikiIndexFrom(wikiQuery.data?.data.pages ?? [])}
-      inferredEdges={inferredEdgesFrom(edges)}
+      inferredEdges={response.derivedEdges}
       {...askProps(ask, graph)}
       // Role never blocks a read (permissions.ts), so this is the no-key reason —
       // the same merge /ask's own container does, not a second degraded state.

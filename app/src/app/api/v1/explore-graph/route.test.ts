@@ -45,6 +45,15 @@ describe("GET /api/v1/explore-graph", () => {
     ]);
   });
 
+  it("carries the reasoner's derived edges as a separate array from asserted edges", async () => {
+    // Phase 4 task 6 (axioms-and-reasoner.md §19.7): `derivedEdges` is the
+    // dashed x-ray, never merged into `edges` — §7.5's invariant that
+    // `urn:weave:graph:derived` stays invisible to normal graph reads.
+    const res = await GET(req("/api/v1/explore-graph"));
+    const body = await jsonOf<ExploreGraphResponse>(res);
+    expect(Array.isArray(body.derivedEdges)).toBe(true);
+  });
+
   it("carries seeded entity tags — the legend's tag rows filter on them", async () => {
     const res = await GET(req("/api/v1/explore-graph"));
     const body = await jsonOf<ExploreGraphResponse>(res);

@@ -184,6 +184,9 @@ export const loadGraph = (): Promise<typeof graph> => Promise.resolve(graph);
 export const exploreSlice = (): Promise<ExploreGraphResponse> =>
   Promise.resolve({
     ...graph,
+    // Fixture has no derivation runs — the reasoner x-ray is simply empty
+    // (store/graph.ts's `loadDerivedEdges` reads live quads, not this fixture).
+    derivedEdges: [],
     stats: {
       entities: graph.nodes.length,
       relations: graph.edges.length,

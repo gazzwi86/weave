@@ -197,6 +197,13 @@ export const ExploreGraphResponseSchema = GraphSchema.extend({
       .describe("Derived from governance rules (sh:Violation fails)"),
     warnings: z.number().int(),
   }),
+  // Phase 4 task 6 (axioms-and-reasoner.md §19.7): the reasoner's own x-ray,
+  // real quads from `urn:weave:graph:derived` (never merged into `edges`
+  // above — that invariant, §7.5, is unchanged), rendered dashed on the
+  // canvas. Replaces the mock `inferredEdgesFrom` placeholder.
+  derivedEdges: z
+    .array(GraphEdgeSchema)
+    .describe("The last main-graph derivation run's fired facts, as edges"),
 });
 export type ExploreGraphResponse = z.infer<typeof ExploreGraphResponseSchema>;
 

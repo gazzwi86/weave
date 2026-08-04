@@ -37,6 +37,7 @@ import type {
 } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { ModelsConfig } from "@/lib/schemas/models";
+import type { DerivationRunEnqueued } from "@/lib/schemas/reason";
 
 import { useGates } from "../useGates";
 
@@ -52,6 +53,11 @@ function RulesContainer() {
   // Deep link from e.g. the Versions page's compliance chip/preflight row —
   // ?tab=checks&axiom=<shapeId> pre-expands that shape's fails.
   const axiomParam = searchParams.get("axiom") ?? undefined;
+  // §19.7 task 6: "Edit rule and re-preview" (DerivationsPanel) lands here
+  // with `&repreview=1` — once the rule commits, start a fresh derivation
+  // run over it and land back on the Derivations tab already viewing it,
+  // instead of leaving the reviewer to start the run by hand.
+  const repreview = searchParams.get("repreview") === "1";
 
   const commitRule = useMutation({
     mutationFn: (form: RuleForm) =>
@@ -67,7 +73,15 @@ function RulesContainer() {
           message: form.message,
         }),
       }),
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      invalidate();
+      if (!repreview) return;
+      const enqueued = await api<DerivationRunEnqueued>("/api/v1/derivations/runs", {
+        method: "POST",
+      });
+      void queryClient.invalidateQueries({ queryKey: ["derivation-runs"] });
+      router.push(`/rules?tab=derivations&run=${encodeURIComponent(enqueued.data.id)}`);
+    },
   });
   const retireRule = useMutation({
     mutationFn: (rule: Rule) =>
