@@ -342,6 +342,36 @@ const FACT_ROW_SQL = `
          premises, status
   FROM derived_fact WHERE run_id = $1 ORDER BY seq`;
 
+/** Excludes the given fact `seq`s from `runId`: records each conclusion's
+ *  identity as a permanent `axiom_exception` (so a later run never
+ *  re-proposes it, keyed by the conclusion, not the run — warning 4) and
+ *  marks the `derived_fact` rows `excluded`. Returns the number marked. */
+export async function excludeFacts(
+  runId: string,
+  seqs: readonly number[],
+  actor: string,
+  reason?: string,
+  x: Executor = getPool(),
+): Promise<number> {
+  if (seqs.length === 0) return 0;
+  await x.query(
+    `INSERT INTO axiom_exception
+       (axiom_iri, s, p, o, o_kind, o_datatype, o_lang, reason, excluded_by)
+     SELECT f.axiom_iri, f.s, f.p, f.o, f.o_kind,
+            COALESCE(f.o_datatype, ''), COALESCE(f.o_lang, ''), $3, $4
+     FROM derived_fact f
+     WHERE f.run_id = $1 AND f.seq = ANY($2::int[])
+     ON CONFLICT DO NOTHING`,
+    [runId, seqs, reason ?? "excluded from review", actor],
+  );
+  const { rowCount } = await x.query(
+    `UPDATE derived_fact SET status = 'excluded'
+     WHERE run_id = $1 AND seq = ANY($2::int[])`,
+    [runId, seqs],
+  );
+  return rowCount ?? 0;
+}
+
 export async function getRunWithFacts(
   runId: string,
   x: Executor = getPool(),

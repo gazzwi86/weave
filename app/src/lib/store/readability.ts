@@ -15,6 +15,38 @@ import { MAIN_GRAPH } from "./triples";
 const RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
 const TEMPLATE = "https://weave.io/ontology/sentenceTemplate";
 
+const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
+const OWL = "http://www.w3.org/2002/07/owl#";
+const RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+const SKOS_NS = "http://www.w3.org/2004/02/skos/core#";
+
+/**
+ * Deterministic sentences for the predicates the reasoner derives with
+ * (axioms-and-reasoner.md §19.7 task 1). Consulted between the connector's
+ * own `weave:sentenceTemplate` and the arrow fallback — never an LLM.
+ *
+ * `subClassOf`, `disjointWith`, `inverseOf`, `equivalentClass` are kept
+ * BYTE-IDENTICAL to `VOCAB_SENTENCES` in `ui/templates/axioms/vocabularyDerive.ts`
+ * (task instruction: "two spellings of one fact is the drift this table
+ * exists to prevent, and the test asserts the overlap") — this outranks the
+ * plan's own illustrative wording for those four entries, which drops the
+ * trailing period and the "a" in disjointWith. Flagged in the phase report.
+ */
+export const PREDICATE_SENTENCES: Readonly<Partial<Record<string, string>>> = {
+  [`${RDFS}subClassOf`]: "Every {A} is a {B}.",
+  [`${RDF_NS}type`]: "{A} is a {B}",
+  [`${RDFS}subPropertyOf`]: "Whenever {A} links two things, {B} links them too",
+  [`${RDFS}domain`]: "Anything that has {A} is a {B}",
+  [`${RDFS}range`]: "Anything reached by {A} is a {B}",
+  [`${OWL}equivalentClass`]: "{A} and {B} name the same class.",
+  [`${OWL}equivalentProperty`]: "{A} and {B} name the same property",
+  [`${OWL}disjointWith`]: "Nothing is both {A} and {B}.",
+  [`${OWL}propertyDisjointWith`]: "No two things are linked by both {A} and {B}",
+  [`${OWL}inverseOf`]: "{A} is the inverse of {B}.",
+  [`${OWL}sameAs`]: "{A} and {B} are the same thing",
+  [`${SKOS_NS}broader`]: "{A} falls under {B}",
+};
+
 const LOOKUP_SQL = `
   SELECT st.lexical AS s, pt.lexical AS p, ot.lexical AS o
   FROM quad q
@@ -56,9 +88,10 @@ export async function renderClaimSentence(
   }
   const a = labels.get(claim.s) ?? localName(claim.s);
   const b = labels.get(claim.o) ?? localName(claim.o);
-  if (template === undefined) {
+  const resolved = template ?? PREDICATE_SENTENCES[claim.p];
+  if (resolved === undefined) {
     const verb = labels.get(claim.p) ?? localName(claim.p);
     return `${a} —${verb}→ ${b}`;
   }
-  return template.replace("{A}", a).replace("{B}", b);
+  return resolved.replace("{A}", a).replace("{B}", b);
 }

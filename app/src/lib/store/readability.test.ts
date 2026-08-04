@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import type { Executor } from "../db/pool";
 
-import { renderClaimSentence } from "./readability";
+import { PREDICATE_SENTENCES, renderClaimSentence } from "./readability";
+import { VOCAB_SENTENCES } from "@/ui/templates/axioms/vocabularyDerive";
 
 const TEMPLATE = "https://weave.io/ontology/sentenceTemplate";
 const LABEL = "http://www.w3.org/2000/01/rdf-schema#label";
@@ -37,5 +38,70 @@ describe("renderClaimSentence", () => {
         executorWith([]),
       ),
     ).toBe("pos —serving→ order");
+  });
+
+  it("renders reasoner predicates (subClassOf) via PREDICATE_SENTENCES when no connector template exists", async () => {
+    const x = executorWith([
+      { s: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type", p: LABEL, o: "type" },
+      { s: "b:type/Barista", p: LABEL, o: "Barista" },
+      { s: "b:type/Employee", p: LABEL, o: "Employee" },
+    ]);
+    expect(
+      await renderClaimSentence(
+        {
+          s: "b:type/Barista",
+          p: "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+          o: "b:type/Employee",
+        },
+        x,
+      ),
+    ).toBe("Every Barista is a Employee.");
+  });
+
+  it("prefers the connector's own template over PREDICATE_SENTENCES when both exist", async () => {
+    const x = executorWith([
+      {
+        s: "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+        p: TEMPLATE,
+        o: "{A} specialises {B}",
+      },
+      { s: "b:type/Barista", p: LABEL, o: "Barista" },
+      { s: "b:type/Employee", p: LABEL, o: "Employee" },
+    ]);
+    expect(
+      await renderClaimSentence(
+        {
+          s: "b:type/Barista",
+          p: "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+          o: "b:type/Employee",
+        },
+        x,
+      ),
+    ).toBe("Barista specialises Employee");
+  });
+
+  it("keeps the four shared owl/rdfs sentences byte-identical to VOCAB_SENTENCES on the vocabulary tab", () => {
+    expect(PREDICATE_SENTENCES["http://www.w3.org/2000/01/rdf-schema#subClassOf"]).toBe(
+      VOCAB_SENTENCES.subClassOf,
+    );
+    expect(PREDICATE_SENTENCES["http://www.w3.org/2002/07/owl#disjointWith"]).toBe(
+      VOCAB_SENTENCES.disjointWith,
+    );
+    expect(PREDICATE_SENTENCES["http://www.w3.org/2002/07/owl#inverseOf"]).toBe(
+      VOCAB_SENTENCES.inverseOf,
+    );
+    expect(PREDICATE_SENTENCES["http://www.w3.org/2002/07/owl#equivalentClass"]).toBe(
+      VOCAB_SENTENCES.equivalentClass,
+    );
+  });
+
+  it("falls back to the arrow form for a predicate PREDICATE_SENTENCES does not cover", async () => {
+    const x = executorWith([{ s: "b:custom/likes", p: LABEL, o: "Likes" }]);
+    expect(
+      await renderClaimSentence(
+        { s: "b:person/a", p: "b:custom/likes", o: "b:person/b" },
+        x,
+      ),
+    ).toBe("a —Likes→ b");
   });
 });

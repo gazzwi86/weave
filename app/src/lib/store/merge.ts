@@ -100,6 +100,7 @@
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { addQuads, removeQuads, type Triple } from "../db/quads";
+import { DERIVED_GRAPH } from "../reason/store";
 import type { StagedTriple } from "../schemas/proposals";
 import {
   invalidate,
@@ -350,6 +351,10 @@ async function replay(
 ): Promise<MergeResult> {
   const removed = await removeQuads(x, MAIN_GRAPH, delta.dels);
   const added = await addQuads(x, MAIN_GRAPH, delta.adds);
+  // A merged fact is no longer only-derived — it is asserted on main, so the
+  // reasoner's own preview graph must stop shadowing it (§7.5: derived_graph
+  // is invisible to branch/merge reads by design; this is its one write).
+  await removeQuads(x, DERIVED_GRAPH, delta.adds);
   if (left.reject.length > 0)
     await x.query(REJECT_SQL, [
       id,

@@ -341,6 +341,19 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/derivations\/runs$/,
     permission: "graph:stage",
   },
+  // Excluding a fact and applying a batch are governance decisions — the
+  // same rank as writing a policy (decision 3: "review by rule, not by
+  // fact"), one step above merely running the reasoner.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/derivations\/runs\/[^/]+\/exclusions$/,
+    permission: "governance:shape",
+  },
+  {
+    method: "POST",
+    path: /^\/api\/v1\/derivations\/runs\/[^/]+\/apply$/,
+    permission: "governance:shape",
+  },
   // Marking a notification read is a member managing their OWN inbox state —
   // same seat as minting an agent token, not an admin action.
   {

@@ -27,10 +27,15 @@ import {
   UpdateCompetencyQuestionSchema,
 } from "./competency.ts";
 import {
+  ApplyRunRequestSchema,
+  ApplyRunResponseSchema,
   AxiomsResponseSchema,
   DerivationRunDetailViewSchema,
   DerivationRunEnqueuedSchema,
   DerivationRunsResponseSchema,
+  ExcludeFactsRequestSchema,
+  ExcludeFactsResponseSchema,
+  ProofResponseSchema,
   StartDerivationRunSchema,
 } from "./reason.ts";
 import { VocabularyResponseSchema } from "./vocabulary.ts";
@@ -1011,6 +1016,63 @@ const ROUTES_RAW: RouteDef[] = [
     params: [{ name: "id", description: "Run id" }],
     responses: [
       { status: 200, description: "Run detail", schema: DerivationRunDetailViewSchema },
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/derivations/runs/{id}/exclusions",
+    tag: "Reasoner",
+    summary: "Exclude facts from a derivation run's review batch",
+    description:
+      "Carves the named `seq`s out of the batch (decision 3, §19.7 task 2): " +
+      "persisted as `axiom_exception` rows keyed by the conclusion's full term " +
+      "identity, so a later run never re-proposes the same fact. Gated " +
+      "`governance:shape`.",
+    params: [{ name: "id", description: "Run id" }],
+    body: ExcludeFactsRequestSchema,
+    responses: [
+      { status: 200, description: "Facts excluded", schema: ExcludeFactsResponseSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/derivations/runs/{id}/apply",
+    tag: "Reasoner",
+    summary: "Apply a derivation run's surviving facts as one proposal",
+    description:
+      "Stages every still-pending fact as one proposal, one `ADD` change per " +
+      "axiom (§19.7 task 3) — never a new change tag; the axiom is named in " +
+      "the change's note. `exclude` carves out facts in the same call. Gated " +
+      "`governance:shape`.",
+    params: [{ name: "id", description: "Run id" }],
+    body: ApplyRunRequestSchema,
+    responses: [
+      { status: 201, description: "Proposal staged", schema: ApplyRunResponseSchema },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/derivations/runs/{id}/facts/{seq}/proof",
+    tag: "Reasoner",
+    summary: "The proof tree behind one derived fact",
+    description:
+      "The Why? panel's data (§7.4, §19.7 task 5): reconstructs the " +
+      "instantiated antecedent from the fact's pinned `premises` and the " +
+      "rule body, recursing until it reaches an asserted leaf. Acyclic by " +
+      "construction — no cycle field.",
+    params: [
+      { name: "id", description: "Run id" },
+      { name: "seq", description: "Fact sequence number within the run" },
+    ],
+    responses: [
+      { status: 200, description: "Proof tree", schema: ProofResponseSchema },
       PROBLEM_404,
     ],
   },
