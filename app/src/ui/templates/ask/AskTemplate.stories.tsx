@@ -153,6 +153,33 @@ export const Asking: Story = {
   },
 };
 
+/**
+ * Streaming, real-event-driven: the button and the Result pane both read the
+ * phase/token state the server actually reported (never a timer), plus
+ * elapsed time and the model from the ledger (Settings → Models). The raw
+ * preview is shown exactly as the model wrote it — fences and all — because
+ * that is honest about it not being the final query yet.
+ */
+export const AskingWithActivity: Story = {
+  args: {
+    question: "which components have no owner?",
+    asking: true,
+    running: true,
+    result: undefined,
+    activity: {
+      phase: { phase: "generating", attempt: 1 },
+      tokenKind: "reasoning",
+      preview: "",
+      elapsedMs: 4200,
+      model: "deepseek-r1:14b",
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("button", { name: "Thinking…" })).toBeDisabled();
+    await expect(canvas.getByText(/deepseek-r1:14b/)).toBeInTheDocument();
+  },
+};
+
 /** A parse error is the caller's own input, so it renders as an answer, not a crash. */
 export const ParseError: Story = {
   args: {

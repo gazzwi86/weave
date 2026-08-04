@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
 import type { QueryResponse } from "@/lib/schemas/query";
 
-import { compactIri, missingGraphScope } from "./AskTemplate";
+import { askActivityLabel, compactIri, missingGraphScope } from "./AskTemplate";
 
 describe("compactIri", () => {
   it("folds known prefixes and leaves everything else alone", () => {
@@ -53,5 +54,56 @@ describe("missingGraphScope", () => {
         truncated: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe("askActivityLabel", () => {
+  const phase = (
+    p: AskPhaseEvent["phase"],
+    attempt: AskPhaseEvent["attempt"],
+  ): AskPhaseEvent => ({ phase: p, attempt });
+
+  it("says Starting before the first phase event arrives", () => {
+    expect(askActivityLabel({})).toBe("Starting…");
+  });
+
+  it("names reasoning tokens as thinking on the first generate pass", () => {
+    expect(
+      askActivityLabel({ phase: phase("generating", 1), tokenKind: "reasoning" }),
+    ).toBe("Thinking…");
+  });
+
+  it("names text tokens as writing the query on the first generate pass", () => {
+    expect(askActivityLabel({ phase: phase("generating", 1), tokenKind: "text" })).toBe(
+      "Writing the query…",
+    );
+  });
+
+  it("distinguishes the repair generate pass from the first", () => {
+    expect(
+      askActivityLabel({ phase: phase("generating", 2), tokenKind: "reasoning" }),
+    ).toBe("Rethinking the fix…");
+    expect(askActivityLabel({ phase: phase("generating", 2), tokenKind: "text" })).toBe(
+      "Rewriting the query…",
+    );
+  });
+
+  it("names the running phase for both attempts", () => {
+    expect(askActivityLabel({ phase: phase("running", 1) })).toBe("Running the query…");
+    expect(askActivityLabel({ phase: phase("running", 2) })).toBe(
+      "Running the repaired query…",
+    );
+  });
+
+  it("names the repairing phase by token kind", () => {
+    const kinds: (AskTokenEvent["kind"] | undefined)[] = ["reasoning", "text", undefined];
+    const labels = kinds.map((tokenKind) =>
+      askActivityLabel({ phase: phase("repairing", 2), tokenKind }),
+    );
+    expect(labels).toEqual([
+      "Working out the fix…",
+      "Rewriting the query…",
+      "Diagnosing the failure…",
+    ]);
   });
 });

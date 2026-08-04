@@ -105,6 +105,11 @@ export default function InterviewsPage() {
   const roleGates = useGates();
   const [session, setSession] = useState<SessionDetail | undefined>(undefined);
   const [sending, setSending] = useState(false);
+  // The reply as it streams in (`kind: "text"` tokens only — reasoning never
+  // renders). Reset per turn; `applySseEvent`'s "reply" already appends the
+  // persisted turn to the transcript, so this is purely the live view of it
+  // being written, not a second copy of the answer.
+  const [draftReply, setDraftReply] = useState("");
   const [pendingClaimIds, setPendingClaimIds] = useState<ReadonlySet<string>>(new Set());
   const [wikiDraft, setWikiDraft] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -148,15 +153,26 @@ export default function InterviewsPage() {
   const send = async (text: string): Promise<void> => {
     if (session === undefined || sending) return;
     setSending(true);
+    setDraftReply("");
     setSession((prev) => appendMessage(prev, { who: "sme", text }));
     try {
       await postUtterance(session.id, text, (event, data) => {
-        applySseEvent(event, data, setSession, setNotice);
+        // `token` is new and unknown to `applySseEvent` on purpose (its own
+        // doc comment: matches by name, ignores what it doesn't recognise) —
+        // the live draft is built here instead, alongside the existing
+        // claims/reply/error handling it still owns unchanged.
+        if (event === "token") {
+          const chunk = data as { kind: "text" | "reasoning"; text: string };
+          if (chunk.kind === "text") setDraftReply((prev) => prev + chunk.text);
+        } else {
+          applySseEvent(event, data, setSession, setNotice);
+        }
       });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "The interviewer didn't reply.");
     } finally {
       setSending(false);
+      setDraftReply("");
     }
   };
 
@@ -224,6 +240,7 @@ export default function InterviewsPage() {
         create.mutate({ topic, technique, subject });
       }}
       sending={sending}
+      draftReply={draftReply}
       onSend={(text) => {
         void send(text);
       }}

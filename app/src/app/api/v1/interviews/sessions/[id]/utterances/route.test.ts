@@ -14,6 +14,7 @@ import {
   jsonReq,
   sseEvents,
 } from "@/lib/api/test-utils";
+import { NoModelKeyError } from "@/lib/ai/complete";
 
 // See src/app/api/v1/proposals/[id]/changes/[seq]/route.test.ts's own doc: this
 // route is not yet in src/lib/auth/access.ts's ROUTE_PERMISSIONS table (outside this
@@ -149,6 +150,23 @@ describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
       "https://weave.dev/problems/validation-failed",
     );
     expect(body.errors?.some((e) => e.path.includes("text"))).toBe(true);
+  });
+
+  it("marks a config-family failure recoverable, matching /ask's error event", async () => {
+    getSessionMeta.mockResolvedValueOnce({ id: "s1" });
+    appendUtterance.mockResolvedValueOnce({
+      id: "u2",
+      ref: "b2",
+      speaker: "sme",
+      text: "hi",
+    });
+    checkpointIfDue.mockResolvedValueOnce([]);
+    replyTurn.mockRejectedValueOnce(new NoModelKeyError());
+
+    const events = await sseEvents(await post({ text: "hi" }));
+    const last = events.at(-1);
+    expect(last?.event).toBe("error");
+    expect(last?.data).toMatchObject({ recoverable: true });
   });
 
   it("401 with no session", async () => {

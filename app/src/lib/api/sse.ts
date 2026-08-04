@@ -3,6 +3,8 @@
  * because proxy idle timeouts are 60–240s. One helper so ingest progress and
  * interview turns stream the same way.
  */
+import { isAiConfigError } from "@/lib/ai/complete";
+
 export interface SseSender {
   send: (event: string, data: unknown) => void;
   close: () => void;
@@ -37,8 +39,13 @@ export function sseResponse(run: (sse: SseSender) => Promise<void>): Response {
       };
       run(sse)
         .catch((error: unknown) => {
+          // The §7 degraded state (no key, budget spent, wrong tier, empty
+          // reply) is recoverable by changing a workspace setting — every SSE
+          // route reports it the same way, ask and interviews alike, so this
+          // is the one place that decides, not each route's own catch block.
           sse.send("error", {
             message: error instanceof Error ? error.message : String(error),
+            ...(isAiConfigError(error) ? { recoverable: true } : {}),
           });
         })
         .finally(() => {

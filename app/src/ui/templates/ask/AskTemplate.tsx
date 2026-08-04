@@ -13,6 +13,7 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
 
+import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
 import type { Problem } from "@/lib/schemas/common";
 import type { QueryResponse } from "@/lib/schemas/query";
 
@@ -24,6 +25,115 @@ import { IRI_PREFIXES, MAIN_GRAPH, type AskExample } from "./askExamples";
 export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
 
 const ASK_NOTE = "gate-ask";
+
+/**
+ * What the container tracks while `/ask` streams, reduced to what the UI needs
+ * to render honestly. Built from real `phase`/`token` events only — see
+ * `askActivityLabel` below for why no state here is invented.
+ */
+export interface AskActivity {
+  /** Undefined only in the gap between submit and the first `phase` event. */
+  phase?: AskPhaseEvent;
+  /** The most recent token's kind — tells reasoning-model "thinking" apart
+   * from the query actually being written. */
+  tokenKind?: AskTokenEvent["kind"];
+  /**
+   * The raw `kind: "text"` generation buffered so far, fences/preamble and
+   * all — reset on every new `attempt`. This is progress, NOT the query: the
+   * server unfences and prefixes it for `result`, so showing it unmodified
+   * here is the honest choice — anything "cleaned up" client-side would be a
+   * second, possibly wrong, guess at what the server will actually produce.
+   */
+  preview: string;
+  elapsedMs: number;
+  /** The model serving the tier this prompt runs on, when known. */
+  model?: string;
+}
+
+/**
+ * The activity label, derived ONLY from the real phase/attempt/token-kind the
+ * server already reported — no timer-driven word cycling. A reasoning model
+ * spends its first ~15s emitting nothing but `kind: "reasoning"` tokens
+ * (278:2 measured live against deepseek-r1:14b), so "Thinking…" during that
+ * window is a true statement, not decoration; a model that goes quiet keeps
+ * whatever label it last earned while `elapsedMs` keeps counting, which is
+ * what tells a stuck model from a slow one, not the label itself.
+ */
+type TokenKind = AskTokenEvent["kind"] | undefined;
+
+const generatingLabel = (tokenKind: TokenKind, repair: boolean): string => {
+  if (tokenKind === "reasoning") return repair ? "Rethinking the fix…" : "Thinking…";
+  if (tokenKind === "text") return repair ? "Rewriting the query…" : "Writing the query…";
+  return repair ? "Reading what failed…" : "Reading the ontology…";
+};
+
+const repairingLabel = (tokenKind: TokenKind): string => {
+  if (tokenKind === "reasoning") return "Working out the fix…";
+  if (tokenKind === "text") return "Rewriting the query…";
+  return "Diagnosing the failure…";
+};
+
+export function askActivityLabel(
+  activity: Readonly<Pick<AskActivity, "phase" | "tokenKind">>,
+): string {
+  const { phase, tokenKind } = activity;
+  if (phase === undefined) return "Starting…";
+  const repair = phase.attempt === 2;
+  if (phase.phase === "generating") return generatingLabel(tokenKind, repair);
+  if (phase.phase === "running")
+    return repair ? "Running the repaired query…" : "Running the query…";
+  // phase.phase === "repairing": a fresh generate/run pass, triggered by the
+  // first attempt failing to run or inventing vocabulary.
+  return repairingLabel(tokenKind);
+}
+
+/** The Ask button's own label — "Ask" idle, the live phase word while
+ * streaming (falls back to "Asking…" before the first `phase` event). */
+function askButtonLabel(asking: boolean, activity: AskActivity | undefined): string {
+  if (!asking) return "Ask";
+  if (activity === undefined) return "Asking…";
+  return askActivityLabel(activity);
+}
+
+function formatElapsed(ms: number): string {
+  const seconds = ms / 1000;
+  return seconds < 10 ? `${seconds.toFixed(1)}s` : `${String(Math.round(seconds))}s`;
+}
+
+/**
+ * The Result pane's view while `/ask` streams: the animated label above is
+ * real-state-driven (see `askActivityLabel`), elapsed time and the answering
+ * model are shown so a 90s wait reads as "working", and the raw preview —
+ * unfenced text included — is shown AS THE MODEL WROTE IT, not the query.
+ */
+function AskActivityView({ activity }: Readonly<{ activity: AskActivity }>) {
+  const label = askActivityLabel(activity);
+  return (
+    <div className="py-4">
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-2.5 text-md text-text-muted"
+      >
+        <Spinner label={label} />
+        <span
+          key={label}
+          className="animate-[fade-in_.25s_var(--ease-out)] motion-reduce:animate-none"
+        >
+          {label}
+        </span>
+        <span className="text-sm text-text-subtle">
+          {formatElapsed(activity.elapsedMs)}
+          {activity.model !== undefined ? ` · ${activity.model}` : ""}
+        </span>
+      </div>
+      {activity.preview.trim() !== "" && (
+        <pre className="mt-3 max-h-[160px] overflow-y-auto rounded-lg border border-border-soft bg-raised p-2.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-text-subtle">
+          {activity.preview}
+        </pre>
+      )}
+    </div>
+  );
+}
 
 /**
  * AskTemplate — the Query surface. Both panes are REAL: `onRun` executes the
@@ -40,6 +150,9 @@ export interface AskTemplateProps {
   onAskQuestion: () => void;
   /** True while the question is being translated and run. */
   asking: boolean;
+  /** Real-event-driven progress while `asking` — undefined until the first
+   * `phase` event lands, or when the container isn't asking at all. */
+  activity?: AskActivity;
   /** Honest-empty ("no data on X") or could-not-run explanation from /ask. */
   askNote?: string;
   /**
@@ -220,18 +333,20 @@ function ResultBody(
   props: Readonly<
     Pick<
       AskTemplateProps,
-      "result" | "error" | "running" | "entityByIri" | "onOpenInExplore"
+      "result" | "error" | "running" | "activity" | "entityByIri" | "onOpenInExplore"
     >
   >,
 ) {
-  const { result, error, running } = props;
-  if (running)
+  const { result, error, running, activity } = props;
+  if (running) {
+    if (activity !== undefined) return <AskActivityView activity={activity} />;
     return (
       <div className="flex items-center gap-2.5 py-6 text-md text-text-muted">
         <Spinner label="Running the query" />
         Running against the published graph…
       </div>
     );
+  }
   if (error !== undefined)
     return (
       <div
@@ -294,11 +409,12 @@ function QuestionBar({
   onQuestionChange,
   onAskQuestion,
   asking,
+  activity,
   gates = {},
 }: Readonly<
   Pick<
     AskTemplateProps,
-    "question" | "onQuestionChange" | "onAskQuestion" | "asking" | "gates"
+    "question" | "onQuestionChange" | "onAskQuestion" | "asking" | "activity" | "gates"
   >
 >) {
   const askGate = gated(gates.ask, ASK_NOTE);
@@ -331,7 +447,7 @@ function QuestionBar({
           disabled={asking}
           {...askGate}
         >
-          {asking ? "Asking…" : "Ask"}
+          {askButtonLabel(asking, activity)}
         </Button>
       </div>
       <PermissionNote id={ASK_NOTE} reason={gates.ask} className="px-1" />
@@ -344,6 +460,7 @@ export function AskTemplate({
   onQuestionChange,
   onAskQuestion,
   asking,
+  activity,
   askNote,
   aiDisabled = false,
   onConnectKey,
@@ -380,6 +497,7 @@ export function AskTemplate({
           onQuestionChange={onQuestionChange}
           onAskQuestion={onAskQuestion}
           asking={asking}
+          activity={activity}
           gates={gates}
         />
         {aiDisabled && (
@@ -446,6 +564,7 @@ export function AskTemplate({
               result={result}
               error={error}
               running={running}
+              activity={activity}
               entityByIri={entityByIri}
               onOpenInExplore={onOpenInExplore}
             />
