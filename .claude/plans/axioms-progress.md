@@ -21,16 +21,13 @@ Plan: `.claude/plans/axioms-and-reasoner.md`. Part I is the architecture, Part I
 
 ## Human gates, the loop must never pass these alone
 
-| Gate | What is needed | Blocks |
-| ---- | -------------- | ------ |
-| G1 | Query engine decision (`.TASKS.md`, "Query engines"). One, two or three engines | P1 |
-| G2 | Phase 0 prototype reviewed in use, and refined until it feels right | P1 |
-| G3 | `shacl-engine` dependency audit reviewed against the abort threshold | P1 task 2 onward |
+All three are settled as of 2026-08-04. Nothing is waiting on a person.
 
-The G3 evidence is measured and waiting: `.claude/plans/axioms-dependency-audit.md`.
-It was taken in a scratch directory, so `app/` is untouched and Phase 1 task 2
-still has to do the real install. Read it before answering G1: the numbers are
-what the query engine choice turns on.
+| Gate | Ruling | Effect |
+| ---- | ------ | ------ |
+| G1 | **Two engines.** oxigraph in production, `eyereasoner` dev-only | Decision 5 overturned: we build Core SHACL over oxigraph. No `shacl-engine`, no comunica, no new runtime dependency |
+| G2 | **Cleared**, after one refinement round | Six rulings bind later phases; see the log entry and commit `80030f5` |
+| G3 | **Closed, not cleared** | G1 removed the dependency, so there is nothing to audit. The measurement stays in `.claude/plans/axioms-dependency-audit.md` as the evidence behind G1 |
 
 ## Pre-assigned migration numbers, do not renumber without re-checking
 
@@ -49,9 +46,9 @@ from its section 19 guide and track those instead.
 | ID | Phase | Task | Depends on | Status | Agent | Evidence |
 | -- | ----- | ---- | ---------- | ------ | ----- | -------- |
 | T0 | 0 | `prototype.html`: Axioms screen (4 tabs), Agent permissions matrix, Why panel, dashed derived rendering, monotonicity verdict, relabel Constitution rules to Policy sources | n/a | `done` | main thread, 2026-08-04 | `pnpm gate: PASS`. All nine §19.1 acceptance criteria checked headlessly in jsdom, all pass. Commits `2d85bf1`, `72ffcb4` |
-| G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `human` | round 1 done 2026-08-04, commit `80030f5` | Awaiting confirmation that the refined screens are right |
-| G1 | 1 | HUMAN: rule on the query engine question | n/a | `human` | | |
-| T1 | 1 | SHACL engine swap, shapes to policy graphs, 0023 + 0024, backfill, `shapes.ts` deleted | G1, G2 | `todo` | | |
+| G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `done` | human, 2026-08-04 | Reviewed in use, refined in `80030f5`, signed off |
+| G1 | 1 | HUMAN: rule on the query engine question | n/a | `done` | human, 2026-08-04 | Two engines: oxigraph in production, EYE dev-only. Plan rewritten in the same change |
+| T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0023 + 0024, backfill, `shapes.ts` deleted | G1, G2 | `running` | main thread, claimed 2026-08-04 | |
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `todo` | | |
 | T2B | 2b | Operation policy properties, Agent permissions view, `operation_policy` and `glossary_lookup` tools | T1 | `todo` | | |
 | T3A | 3a | Nav and prototype sync, alone. Routes, redirect, palette | T1 | `todo` | | |
@@ -91,6 +88,16 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: G1 answered. **Two engines: oxigraph in production, `eyereasoner`
+  dev-only.** Core SHACL is ours to build, about 200 lines widening
+  `validate.ts` from two constraint components to seven. Binding decision 5 is
+  overturned, §8.1, §8.2, §8.5 and the whole Phase 1 guide are rewritten, and G3
+  is closed rather than cleared because there is no longer a dependency to
+  audit. What we give up is `sh:sparql` constraints and SPARQL targets.
+- 2026-08-04: G2 cleared. One more ruling from the sign-off: the enforceability
+  check on a vocabulary sentence must resolve against types, properties AND
+  entity IRIs, not the flat name list the prototype mocks. `owl:sameAs` and a
+  class assertion both name an individual. Recorded as §8.6.
 - 2026-08-04: G2 review round 1. The human used the prototype and ruled on nine
   points; the refinement is commit `80030f5` and the gate is green. Binding
   decisions, all of which change later phases:

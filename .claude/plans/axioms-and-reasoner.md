@@ -35,8 +35,8 @@ listed here so nobody re-imports the original error):
 4. **Nothing loaded the shapes at validation time.** After the swap, shapes
    live in `urn:weave:policy:*` named graphs, but the merge gate's store comes
    from `loadDeltaView`, which loads main only, and `loadBranchView` loads
-   main plus branch. Neither carries a policy graph. `shacl-engine` takes the
-   shapes as a separate dataset anyway, so the fix is a `loadPolicyStore(x)`
+   main plus branch. Neither carries a policy graph. The validator takes the
+   shapes as a separate store anyway, so the fix is a `loadPolicyStore(x)`
    helper called on the same `Executor` (so it sees uncommitted staging
    context) and passed alongside the data store. §8.2 updated.
 5. **`axiom_exception`'s primary key lost information.** `PK(axiom_iri, s, p,
@@ -161,9 +161,17 @@ no rule authoring UI.** This is the single largest simplification in the design.
 11. **Code binding is in scope as a new surface for the SAME buyer.** No §2
     segment amendment: the compliance owner who must evidence PCI also must
     evidence that agent-generated code obeys it.
-5. **Real SHACL engine: `shacl-engine`.** Shapes become SHACL RDF in policy named
-   graphs. `shacl/shapes.ts` and ~60% of `validate.ts` delete: the exit
-   `shapes.ts:27-30` already names.
+5. **Core SHACL over oxigraph, no second engine.** *Overturned 2026-08-04 by G1,
+   the query engine ruling. The original decision was to adopt `shacl-engine`;
+   the human ruled two engines, oxigraph in production and EYE in dev only.*
+   Shapes still become SHACL RDF in policy named graphs, exactly as planned: what
+   changes is who executes them. The existing validator grows from two constraint
+   components to the seven the rule drawer already offers, all as SPARQL over
+   oxigraph. `shacl/shapes.ts` still dies, because shapes stop living in a table.
+   What we give up: `sh:sparql` constraints and SPARQL targets. `constraints_for`
+   wants them and does not need them. The measured cost of the alternative is in
+   `.claude/plans/axioms-dependency-audit.md`: 396 new runtime packages, 79 MB,
+   243 of them a second SPARQL engine.
 6. **One new prompt asset `axiom.propose`** over documents, transcripts and wiki.
    Loads only the **relevant slice** of the ontology. Compiled by the real engine
    before a human sees it. **Bidirectional in interviews**: a drafted axiom feeds
@@ -519,68 +527,76 @@ removes them from `derived` so it never holds a fact main already asserts.
 
 ## 8. The SHACL engine swap
 
-### 8.1 Dependencies: the real cost of this epic
+### 8.1 Dependencies: settled, and the answer is none
 
-`pnpm add shacl-engine rdf-ext`, `pnpm add -D eyereasoner`.
+*Rewritten 2026-08-04 after G1. The original section costed `shacl-engine` and
+`rdf-ext` as a runtime dependency and named the risk of two SPARQL engines
+disagreeing. The human ruled: no second engine in production.*
 
-`shacl-engine@1.1.2` pulls `@comunica/query-sparql-rdfjs-lite`, `grapoi`,
-`lodash`, `readable-stream` and five `@rdfjs/*` packages: **a large runtime tree
-for a modular monolith with three externals, and a second SPARQL engine beside
-oxigraph.** This is a §11 supply-chain call, not a free choice. In Phase 1: run
-`pnpm audit`, pin exact versions, record installed size in the report, and confirm
-`next.config.ts` traces it into the standalone image the way it already traces
-oxigraph's `.wasm`.
+`pnpm add -D eyereasoner`. That is the whole dependency change for this epic.
+EYE is 19 packages and 19 MB, `devDependency` only, never in the runtime image.
 
-> ponytail, one line: the lazier alternative is Core-only SHACL over oxigraph:
-> extend the existing `failingNodes` to the seven `ConstraintType`s the drawer
-> already offers, ~200 lines, zero new deps. It loses `sh:sparql` constraints and
-> SPARQL targets, which `constraints_for` needs. Decision 5 is binding; noting it
-> because the dependency tree is the largest single cost here.
+The alternative was measured before the ruling, not after, and the numbers are
+in `.claude/plans/axioms-dependency-audit.md`: `shacl-engine` plus `rdf-ext`
+resolve to 421 packages, 396 of them new to this repo, 79 MB, of which 243
+packages are comunica. Audit clean, licences all permissive. Size was the
+finding, and the second engine was the risk: `sh:sparql` constraints would have
+run on comunica while every other read path ran on oxigraph, and two engines
+that disagree on a corner case fail silently. In a governance tool a silent
+wrong answer is the worst failure mode there is.
 
-**Named risk (2026-08-02): two SPARQL engines, two answers.** `sh:sparql`
-constraints run on comunica-lite inside `shacl-engine`; everything else in the
-product runs on oxigraph. A query both engines can parse may differ on corner
-semantics (datatype comparison, property path edge cases). Mitigation: the
-`sh:sparql` constraints we author stay to BGP + FILTER, and the golden-report
-fixture plus the `cmp-deputy` contract line pin behaviour.
+### 8.2 The swap: seven constraint components over oxigraph
 
-### 8.2 The swap
+Shapes move out of the `shacl_shape` table into `urn:weave:policy:*` named
+graphs as real SHACL RDF. That half of the design is unchanged; only the
+executor is ours.
 
-`lib/rdf/dataset.ts` adapts oxigraph → RDF/JS `DatasetCore` via `store.match(…)`
-into `rdf-ext`'s `dataset()`. `engine.ts` maps `shacl-engine`'s results into the
-**existing** `ValidationResult` interface. The interface keeps its shape;
-correction 9 lists what still moves:
+`validate.ts` today executes two constraint components, `sh:minCount` and
+`sh:hasValue`, against a shape compiled from a table row by `shapes.ts`. After
+this phase it reads shapes from the policy store and executes the seven the rule
+drawer already offers: `sh:minCount`, `sh:maxCount`, `sh:datatype`, `sh:pattern`,
+`sh:in`, `sh:minInclusive`/`sh:maxInclusive`, and `sh:class`. Each is one SPARQL
+`SELECT` over oxigraph returning the focus nodes that fail, which is exactly the
+shape `validateShape` already has. `store/governance.ts:166`'s note that the
+drawer offers seven while the engine runs two finally comes true.
 
-- **Shapes come from a store, not a table (finding (g)).** New
+What still moves, unchanged from the original design:
+
+- **Shapes come from a store, not a table.** New
   `loadPolicyStore(x: Executor): Promise<Store>` unions every graph whose IRI
   starts `urn:weave:policy:` (one SQL round trip, same `SELECT_VIEW` pattern as
   `branch.ts loadGraph`). `validateGraph(x, store, graph)` keeps its signature
   and calls it internally, so `store/governance.ts`, `store/graph.ts`,
   `store/merge.ts blockingViolations` and `MergeBlockerSchema` call sites are
-  untouched.
-- `sourceShape` becomes the shape **IRI** rather than a bare id. Both are
+  untouched. It must run on the same `Executor` as the validation call, so it
+  sees uncommitted staging inside a transaction.
+- **`sourceShape` becomes the shape IRI** rather than a bare id. Both are
   `z.string()` so no contract break, but `governance.ts`'s result keying
   (`governance.ts:79-83`, a `Map` keyed by `shapes[].id` consumed via
   `results.get(r.sourceShape)`) switches to the IRI, and the Versions deep link
-  `?tab=rules&rule=<shapeId>` must become `/axioms?tab=checks&axiom=<iri>` with
-  a redirect for the old form.
-- `ShapeReport.targets` (the denominator the rules tab shows) is **not** in the
-  engine's report. Keep a `countTargets`-style SPARQL per shape target: the one
-  piece of `validate.ts` that survives nearly unchanged.
-- `inversePath`: a real engine returns a path *object*. Derive the boolean from
-  it and preserve today's `RuleFailSchema.path` contract; render sequence and
-  alternative paths as property-path text. New territory: one unit test per path
-  form.
-- `value` starts carrying real values (`sh:value`) for constraint types that
-  report one. `string | null` already, so additive.
+  `?tab=rules&rule=<shapeId>` must become `/rules?tab=checks&axiom=<iri>` with a
+  redirect for the old form.
+- **`ShapeReport.targets`** stays computed by `countTargets`, which survives
+  unchanged. It was never going to come from an engine report anyway.
+- **`inversePath`** keeps today's boolean, because our own path parser produces
+  it. Sequence and alternative paths are the new territory: parse them, render
+  them as property-path text, one unit test per form.
+- **`value`** starts carrying real values for the components that report one
+  (`sh:datatype`, `sh:pattern`, `sh:in`, the range pair, `sh:class`). Already
+  `string | null`, so additive.
+
+The parsing discipline in `shapes.ts` carries over wholesale and is the reason
+this is 200 lines rather than 2000: anchored regexes, a closed list of what we
+can execute, and a loud `ShaclError` on anything else. A constraint nobody has
+thought of lands in the error path, not the ignored path.
 
 ### 8.3 How we prove it is not a regression
 
 **In Phase 1, before touching anything**, generate
 `lib/shacl/__fixtures__/seeded-report.golden.json` from the *current* engine over
 the seeded graph and pin it with a test. After the swap, the same test runs
-against `shacl-engine`. Given finding (a), the **expected diff is empty except for
-`sourceShape` becoming an IRI and the new `applicable` field.** Anything else is a
+against the widened validator. Given finding (a), the **expected diff is empty
+except for `sourceShape` becoming an IRI and the new `applicable` field.** Anything else is a
 regression until proven otherwise, and it is a line a human reads and signs off
 rather than a number that quietly moved.
 
@@ -591,6 +607,20 @@ Surfaces to re-check regardless: Overview and Explore KPI strips, Entities
 per-row counts, entity detail, Versions compliance chip, the merge gate,
 `e2e/api/contracts.spec.ts:205` (asserts `cmp-deputy` → `{violations:1,
 warnings:0}`: must stay exactly that), and `entities.png`.
+
+### 8.6 What a vocabulary term may name
+
+*Added 2026-08-04 from the G2 review.* The prototype checks a hand-written
+vocabulary sentence against a flat list of type and property names. That is a
+mock simplification and the implementation must not copy it. Resolution runs
+against three things, in this order: type IRIs (`owl:Class`), property IRIs, and
+entity IRIs. Most OWL axioms are TBox and name only the first two, but
+`owl:sameAs`, `owl:differentFrom` and a class assertion all name an individual,
+and refusing those would make the vocabulary tab unable to say half of what OWL
+can say.
+
+The verdict copy tells the person which of the three it found, because "no
+property named X" and "no entity named X" send them to different screens.
 
 ### 8.4 `assertPopulated` and `assertPathOccurs`
 
@@ -618,11 +648,18 @@ better than today on both counts.
 
 ### 8.5 Gain
 
-`sh:class`, `sh:datatype`, `sh:pattern`, `sh:or/and/not`, `sh:node`, sequence
-paths, `sh:qualifiedValueShape`, `sh:sparql`: and §6's promised NodeShape-driven
-form generation, which today has no engine behind it. Also retires
-`store/governance.ts:166`'s note that the rule drawer offers seven constraint
-types while the engine executes two.
+`sh:maxCount`, `sh:datatype`, `sh:pattern`, `sh:in`, `sh:minInclusive` and
+`sh:maxInclusive`, `sh:class`, and sequence and alternative paths. That is every
+constraint type the rule drawer offers, so `store/governance.ts:166`'s note
+about the gap between what the UI promises and what the engine runs can be
+deleted along with the gap.
+
+*Trimmed 2026-08-04 after G1.* The original list also claimed `sh:or/and/not`,
+`sh:node`, `sh:qualifiedValueShape` and `sh:sparql`. Those need a full SHACL
+engine and we are not shipping one. `sh:sparql` is the only real loss:
+`constraints_for` would have liked it. The NodeShape-driven form generation §6
+promises needs `sh:datatype`, `sh:in` and the range pair, all of which land
+here, so that promise is kept.
 
 ---
 
@@ -700,7 +737,7 @@ expensive, so it runs through `guardedQuery`'s forked-worker path. Document it a
 
 **`constraints_for`** is the builder-agent tool: what a generated worker must bake
 into its code. Implemented with a SPARQL target restricted to one focus node:
-exactly the capability `shacl-engine` was chosen for and the hand-rolled validator
+exactly the capability the widened validator provides and the two-constraint one
 could not express.
 
 **Still no merge tool.** `apply_derivation` stages a proposal; a human merges.
@@ -1011,7 +1048,9 @@ control mitigates which risk (risk artefacts, existing backlog).
 2. **MCP read-tool gating**: currently none. Settle in Phase 2.
 3. **Policy-source page naming**: "Policy sources" is my default for finding (d).
    Confirm before Phase 3a.
-4. **`shacl-engine`'s dependency tree**: audit in Phase 1 and confirm before the
+4. **~~`shacl-engine`'s dependency tree~~**: closed 2026-08-04 by G1. No second
+   engine ships, so there is no tree to audit. The measurement that informed the
+   ruling is in `.claude/plans/axioms-dependency-audit.md`. Originally: audit in Phase 1 and confirm before the
    swap is written; the fallback (Core-only over oxigraph, §8.1) is a different
    design.
 5. **Cedar renderer fidelity.** Not every axiom maps to a Cedar policy: Cedar
@@ -1078,7 +1117,8 @@ Missing risks now named (all folded into the phase guides):
 
 - **Fresh-install guard bug** (correction 2): fixed in §6.2.
 - **Two SPARQL engines, two answers**: §8.1, open question 6.
-- **`shacl-engine` bus factor**: single-maintainer package; pin exact, vendor
+- ~~**`shacl-engine` bus factor**~~: closed 2026-08-04 by G1, we ship no such
+  dependency. Originally: single-maintainer package; pin exact, vendor
   the result mapping behind `engine.ts` so a future engine swap is one file.
 - **Validation cost doubles at merge**: the gate validates twice per attempt and
   each validation now copies the store into an RDF/JS dataset. Fine at ~1k
@@ -1241,17 +1281,17 @@ No changes under `app/src/`, none at all. No new dependencies. No backend, no re
 
 ### Goal
 
-Swap the hand-rolled two-constraint SHACL validator for `shacl-engine`, and move the five seeded shapes out of the `shacl_shape` table into `urn:weave:policy:*` named graphs. The governance page must stay behaviour-identical over seed: the proof is a golden report fixture captured before any change.
+*Rewritten 2026-08-04 after G1 ruled two engines: oxigraph in production, EYE in dev only.* Widen the SHACL validator from two constraint components to the seven the rule drawer offers, all as SPARQL over oxigraph. Move the five seeded shapes out of the `shacl_shape` table into `urn:weave:policy:*` named graphs. No new runtime dependency. The Rules screen must stay behaviour-identical over seed: the proof is a golden report fixture captured before any change.
 
-**Do not fan Phase 1 out across agents.** It is one coherent swap across `lib/shacl/`, `store/governance.ts`, two migrations, the seed and a golden fixture. Splitting it produces a red intermediate state (§13).
+**Do not fan Phase 1 out across agents.** It is one coherent change across `lib/shacl/`, `store/governance.ts`, two migrations, the seed and a golden fixture. Splitting it produces a red intermediate state (§13).
 
 ### Human gates
 
 Phase 1 is blocked until two human gates clear, and a third sits inside it.
 
-- **G1: the query engine decision in `.TASKS.md`.** Weave runs one engine today (oxigraph). `shacl-engine` adds a second (comunica-lite). Do not start until that question in `.TASKS.md` is answered and recorded.
-- **G2: Phase 0 reviewed.** The `prototype.html` axioms work (§19.1) has been used and signed off, so the UI shape this phase preserves is settled.
-- **G3: the dependency audit result (task 2).** Tasks 1 and 2 may proceed once G1 and G2 clear. Everything after task 2 waits on a human reading the audit output and saying continue.
+- **G1: CLEARED 2026-08-04.** Two engines: oxigraph in production, `eyereasoner` as a dev-only test oracle. Core SHACL is ours to build. Decision 5 in §3 is overturned and rewritten accordingly.
+- **G2: CLEARED 2026-08-04.** Phase 0 was reviewed in use and refined; the six rulings from that round are in the ledger and they bind this phase and every later one.
+- **~~G3: the dependency audit~~. CLOSED, not cleared.** There is no dependency to audit: G1 removed `shacl-engine` from the plan. The measurement is kept in `.claude/plans/axioms-dependency-audit.md` as the evidence behind the ruling.
 
 ### Warnings: read all five before task 1
 
@@ -1260,6 +1300,8 @@ Phase 1 is blocked until two human gates clear, and a third sits inside it.
 3. **The `0024` guard must not break fresh installs.** Migrations run before seed, so zero axioms is legitimate on a new database. Refuse the drop only when `shacl_shape` has rows AND `axiom` has none.
 4. **`assertPathOccurs` and `assertPopulated` survive the swap.** Both are standard-level requirements in `docs/standards/semantic-web.md`. The first stays a runtime throw. The second becomes an `applicable: boolean | null` field plus a CI test over the seeded axioms. It must never throw at runtime, because a throw breaks an empty first-run workspace with a 500.
 5. **Nothing currently loads the shapes at validation time.** After the move, shapes live in policy graphs, but `loadDeltaView` loads main only and `loadBranchView` loads main plus branch. Neither carries a policy graph. `loadPolicyStore(x)` must run on the same `Executor` as the validation call, so it sees uncommitted staging inside a transaction.
+
+Two more from the G2 review, both binding here. **The Policy sources screen is deleted.** Its statements list is now the first tab of the Rules screen. "The governance page stays behaviour-identical" means that tab, and the route is `/rules`. **The UI word is Rules, the code word is axiom**: this phase writes the `axiom` table and nothing in `app/src/` renames itself.
 
 Two facts to hold alongside those. The change to `rdfs:subClassOf*` transitive targeting is a verified no-op: no kind class subclasses another kind class in the seed. And the golden report diff must be empty except for `sourceShape` becoming an IRI and the new `applicable` field. Anything else is a regression until proven otherwise.
 
@@ -1294,17 +1336,35 @@ it("matches the golden seeded report", async () => { /* deep-equal against fixtu
 
 Sort shapes and results deterministically before writing, or the diff in task 7 becomes noise. This fixture survives the deletion of `shapes.ts`. It is what lets the swap ship as one reviewable change, so it lands first, alone, before anything else moves.
 
-#### Task 2: dependency audit (gate G3)
+#### Task 2: `lib/shacl/constraints.ts`, the seven components
 
-Modifies: `app/package.json`, `app/pnpm-lock.yaml`. Creates nothing else.
+*Replaces the dependency audit, which G1 made moot on 2026-08-04.*
 
-`pnpm add shacl-engine rdf-ext` with **exact pinned versions** (no caret). Then:
+Creates: `app/src/lib/shacl/constraints.ts`, `app/src/lib/shacl/constraints.test.ts`. Modifies nothing yet.
 
-1. `pnpm audit` over the new tree.
-2. Record installed size of the added tree (`du -sh` over the new `node_modules` entries).
-3. Confirm `next.config.ts` traces the tree into the standalone image the way it already traces oxigraph's `.wasm`. Build the image and check.
+One module, one job. Given a compiled constraint and a path, it produces the SPARQL that finds the focus nodes failing that constraint. `validateShape` already does this for two components by hand. This generalises it, and nothing else.
 
-**Abort threshold.** Stop and hand the results to a human (G3) before task 3, whatever they show. Recommend abort on a high or critical audit finding in the runtime tree, or if standalone tracing fails. Installed size out of proportion to the epic also counts (§8.1 calls the tree the largest single cost). The ponytail fallback is Core-only SHACL over oxigraph, about 200 lines and zero new deps, but Decision 5 is binding, so that reversal is a human call, not yours.
+```ts
+/** Every component the rule drawer offers, and no more. Anything else throws. */
+export type Constraint =
+  | { component: "sh:MinCountConstraintComponent"; minCount: number }
+  | { component: "sh:MaxCountConstraintComponent"; maxCount: number }
+  | { component: "sh:HasValueConstraintComponent"; hasValue: string }
+  | { component: "sh:DatatypeConstraintComponent"; datatype: string }
+  | { component: "sh:PatternConstraintComponent"; pattern: string }
+  | { component: "sh:InConstraintComponent"; in: readonly string[] }
+  | { component: "sh:RangeConstraintComponent"; min?: number; max?: number }
+  | { component: "sh:ClassConstraintComponent"; class: string };
+
+/** The SELECT whose rows are the failures: ?focus, and ?value where the
+ *  component reports one. Never interpolates a raw string: every literal goes
+ *  through the same escaping helper. */
+export function constraintQuery(
+  graph: string, targetClass: string, path: PathSpec, c: Constraint,
+): string;
+```
+
+Escaping is the security-relevant part, so it is one function used by every branch, not eight inline template literals. A `sh:pattern` value is a user-authored regex arriving from a document: it goes into the query as an escaped literal, never as query syntax.
 
 #### Task 3: `lib/rdf/skolem.ts`
 
@@ -1389,21 +1449,23 @@ The backfill, for each `shacl_shape` row: render via `render.ts`, parse with `ox
 
 `seed.mjs` stops writing `shacl_shape` and calls the same `render.ts` path into the policy graphs. Shapes for statements tie to `urn:weave:policy:<doc>` by document; anything unattached would use `urn:weave:policy:workspace`, though the seed has none.
 
-#### Task 7: the engine swap
+#### Task 7: shapes come from the store, and the seven components go live
 
-Creates: `app/src/lib/shacl/engine.ts`, `app/src/lib/shacl/applicability.ts`, `app/src/lib/shacl/applicability.test.ts`, `app/src/lib/shacl/engine.test.ts`.
-Modifies: `app/src/lib/shacl/validate.ts` (gutted), `app/src/lib/shacl/index.ts`, `app/src/lib/sparql/branch.ts` (adds `loadPolicyStore`), `app/src/lib/store/governance.ts` (IRI keying), the golden fixture.
-Deletes: `app/src/lib/shacl/shapes.ts`, `app/src/lib/shacl/shapes.test.ts`, and most of `validate.ts` (`loadShapes` usage, `validateShape`, `assertPathOccurs` as a throw). `ShapeRow` moves to `render.ts` (task 4 already staged it).
+*Rewritten 2026-08-04 after G1. This was "the engine swap"; there is no engine to swap in.*
+
+Creates: `app/src/lib/shacl/parse.ts`, `app/src/lib/shacl/parse.test.ts`, `app/src/lib/shacl/applicability.ts`, `app/src/lib/shacl/applicability.test.ts`.
+Modifies: `app/src/lib/shacl/validate.ts`, `app/src/lib/shacl/index.ts`, `app/src/lib/sparql/branch.ts` (adds `loadPolicyStore`), `app/src/lib/store/governance.ts` (IRI keying), the golden fixture.
+Deletes: `app/src/lib/shacl/shapes.ts` and `app/src/lib/shacl/shapes.test.ts`, in this commit, along with `loadShapes` and `assertPathOccurs`. `ShapeRow` already moved to `render.ts` in task 4.
 
 ```ts
 // sparql/branch.ts: unions every graph whose IRI starts urn:weave:policy:.
 // Same Executor as the validation call, so it sees uncommitted staging (warning 5).
 export async function loadPolicyStore(x: Executor): Promise<Store>;
 
-// shacl/engine.ts: keeps the existing signature; callers do not change.
-export async function validateGraph(
-  x: Executor, store: Store, graph: string,
-): Promise<ValidationReport>;
+// shacl/parse.ts: the reverse of render.ts. Reads SHACL RDF out of the policy
+// store into the CompiledShape the validator already understands. Throws
+// ShaclError on any component outside the seven.
+export function parseShapes(policy: Store): CompiledShape[];
 
 // shacl/applicability.ts
 export function applicability(
@@ -1411,12 +1473,12 @@ export function applicability(
 ): boolean | null;
 ```
 
-`validateGraph` calls `loadPolicyStore(x)` internally, runs `shacl-engine`, and maps results into the existing `ValidationResult` shape. Adapt both stores to RDF/JS datasets inline. That is a `store.match` loop, so keep it in `engine.ts` rather than a separate `lib/rdf/dataset.ts`. What still moves:
+`shapes.ts` parsed a table row's `constraint_` string; `parse.ts` parses RDF. Same closed list, same loud failure, same `CompiledShape` out, so `validateShape` needs only the seven-component widening from task 2 and the rest of `validate.ts` stands. That is the whole reason this phase is small.
 
-- `sourceShape` becomes the shape IRI. `governance.ts` keys its Map by IRI on both sides (lines 72 to 100). The Versions deep link `?tab=rules&rule=` now carries an IRI; the `/axioms` redirect is Phase 3, not here.
-- `ShapeReport.targets` is not in the engine's report: keep `countTargets`, the one piece of `validate.ts` that survives nearly unchanged, alongside `assertGraphIri` and `assertPopulated`.
-- `inversePath`: derive the boolean from the engine's path object; render sequence and alternative paths as property-path text. One unit test per path form.
-- `applicable: boolean | null` joins `ShapeReport`: no targets means `false` ("no targets yet"); a single-predicate path with zero occurrences means `false` ("checks nothing"); occurrences mean `true`; sequence, alternative or `*` paths mean `null` ("applicability unknown").
+What still moves:
+
+- `sourceShape` becomes the shape IRI. `governance.ts` keys its Map by IRI on both sides (lines 72 to 100). The Versions deep link `?tab=rules&rule=` now carries an IRI; the `/rules` route and its redirect are Phase 3, not here.
+- `applicable: boolean | null` joins `ShapeReport`, per §8.4. No targets means `false`. A single-predicate path with zero occurrences means `false`. Occurrences mean `true`. A sequence, alternative or `*` path means `null`. `assertPathOccurs` is deleted in this commit, and `applicability.test.ts` is what replaces it.
 - Target selection uses `rdfs:subClassOf*`: a verified no-op over seed, since no kind class subclasses another kind class.
 
 Finally, regenerate the golden fixture. The diff must show `sourceShape` id-to-IRI and the added `applicable` field, and **nothing else**. A human reads that diff and signs off; it ships in this commit.
@@ -1448,7 +1510,8 @@ Unit, all in `pnpm gate`:
 - `app/src/lib/rdf/skolem.test.ts`: `it("mints path IRIs for a nested property tree")`, `it("appends -2 on sibling collision")`, `it("throws on a blank node cycle")`, `it("throws on a blank node shared between two parents")`, `it("throws on an orphan blank node")`, `it("is a no-op over already-skolemised quads")`.
 - `app/src/lib/shacl/render.test.ts`: `it("renders all five seeded shapes to Turtle oxigraph can parse")`, `it("round-trips a rendered shape through parse and skolemise without loss")`, `it("throws on a constraint it cannot express")`.
 - `app/src/lib/shacl/applicability.test.ts`: `it("reports every seeded axiom as applicable")` (this is the CI guard replacing the `assertPathOccurs` throw, warning 4), `it("returns false when the shape has no targets")`, `it("returns false when a single-predicate path never occurs")`, `it("returns null for a sequence path")`.
-- `app/src/lib/shacl/engine.test.ts`: `it("derives inversePath from the engine's path object")`, `it("renders a sequence path as property-path text")`, `it("renders an alternative path as property-path text")`, `it("carries sh:value into value when the constraint reports one")`.
+- `app/src/lib/shacl/constraints.test.ts`: one `it()` per component naming what it catches, plus `it("escapes a literal that contains a quote")` and `it("escapes a sh:pattern regex rather than injecting it as syntax")`.
+- `app/src/lib/shacl/parse.test.ts`: `it("round-trips every seeded shape through render and parse")`, `it("throws on a constraint component outside the seven")`, `it("reads an inverse path back as inverse")`, `it("renders a sequence path as property-path text")`.
 
 Contract, over the seeded stack:
 
