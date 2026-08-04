@@ -6,9 +6,11 @@
  * A prompt asks for a TIER, never a model id: `high` or `fast` resolves at call
  * time to whatever Settings → Models has selected (`model_tier.selected`), and
  * that model is routed to whichever CONNECTED provider catalogued it (0021's
- * `provider_model`). Anthropic goes through its SDK; everything that stored a
- * base URL — Ollama, OpenAI, the gateways — goes through the OpenAI-compatible
- * `POST {baseUrl}/chat/completions`, with a bearer token only when a key exists
+ * `provider_model`). Routing is OURS and stays ours: the AI SDK is handed a
+ * model instance this file chose, it never chooses one. Anthropic goes through
+ * `@ai-sdk/anthropic`; everything that stored a base URL — Ollama, OpenAI, the
+ * gateways — goes through `@ai-sdk/openai-compatible`, which is
+ * `POST {baseUrl}/chat/completions` with a bearer token only when a key exists
  * (keyless is legitimate: the endpoint is the credential boundary). Nothing is
  * ever substituted: a model no connected provider offers halts the run, the same
  * stance the tier-save route takes.
@@ -18,7 +20,9 @@
  * records from HERE (./budget.ts, 0022): the budget is checked before the call
  * and the ledger row written after it, and call sites still just take `.text`.
  */
-import Anthropic from "@anthropic-ai/sdk";
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { APICallError, generateText, type LanguageModel, streamText } from "ai";
 
 import { getPool, type Executor } from "../db/pool";
 
@@ -96,6 +100,12 @@ export type OnChunk = (chunk: StreamChunk) => void;
 // inference is free, so there's no cost argument for keeping it low.
 const MAX_TOKENS = 8000;
 
+// The SDK retries twice by default. Every failure this file can see is either a
+// routing mistake or a model the workspace has to change, and none of them get
+// better on the second attempt — a retried 404 is just a slower 404, and a
+// retried call on a local 14B is minutes of wasted GPU. Retries stay off.
+const MAX_RETRIES = 0;
+
 // Ollama loading a model at its full configured context (e.g. 131072) can run
 // at a fraction of a token/sec. Left uncapped, that reads as a hung request
 // until undici's headersTimeout fires ~5 minutes in with an unrecognised
@@ -106,14 +116,15 @@ const MAX_TOKENS = 8000;
 // module load, so it stays configurable without a restart-order dependency.
 //
 // It means two different things, deliberately. On the BUFFERED path it is a
-// total deadline — there is one response and nothing to observe until it
-// lands, so total duration is the only measure available. On the STREAMING
-// path it is an IDLE deadline: time-to-first-chunk, then the gap between
-// chunks. A total deadline would be a lie when streaming, because a long
-// answer is not a hang — a 90s reply that arrives token by token is working,
-// while thirty seconds of silence is not, whether it happens at second 2 or
-// second 200. The idle clock catches the real failure (the model stopped) and
-// stops punishing the real success (the model is verbose).
+// total deadline (`timeout: { totalMs }`) — there is one response and nothing
+// to observe until it lands, so total duration is the only measure available.
+// On the STREAMING path it is an IDLE deadline (`{ firstChunkMs, chunkMs }`):
+// time-to-first-chunk, then the gap between chunks. A total deadline would be a
+// lie when streaming, because a long answer is not a hang — a 90s reply that
+// arrives token by token is working, while thirty seconds of silence is not,
+// whether it happens at second 2 or second 200. The idle clock catches the real
+// failure (the model stopped) and stops punishing the real success (the model
+// is verbose).
 function aiTimeoutMs(): number {
   return Number(process.env.AI_TIMEOUT_MS ?? 300_000);
 }
@@ -175,308 +186,180 @@ async function resolveRoute(tier: "high" | "fast", x: Executor): Promise<Route> 
   };
 }
 
-async function completeAnthropic(route: Route, prompt: string): Promise<Completion> {
-  // The env override self-hosters get (.SPEC.md §7); the provider row still has
-  // to be connected, because the tier's model comes from its catalogue.
-  const env = process.env.ANTHROPIC_API_KEY;
-  const apiKey = env !== undefined && env !== "" ? env : route.apiKey;
-  if (apiKey === undefined) throw new NoModelKeyError();
-  const msg = await new Anthropic({ apiKey }).messages.create({
-    model: route.model,
-    max_tokens: MAX_TOKENS,
-    messages: [{ role: "user", content: prompt }],
-  });
-  return {
-    text: msg.content
-      .filter((block): block is Anthropic.TextBlock => block.type === "text")
-      .map((block) => block.text)
-      .join(""),
-    model: route.model,
-    provider: route.provider,
-    inputTokens: msg.usage.input_tokens,
-    outputTokens: msg.usage.output_tokens,
-  };
-}
-
-interface ChatReply {
-  choices?: { message?: { content?: unknown } }[];
-  usage?: { prompt_tokens?: number; completion_tokens?: number };
-}
-
-/** Ollama, OpenAI and the gateways all answer this shape (idiom from catalog.ts). */
-async function completeOpenAiCompatible(
-  route: Route,
-  baseUrl: string,
-  prompt: string,
-): Promise<Completion> {
-  const url = `${baseUrl.replace(/\/$/, "")}/chat/completions`;
-  const startedAt = Date.now();
-  const timeoutMs = aiTimeoutMs();
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(route.apiKey === undefined
-          ? {}
-          : { authorization: `Bearer ${route.apiKey}` }),
-      },
-      body: JSON.stringify({
-        model: route.model,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: prompt }],
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      const elapsedSecs = ((Date.now() - startedAt) / 1000).toFixed(1);
-      throw new ModelUnavailableError(
-        `${route.provider} did not answer for '${route.model}' within ${String(timeoutMs)}ms ` +
-          `(waited ${elapsedSecs}s) — that's a generous default, so this model is genuinely stuck, ` +
-          `not just thinking. A likely cause on Ollama is the model loading at a large configured ` +
-          `context (OLLAMA_CONTEXT_LENGTH) — that can spend tens of GB of RAM and drop throughput ` +
-          `to a fraction of a token/sec. Lower OLLAMA_CONTEXT_LENGTH, or raise AI_TIMEOUT_MS.`,
-      );
-    }
-    throw e;
-  }
-  if (!res.ok) {
-    const detail = await res.text();
+function requireBaseUrl(route: Route): string {
+  if (route.baseUrl === null) {
     throw new ModelUnavailableError(
-      `${route.provider} answered ${String(res.status)} for '${route.model}' at ${url}: ${detail}`,
+      `Provider '${route.provider}' offers '${route.model}' but stored no base URL to call.`,
     );
   }
-  const body = (await res.json()) as ChatReply;
-  const text = body.choices?.[0]?.message?.content;
-  if (typeof text !== "string") {
-    throw new ModelUnavailableError(
-      `${route.provider} answered without a message for '${route.model}'.`,
-    );
-  }
-  return {
-    text,
-    model: route.model,
-    provider: route.provider,
-    inputTokens: body.usage?.prompt_tokens ?? 0,
-    outputTokens: body.usage?.completion_tokens ?? 0,
-  };
+  return route.baseUrl;
 }
 
 /**
- * Anthropic's SDK streaming API. Text deltas and thinking deltas arrive as
- * distinct event types, so the separation `StreamChunk` promises is the
+ * OUR routing decision expressed as an SDK model instance. This is the whole of
+ * the provider split: Anthropic through its own provider, anything that stored a
+ * base URL through the OpenAI-compatible one.
+ *
+ * `includeUsage` is not decoration. On Ollama's `/v1` endpoint a streamed reply
+ * carries usage ONLY when `stream_options: {include_usage: true}` is sent, in a
+ * final chunk whose `choices` is empty. Without it the ledger silently records
+ * zero tokens for every streamed call — learned the hard way, and the reason
+ * this flag has a test of its own.
+ */
+function modelFor(route: Route): LanguageModel {
+  if (route.provider === "Anthropic") {
+    // The env override self-hosters get (.SPEC.md §7); the provider row still
+    // has to be connected, because the tier's model comes from its catalogue.
+    const env = process.env.ANTHROPIC_API_KEY;
+    const apiKey = env !== undefined && env !== "" ? env : route.apiKey;
+    if (apiKey === undefined) throw new NoModelKeyError();
+    return createAnthropic({ apiKey })(route.model);
+  }
+  return createOpenAICompatible({
+    name: route.provider,
+    baseURL: requireBaseUrl(route).replace(/\/$/, ""),
+    // Bearer only when a key exists. Keyless is legitimate — see keys.ts.
+    apiKey: route.apiKey,
+    includeUsage: true,
+  })(route.model);
+}
+
+/**
+ * Every failure the transport can raise, turned into the error family every
+ * call site already catches. Nothing from inside an SDK call is a server bug we
+ * want as a 500: it is a refused request, a stalled model, or a provider
+ * answering a shape nobody can read — all three are "change a setting", which
+ * is what `ModelUnavailableError` means.
+ */
+function asRouteFailure(route: Route, e: unknown, stalled: () => Error): Error {
+  if (isAiConfigError(e)) return e;
+  if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+    return stalled();
+  }
+  if (APICallError.isInstance(e)) {
+    return new ModelUnavailableError(
+      `${route.provider} answered ${String(e.statusCode ?? 0)} for '${route.model}' at ` +
+        `${e.url}: ${e.responseBody ?? e.message}`,
+    );
+  }
+  return new ModelUnavailableError(
+    `${route.provider} could not answer for '${route.model}': ${
+      e instanceof Error ? e.message : String(e)
+    }`,
+  );
+}
+
+/** The buffered path's deadline is total, so its message talks about waiting. */
+function bufferedStall(route: Route, timeoutMs: number, startedAt: number): Error {
+  const elapsedSecs = ((Date.now() - startedAt) / 1000).toFixed(1);
+  return new ModelUnavailableError(
+    `${route.provider} did not answer for '${route.model}' within ${String(timeoutMs)}ms ` +
+      `(waited ${elapsedSecs}s) — that's a generous default, so this model is genuinely stuck, ` +
+      `not just thinking. A likely cause on Ollama is the model loading at a large configured ` +
+      `context (OLLAMA_CONTEXT_LENGTH) — that can spend tens of GB of RAM and drop throughput ` +
+      `to a fraction of a token/sec. Lower OLLAMA_CONTEXT_LENGTH, or raise AI_TIMEOUT_MS.`,
+  );
+}
+
+/** The streaming path's deadline is idle, so its message says so. */
+function streamingStall(route: Route, timeoutMs: number): Error {
+  return new ModelUnavailableError(
+    `${route.provider} sent nothing for '${route.model}' for ${String(timeoutMs)}ms. ` +
+      `While streaming, AI_TIMEOUT_MS is an IDLE budget, not a total one — a long ` +
+      `answer is fine, silence is not. A likely cause on Ollama is the model loading ` +
+      `at a large configured context (OLLAMA_CONTEXT_LENGTH). Lower it, or raise ` +
+      `AI_TIMEOUT_MS.`,
+  );
+}
+
+async function generateOnce(route: Route, prompt: string): Promise<Completion> {
+  const timeoutMs = aiTimeoutMs();
+  const startedAt = Date.now();
+  try {
+    // ponytail: `tools` and `stopWhen` plug in HERE (and in `streamOnce`) when
+    // the tool registry lands — generateText already runs the multi-step loop.
+    const { text, usage } = await generateText({
+      model: modelFor(route),
+      prompt,
+      maxOutputTokens: MAX_TOKENS,
+      maxRetries: MAX_RETRIES,
+      timeout: { totalMs: timeoutMs },
+    });
+    if (text === "") {
+      throw new ModelUnavailableError(
+        `${route.provider} answered without a message for '${route.model}'.`,
+      );
+    }
+    return {
+      text,
+      model: route.model,
+      provider: route.provider,
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+    };
+  } catch (e) {
+    throw asRouteFailure(route, e, () => bufferedStall(route, timeoutMs, startedAt));
+  }
+}
+
+/**
+ * The streamed path. `stream` carries text and reasoning as distinct part
+ * types on BOTH providers — Anthropic's thinking deltas and Ollama's
+ * `delta.reasoning` (DeepSeek spells it `reasoning_content`; the OpenAI-compatible
+ * provider reads both) — so the separation `StreamChunk` promises is the
  * transport's own, not something reconstructed here.
  */
-async function streamAnthropic(
+async function streamOnce(
   route: Route,
   prompt: string,
   onChunk: OnChunk,
 ): Promise<Completion> {
-  const env = process.env.ANTHROPIC_API_KEY;
-  const apiKey = env !== undefined && env !== "" ? env : route.apiKey;
-  if (apiKey === undefined) throw new NoModelKeyError();
-  // ponytail: the SDK's own request timeout, not the per-chunk idle clock the
-  // OpenAI-compatible path runs. It is a socket-inactivity timeout underneath,
-  // which is the same guarantee for a stream; swap in a manual watchdog only if
-  // a hosted model is ever seen dribbling keep-alive bytes without content.
-  const stream = new Anthropic({ apiKey }).messages.stream(
-    {
-      model: route.model,
-      max_tokens: MAX_TOKENS,
-      messages: [{ role: "user", content: prompt }],
-    },
-    { timeout: aiTimeoutMs() },
-  );
-  for await (const event of stream) {
-    if (event.type !== "content_block_delta") continue;
-    if (event.delta.type === "text_delta") {
-      onChunk({ kind: "text", text: event.delta.text });
-    } else if (event.delta.type === "thinking_delta") {
-      onChunk({ kind: "reasoning", text: event.delta.thinking });
-    }
-  }
-  const msg = await stream.finalMessage();
-  const text = msg.content
-    .filter((block): block is Anthropic.TextBlock => block.type === "text")
-    .map((block) => block.text)
-    .join("");
-  if (text === "") throw new EmptyModelOutputError();
-  return {
-    text,
-    model: route.model,
-    provider: route.provider,
-    inputTokens: msg.usage.input_tokens,
-    outputTokens: msg.usage.output_tokens,
-  };
-}
-
-interface StreamDelta {
-  choices?: {
-    delta?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown };
-  }[];
-  usage?: { prompt_tokens?: number; completion_tokens?: number };
-}
-
-/** One raw SSE line → its payload object; null for pings, blanks and `[DONE]`. */
-function parseDataLine(line: string): StreamDelta | null {
-  const trimmed = line.trim();
-  if (!trimmed.startsWith("data:")) return null;
-  const payload = trimmed.slice("data:".length).trim();
-  if (payload === "" || payload === "[DONE]") return null;
-  try {
-    return JSON.parse(payload) as StreamDelta;
-  } catch {
-    // A half-written line is a framing bug, not a model failure — the next
-    // read will carry a whole one.
-    return null;
-  }
-}
-
-interface Accumulated {
-  text: string;
-  inputTokens: number;
-  outputTokens: number;
-}
-
-/**
- * Applies one parsed chunk. Verified live against Ollama 0.x `/v1` on
- * deepseek-r1:14b: thinking arrives as `delta.reasoning` with `delta.content`
- * an empty string for the whole thinking phase, so concatenating `content`
- * alone yields the answer and nothing else. DeepSeek's own API spells the same
- * field `reasoning_content`; both are read, because no provider is privileged.
- */
-function applyDelta(chunk: StreamDelta, acc: Accumulated, onChunk: OnChunk): void {
-  const delta = chunk.choices?.[0]?.delta;
-  const reasoning = delta?.reasoning ?? delta?.reasoning_content;
-  if (typeof reasoning === "string" && reasoning !== "") {
-    onChunk({ kind: "reasoning", text: reasoning });
-  }
-  const content = delta?.content;
-  if (typeof content === "string" && content !== "") {
-    acc.text += content;
-    onChunk({ kind: "text", text: content });
-  }
-  // Ollama sends usage ONLY when `stream_options.include_usage` is set, in a
-  // final chunk whose `choices` is empty — verified live. Without it the ledger
-  // would silently record zeros for every streamed call.
-  if (chunk.usage !== undefined) {
-    acc.inputTokens = chunk.usage.prompt_tokens ?? 0;
-    acc.outputTokens = chunk.usage.completion_tokens ?? 0;
-  }
-}
-
-async function readStream(
-  body: ReadableStream<Uint8Array>,
-  acc: Accumulated,
-  onChunk: OnChunk,
-  bump: () => void,
-  signal: AbortSignal,
-): Promise<void> {
-  const reader = body.getReader();
-  // Cancelling the reader is what actually unblocks a pending `read()`. The
-  // fetch signal alone is not enough: a proxy (or a gateway sending its own
-  // keep-alives) can hold the socket open while the model behind it has
-  // stopped, and then the request never aborts even though the answer has.
-  signal.addEventListener("abort", () => void reader.cancel(), { once: true });
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    bump(); // a chunk arrived: the idle clock restarts
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-    for (const line of lines) {
-      const parsed = parseDataLine(line);
-      if (parsed !== null) applyDelta(parsed, acc, onChunk);
-    }
-  }
-}
-
-/** `POST {baseUrl}/chat/completions` with `stream: true` — Ollama, the gateways
- * and OpenAI itself all answer the same `data: ` line framing. */
-async function streamOpenAiCompatible(
-  route: Route,
-  baseUrl: string,
-  prompt: string,
-  onChunk: OnChunk,
-): Promise<Completion> {
-  const url = `${baseUrl.replace(/\/$/, "")}/chat/completions`;
   const timeoutMs = aiTimeoutMs();
-  // The idle timer is the ONLY thing that aborts this controller, so
-  // `signal.aborted` is exactly "the model went quiet" — no second flag to keep
-  // in step with it.
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const bump = (): void => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      controller.abort();
-    }, timeoutMs);
-  };
-  bump(); // the clock starts at the request, so it covers time-to-first-chunk
-  const acc: Accumulated = { text: "", inputTokens: 0, outputTokens: 0 };
-  const stalled = (): ModelUnavailableError =>
-    new ModelUnavailableError(
-      `${route.provider} sent nothing for '${route.model}' for ${String(timeoutMs)}ms. ` +
-        `While streaming, AI_TIMEOUT_MS is an IDLE budget, not a total one — a long ` +
-        `answer is fine, silence is not. A likely cause on Ollama is the model loading ` +
-        `at a large configured context (OLLAMA_CONTEXT_LENGTH). Lower it, or raise ` +
-        `AI_TIMEOUT_MS.`,
-    );
+  const stalled = (): Error => streamingStall(route, timeoutMs);
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(route.apiKey === undefined
-          ? {}
-          : { authorization: `Bearer ${route.apiKey}` }),
-      },
-      body: JSON.stringify({
-        model: route.model,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: prompt }],
-        stream: true,
-        stream_options: { include_usage: true },
-      }),
-      signal: controller.signal,
+    const result = streamText({
+      model: modelFor(route),
+      prompt,
+      maxOutputTokens: MAX_TOKENS,
+      maxRetries: MAX_RETRIES,
+      timeout: { firstChunkMs: timeoutMs, chunkMs: timeoutMs },
+      // The default handler prints to the console; every error here is either
+      // re-thrown below or already a named failure, so the print is noise.
+      onError: () => undefined,
     });
-    if (!res.ok) {
-      const detail = await res.text();
-      throw new ModelUnavailableError(
-        `${route.provider} answered ${String(res.status)} for '${route.model}' at ${url}: ${detail}`,
-      );
+    let text = "";
+    let failure: unknown;
+    let aborted = false;
+    for await (const part of result.stream) {
+      if (part.type === "text-delta") {
+        text += part.text;
+        onChunk({ kind: "text", text: part.text });
+      } else if (part.type === "reasoning-delta") {
+        onChunk({ kind: "reasoning", text: part.text });
+      } else if (part.type === "error") {
+        failure = part.error;
+      } else if (part.type === "abort") {
+        aborted = true;
+      }
     }
-    if (res.body === null) {
-      throw new ModelUnavailableError(
-        `${route.provider} answered without a body for '${route.model}'.`,
-      );
-    }
-    await readStream(res.body, acc, onChunk, bump, controller.signal);
+    // An idle abort ends the stream cleanly rather than throwing, so it has to
+    // be re-checked here — a half-written answer is a failure, not a short one.
+    if (aborted) throw stalled();
+    if (failure !== undefined) throw asRouteFailure(route, failure, stalled);
+    // Reasoning-only output (a model that spent its whole ceiling thinking)
+    // lands here, which is exactly what EmptyModelOutputError describes.
+    if (text === "") throw new EmptyModelOutputError();
+    const usage = await result.usage;
+    return {
+      text,
+      model: route.model,
+      provider: route.provider,
+      inputTokens: usage.inputTokens ?? 0,
+      outputTokens: usage.outputTokens ?? 0,
+    };
   } catch (e) {
-    if (controller.signal.aborted) throw stalled();
-    throw e;
-  } finally {
-    clearTimeout(timer);
+    throw asRouteFailure(route, e, stalled);
   }
-  // Cancelling the reader ends the loop cleanly rather than throwing, so the
-  // stall has to be re-checked here too — a half-written answer is a failure,
-  // not a short one.
-  if (controller.signal.aborted) throw stalled();
-  // Reasoning-only output (a model that spent its whole ceiling thinking) lands
-  // here, which is exactly what EmptyModelOutputError describes.
-  if (acc.text === "") throw new EmptyModelOutputError();
-  return {
-    text: acc.text,
-    model: route.model,
-    provider: route.provider,
-    inputTokens: acc.inputTokens,
-    outputTokens: acc.outputTokens,
-  };
 }
 
 /**
@@ -522,11 +405,7 @@ export async function complete(
   prompt: string,
   x: Executor = getPool(),
 ): Promise<Completion> {
-  return routed(tier, x, (route) =>
-    route.provider === "Anthropic"
-      ? completeAnthropic(route, prompt)
-      : completeOpenAiCompatible(route, requireBaseUrl(route), prompt),
-  );
+  return routed(tier, x, (route) => generateOnce(route, prompt));
 }
 
 /**
@@ -549,20 +428,7 @@ export async function streamComplete(
   onChunk: OnChunk,
   x: Executor = getPool(),
 ): Promise<Completion> {
-  return routed(tier, x, (route) =>
-    route.provider === "Anthropic"
-      ? streamAnthropic(route, prompt, onChunk)
-      : streamOpenAiCompatible(route, requireBaseUrl(route), prompt, onChunk),
-  );
-}
-
-function requireBaseUrl(route: Route): string {
-  if (route.baseUrl === null) {
-    throw new ModelUnavailableError(
-      `Provider '${route.provider}' offers '${route.model}' but stored no base URL to call.`,
-    );
-  }
-  return route.baseUrl;
+  return routed(tier, x, (route) => streamOnce(route, prompt, onChunk));
 }
 
 /** The model returned nothing usable once reasoning and fences were stripped. */

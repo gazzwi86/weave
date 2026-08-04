@@ -1,9 +1,10 @@
 // @vitest-environment node
 /**
  * Routing, not model behaviour: these pin WHICH provider a tier reaches and how
- * loudly it fails when none can serve it. No live endpoint is touched — the
- * OpenAI-compatible path is asserted through a stubbed `fetch`, the Anthropic
- * path through a mocked SDK.
+ * loudly it fails when none can serve it. No live endpoint is touched — BOTH
+ * providers are asserted through a stubbed `fetch` returning real `Response`
+ * objects, so what is under test is the bytes on the wire rather than a mocked
+ * client's idea of them.
  */
 import { readFileSync } from "node:fs";
 
@@ -26,13 +27,15 @@ import {
 } from "./complete";
 import { encryptKey } from "./keys";
 
-const create = vi.hoisted(() => vi.fn());
-const stream = vi.hoisted(() => vi.fn());
-vi.mock("@anthropic-ai/sdk", () => ({
-  default: class {
-    messages = { create, stream };
-  },
-}));
+/**
+ * The Anthropic provider honours ANTHROPIC_BASE_URL (it always has — the old
+ * SDK read the same variable). Dev shells set it, so pin it here: the routing
+ * under test is the DB's, not the environment's.
+ */
+const anthropicRoute = (): Executor => {
+  vi.stubEnv("ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1");
+  return route({ provider: "Anthropic", model: "claude-opus-5", base_url: null });
+};
 
 interface Row {
   model: string | null;
@@ -89,17 +92,51 @@ const budgeted = (state: Record<string, unknown>): Executor =>
       }),
   }) as unknown as Executor;
 
-const okReply = (body: unknown) =>
-  vi.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    json: () => Promise.resolve(body),
-  });
+const okReply = (body: unknown) => vi.fn().mockResolvedValue(Response.json(body));
+
+const failReply = (status: number, detail: string) =>
+  vi.fn().mockResolvedValue(new Response(detail, { status }));
 
 const CHAT = {
   choices: [{ message: { content: "hello from ollama" } }],
   usage: { prompt_tokens: 11, completion_tokens: 7 },
 };
+
+/** HTTP header names are case-insensitive; the SDK spells this one capitalised. */
+const bearer = (init: RequestInit): string | undefined =>
+  Object.entries(init.headers as Record<string, string>).find(
+    ([k]) => k.toLowerCase() === "authorization",
+  )?.[1];
+
+/** Anthropic's `/v1/messages` reply, buffered. */
+const ANTHROPIC_MESSAGE = {
+  id: "msg_1",
+  type: "message",
+  role: "assistant",
+  model: "claude-opus-5",
+  content: [{ type: "text", text: "hi" }],
+  stop_reason: "end_turn",
+  usage: { input_tokens: 3, output_tokens: 4 },
+};
+
+/**
+ * The same reply as an event stream: a thinking block, then a text block, then
+ * the output-token count in `message_delta`. Thinking and text arrive as
+ * distinct block types, which is why the reasoning/text split on this provider
+ * is the transport's and not a heuristic.
+ */
+const ANTHROPIC_STREAM = [
+  'data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5","content":[],"usage":{"input_tokens":3,"output_tokens":0}}}',
+  'data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}',
+  'data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}',
+  'data: {"type":"content_block_stop","index":0}',
+  'data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}',
+  'data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"hi"}}',
+  'data: {"type":"content_block_stop","index":1}',
+  'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":4}}',
+  'data: {"type":"message_stop"}',
+  "",
+].join("\n\n");
 
 describe("complete", () => {
   afterEach(() => {
@@ -140,21 +177,15 @@ describe("complete", () => {
     );
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect((init.headers as Record<string, string>).authorization).toBe("Bearer sk-open");
+    expect(bearer(init)).toBe("Bearer sk-open");
   });
 
-  it("calls Anthropic through its SDK and keeps its token counts", async () => {
+  it("calls Anthropic through its own provider and keeps its token counts", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-env");
-    create.mockResolvedValue({
-      content: [{ type: "text", text: "hi" }],
-      usage: { input_tokens: 3, output_tokens: 4 },
-    });
+    const fetchMock = okReply(ANTHROPIC_MESSAGE);
+    vi.stubGlobal("fetch", fetchMock);
 
-    const out = await complete(
-      "high",
-      "p",
-      route({ provider: "Anthropic", model: "claude-opus-5", base_url: null }),
-    );
+    const out = await complete("high", "p", anthropicRoute());
 
     expect(out).toEqual({
       text: "hi",
@@ -163,9 +194,12 @@ describe("complete", () => {
       inputTokens: 3,
       outputTokens: 4,
     });
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ model: "claude-opus-5" }),
-    );
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      model: "claude-opus-5",
+      max_tokens: 8000,
+    });
   });
 
   it("throws NoModelKeyError when no provider is connected at all", async () => {
@@ -176,9 +210,9 @@ describe("complete", () => {
 
   it("throws NoModelKeyError when the routed Anthropic row holds no key", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
-    await expect(
-      complete("high", "p", route({ provider: "Anthropic", base_url: null })),
-    ).rejects.toThrow(NoModelKeyError);
+    await expect(complete("high", "p", anthropicRoute())).rejects.toThrow(
+      NoModelKeyError,
+    );
   });
 
   it("refuses to substitute when nothing connected offers the tier's model", async () => {
@@ -198,21 +232,14 @@ describe("complete", () => {
   });
 
   it("reports the provider's own error rather than a bare failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 404,
-        text: () => Promise.resolve("model not found"),
-      }),
-    );
+    vi.stubGlobal("fetch", failReply(404, "model not found"));
     await expect(complete("fast", "p", route({}))).rejects.toThrow(
       /Ollama answered 404 .*model not found/,
     );
   });
 
   it("refuses an OpenAI-compatible answer that carries no message", async () => {
-    vi.stubGlobal("fetch", okReply({ choices: [] }));
+    vi.stubGlobal("fetch", okReply({ choices: [{ message: {} }] }));
     await expect(complete("fast", "p", route({}))).rejects.toThrow(
       /answered without a message/,
     );
@@ -298,20 +325,44 @@ const FIXTURE = readFileSync(
   "utf8",
 );
 
+const sse = (body: ReadableStream<Uint8Array>) =>
+  new Response(body, { headers: { "content-type": "text/event-stream" } });
+
 /** A fetch stub whose body streams `text` in the byte slices `splits` describes —
  * the point being that SSE frames do not arrive on chunk boundaries. */
 const streamingReply = (text: string, splits: readonly string[] = [text]) =>
-  vi.fn().mockResolvedValue({
-    ok: true,
-    status: 200,
-    body: new ReadableStream<Uint8Array>({
-      start(controller) {
-        const encoder = new TextEncoder();
-        for (const part of splits) controller.enqueue(encoder.encode(part));
-        controller.close();
-      },
-    }),
-  });
+  vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
+    Promise.resolve(
+      sse(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            const encoder = new TextEncoder();
+            for (const part of splits) controller.enqueue(encoder.encode(part));
+            controller.close();
+          },
+        }),
+      ),
+    ),
+  );
+
+/** The same, but with `gapMs` of silence before each frame. */
+const pacedReply = (frames: readonly string[], gapMs: number) =>
+  vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
+    Promise.resolve(
+      sse(
+        new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const encoder = new TextEncoder();
+            for (const frame of frames) {
+              await new Promise((r) => setTimeout(r, gapMs));
+              controller.enqueue(encoder.encode(frame));
+            }
+            controller.close();
+          },
+        }),
+      ),
+    ),
+  );
 
 const chunksOf = (): { seen: StreamChunk[]; onChunk: OnChunk } => {
   const seen: StreamChunk[] = [];
@@ -329,7 +380,7 @@ describe("streamComplete", () => {
     const fetchMock = streamingReply(FIXTURE);
     vi.stubGlobal("fetch", fetchMock);
     await streamComplete("fast", "say hi", () => undefined, route({}));
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init.body as string)).toMatchObject({
       stream: true,
       stream_options: { include_usage: true },
@@ -404,14 +455,7 @@ describe("streamComplete", () => {
   });
 
   it("reports the provider's own error rather than a bare failure", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 404,
-        text: () => Promise.resolve("model not found"),
-      }),
-    );
+    vi.stubGlobal("fetch", failReply(404, "model not found"));
     await expect(streamComplete("fast", "p", () => undefined, route({}))).rejects.toThrow(
       /Ollama answered 404 .*model not found/,
     );
@@ -428,78 +472,39 @@ describe("streamComplete", () => {
   });
 
   it("times out on SILENCE, not on a long answer", async () => {
-    vi.stubEnv("AI_TIMEOUT_MS", "60");
-    // Two frames 40ms apart with a 60ms idle budget: total 80ms > 60ms, so a
+    vi.stubEnv("AI_TIMEOUT_MS", "200");
+    // Three frames 130ms apart with a 200ms idle budget: total 390ms, so a
     // total deadline would (wrongly) kill this. The idle clock must not.
     const frame = (t: string) => `data: {"choices":[{"delta":{"content":"${t}"}}]}\n\n`;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        body: new ReadableStream<Uint8Array>({
-          async start(controller) {
-            const encoder = new TextEncoder();
-            for (const t of ["a", "b", "c"]) {
-              await new Promise((r) => setTimeout(r, 40));
-              controller.enqueue(encoder.encode(frame(t)));
-            }
-            controller.close();
-          },
-        }),
-      }),
-    );
+    vi.stubGlobal("fetch", pacedReply(["a", "b", "c"].map(frame), 130));
     const out = await streamComplete("fast", "p", () => undefined, route({}));
     expect(out.text).toBe("abc");
   });
 
   it("raises ModelUnavailableError when the stream goes silent mid-answer", async () => {
-    vi.stubEnv("AI_TIMEOUT_MS", "30");
+    vi.stubEnv("AI_TIMEOUT_MS", "50");
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        body: new ReadableStream<Uint8Array>({
-          async start(controller) {
-            controller.enqueue(
-              new TextEncoder().encode(
-                'data: {"choices":[{"delta":{"content":"a"}}]}\n\n',
-              ),
-            );
-            await new Promise((r) => setTimeout(r, 300)); // then nothing, ever
-            controller.close();
-          },
-        }),
-      }),
+      pacedReply(
+        [
+          'data: {"choices":[{"delta":{"content":"a"}}]}\n\n',
+          // 400ms later, which the 50ms idle budget must not wait for.
+          'data: {"choices":[{"delta":{"content":"b"}}]}\n\n',
+        ],
+        400,
+      ),
     );
     await expect(streamComplete("fast", "p", () => undefined, route({}))).rejects.toThrow(
-      /sent nothing for 'qwen2\.5-coder:14b' for 30ms.*IDLE budget/s,
+      /sent nothing for 'qwen2\.5-coder:14b' for 50ms.*IDLE budget/s,
     );
   });
 
-  it("streams Anthropic through its SDK, splitting thinking from text", async () => {
+  it("streams Anthropic through its own provider, splitting thinking from text", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-env");
-    const events = [
-      { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "hmm" } },
-      { type: "content_block_delta", delta: { type: "text_delta", text: "hi" } },
-    ];
-    stream.mockReturnValue({
-      [Symbol.asyncIterator]: () => events[Symbol.iterator](),
-      finalMessage: () =>
-        Promise.resolve({
-          content: [{ type: "text", text: "hi" }],
-          usage: { input_tokens: 3, output_tokens: 4 },
-        }),
-    });
+    vi.stubGlobal("fetch", streamingReply(ANTHROPIC_STREAM));
     const { seen, onChunk } = chunksOf();
 
-    const out = await streamComplete(
-      "high",
-      "p",
-      onChunk,
-      route({ provider: "Anthropic", model: "claude-opus-5", base_url: null }),
-    );
+    const out = await streamComplete("high", "p", onChunk, anthropicRoute());
 
     expect(out).toEqual({
       text: "hi",
