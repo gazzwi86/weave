@@ -6,9 +6,6 @@
     "transcript": {
       "@file": "t5.txt"
     },
-    "graph_context": {
-      "@file": "gc-bellbird.txt"
-    },
     "open_threads": "- [b4] the Tuesday the hopper cracked mid rush: mentioned, not followed",
     "draft_axioms": "(none)"
   },

@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
 import type { QueryResponse } from "@/lib/schemas/query";
 
-import { askActivityLabel, compactIri, missingGraphScope } from "./AskTemplate";
+import {
+  askActivityLabel,
+  compactIri,
+  missingGraphScope,
+  toolLabel,
+} from "./AskTemplate";
 
 describe("compactIri", () => {
   it("folds known prefixes and leaves everything else alone", () => {
@@ -105,5 +110,43 @@ describe("askActivityLabel", () => {
       "Rewriting the query…",
       "Diagnosing the failure…",
     ]);
+  });
+
+  it("outranks the token kind while a lookup is in flight, and yields when it lands", () => {
+    // Twenty seconds inside `search` emits no tokens at all, so "Thinking…"
+    // would be the surface lying about what is happening.
+    expect(
+      askActivityLabel({
+        phase: phase("generating", 1),
+        tokenKind: "reasoning",
+        tool: { name: "search", phase: "call", detail: "query: refund" },
+      }),
+    ).toBe("Searching the graph for query: refund…");
+    // A finished lookup is not activity: the tokens own the label again.
+    expect(
+      askActivityLabel({
+        phase: phase("generating", 1),
+        tokenKind: "reasoning",
+        tool: { name: "search", phase: "result" },
+      }),
+    ).toBe("Thinking…");
+  });
+});
+
+describe("toolLabel", () => {
+  it("names the lookup and what it is looking for", () => {
+    expect(toolLabel({ name: "search", phase: "call", detail: "query: refund" })).toBe(
+      "Searching the graph for query: refund…",
+    );
+    expect(toolLabel({ name: "glossary_lookup", phase: "call" })).toBe(
+      "Checking the glossary…",
+    );
+    // An unknown tool is still named honestly rather than hidden.
+    expect(toolLabel({ name: "competency_check", phase: "call" })).toBe(
+      "Calling competency_check…",
+    );
+    expect(toolLabel({ name: "search", phase: "error", detail: "refused" })).toBe(
+      "Searching the graph failed…",
+    );
   });
 });

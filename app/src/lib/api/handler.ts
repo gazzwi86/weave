@@ -1,5 +1,6 @@
 import { getAuth, sessionRole } from "@/lib/auth";
 import { can, routePermission } from "@/lib/auth/access";
+import type { AgentPrincipal } from "@/lib/mcp/tokens";
 
 import { FilterError } from "./filter";
 import { PaginationError } from "./paginate";
@@ -109,6 +110,27 @@ export async function requirePermission(req: Request): Promise<Response | null> 
  * to the handler, which changes the signature of every route in the app; not worth it
  * for the one route that needs it today.
  */
+/**
+ * The signed-in user as a TOOL PRINCIPAL — what `runTool` needs before it will run
+ * anything (src/lib/tools/registry.ts refuses a null principal outright).
+ *
+ * A browser request has a session, not an agent token, so `tokenId`/`label` describe
+ * the session rather than a minted token. Read tools cost no permission, so the
+ * snapshotted role is the caller's live `member.role`; nothing model-callable can
+ * write, so there is no provenance edge to attribute here.
+ *
+ * `null` when there is no session or no membership. The caller passes it through
+ * anyway: `runTool` turns it into a refusal the MODEL can read, which is a better
+ * failure than a route that silently drops its tools.
+ */
+export async function sessionPrincipal(req: Request): Promise<AgentPrincipal | null> {
+  const session = await getAuth().api.getSession({ headers: req.headers });
+  if (session === null) return null;
+  const role = await sessionRole(req);
+  if (role === null) return null;
+  return { userId: session.user.id, role, tokenId: "session", label: "web session" };
+}
+
 export async function sessionActor(req: Request): Promise<string> {
   const session = await getAuth().api.getSession({ headers: req.headers });
   if (session === null) throw new Error("sessionActor called without a session");

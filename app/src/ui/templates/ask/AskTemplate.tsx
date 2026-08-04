@@ -13,7 +13,7 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
 import { SideCard } from "@ui/molecules/side-card/SideCard";
 
-import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
+import type { AskPhaseEvent, AskTokenEvent, AskToolEvent } from "@/lib/schemas/ask";
 import type { Problem } from "@/lib/schemas/common";
 import type { QueryResponse } from "@/lib/schemas/query";
 
@@ -37,6 +37,15 @@ export interface AskActivity {
   /** The most recent token's kind — tells reasoning-model "thinking" apart
    * from the query actually being written. */
   tokenKind?: AskTokenEvent["kind"];
+  /**
+   * The most recent `tool` event, if the model has reached into the graph on
+   * this attempt. It outranks `tokenKind` in the label for the length of a
+   * lookup and no longer: a model waiting on `search` is emitting no tokens at
+   * all, so without this the surface says "Thinking…" through twenty seconds of
+   * work it could be naming out loud. Cleared on `result`, so the label falls
+   * back to whatever the tokens say the moment the lookup lands.
+   */
+  tool?: AskToolEvent;
   /**
    * The raw `kind: "text"` generation buffered so far, fences/preamble and
    * all — reset on every new `attempt`. This is progress, NOT the query: the
@@ -73,10 +82,32 @@ const repairingLabel = (tokenKind: TokenKind): string => {
   return "Diagnosing the failure…";
 };
 
+/**
+ * What a graph lookup is called on screen. The tool NAME is the honest word for
+ * it — the user can go read what `search` does — and `detail` is the argument,
+ * so "Searching the graph for refund" is a claim we can back with the event that
+ * produced it. A tool that errored says so rather than disappearing.
+ */
+export function toolLabel(tool: AskToolEvent): string {
+  const verb: Record<string, string> = {
+    search: "Searching the graph",
+    get_entity: "Reading an entity",
+    neighborhood: "Following its connections",
+    glossary_lookup: "Checking the glossary",
+    list_axioms: "Reading the vocabulary",
+  };
+  const head = verb[tool.name] ?? `Calling ${tool.name}`;
+  if (tool.phase === "error") return `${head} failed…`;
+  return tool.detail === undefined ? `${head}…` : `${head} for ${tool.detail}…`;
+}
+
 export function askActivityLabel(
-  activity: Readonly<Pick<AskActivity, "phase" | "tokenKind">>,
+  activity: Readonly<Pick<AskActivity, "phase" | "tokenKind" | "tool">>,
 ): string {
-  const { phase, tokenKind } = activity;
+  const { phase, tokenKind, tool } = activity;
+  // A lookup in flight is the truest thing we know about what the model is
+  // doing, and it is the window where no token arrives to say anything else.
+  if (tool !== undefined && tool.phase !== "result") return toolLabel(tool);
   if (phase === undefined) return "Starting…";
   const repair = phase.attempt === 2;
   if (phase.phase === "generating") return generatingLabel(tokenKind, repair);

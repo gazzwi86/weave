@@ -8,7 +8,17 @@
 import { readdir } from "node:fs/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clearPromptCache, loadPrompt, PromptMetaSchema, renderPrompt } from "./index";
+import {
+  clearPromptCache,
+  loadPrompt,
+  parsePrompt,
+  PromptMetaSchema,
+  renderPrompt,
+} from "./index";
+
+/** A minimal well-formed asset whose only interesting field is `tools:`. */
+const asset = (tools: string): string =>
+  `---\nname: t\nversion: 1\ntier: fast\neval_model: m\ninputs: []\noutputs: y\neval: t\ntools: ${tools}\n---\nbody\n`;
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -48,12 +58,40 @@ describe("loadPrompt", () => {
   it("throws on a prompt that does not exist", async () => {
     await expect(loadPrompt("no.such.prompt")).rejects.toThrow(/no\.such\.prompt/);
   });
+
+  it("reads the tools a prompt declares, and defaults to none", async () => {
+    const withTools = await loadPrompt("nl2sparql.generate");
+    expect(withTools.meta.tools).toContain("search");
+    const without = await loadPrompt("mcp.tools");
+    expect(without.meta.tools).toEqual([]);
+  });
+
+  it("keeps axiom.propose toolless — a decision, not an omission", async () => {
+    // It already gets `ontologySlice` (retrieval seeded by the session's own
+    // confirmed entities), runs buffered where a lookup reports to nobody, and
+    // runs inside the checkpoint ahead of the SME's next reply.
+    // This catches tools being ADDED, not the `tools: []` line being deleted —
+    // absent already means none. The written line is the argument; this is the
+    // tripwire on someone changing it without making one.
+    const axioms = await loadPrompt("axiom.propose");
+    expect(axioms.meta.tools).toEqual([]);
+  });
+
+  it("refuses a declared tool that does not exist", () => {
+    expect(() => parsePrompt("t", asset("[search, no_such_tool]"))).toThrow(
+      /No such graph tool: 'no_such_tool'/,
+    );
+  });
+
+  it("refuses a declared WRITE tool — a prompt cannot acquire staging power", () => {
+    expect(() => parsePrompt("t", asset("[open_proposal]"))).toThrow(/write tool/);
+  });
 });
 
 describe("renderPrompt", () => {
   const FULL = {
     question: "Which systems have no owner?",
-    ontology_summary: "(classes)",
+    ontology_index: "(classes)",
     prefixes: "(prefixes)",
   };
 
@@ -72,7 +110,7 @@ describe("renderPrompt", () => {
 
   it("throws on a missing declared input", async () => {
     await expect(renderPrompt("nl2sparql.generate", { question: "q" })).rejects.toThrow(
-      /missing inputs: ontology_summary, prefixes/,
+      /missing inputs: ontology_index, prefixes/,
     );
   });
 

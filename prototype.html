@@ -8965,9 +8965,20 @@ SELECT ?entity WHERE {
                  client-side cleanup, since only the server knows the final unfenced query). This
                  static pill is left as the always-answered mock; a live phase/token replay is
                  mock-ahead if this prototype ever grows a "simulate streaming" toggle. -->
+                <!-- impl-sync 2026-08-05: the Ask model now READS THE GRAPH while it answers.
+                 prompts/nl2sparql.generate.md and .repair.md declare their own graph tools
+                 (search, get_entity, neighborhood, glossary_lookup, list_axioms) in a `tools:`
+                 frontmatter line, and are handed an INDEX of class/connector names and IRIs
+                 instead of the full ontology summary — a model given every note and every
+                 domain/range never calls a tool. Each lookup reaches the client as a new SSE
+                 `tool` event ({name, phase: call|result|error, detail}), and AskTemplate.tsx's
+                 `toolLabel` turns it into the button/status line ("Searching the graph for
+                 query: refund…"), outranking the token-kind label for as long as the lookup
+                 runs. The step budget is 6 (ai/complete.ts MAX_STEPS): a model that spends it
+                 without answering fails loudly as StepBudgetError, never a truncated answer. -->
                 <!-- mock-ahead: no interactive replay of the Ask SSE phases (generating/running/
-                 repairing, token dribble) exists in this static prototype — see AskTemplate.stories.tsx
-                 AskingWithActivity for the real states instead. -->
+                 repairing, token dribble, tool lookups) exists in this static prototype — see
+                 AskTemplate.stories.tsx AskingWithActivity for the real states instead. -->
                 <div
                   class="connect-key-note"
                   style="
@@ -26878,6 +26889,17 @@ WHERE {
         <span><b style="color:var(--text);">You are talking to an AI interviewer, not a person.</b> What you say here becomes claims a human reviews before anything joins the model.</span>
       </div>
       <div class="side-card" style="padding:0; overflow:hidden; margin-top:12px;">
+        <!-- impl-sync 2026-08-05: the interviewer READS THE GRAPH mid-conversation.
+             prompts/interview.probe.md declares its own tools (search, get_entity,
+             neighborhood, glossary_lookup); the engine no longer pastes an
+             ontologySummary() snapshot into every turn (src/lib/interviews/engine.ts),
+             and the technique prompts lost their graph_context input with it. That
+             snapshot was why an interview could not check a name the expert had just
+             said, or notice an answer contradicting an existing edge. Each lookup
+             streams as an SSE `tool` event on the utterances route, and ChatThread.tsx
+             renders it as a quiet italic line above the typing dots (`toolNote`,
+             worded by AskTemplate.tsx's shared `toolLabel`) — a lookup writes no draft
+             text, so without it the thread shows three dots through real work. -->
         <div class="iv-thread" id="iv-thread">${IV_SESSION.map((m) => `<div class="cp-msg ${m.who === "sme" ? "user" : "ai"}">${m.text}</div>`).join("")}</div>
         ${claimCards}
         ${footer}

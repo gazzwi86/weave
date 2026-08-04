@@ -24,7 +24,7 @@ import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
 import { ask as askStream } from "@/lib/api/sse-client";
-import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
+import type { AskPhaseEvent, AskTokenEvent, AskToolEvent } from "@/lib/schemas/ask";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { ModelsConfig } from "@/lib/schemas/models";
 import type { QueryResponse } from "@/lib/schemas/query";
@@ -71,6 +71,10 @@ export default function AskPage() {
     undefined,
   );
   const [askPreview, setAskPreview] = useState("");
+  // The live tool step. Kept as ONE event rather than a list: the surface shows
+  // what is happening now, and the transcript of what was looked up belongs to
+  // the generated query, which is already inspectable.
+  const [askTool, setAskTool] = useState<AskToolEvent | undefined>(undefined);
   const [askStartedAt, setAskStartedAt] = useState<number | undefined>(undefined);
   const [askElapsedMs, setAskElapsedMs] = useState(0);
   const askAttemptRef = useRef<number | undefined>(undefined);
@@ -130,11 +134,18 @@ export default function AskPage() {
             askAttemptRef.current = phase.attempt;
             setAskPreview("");
             setAskTokenKind(undefined);
+            setAskTool(undefined);
           }
         },
         onToken: (token) => {
           setAskTokenKind(token.kind);
           if (token.kind === "text") setAskPreview((prev) => prev + token.text);
+        },
+        // `result` clears rather than lingers: the lookup is over, and leaving
+        // its label up would outrank the tokens that come next (AskActivity's
+        // `tool` doc).
+        onTool: (tool) => {
+          setAskTool(tool.phase === "result" ? undefined : tool);
         },
       }),
     onMutate: () => {
@@ -142,6 +153,7 @@ export default function AskPage() {
       setAskPhase(undefined);
       setAskPreview("");
       setAskTokenKind(undefined);
+      setAskTool(undefined);
       setAskStartedAt(Date.now());
       setAskElapsedMs(0);
     },
@@ -158,6 +170,7 @@ export default function AskPage() {
     ? {
         phase: askPhase,
         tokenKind: askTokenKind,
+        tool: askTool,
         preview: askPreview,
         elapsedMs: askElapsedMs,
         model: answeringModel,

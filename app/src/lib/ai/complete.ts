@@ -15,6 +15,13 @@
  * ever substituted: a model no connected provider offers halts the run, the same
  * stance the tier-save route takes.
  *
+ * TOOLS ARE THE PROMPT'S, NOT THIS FILE'S. A prompt declares `tools:` in its
+ * frontmatter, the loader checks the names against the registry, and the call site
+ * turns them into a `ToolSet` with `modelTools()`. Nothing here defaults a tool on:
+ * `opts.tools` absent is a plain one-shot completion, exactly as before. What this
+ * file owns is the LOOP — the step budget (`MAX_STEPS`) and the failure when a model
+ * spends it without answering (`StepBudgetError`).
+ *
  * Every call returns its token counts. This function is the single choke point
  * where model, provider and usage are all in scope, so the cost/budget hook
  * records from HERE (./budget.ts, 0022): the budget is checked before the call
@@ -22,7 +29,14 @@
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { APICallError, generateText, type LanguageModel, streamText } from "ai";
+import {
+  APICallError,
+  generateText,
+  type LanguageModel,
+  stepCountIs,
+  streamText,
+  type ToolSet,
+} from "ai";
 
 import { getPool, type Executor } from "../db/pool";
 
@@ -63,13 +77,16 @@ export class ModelUnavailableError extends Error {
  * is worth a retry. `ModelUnavailableError` covers a connected-but-wrong-tier
  * routing failure AND the request-timeout path; `EmptyModelOutputError` is a
  * model returning nothing usable, which the user fixes the same way — pick a
- * different model in Settings — not a server fault.
+ * different model in Settings — not a server fault. `StepBudgetError` joins them
+ * for the same reason: a model that loops on its tools is a model the workspace
+ * should stop using, not a bug on this server.
  */
 export const isAiConfigError = (e: unknown): e is Error =>
   e instanceof NoModelKeyError ||
   e instanceof BudgetExceededError ||
   e instanceof ModelUnavailableError ||
-  e instanceof EmptyModelOutputError;
+  e instanceof EmptyModelOutputError ||
+  e instanceof StepBudgetError;
 
 export interface Completion {
   text: string;
@@ -93,6 +110,132 @@ export interface StreamChunk {
 }
 
 export type OnChunk = (chunk: StreamChunk) => void;
+
+/**
+ * One thing that happened to a tool during a call. `call` fires when the model
+ * asks, `result` when the answer is back, `error` when the tool threw.
+ *
+ * This exists because a model that spends twenty seconds calling three tools
+ * emits no text and no reasoning while it does it, and a UI with nothing to show
+ * puts the user back in front of a hung-looking button — the exact failure the
+ * streaming work was done to end. `detail` is a SHORT human sentence (the search
+ * word, the IRI), never the tool's payload: the payload goes back to the model,
+ * not to a progress line.
+ */
+export interface ToolActivity {
+  name: string;
+  phase: "call" | "result" | "error";
+  detail?: string;
+}
+
+export type OnTool = (activity: ToolActivity) => void;
+
+/**
+ * How many model↔tool round trips one call may take before it is cut off.
+ *
+ * A step is one model turn: the first step is "read the prompt, maybe call
+ * tools", and every tool result buys another. Six lets a model look three or
+ * four things up and still write an answer. It is deliberately not generous — a
+ * model that calls `search` twelve times has failed, and the cheapest way to see
+ * that is to stop it and say so (`StepBudgetError`) rather than let it burn a
+ * local GPU for ten minutes and answer from the twelfth truncated result.
+ */
+export const MAX_STEPS = 6;
+
+/**
+ * A call ran out of steps with the model still asking for tools. NOT a truncated
+ * success: the answer it would have written does not exist, so this throws
+ * rather than returning whatever text had accumulated.
+ */
+export class StepBudgetError extends Error {
+  constructor(model: string, tools: readonly string[]) {
+    super(
+      `'${model}' used all ${String(MAX_STEPS)} tool steps without answering (it kept calling: ` +
+        `${tools.join(", ")}). That is a model that cannot stop looking things up, not a hard ` +
+        `question — pick a different model in Settings → Models, or ask something narrower.`,
+    );
+    this.name = "StepBudgetError";
+  }
+}
+
+/*
+ * MEASURED, 2026-08-05, against the five installed Ollama models on
+ * http://localhost:11434/v1, through this exact code path (one NL→SPARQL prompt,
+ * three tools, MAX_STEPS):
+ *
+ *   qwen2.5-coder:14b  0 tool calls. Answered from the index. Once it printed a
+ *                      tool call as JSON *in its text* instead of calling it.
+ *   deepseek-r1:14b    0 tool calls, 143s, answered from the index.
+ *   glm4:9b            0 tool calls.
+ *   qwen3.5:9b         0 tool calls.
+ *   gemma4:e4b         1 tool call, then answered. The only well-behaved one.
+ *
+ * All five advertise a `tools` capability. Advertising is not doing. The two
+ * models this workspace's tiers actually select (qwen2.5-coder fast, deepseek-r1
+ * reasoning) are both in the zero column, so on THIS hardware the tools are
+ * offered and largely ignored, and the route's own guards (withPrefixes,
+ * unknownVocabulary) are still doing the work.
+ *
+ * One lever was found and NOT taken. Delivering the rendered prompt through the
+ * SDK's `instructions` option (a system message) rather than `prompt` (a user
+ * message) moved qwen3.5:9b from 0 tool calls to 7 — it then looped and hit
+ * MAX_STEPS with empty text, which is exactly the `StepBudgetError` case, caught
+ * live. It moved nothing else.
+ * ponytail: not wired, on a 1-model-in-5 signal, because it would need a second
+ * prompt-delivery shape (instructions + a separate user turn) that only applies
+ * when tools are present, and neither selected model benefits. Upgrade path: add
+ * a `userTurn` to `CallOptions` and send the rendered asset as `instructions` the
+ * day a workspace selects a model that only tool-calls from the system slot.
+ */
+
+/** Tools and tool-progress for one call. Absent means no tools, as before. */
+export interface CallOptions {
+  /** From `modelTools()` — the subset the PROMPT declared, never a default here. */
+  tools?: ToolSet;
+  /** Streaming only: buffered calls have no watcher to report to. */
+  onTool?: OnTool;
+}
+
+/** The step-budget cut, as the SDK reports it: the loop stopped mid-tool-call. */
+const outOfSteps = (finishReason: string, steps: number): boolean =>
+  finishReason === "tool-calls" && steps >= MAX_STEPS;
+
+/**
+ * The three stream parts that are a tool step, reduced to one `ToolActivity`;
+ * `null` for every other part. Split out of the stream loop because it is the
+ * whole of the tool-reporting decision and the loop is a switch, not a place to
+ * grow one.
+ */
+function toolActivityOf(part: { type: string }): ToolActivity | null {
+  const p = part as {
+    type: string;
+    toolName?: string;
+    input?: unknown;
+    error?: unknown;
+  };
+  if (p.toolName === undefined) return null;
+  if (p.type === "tool-call") {
+    return { name: p.toolName, phase: "call", detail: toolDetail(p.input) };
+  }
+  if (p.type === "tool-result") return { name: p.toolName, phase: "result" };
+  if (p.type === "tool-error") {
+    return {
+      name: p.toolName,
+      phase: "error",
+      detail: p.error instanceof Error ? p.error.message : String(p.error),
+    };
+  }
+  return null;
+}
+
+/** `{ query: "refund" }` → `query: refund`, clipped. A progress line, not a payload. */
+function toolDetail(input: unknown): string | undefined {
+  if (typeof input !== "object" || input === null) return undefined;
+  const entries = Object.entries(input).map(([k, v]) => `${k}: ${String(v)}`);
+  if (entries.length === 0) return undefined;
+  const joined = entries.join(", ");
+  return joined.length > 120 ? `${joined.slice(0, 120)}…` : joined;
+}
 
 // Reasoning models (qwen3.5, deepseek-r1...) spend thousands of tokens
 // thinking before they write the answer — 2000 was a Claude-era number that
@@ -272,19 +415,30 @@ function streamingStall(route: Route, timeoutMs: number): Error {
   );
 }
 
-async function generateOnce(route: Route, prompt: string): Promise<Completion> {
+async function generateOnce(
+  route: Route,
+  prompt: string,
+  opts: CallOptions,
+): Promise<Completion> {
   const timeoutMs = aiTimeoutMs();
   const startedAt = Date.now();
   try {
-    // ponytail: `tools` and `stopWhen` plug in HERE (and in `streamOnce`) when
-    // the tool registry lands — generateText already runs the multi-step loop.
-    const { text, usage } = await generateText({
+    const { text, usage, steps, finishReason } = await generateText({
       model: modelFor(route),
       prompt,
       maxOutputTokens: MAX_TOKENS,
       maxRetries: MAX_RETRIES,
       timeout: { totalMs: timeoutMs },
+      ...(opts.tools === undefined
+        ? {}
+        : { tools: opts.tools, stopWhen: stepCountIs(MAX_STEPS) }),
     });
+    if (outOfSteps(finishReason, steps.length)) {
+      throw new StepBudgetError(
+        route.model,
+        steps.flatMap((s) => s.toolCalls.map((c) => c.toolName)),
+      );
+    }
     if (text === "") {
       throw new ModelUnavailableError(
         `${route.provider} answered without a message for '${route.model}'.`,
@@ -302,6 +456,67 @@ async function generateOnce(route: Route, prompt: string): Promise<Completion> {
   }
 }
 
+/** What one drained stream added up to — `streamOnce` turns it into an answer or a
+ *  named failure, and every field here is something only the stream can say. */
+interface Drained {
+  text: string;
+  failure: unknown;
+  aborted: boolean;
+  /** Every tool the model asked for, in order — the `StepBudgetError` message. */
+  called: string[];
+  /** `finish-step` count: one per model↔tool round trip. */
+  steps: number;
+  finishReason: string;
+}
+
+/**
+ * Reads the stream to the end, forwarding text, reasoning and tool steps as they
+ * arrive. Kept out of `streamOnce` because it is a part switch and switches grow:
+ * every new part type the SDK ships is a branch that belongs here, not in the
+ * function that owns the timeout and the failure taxonomy.
+ */
+async function drain(
+  stream: AsyncIterable<{ type: string }>,
+  onChunk: OnChunk,
+  onTool: OnTool | undefined,
+): Promise<Drained> {
+  const out: Drained = {
+    text: "",
+    failure: undefined,
+    aborted: false,
+    called: [],
+    steps: 0,
+    finishReason: "",
+  };
+  for await (const raw of stream) {
+    const part = raw as {
+      type: string;
+      text: string;
+      error: unknown;
+      finishReason: string;
+    };
+    const activity = toolActivityOf(part);
+    if (activity !== null) {
+      if (activity.phase === "call") out.called.push(activity.name);
+      onTool?.(activity);
+    } else if (part.type === "text-delta") {
+      out.text += part.text;
+      onChunk({ kind: "text", text: part.text });
+    } else if (part.type === "reasoning-delta") {
+      onChunk({ kind: "reasoning", text: part.text });
+    } else if (part.type === "finish-step") {
+      out.steps += 1;
+    } else if (part.type === "finish") {
+      out.finishReason = part.finishReason;
+    } else if (part.type === "error") {
+      out.failure = part.error;
+    } else if (part.type === "abort") {
+      out.aborted = true;
+    }
+  }
+  return out;
+}
+
 /**
  * The streamed path. `stream` carries text and reasoning as distinct part
  * types on BOTH providers — Anthropic's thinking deltas and Ollama's
@@ -313,6 +528,7 @@ async function streamOnce(
   route: Route,
   prompt: string,
   onChunk: OnChunk,
+  opts: CallOptions,
 ): Promise<Completion> {
   const timeoutMs = aiTimeoutMs();
   const stalled = (): Error => streamingStall(route, timeoutMs);
@@ -323,29 +539,23 @@ async function streamOnce(
       maxOutputTokens: MAX_TOKENS,
       maxRetries: MAX_RETRIES,
       timeout: { firstChunkMs: timeoutMs, chunkMs: timeoutMs },
+      ...(opts.tools === undefined
+        ? {}
+        : { tools: opts.tools, stopWhen: stepCountIs(MAX_STEPS) }),
       // The default handler prints to the console; every error here is either
       // re-thrown below or already a named failure, so the print is noise.
       onError: () => undefined,
     });
-    let text = "";
-    let failure: unknown;
-    let aborted = false;
-    for await (const part of result.stream) {
-      if (part.type === "text-delta") {
-        text += part.text;
-        onChunk({ kind: "text", text: part.text });
-      } else if (part.type === "reasoning-delta") {
-        onChunk({ kind: "reasoning", text: part.text });
-      } else if (part.type === "error") {
-        failure = part.error;
-      } else if (part.type === "abort") {
-        aborted = true;
-      }
-    }
+    const { text, failure, aborted, called, steps, finishReason } = await drain(
+      result.stream,
+      onChunk,
+      opts.onTool,
+    );
     // An idle abort ends the stream cleanly rather than throwing, so it has to
     // be re-checked here — a half-written answer is a failure, not a short one.
     if (aborted) throw stalled();
     if (failure !== undefined) throw asRouteFailure(route, failure, stalled);
+    if (outOfSteps(finishReason, steps)) throw new StepBudgetError(route.model, called);
     // Reasoning-only output (a model that spent its whole ceiling thinking)
     // lands here, which is exactly what EmptyModelOutputError describes.
     if (text === "") throw new EmptyModelOutputError();
@@ -404,8 +614,9 @@ export async function complete(
   tier: Tier,
   prompt: string,
   x: Executor = getPool(),
+  opts: CallOptions = {},
 ): Promise<Completion> {
-  return routed(tier, x, (route) => generateOnce(route, prompt));
+  return routed(tier, x, (route) => generateOnce(route, prompt, opts));
 }
 
 /**
@@ -427,8 +638,9 @@ export async function streamComplete(
   prompt: string,
   onChunk: OnChunk,
   x: Executor = getPool(),
+  opts: CallOptions = {},
 ): Promise<Completion> {
-  return routed(tier, x, (route) => streamOnce(route, prompt, onChunk));
+  return routed(tier, x, (route) => streamOnce(route, prompt, onChunk, opts));
 }
 
 /** The model returned nothing usable once reasoning and fences were stripped. */

@@ -1,10 +1,11 @@
 {
   "prompt": "interview.technique.critical-incident",
   "vars": {
-    "topic": "end-of-day reconciliation",
-    "graph_context": { "@file": "gc-bellbird.txt" }
+    "topic": "end-of-day reconciliation"
   },
-  "judge_context": { "@file": "c10-context.txt" },
+  "judge_context": {
+    "@file": "c10-context.txt"
+  },
   "checks": {
     "judge": [
       {

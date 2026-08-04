@@ -1,9 +1,9 @@
 ---
 name: interview.technique.laddering
-version: 1
+version: 2
 tier: high
 eval_model: claude-opus-5
-inputs: [topic, graph_context]
+inputs: [topic]
 outputs: session_skeleton
 eval: interview.technique.laddering
 ---
@@ -27,4 +27,5 @@ Session skeleton (the probe prompt runs freely inside each stage):
 
 Topic: {{topic}}
 
-What the graph already holds on it: {{graph_context}}
+Look the topic up in the graph before you open: what it already holds is what you
+do not need to re-elicit.

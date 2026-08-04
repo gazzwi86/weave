@@ -16,3 +16,6 @@ Session skeleton (the probe prompt runs freely inside each stage):
    or when anchors run dry.
 
 Topic: cold-chain batch logging in the kitchen
+
+Look the topic up in the graph before you open: what it already holds is what you
+do not need to re-elicit.

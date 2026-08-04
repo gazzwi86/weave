@@ -7,9 +7,5 @@ Expected stages, in this order (the output must be a session skeleton covering a
 3. Checkpoint: claim cards for each correction; confirm exact facts.
 4. Re-recite: restate the corrected picture; catch second-order corrections; close.
 
-Excerpt of the graph context given to the prompt:
-
-Classes (kinds):
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Roaster, Packer. Nobody is recorded as owning wholesale despatch.
-- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Fresho for wholesale orders, Square POS for retail.
+The prompt is given no graph context. It is told to look the topic up in the
+graph itself, so the skeleton must not assume any entity by name.

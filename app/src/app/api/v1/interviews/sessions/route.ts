@@ -1,6 +1,6 @@
 import { isAiConfigError } from "@/lib/ai/complete";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { sessionActor } from "@/lib/api/handler";
+import { sessionActor, sessionPrincipal } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";
 import { getPool } from "@/lib/db/pool";
 import { openingTurn } from "@/lib/interviews/engine";
@@ -30,7 +30,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   const session = await createSession(pool, { ...parsed.data, createdBy: actor });
   let opening;
   try {
-    opening = await openingTurn(pool, session.id);
+    opening = await openingTurn(pool, session.id, await sessionPrincipal(req));
   } catch (e) {
     // The §7 degraded state plus every model-config failure (wrong tier,
     // timeout, empty reply), same shape as /ask: a 400 the UI can render as

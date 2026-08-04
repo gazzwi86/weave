@@ -17,6 +17,8 @@ import path from "node:path";
 
 import { z } from "zod";
 
+import { assertModelTool } from "../ai/tools";
+
 export const PromptMetaSchema = z.object({
   name: z.string().min(1),
   version: z.number().int().min(1),
@@ -36,6 +38,16 @@ export const PromptMetaSchema = z.object({
   inputs: z.array(z.string()),
   outputs: z.string().min(1),
   eval: z.string().min(1),
+  /**
+   * The graph tools this prompt's model may call, by registry name. Absent means
+   * NONE: tool access is opted into per prompt, never inherited, so adding a
+   * prompt cannot quietly widen what a model can reach.
+   *
+   * Each name is checked against `src/lib/tools/registry.ts` here, at load —
+   * a typo or a WRITE tool throws before anything reaches a model, which is the
+   * same stance every other field in this frontmatter takes.
+   */
+  tools: z.array(z.string()).default([]),
 });
 export type PromptMeta = z.infer<typeof PromptMetaSchema>;
 
@@ -69,7 +81,14 @@ function parseValue(raw: string): unknown {
   return /^\d+$/.test(value) ? Number(value) : value;
 }
 
-function parseFrontmatter(name: string, raw: string): { meta: PromptMeta; body: string } {
+/**
+ * One raw asset → validated meta + body. Exported for the loader's own tests,
+ * which need the parse without a file behind it.
+ */
+export function parsePrompt(
+  name: string,
+  raw: string,
+): { meta: PromptMeta; body: string } {
   const split = splitFrontmatter(raw);
   if (split === null) throw new Error(`Prompt '${name}' has no frontmatter block`);
   const entries = split.header
@@ -84,6 +103,10 @@ function parseFrontmatter(name: string, raw: string): { meta: PromptMeta; body: 
   if (meta.name !== name) {
     throw new Error(`Prompt file '${name}' declares name '${meta.name}'`);
   }
+  // Names, not shapes: zod cannot know the registry, so the tool check is a
+  // plain call. It throws the registry's own sentence, which already says
+  // whether the name is unknown or merely a write tool.
+  for (const toolName of meta.tools) assertModelTool(toolName);
   return { meta, body: split.body.trim() };
 }
 
@@ -93,7 +116,7 @@ export async function loadPrompt(name: string): Promise<PromptAsset> {
   const hit = isProd ? cache.get(name) : undefined;
   if (hit !== undefined) return hit;
   const raw = await readFile(path.join(DIR, `${name}.md`), "utf8");
-  const asset = parseFrontmatter(name, raw);
+  const asset = parsePrompt(name, raw);
   if (isProd) cache.set(name, asset);
   return asset;
 }

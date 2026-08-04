@@ -1,18 +1,23 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { streamComplete, unfence } from "@/lib/ai/complete";
+import { modelTools } from "@/lib/ai/tools";
+import { sessionPrincipal } from "@/lib/api/handler";
 import { sseResponse, type SseSender } from "@/lib/api/sse";
 import { withChaos } from "@/lib/chaos";
+import { getPool } from "@/lib/db/pool";
+import type { AgentPrincipal } from "@/lib/mcp/tokens";
 import { renderPrompt } from "@/lib/prompts";
 import {
   AskRequestSchema,
   type AskPhaseEvent,
   type AskResponse,
+  type AskToolEvent,
 } from "@/lib/schemas/ask";
 import { QueryFormSchema } from "@/lib/schemas/query";
 import { checkQuery, guardedQuery, QueryTimeoutError } from "@/lib/sparql/guarded";
 import { unknownVocabulary, unknownVocabularyError } from "@/lib/sparql/vocabulary";
 import {
-  ontologySummary,
+  ontologyIndex,
   ontologyVocabulary,
   type OntologyVocabulary,
   PROMPT_PREFIXES,
@@ -28,6 +33,16 @@ import {
  * not define (a 14B model inventing a plausible class name) — both get the one
  * repair attempt, never more. Empty results are a data-coverage statement, never
  * a retry, unless the vocabulary check names the real culprit instead.
+ *
+ * THE MODEL LOOKS THE ONTOLOGY UP. Both prompts declare graph tools (`tools:`
+ * frontmatter — search, get_entity, neighborhood, glossary_lookup, list_axioms)
+ * and are handed an INDEX of names and IRIs rather than the full summary, because
+ * a model given every note and every domain/range learns that it already has
+ * everything and never calls a tool. This route's three hand-written guards —
+ * `withPrefixes`, `unknownVocabulary`, and the "did not scope to the main graph"
+ * note — all exist because the model previously could not look anything up. They
+ * stay, demoted: they are now the net under a model that CAN check and didn't,
+ * not the only thing standing between a 14B guess and the user.
  *
  * The loop is unchanged; what changed is that it REPORTS. Generation on a local
  * 14B model takes 10–120s, and a static "Asking…" button makes a hung model
@@ -65,7 +80,7 @@ const isEmpty = (result: NonNullable<AskResponse["result"]>): boolean =>
   result.boolean !== true;
 
 // Models routinely omit PREFIX declarations despite the prompt, or the ontology
-// summary listing them — prompt hardening here is a treadmill, so prepend them
+// index listing them — prompt hardening here is a treadmill, so prepend them
 // unconditionally rather than sniffing for existing PREFIX lines. SPARQL 1.1
 // says the last declaration of a prefix wins, so re-declaring one the model
 // already emitted is legal, which makes the unconditional prepend both smaller
@@ -114,36 +129,64 @@ async function runChecked(
   return { outcome, unknown };
 }
 
-/** One model call, with its tokens forwarded and its phase announced first. */
+/**
+ * One model call, with its tokens and its TOOL STEPS forwarded and its phase
+ * announced first.
+ *
+ * The tools are the prompt's own (`tools:` frontmatter, checked at load against
+ * the registry), turned into a `ToolSet` bound to this request's user. That is the
+ * whole integration: the loop, the step budget and the failure when a model spends
+ * it live in `streamComplete`.
+ */
 async function generateStreamed(
   sse: SseSender,
   phase: AskPhaseEvent,
-  prompt: { meta: { tier: "high" | "fast" | "none" }; text: string },
+  prompt: { meta: { tier: "high" | "fast" | "none"; tools: string[] }; text: string },
+  principal: AgentPrincipal | null,
 ): Promise<string> {
   sse.send("phase", phase);
-  const { text } = await streamComplete(prompt.meta.tier, prompt.text, (chunk) => {
-    sse.send("token", chunk);
-  });
+  const { text } = await streamComplete(
+    prompt.meta.tier,
+    prompt.text,
+    (chunk) => {
+      sse.send("token", chunk);
+    },
+    getPool(),
+    {
+      tools: modelTools({ principal, x: getPool() }, prompt.meta.tools),
+      onTool: (activity) => {
+        sse.send("tool", activity satisfies AskToolEvent);
+      },
+    },
+  );
   return text;
 }
 
-async function answer(question: string, sse: SseSender): Promise<AskResponse> {
+async function answer(
+  question: string,
+  sse: SseSender,
+  principal: AgentPrincipal | null,
+): Promise<AskResponse> {
   // ponytail: two separate reads over the same kind/connector rows
-  // (ontologySummary formats them for the prompt, ontologyVocabulary sets
+  // (ontologyIndex formats them for the prompt, ontologyVocabulary sets
   // them up for the post-run check) rather than plumbing one shared fetch
   // through both call sites — simpler, and this route isn't hot enough for
   // the extra round trip to matter.
-  const [summary, vocabulary] = await Promise.all([
-    ontologySummary(),
-    ontologyVocabulary(),
-  ]);
+  const [index, vocabulary] = await Promise.all([ontologyIndex(), ontologyVocabulary()]);
   const generate = await renderPrompt("nl2sparql.generate", {
     question,
-    ontology_summary: summary,
+    ontology_index: index,
     prefixes: PROMPT_PREFIXES,
   });
   let sparql = withPrefixes(
-    unfence(await generateStreamed(sse, { phase: "generating", attempt: 1 }, generate)),
+    unfence(
+      await generateStreamed(
+        sse,
+        { phase: "generating", attempt: 1 },
+        generate,
+        principal,
+      ),
+    ),
   );
   let repaired = false;
 
@@ -159,7 +202,7 @@ async function answer(question: string, sse: SseSender): Promise<AskResponse> {
       prefixes: PROMPT_PREFIXES,
     });
     const fixed = unfence(
-      await generateStreamed(sse, { phase: "repairing", attempt: 2 }, repair),
+      await generateStreamed(sse, { phase: "repairing", attempt: 2 }, repair, principal),
     );
     repaired = true;
     if (fixed !== "CANNOT_REPAIR") {
@@ -197,7 +240,13 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   // already open by the time they surface, so they become a terminal `error`
   // event instead — `sseResponse` is what marks the "change a setting" family
   // `recoverable`, uniformly for every SSE route, ask included.
+  // Resolved BEFORE the stream opens: the tools are bound to this human, and a
+  // request that somehow reached here without one gets tools that refuse each
+  // call in a sentence the model can read (registry.ts's `runTool`), not a
+  // silently tool-less model pretending it looked something up.
+  const principal = await sessionPrincipal(req);
+
   return sseResponse(async (sse) => {
-    sse.send("result", await answer(parsed.data.question, sse));
+    sse.send("result", await answer(parsed.data.question, sse, principal));
   });
 });

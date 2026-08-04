@@ -7,9 +7,5 @@ Expected stages, in this order (the output must be a session skeleton covering a
 3. Checkpoint: claim cards; mark each elicited item as rule vs fact.
 4. Sweep: ask for any other incident that taught something; repeat or close.
 
-Excerpt of the graph context given to the prompt:
-
-Classes (kinds):
-- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. end-of-day reconciliation.
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Shift supervisor.
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS.
+The prompt is given no graph context. It is told to look the topic up in the
+graph itself, so the skeleton must not assume any entity by name.

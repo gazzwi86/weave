@@ -22,6 +22,24 @@ describe("ChatThread", () => {
     expect(screen.getByRole("status", { name: "Assistant is typing" })).toBeTruthy();
   });
 
+  it("names the graph lookup in flight, so a silent stretch is not read as a stall", () => {
+    const { rerender } = render(<ChatThread typing>hi</ChatThread>);
+    expect(screen.queryByText(/Searching the graph/)).toBeNull();
+    rerender(
+      <ChatThread typing toolNote="Searching the graph for query: refund…">
+        hi
+      </ChatThread>,
+    );
+    expect(screen.getByText("Searching the graph for query: refund…")).toBeTruthy();
+    // The dots stay: the lookup is progress toward a reply that has not started.
+    expect(screen.getByRole("status", { name: "Assistant is typing" })).toBeTruthy();
+    // Nothing shows when the thread is not waiting on a turn at all.
+    rerender(
+      <ChatThread toolNote="Searching the graph for query: refund…">hi</ChatThread>,
+    );
+    expect(screen.queryByText(/Searching the graph/)).toBeNull();
+  });
+
   it("shows the streaming draft instead of the dots once text arrives", () => {
     const { rerender } = render(
       <ChatThread typing draftText="">

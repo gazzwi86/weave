@@ -1,9 +1,9 @@
 ---
 name: interview.technique.card-sort
-version: 1
+version: 2
 tier: high
 eval_model: claude-opus-5
-inputs: [topic, graph_context]
+inputs: [topic]
 outputs: session_skeleton
 eval: interview.technique.card-sort
 ---
@@ -26,4 +26,5 @@ Session skeleton:
 
 Topic: {{topic}}
 
-Entities available to sort: {{graph_context}}
+Search the graph for entities worth sorting: you look them up, nobody hands them
+to you.

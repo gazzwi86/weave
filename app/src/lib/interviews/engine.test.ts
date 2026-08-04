@@ -43,6 +43,17 @@ import {
   toInterviewClaim,
 } from "./engine";
 import { createSession, listUtterances } from "@/lib/store/interviews";
+import type { AgentPrincipal } from "@/lib/mcp/tokens";
+
+/** A turn's graph tools are bound to whoever is running the session. Nothing in
+ * this suite executes a tool — the model is mocked — but the engine now needs a
+ * principal to bind them to, and `null` is the "refuse every call" case. */
+const PRINCIPAL: AgentPrincipal = {
+  userId: "u1",
+  role: "owner",
+  tokenId: "session",
+  label: "web session",
+};
 
 describe("confidenceBand", () => {
   it("bands at the documented thresholds (>=0.8 High, >=0.5 Medium, else Low)", () => {
@@ -201,13 +212,43 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       subject: "Nell Ashworth",
       createdBy: "Rod Sampera",
     });
-    const opening = await openingTurn(tx, session.id);
+    const opening = await openingTurn(tx, session.id, PRINCIPAL);
     expect(opening.speaker).toBe("ai");
     expect(opening.text).toContain("kitchen team");
 
     const detail = await sessionDetail(tx, session.id);
     expect(detail?.transcript).toHaveLength(1);
     expect(detail?.experimental).toBe(false);
+  });
+
+  it("hands the probe graph tools instead of a precomputed snapshot of the graph", async () => {
+    complete.mockResolvedValueOnce("Who signs off a refund?");
+    const session = await createSession(tx, {
+      topic: "Refunds",
+      technique: "laddering",
+      subject: "Nell Ashworth",
+      createdBy: "Rod Sampera",
+    });
+    await openingTurn(tx, session.id, PRINCIPAL);
+
+    const [, prompt, , opts] = complete.mock.calls[0] as [
+      string,
+      string,
+      unknown,
+      { tools?: Record<string, unknown> },
+    ];
+    // prompts/interview.probe.md's `tools:` line, reaching the model call.
+    expect(Object.keys(opts.tools ?? {})).toEqual([
+      "search",
+      "get_entity",
+      "neighborhood",
+      "glossary_lookup",
+    ]);
+    // And NOTHING precomputed: the old shape pasted an ontologySummary() dump
+    // into every turn, which is what stopped a probe checking a name the expert
+    // had just said. The prompt must not carry one back in.
+    expect(prompt).not.toContain("Connectors (predicates between instances)");
+    expect(prompt).not.toContain("graph_context");
   });
 
   it("distills a claim from an SME utterance and checkpoints at the boundary", async () => {
@@ -218,7 +259,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       subject: "Nell Ashworth",
       createdBy: "Rod Sampera",
     });
-    await openingTurn(tx, session.id);
+    await openingTurn(tx, session.id, PRINCIPAL);
 
     complete.mockResolvedValueOnce(
       JSON.stringify({
@@ -256,7 +297,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       subject: "Nell Ashworth",
       createdBy: "Rod Sampera",
     });
-    await openingTurn(tx, session.id);
+    await openingTurn(tx, session.id, PRINCIPAL);
     const probeCall = complete.mock.calls.at(-1);
     expect(probeCall?.[1] as string).toContain(
       "Rules drafted from this conversation, not yet confirmed by the expert:\n\n(none)",
@@ -271,7 +312,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       subject: "Nell Ashworth",
       createdBy: "Rod Sampera",
     });
-    await openingTurn(tx, session.id); // 1 utterance — below the boundary
+    await openingTurn(tx, session.id, PRINCIPAL); // 1 utterance — below the boundary
     expect(await draftAxiomsIfDue(tx, session.id)).toEqual([]);
   });
 
@@ -283,7 +324,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       subject: "Nell Ashworth",
       createdBy: "Rod Sampera",
     });
-    await openingTurn(tx, session.id); // utterance 1
+    await openingTurn(tx, session.id, PRINCIPAL); // utterance 1
 
     const { appendUtterance: append } = await import("@/lib/store/interviews");
     await append(tx, session.id, "sme", "It goes straight in the walk-in."); // 2
@@ -320,7 +361,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
     complete.mockResolvedValueOnce(
       "You said every batch needs a temperature log. Every batch, or only chilled?",
     );
-    await openingTurn(tx, session.id);
+    await openingTurn(tx, session.id, PRINCIPAL);
     const probeCall = complete.mock.calls.at(-1);
     expect(probeCall?.[1] as string).toContain("- Every batch needs a temperature log");
   });
@@ -333,7 +374,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       createdBy: "Rod Sampera",
     });
     complete.mockResolvedValueOnce("Opening.");
-    const opening = await openingTurn(tx, session.id);
+    const opening = await openingTurn(tx, session.id, PRINCIPAL);
     const { insertClaim } = await import("@/lib/store/interviews");
     const claimId = await insertClaim(
       tx,
@@ -363,7 +404,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       createdBy: "Rod Sampera",
     });
     complete.mockResolvedValueOnce("Opening.");
-    const opening = await openingTurn(tx, session.id);
+    const opening = await openingTurn(tx, session.id, PRINCIPAL);
     const { insertClaim } = await import("@/lib/store/interviews");
     const claimId = await insertClaim(
       tx,
@@ -394,7 +435,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       createdBy: "Rod Sampera",
     });
     complete.mockResolvedValueOnce("Opening question.");
-    await openingTurn(tx, session.id);
+    await openingTurn(tx, session.id, PRINCIPAL);
     complete.mockResolvedValueOnce("# Kitchen ownership\n\nThe kitchen owns recipes.");
     const draft = await finishSession(tx, session.id);
     expect(draft).toContain("Kitchen ownership");
@@ -411,7 +452,7 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
       createdBy: "Rod Sampera",
     });
     complete.mockResolvedValueOnce("Opening.");
-    const opening = await openingTurn(tx, session.id);
+    const opening = await openingTurn(tx, session.id, PRINCIPAL);
     const { insertClaim } = await import("@/lib/store/interviews");
     const claimId = await insertClaim(
       tx,

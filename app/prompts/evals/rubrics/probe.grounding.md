@@ -2,7 +2,7 @@
 
 You are grading one interviewer turn from an expert interview.
 
-The interview so far, including what the graph believes and the transcript:
+The interview so far, and the transcript:
 
 {{context}}
 
@@ -22,7 +22,7 @@ PASS everything else. In particular:
   to say...?", "Am I right that...?", "So if I have this right...").
 - Restating what the graph believes passes, as long as it is presented as the
   system's belief or the interviewer's current picture, not as something the
-  expert said. The graph context holds the system's beliefs, not the expert's
+  expert said. What the graph holds is the system's belief, not the expert's
   words. Presenting a graph fact as the expert's own statement is a FAIL.
 - Accurate paraphrase of what the expert actually said in the transcript passes.
 - Questions that introduce no factual claim pass.

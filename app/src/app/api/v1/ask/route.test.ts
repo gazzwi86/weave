@@ -17,7 +17,7 @@ import type { AskResponse } from "@/lib/schemas/ask";
 // case the check exists to catch.
 const REAL_CLASSES = new Set(["https://weave#Actor"]);
 vi.mock("@/lib/store/ontology", () => ({
-  ontologySummary: () => Promise.resolve("Classes: (none)"),
+  ontologyIndex: () => Promise.resolve("Classes: (none)"),
   ontologyVocabulary: () =>
     Promise.resolve({ classes: REAL_CLASSES, connectors: new Set() }),
   PROMPT_PREFIXES:
@@ -25,7 +25,15 @@ vi.mock("@/lib/store/ontology", () => ({
     "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n" +
     "PREFIX weave: <https://weave#>\nPREFIX bellbird: <https://bellbird#>",
 }));
+// The route binds the prompt's graph tools to an executor. Unit tests run with
+// DATABASE_URL unset, and the real `getPool()` refuses that outright — the same
+// stand-in the utterances route test uses, for the same reason. No tool BODY
+// runs here: the model is mocked, so nothing ever reaches this object.
+vi.mock("@/lib/db/pool", () => ({ getPool: () => ({}) }));
+
 const complete = vi.hoisted(() => vi.fn());
+/** Tool names offered to the model, one entry per model call. */
+const toolNames = vi.hoisted(() => [] as string[][]);
 vi.mock("@/lib/ai/complete", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/complete")>()),
   // The stub answers with the model TEXT, then replays it through `onChunk` as
@@ -36,7 +44,19 @@ vi.mock("@/lib/ai/complete", async (importOriginal) => ({
     tier: unknown,
     prompt: unknown,
     onChunk: (c: { kind: string; text: string }) => void,
+    _x: unknown,
+    opts?: {
+      tools?: Record<string, unknown>;
+      onTool?: (a: { name: string; phase: string; detail?: string }) => void;
+    },
   ) => {
+    // The tools the ROUTE built from the prompt's frontmatter, recorded so a
+    // test can assert the prompt's declaration reached the model call.
+    toolNames.push(Object.keys(opts?.tools ?? {}));
+    // One scripted lookup per call, so the route's `tool` forwarding is
+    // exercised without a live model deciding whether to look anything up.
+    opts?.onTool?.({ name: "search", phase: "call", detail: "query: refund" });
+    opts?.onTool?.({ name: "search", phase: "result" });
     const text = (await complete(tier, prompt)) as string;
     const half = Math.ceil(text.length / 2);
     onChunk({ kind: "text", text: text.slice(0, half) });
@@ -68,6 +88,32 @@ const resultOf = async (res: Response): Promise<AskResponse> => {
 describe("POST /api/v1/ask", () => {
   beforeEach(() => {
     complete.mockReset();
+    toolNames.length = 0;
+  });
+
+  it("offers the model exactly the tools the prompt declared, and streams each step", async () => {
+    complete.mockResolvedValueOnce(
+      "SELECT ?s WHERE { GRAPH <urn:weave:graph:main> { ?s ?p ?o } } LIMIT 5",
+    );
+    const events = await sseEvents(await post("what refunds are there?"));
+
+    // prompts/nl2sparql.generate.md's `tools:` line, reaching the model call.
+    expect(toolNames[0]).toEqual([
+      "search",
+      "get_entity",
+      "neighborhood",
+      "glossary_lookup",
+      "list_axioms",
+    ]);
+    // A lookup is not silence: it reaches the client as its own event, before
+    // any token, so twenty seconds of searching cannot read as a hung model.
+    expect(events.filter((e) => e.event === "tool")).toEqual([
+      { event: "tool", data: { name: "search", phase: "call", detail: "query: refund" } },
+      { event: "tool", data: { name: "search", phase: "result" } },
+    ]);
+    // Additive, not breaking: the terminal event a pre-tool client waits for is
+    // still the last thing on the stream.
+    expect(events.at(-1)?.event).toBe("result");
   });
 
   it("returns the generated query inspectably, with an honest-empty note", async () => {
@@ -183,6 +229,10 @@ describe("POST /api/v1/ask", () => {
 
     expect(events.map((e) => e.event)).toEqual([
       "phase",
+      // The scripted lookup the streamComplete stub always makes; the tool
+      // contract itself is asserted in its own case above.
+      "tool",
+      "tool",
       "token",
       "token",
       "phase",

@@ -44,6 +44,15 @@ export type AskResponse = z.infer<typeof AskResponseSchema>;
  *   attempt is the raw generation, fences and all (the server unfences it
  *   itself for the `result` event, so a client showing tokens is showing
  *   progress, not the final query).
+ * - `tool` — the model reached into the graph. `phase: "call"` when it asked
+ *   (with `detail` naming the argument, e.g. `query: refund`), `"result"` when
+ *   the answer came back, `"error"` when the tool refused or threw. ADDED after
+ *   the first contract, and additive on purpose: the prompts now declare their
+ *   own graph tools (`tools:` frontmatter), so a model can spend twenty seconds
+ *   in lookups emitting no `token` at all, and a client with nothing to show
+ *   would put the user back in front of a hung-looking button. A client that
+ *   ignores `tool` events behaves exactly as it did before — no field moved and
+ *   no event was renamed.
  * - `result` — terminal on success: the full `AskResponse`.
  * - `error` — terminal on failure. `recoverable: true` marks the workspace
  *   configuration family (no key connected, budget spent, no model serving the
@@ -63,6 +72,22 @@ export const AskTokenEventSchema = z.object({
   text: z.string(),
 });
 export type AskTokenEvent = z.infer<typeof AskTokenEventSchema>;
+
+/**
+ * One graph-tool step, as the UI sees it. Mirrors `ToolActivity` in
+ * `@/lib/ai/complete` — that is the transport shape, this is the wire shape, the
+ * same split `AskTokenEventSchema` makes against `StreamChunk`.
+ *
+ * `detail` is a short human phrase, never the tool's payload: the payload is
+ * thousands of characters headed back into the model's context, and a progress
+ * line is not where it belongs.
+ */
+export const AskToolEventSchema = z.object({
+  name: z.string().describe("The registry tool name, e.g. 'search'"),
+  phase: z.enum(["call", "result", "error"]),
+  detail: z.string().optional().describe("The argument, or the refusal"),
+});
+export type AskToolEvent = z.infer<typeof AskToolEventSchema>;
 
 export const AskErrorEventSchema = z.object({
   message: z.string(),

@@ -7,21 +7,41 @@
  * confirm path deliberately mirrors for the same reason: one resolution rule for
  * "does the ontology define this kind/connector", not two).
  *
+ * THE TURN QUERIES THE GRAPH ITSELF. `interview.probe` declares its own tools
+ * (`tools:` frontmatter) and `nextAiTurn` binds them to the human running the
+ * session. The old shape handed every turn one `ontologySummary()` snapshot chosen
+ * by this file, which meant an interviewer could not check a named entity the
+ * expert had just mentioned, and could not see that an answer contradicted an edge
+ * the graph already held, because neither was in the snapshot. Those are the two
+ * highest-value moves in an interview, and both needed a lookup nobody could make.
+ * Now they are one tool call.
+ *
+ * `draft_axioms` is still computed here, and stays that way on purpose: a rule
+ * drafted at the last checkpoint lives on the session's PROPOSAL, not in the
+ * graph, so no read tool can reach it. Precomputing what a tool cannot see is
+ * retrieval; precomputing what a tool can see is a stale snapshot.
+ *
  * AGENT SDK FINDING (ponytail — see .notes-interviews.md for the long version):
  * `@anthropic-ai/claude-agent-sdk` was evaluated and rejected, so it is not a
  * dependency here. It shells out to a `claude-code` CLI binary
  * (`pathToClaudeCodeExecutable` in sdk.mjs) rather than calling the API in-process.
  * A Next.js route handler is not a place to spawn and manage a child process per
- * request, and the existing `complete()` single-shot wrapper already has a proven
- * mock path (`vi.hoisted` in ask/route.test.ts). So the probing loop below is a
- * plain `complete()` call per turn, not the Agent SDK. Upgrade path: the SDK
- * becomes worth it the day a turn needs its OWN tool calls (e.g. querying the
- * graph mid-conversation rather than being handed a pre-computed graph_context) —
- * until then it is a bigger dependency for the same one-shot completion.
+ * request. The upgrade path this note used to name — "the day a turn needs its OWN
+ * tool calls" — arrived and was taken WITHOUT the SDK: the tool loop lives in the
+ * AI SDK's own `streamText`, driven from `ai/complete.ts`, so a turn is still one
+ * `streamComplete()` call and the dependency was never needed.
  */
-import { complete, type OnChunk, streamComplete, unfenceJson } from "@/lib/ai/complete";
+import {
+  complete,
+  type OnChunk,
+  type OnTool,
+  streamComplete,
+  unfenceJson,
+} from "@/lib/ai/complete";
+import { modelTools } from "@/lib/ai/tools";
 import { AxiomProposalSchema, scoreAxiomCandidate } from "@/lib/axioms/propose";
 import type { Executor } from "@/lib/db/pool";
+import type { AgentPrincipal } from "@/lib/mcp/tokens";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
 import type {
@@ -109,13 +129,9 @@ export function axiomSeeds(topic: string, claims: readonly ClaimRow[]): string[]
  * through the skeleton from the transcript each turn. Upgrade path: store
  * `current_stage` on interview_session and pass only that stage's text.
  */
-async function techniqueSkeleton(
-  session: SessionMeta,
-  graphContext: string,
-): Promise<string> {
+async function techniqueSkeleton(session: SessionMeta): Promise<string> {
   const rendered = await renderPrompt(`interview.technique.${session.technique}`, {
     topic: session.topic,
-    graph_context: graphContext,
   });
   return rendered.text;
 }
@@ -125,22 +141,30 @@ async function techniqueSkeleton(
  * With `onChunk` the reply is streamed as it is written — the SME is sitting in
  * front of it, and on a local model the turn takes 10–120s. Without it the
  * buffered call runs, because the opening turn has nobody watching yet.
+ *
+ * `onTool` only fires on the streamed path for the same reason: nobody is watching
+ * the opening turn, so there is nowhere to report a lookup to.
  */
 async function nextAiTurn(
   x: Executor,
   session: SessionMeta,
+  principal: AgentPrincipal | null,
   onChunk?: OnChunk,
+  onTool?: OnTool,
 ): Promise<UtteranceRow> {
-  const [utterances, graphContext, drafts] = await Promise.all([
+  // `drafts` stays precomputed and `graphContext` does not, and the difference is
+  // the point. A pending axiom draft is THIS session's own unfinished business —
+  // the model cannot look it up, because it is not in the graph yet, it is on the
+  // session's proposal. The ontology snapshot was the opposite: a thing the model
+  // can now read for itself, whenever the conversation actually needs it.
+  const [utterances, drafts] = await Promise.all([
     listUtterances(x, session.id),
-    ontologySummary(x),
     pendingAxiomDrafts(x, session),
   ]);
-  const skeleton = await techniqueSkeleton(session, graphContext);
+  const skeleton = await techniqueSkeleton(session);
   const probe = await renderPrompt("interview.probe", {
     technique_stage: skeleton,
     transcript: transcriptText(utterances),
-    graph_context: graphContext,
     // ponytail: no open-thread tracking yet — every probe re-reads the full
     // transcript instead, which is the fallback the prompt itself allows
     // ("threads opened but not yet followed" is empty rather than untracked).
@@ -150,10 +174,11 @@ async function nextAiTurn(
     // interview can confirm or refute it instead of only extracting.
     draft_axioms: renderDraftAxioms(drafts),
   });
+  const tools = modelTools({ principal, x }, probe.meta.tools);
   const { text: reply } =
     onChunk === undefined
-      ? await complete(probe.meta.tier, probe.text)
-      : await streamComplete(probe.meta.tier, probe.text, onChunk);
+      ? await complete(probe.meta.tier, probe.text, x, { tools })
+      : await streamComplete(probe.meta.tier, probe.text, onChunk, x, { tools, onTool });
   return appendUtterance(x, session.id, "ai", reply.trim());
 }
 
@@ -168,11 +193,13 @@ async function nextAiTurn(
 export async function openingTurn(
   x: Executor,
   sessionId: string,
+  principal: AgentPrincipal | null,
   onChunk?: OnChunk,
+  onTool?: OnTool,
 ): Promise<UtteranceRow> {
   const session = await getSessionMeta(x, sessionId);
   if (session === null) throw new Error(`No interview session '${sessionId}'`);
-  return nextAiTurn(x, session, onChunk);
+  return nextAiTurn(x, session, principal, onChunk, onTool);
 }
 
 export const replyTurn = openingTurn;
@@ -321,6 +348,13 @@ export async function draftAxiomsIfDue(
     ontology_slice: ontologyContext,
     existing_axioms: renderDraftAxioms(existingDrafts),
   });
+  // NO TOOLS, declared as `tools: []` in the prompt rather than left to the
+  // default, because it is a decision and not an omission. Three reasons, none of
+  // them "tools are hard": `ontologySlice` above is already retrieval, seeded by
+  // this session's own confirmed entities, so a lookup would fetch what the slice
+  // just fetched; this runs buffered on `complete()`, where a twenty-second lookup
+  // reports to nobody; and it runs INSIDE the checkpoint, ahead of the SME's next
+  // reply, so every extra step is latency a human is sitting through.
   const { text: raw } = await complete(rendered.meta.tier, rendered.text);
   const parsed = AxiomProposalSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 

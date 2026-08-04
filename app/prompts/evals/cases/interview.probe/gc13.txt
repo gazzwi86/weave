@@ -1,8 +1,0 @@
-Classes (kinds):
-- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. log a batch's core temperature.
-- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule, regulation or ambition that dictates or influences the layers below — e.g. a food-safety hold time.
-- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — e.g. the cold-chain log sheet.
-
-Connectors (predicates between instances) [domain → range]:
-- <https://ont.bellbird.coffee/influences> "Influences" [Driver → Element] — A constraint or driver shapes — or dictates — the target.
-- <https://ont.bellbird.coffee/relates> "Relates-to" [Element → Element] — A general association.

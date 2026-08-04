@@ -112,9 +112,18 @@ describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
       text: "hi",
     });
     checkpointIfDue.mockResolvedValueOnce([]);
-    // The engine hands the route an onChunk; a real streamComplete drives it.
+    // The engine hands the route an onChunk AND an onTool; a real
+    // streamComplete drives both.
     replyTurn.mockImplementationOnce(
-      (_x: unknown, _id: string, onChunk: (c: unknown) => void) => {
+      (
+        _x: unknown,
+        _id: string,
+        _principal: unknown,
+        onChunk: (c: unknown) => void,
+        onTool: (a: unknown) => void,
+      ) => {
+        onTool({ name: "search", phase: "call", detail: "query: refund" });
+        onTool({ name: "search", phase: "result" });
         onChunk({ kind: "reasoning", text: "let me think" });
         onChunk({ kind: "text", text: "Go " });
         onChunk({ kind: "text", text: "on." });
@@ -125,6 +134,10 @@ describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
     const events = await sseEvents(await post({ text: "hi" }));
 
     expect(events).toEqual([
+      // The probe reads the graph mid-turn now, and that stretch emits no
+      // tokens — so it gets its own events rather than reading as a stall.
+      { event: "tool", data: { name: "search", phase: "call", detail: "query: refund" } },
+      { event: "tool", data: { name: "search", phase: "result" } },
       { event: "token", data: { kind: "reasoning", text: "let me think" } },
       { event: "token", data: { kind: "text", text: "Go " } },
       { event: "token", data: { kind: "text", text: "on." } },

@@ -1,10 +1,11 @@
 {
   "prompt": "interview.technique.laddering",
   "vars": {
-    "topic": "milk steaming and drink build at the bar",
-    "graph_context": { "@file": "gc-bellbird.txt" }
+    "topic": "milk steaming and drink build at the bar"
   },
-  "judge_context": { "@file": "c8-context.txt" },
+  "judge_context": {
+    "@file": "c8-context.txt"
+  },
   "checks": {
     "judge": [
       {

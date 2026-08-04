@@ -7,8 +7,8 @@
  * properties and edge reification, and escaped literals by hand). Outputs:
  * graph.ttl (dumped by oxigraph, loaded into urn:weave:graph:main by the
  * harness), kinds.json (the kind ids, for the json_kinds_valid check),
- * ontology-summary.txt (byte-format of src/lib/store/ontology.ts
- * ontologySummary()) and prefixes.txt (PROMPT_PREFIXES). Run
+ * ontology-summary.txt and ontology-index.txt (byte-formats of src/lib/store/ontology.ts
+ * ontologySummary() and ontologyIndex()) and prefixes.txt (PROMPT_PREFIXES). Run
  * `node prompts/evals/fixtures/gen.mjs` after a seed change and commit.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -115,6 +115,42 @@ const summary = [
   ...properties.map(propertyLine),
 ].join("\n");
 await writeFile(path.join(here, "ontology-summary.txt"), summary + "\n");
+
+// ontology-index.txt — the line format of ontologyIndex(), which is what
+// nl2sparql.generate reads instead of the summary now that it carries graph
+// tools. Generated from the same rows for the same reason the summary is: a
+// hand-copied index drifts from the seed the moment either moves.
+const indexName = ({ iri, label }) => `- "${label ?? iri}" <${iri}>`;
+const blockOf = (heading, start) => {
+  const at = summary.indexOf(heading);
+  const body = summary.slice(at + heading.length).split("\n\n")[0];
+  return [
+    start,
+    ...body
+      .split("\n")
+      .filter((l) => l.startsWith("- <"))
+      .map((l) => {
+        const m = /^- <([^>]+)> "([^"]+)"/.exec(l);
+        return indexName({ iri: m[1], label: m[2] });
+      }),
+  ];
+};
+await writeFile(
+  path.join(here, "ontology-index.txt"),
+  [
+    ...blockOf("Classes (kinds):", "Classes (kinds):"),
+    "",
+    ...blockOf(
+      "Connectors (predicates between instances) [domain → range]:",
+      "Connectors (predicates between instances):",
+    ),
+    "",
+    ...blockOf(
+      "Datatype properties (literal values on instances) [on kind]:",
+      "Datatype properties (literal values on instances):",
+    ),
+  ].join("\n") + "\n",
+);
 
 // kind-lines.txt — the kind list the rule-draft route renders into
 // governance.shape (src/app/api/v1/governance/rule-draft/route.ts kindLines).

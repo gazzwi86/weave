@@ -1,9 +1,0 @@
-Classes (kinds):
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS, the bar screen, the kitchen printer, Deputy roster, Fresho ordering, the loyalty app.
-- <https://weave.io/ontology/Func> "Function" — A capability a component delivers — what it does, not what it is — e.g. Deputy delivers Rostering, Square delivers Payments.
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
-
-Connectors (predicates between instances) [domain → range]:
-- <https://ont.bellbird.coffee/realizes> "Realizes" [Element → Element] — The source implements or delivers the target — e.g. Square POS realizes Payments.
-- <https://ont.bellbird.coffee/serving> "Serving" [Element → Element] — The source provides its functionality to the target — e.g. the bar screen serves the Barista.
-- <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data — e.g. Deputy manages the roster.

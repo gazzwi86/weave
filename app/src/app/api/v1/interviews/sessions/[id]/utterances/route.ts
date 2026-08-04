@@ -1,4 +1,4 @@
-import { requirePermission, requireSession } from "@/lib/api/handler";
+import { requirePermission, requireSession, sessionPrincipal } from "@/lib/api/handler";
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { sseResponse } from "@/lib/api/sse";
 import { getPool } from "@/lib/db/pool";
@@ -18,14 +18,19 @@ type Ctx = { params: Promise<{ id: string }> };
  * (CHECKPOINT_EVERY in engine.ts), then the AI's reply — over SSE, per .SPEC.md's
  * P5 decision ("Progress via SSE … for both ingest and interview jobs").
  *
- * Event order: an optional "claims" event, then zero or more "token" events as
- * the reply is written, then exactly one terminal "reply" carrying the whole
- * stored turn. "reply" is not redundant with the tokens — it is the utterance
- * as persisted (trimmed), and it is what a client that ignores tokens still
- * gets, so the existing consumer keeps working unchanged. A "token" with
- * `kind: "reasoning"` is the model thinking and is NOT part of the reply text;
- * it is sent because on a reasoning model it is the only sign of life for the
- * first ten-odd seconds.
+ * Event order: an optional "claims" event, then "tool" and "token" events in
+ * whatever order the turn produces them, then exactly one terminal "reply"
+ * carrying the whole stored turn. "reply" is not redundant with the tokens — it
+ * is the utterance as persisted (trimmed), and it is what a client that ignores
+ * tokens still gets, so the existing consumer keeps working unchanged. A "token"
+ * with `kind: "reasoning"` is the model thinking and is NOT part of the reply
+ * text; it is sent because on a reasoning model it is the only sign of life for
+ * the first ten-odd seconds.
+ *
+ * "tool" is the same addition /ask took, with the same payload
+ * (`AskToolEventSchema`): the probe now reads the graph mid-conversation, and a
+ * lookup emits no tokens while it runs. Additive — a client that ignores it sees
+ * the stream it always saw.
  *
  * NOT run through `withChaos`: same reason as the ingest events route — an SSE
  * stream has no single JSON body for a chaos fault to replace, so the session/
@@ -62,6 +67,9 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
 
   await appendUtterance(pool, id, "sme", parsed.data.text);
 
+  // Bound before the stream opens: the probe's graph tools act as THIS human.
+  const principal = await sessionPrincipal(req);
+
   return sseResponse(async (sse) => {
     const distilled = await checkpointIfDue(pool, id);
     if (distilled.length > 0) {
@@ -69,9 +77,17 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
       const ids = new Set(distilled.map((d) => d.id));
       sse.send("claims", rows.filter((r) => ids.has(r.id)).map(toInterviewClaim));
     }
-    const reply = await replyTurn(pool, id, (chunk) => {
-      sse.send("token", chunk);
-    });
+    const reply = await replyTurn(
+      pool,
+      id,
+      principal,
+      (chunk) => {
+        sse.send("token", chunk);
+      },
+      (activity) => {
+        sse.send("tool", activity);
+      },
+    );
     sse.send("reply", { who: reply.speaker, text: reply.text });
   });
 }

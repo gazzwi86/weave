@@ -2,7 +2,7 @@
   "prompt": "nl2sparql.generate",
   "vars": {
     "question": "Which components serve the process labelled \"End-of-day reconciliation\"? Return one column, ?label, the rdfs:label of each component.",
-    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "ontology_index": { "@file": "../../fixtures/ontology-index.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
   "checks": {
