@@ -21,7 +21,7 @@ import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts"
 import { OperationPoliciesResponseSchema } from "./operation-policy.ts";
 import {
   AxiomsResponseSchema,
-  DerivationRunDetailSchema,
+  DerivationRunDetailViewSchema,
   DerivationRunEnqueuedSchema,
   DerivationRunsResponseSchema,
   StartDerivationRunSchema,
@@ -988,7 +988,7 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "One derivation run with its derived facts",
     params: [{ name: "id", description: "Run id" }],
     responses: [
-      { status: 200, description: "Run detail", schema: DerivationRunDetailSchema },
+      { status: 200, description: "Run detail", schema: DerivationRunDetailViewSchema },
       PROBLEM_404,
     ],
   },

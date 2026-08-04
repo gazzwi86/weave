@@ -2,6 +2,7 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 
 import type { AxTab } from "./axiomsDerive";
 import { ChecksPanel, type ChecksPanelProps } from "./ChecksPanel";
+import { DerivationsPanel } from "./DerivationsPanel";
 import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
 
 /**
@@ -10,11 +11,11 @@ import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
  * testable function instead of inflating the template's CC (same split
  * GovernanceTabPanels.tsx used before Governance was deleted).
  *
- * Checks/Statements are real, moved panels. Derivations, Vocabulary and
- * Questions are placeholders naming the phase that builds them — Phase 3b
- * (Checks→shape UI rename, Derivations skeleton) and Phase 4 (Vocabulary,
- * Questions, the Why panel). No tab content beyond the two moved panels is a
- * stated non-goal of Phase 3a.
+ * Checks/Statements/Derivations are real panels. Vocabulary and Questions
+ * are placeholders naming the phase that builds them — Phase 4. Derivations
+ * (Phase 3b task 2) is self-contained rather than props-driven: see
+ * DerivationsPanel.tsx's header for why. No tab content beyond the moved
+ * panels is a stated non-goal of Phase 3a.
  */
 export interface AxiomsTabPanelsProps {
   tab: AxTab;
@@ -29,13 +30,7 @@ export function AxiomsTabPanels({
 }: Readonly<AxiomsTabPanelsProps>) {
   if (tab === "statements") return <StatementsPanel {...statements} />;
   if (tab === "checks") return <ChecksPanel {...checks} />;
-  if (tab === "derivations")
-    return (
-      <EmptyState icon="zap" title="Derivations — coming in Phase 4">
-        The reasoner&rsquo;s derived facts land here once Phase 4 ships the Why panel and
-        derived-fact rendering.
-      </EmptyState>
-    );
+  if (tab === "derivations") return <DerivationsPanel />;
   if (tab === "vocabulary")
     return (
       <EmptyState icon="shield" title="Vocabulary — coming in Phase 4">
