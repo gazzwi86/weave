@@ -4419,6 +4419,19 @@
       stroke-dasharray: 3 5;
       opacity: 0.85;
     }
+    /* mock-ahead: derived-fact rendering; extends the wave2b inferred x-ray overlay
+       (drawInferred). A derived NODE gets the same dashed treatment as a derived edge. */
+    .node.derived .ninner circle,
+    .node.derived .ninner rect,
+    .node.derived .ninner path,
+    .node.derived .ninner polygon,
+    .node.derived .ninner ellipse {
+      stroke-dasharray: 4 4;
+      stroke: var(--accent);
+    }
+    .node.derived {
+      cursor: pointer;
+    }
     .doc-cards {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -4457,6 +4470,118 @@
       color: var(--text);
       font-family: var(--font-mono);
       font-weight: 600;
+    }
+    /* ============ mock-ahead: axioms — derivation cards, Why panel, permissions matrix ============
+       Lands with AxiomsTemplate and WhyPanel (plan §19.6, §19.7). Every class here
+       hangs off .doc-card / .data-table conventions above on purpose. */
+    .deriv-card + .deriv-card {
+      margin-top: 12px;
+    }
+    .deriv-facts {
+      margin-bottom: 10px;
+    }
+    .deriv-facts summary {
+      cursor: pointer;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .fact-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 5px 0;
+      border-top: 1px solid var(--border);
+      font-size: var(--text-md);
+    }
+    .fact-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .fact-row .mono {
+      margin-left: auto;
+    }
+    .why-step {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 11px 13px;
+      margin: 10px 0;
+    }
+    .why-premises {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+    }
+    .why-premises li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 6px 0;
+      border-top: 1px solid var(--border);
+      font-size: var(--text-md);
+    }
+    .why-premises .mono {
+      font-size: var(--text-2xs);
+      color: var(--text-subtle);
+    }
+    .why-derived {
+      cursor: pointer;
+      border-left: 2px dashed var(--k-policy);
+      padding-left: 9px;
+    }
+    .why-derived:hover {
+      color: var(--accent);
+    }
+    .mono-verdict {
+      margin-top: 9px;
+      padding: 8px 11px;
+      border-radius: var(--radius-md);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      border: 1px solid var(--border);
+    }
+    .mono-verdict.safe {
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 45%, transparent);
+    }
+    .mono-verdict.blocked {
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+    }
+    .ap-bulk {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 9px 13px;
+      margin-bottom: 12px;
+      font-size: var(--text-md);
+      color: var(--text-muted);
+    }
+    .cq-score {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+    }
+    .cq-score .n {
+      font-size: 44px;
+      font-weight: 700;
+      line-height: 1;
+      font-family: var(--font-mono);
     }
     /* ============ wave2c: integrations grid + PROV ledger/timeline ============ */
     .intg-grid {
@@ -10883,6 +11008,161 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
           </aside>
 
+          <!-- mock-ahead: WhyPanel over justify.ts proof trees (plan §7.4); sentence template fixed, no free prose -->
+          <div
+            class="drawer-backdrop"
+            id="why-backdrop"
+            onclick="closeWhy()"
+          ></div>
+          <aside class="drawer" id="why-drawer" style="width: 480px">
+            <div class="drawer-head">
+              <div
+                class="fh-icon"
+                style="
+                  background: color-mix(
+                    in srgb,
+                    var(--k-policy) 18%,
+                    transparent
+                  );
+                  color: var(--k-policy);
+                "
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <use href="#i-brain" />
+                </svg>
+              </div>
+              <div class="t">
+                <div class="page-eyebrow">Derived fact</div>
+                <b id="why-fact">Payments API is governed</b>
+              </div>
+              <button
+                class="icon-btn"
+                style="width: 28px; height: 28px"
+                onclick="closeWhy()"
+                aria-label="Close"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <use href="#i-x" />
+                </svg>
+              </button>
+            </div>
+            <div class="drawer-body">
+              <p class="cell-desc">
+                This fact was not asserted by anyone. A rule concluded it. Here
+                is the proof.
+              </p>
+              <div id="why-body"></div>
+              <span class="hint"
+                >Derived premises open their own proof. Asserted premises are
+                the leaves: a human put them there.</span
+              >
+            </div>
+            <div class="drawer-foot">
+              <button class="btn-line" id="why-rule-btn">View rule</button>
+              <button class="btn-grad" onclick="closeWhy()">Done</button>
+            </div>
+          </aside>
+
+          <!-- mock-ahead: live verdict from monotonic.ts (plan §7.3); banned tokens NOT EXISTS, MINUS, BNODE(), BIND(IRI()), aggregates -->
+          <div
+            class="drawer-backdrop"
+            id="deriv-rule-backdrop"
+            onclick="closeRuleEditor()"
+          ></div>
+          <aside class="drawer" id="deriv-rule-drawer" style="width: 520px">
+            <div class="drawer-head">
+              <div
+                class="fh-icon"
+                style="
+                  background: rgba(34, 211, 238, 0.14);
+                  color: var(--accent);
+                "
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <use href="#i-brain" />
+                </svg>
+              </div>
+              <div class="t" id="deriv-rule-title">Edit derivation rule</div>
+              <button
+                class="icon-btn"
+                style="width: 28px; height: 28px"
+                onclick="closeRuleEditor()"
+                aria-label="Close"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <use href="#i-x" />
+                </svg>
+              </button>
+            </div>
+            <div class="drawer-body">
+              <label class="fld-label" for="deriv-rule-body"
+                >Rule body (SPARQL CONSTRUCT)</label
+              >
+              <textarea
+                id="deriv-rule-body"
+                class="mono"
+                rows="10"
+                spellcheck="false"
+                oninput="updateMonotonicity()"
+                style="
+                  width: 100%;
+                  font-size: var(--text-sm);
+                  padding: 10px;
+                  border-radius: var(--radius-md);
+                  border: 1px solid var(--border);
+                  background: var(--surface);
+                  color: var(--text);
+                "
+              ></textarea>
+              <div class="mono-verdict" id="deriv-verdict"></div>
+              <p class="hint">
+                A derivation rule may only add facts. It never names a graph:
+                the runner injects that, so the same rule previews on a branch
+                and runs on main.
+              </p>
+            </div>
+            <div class="drawer-foot">
+              <button class="btn-line" onclick="closeRuleEditor()">
+                Cancel
+              </button>
+              <button class="btn-grad" id="deriv-repreview">Re-preview</button>
+            </div>
+          </aside>
+
           <!-- impl-sync 2026-07-31: StatementDrawer (app/src/ui/templates/governance/StatementDrawer.tsx) —
            hand-authoring a governing sentence, form-first like RuleDrawer (no AI needed).
            The name is the store key, so it is read-only once set; source document and
@@ -16996,12 +17276,15 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           `<button class="lg-row${showEdgeLabels ? "" : " off"}" onclick="toggleEdgeLabels()" title="Show the connector type as text on every edge">` +
           `<svg class="conn-sample" width="26" height="9" viewBox="0 0 26 9"><text x="13" y="7.5" text-anchor="middle" style="font-size:var(--text-2xs); fill:#7E8CA8; font-family:var(--font-mono);">abc</text></svg>` +
           `<span class="nm">Connector labels</span><span class="ct">${showEdgeLabels ? "on" : "off"}</span></button>`;
-        /* wave2b: reasoner x-ray — inferred links row (default off) */
+        /* wave2b: reasoner x-ray — derived-fact row (default off).
+       mock-ahead: derived-fact rendering; extends the wave2b inferred x-ray overlay
+       (drawInferred). Copy says "derived" now; the reasoner of plan §7 is what
+       produces these. */
         if (window.INFERRED_EDGES)
           html +=
-            `<button class="lg-row${window.showInferred ? "" : " off"}" onclick="toggleInferredEdges()" title="Toggle — dashed edges the reasoner worked out (not asserted)">` +
+            `<button class="lg-row${window.showInferred ? "" : " off"}" onclick="toggleInferredEdges()" title="Toggle — dashed edges and nodes the reasoner worked out (not asserted)">` +
             `<svg class="conn-sample" width="26" height="9" viewBox="0 0 26 9"><line x1="1" y1="4" x2="25" y2="4" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="3 4"/></svg>` +
-            `<span class="nm" style="color:var(--accent);">Inferred links</span><span class="ct">${window.INFERRED_EDGES.length}</span></button>`;
+            `<span class="nm" style="color:var(--accent);">Derived facts</span><span class="ct">${window.INFERRED_EDGES.length + DERIVED_NODES.length}</span></button>`;
         document.getElementById("legend-rows").innerHTML = html;
         document.getElementById("legend-meta").textContent =
           `${Object.keys(KINDS).length} types · published ${CURRENT_VERSION}`;
@@ -18864,8 +19147,548 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       function axJump(tab) {
         switchSection("constitution");
         showSub("axioms", "Axioms");
+        buildAxioms();
         axTab(tab);
       }
+
+      /* ---------- mock-ahead: axioms — Derivations, Vocabulary, Questions ----------
+     Seeded inline like SRC_DOCS and STATEMENTS. Nothing here talks to a backend.
+     Derivations land as DerivationReviewCard; review is BY RULE, never by fact
+     (plan §3 decision 3), and Apply stages ONE proposal for the whole rule. */
+      const DERIVATIONS = [
+        {
+          id: "owned-governed",
+          title: "Owned components are governed",
+          sentence: "If a component has an owner, that component is governed.",
+          safe: true,
+          entities: 12,
+          body: `CONSTRUCT { ?c bellbird:governed true }
+WHERE {
+  ?c a bellbird:Component ;
+     bellbird:owner ?person .
+}`,
+          facts: [
+            { id: "payments-api-governed", text: "Payments API is governed" },
+            { id: "roastery-scada-governed", text: "Roastery SCADA is governed" },
+            { id: "till-sync-governed", text: "Till Sync is governed" },
+            {
+              id: "legacy-till-governed",
+              text: "Legacy Till is governed",
+              excluded: true,
+            },
+            {
+              id: "old-loyalty-governed",
+              text: "Loyalty v1 is governed",
+              excluded: true,
+            },
+          ],
+          total: 43,
+        },
+        {
+          id: "site-of-region",
+          title: "Sites inherit their region",
+          sentence:
+            "A site sits in a region if the suburb it sits in sits in that region.",
+          safe: true,
+          entities: 3,
+          body: `CONSTRUCT { ?site bellbird:inRegion ?region }
+WHERE {
+  ?site bellbird:inSuburb ?suburb .
+  ?suburb bellbird:inRegion ?region .
+}`,
+          facts: [
+            { id: "fitzroy-inner-north", text: "Fitzroy store is in Inner North" },
+            { id: "brunswick-inner-north", text: "Brunswick store is in Inner North" },
+            { id: "cbd-central", text: "CBD store is in Central" },
+          ],
+          total: 3,
+        },
+        {
+          id: "handler-trained",
+          title: "Food handlers need current training",
+          sentence:
+            "Anyone who works a shift on a food station is a food handler.",
+          safe: true,
+          entities: 9,
+          body: `CONSTRUCT { ?p a bellbird:FoodHandler }
+WHERE {
+  ?shift bellbird:workedBy ?p ;
+         bellbird:station ?s .
+  ?s bellbird:handlesFood true .
+}`,
+          facts: [
+            { id: "priya-handler", text: "Priya Shah is a food handler" },
+            { id: "tom-handler", text: "Tom Nguyen is a food handler" },
+            { id: "alex-handler", text: "Alex Reyes is a food handler" },
+          ],
+          total: 9,
+        },
+      ];
+      /* Proof trees. A premise with `derived` opens its own proof; a premise with
+     `prov` is a leaf a human asserted. Sentence template is fixed (plan §7.4). */
+      const WHY = {
+        "payments-api-governed": {
+          fact: "Payments API is governed",
+          rule: "owned-governed",
+          ruleTitle: "Owned components are governed",
+          premises: [
+            {
+              text: "Payments API has an owner",
+              derived: "payments-api-owner",
+            },
+            {
+              text: "Priya Shah owns Payments API",
+              prov: "asserted · proposal #214, merged 12 Jun",
+            },
+          ],
+        },
+        "payments-api-owner": {
+          fact: "Payments API has an owner",
+          rule: "owner-from-team",
+          ruleTitle: "A team lead owns what the team runs",
+          premises: [
+            {
+              text: "Platform team runs Payments API",
+              prov: "asserted · proposal #198, merged 3 Jun",
+            },
+            {
+              text: "Priya Shah leads Platform team",
+              prov: "asserted · proposal #198, merged 3 Jun",
+            },
+          ],
+        },
+        "task-drink-loyalty": {
+          fact: "Make drink serves Loyalty",
+          rule: "task-serves-contract",
+          ruleTitle: "A task serves every contract its outputs are named in",
+          premises: [
+            {
+              text: "Make drink produces a Drink",
+              prov: "asserted · proposal #203, merged 6 Jun",
+            },
+            {
+              text: "Loyalty names Drink as an earning event",
+              prov: "asserted · Loyalty Terms v3, seed import",
+            },
+          ],
+        },
+        "pci-sales": {
+          fact: "PCI-DSS classifies Sales facts",
+          rule: "control-classifies",
+          ruleTitle: "A control classifies the data its scope covers",
+          premises: [
+            {
+              text: "Sales facts carry card data",
+              prov: "asserted · proposal #188, merged 28 May",
+            },
+            {
+              text: "PCI-DSS scope covers card data",
+              prov: "asserted · PCI-DSS v4, seed import",
+            },
+          ],
+        },
+        "web-realizes-pay": {
+          fact: "Web storefront realizes Payments",
+          rule: "component-realizes",
+          ruleTitle: "A component realizes the service it implements",
+          premises: [
+            {
+              text: "Web storefront calls Payments API",
+              derived: "payments-api-governed",
+            },
+            {
+              text: "Payments API implements Payments",
+              prov: "asserted · proposal #214, merged 12 Jun",
+            },
+          ],
+        },
+        "food-menu": {
+          fact: "Food Safety applies to Menu",
+          rule: "control-applies",
+          ruleTitle: "A control applies to what it names",
+          premises: [
+            {
+              text: "Food Safety Manual names menu items",
+              prov: "asserted · Food Safety Manual v2, seed import",
+            },
+          ],
+        },
+        "eod-aws": {
+          fact: "End-of-day job depends on the AWS node",
+          rule: "job-depends-host",
+          ruleTitle: "A job depends on whatever hosts what it reads",
+          premises: [
+            {
+              text: "End-of-day job reads Sales facts",
+              prov: "asserted · proposal #176, merged 9 May",
+            },
+            {
+              text: "Sales facts are hosted on the AWS node",
+              prov: "asserted · seed import, 12 Apr",
+            },
+          ],
+        },
+        "fitzroy-inner-north": {
+          fact: "Fitzroy store is in Inner North",
+          rule: "site-of-region",
+          ruleTitle: "Sites inherit their region",
+          premises: [
+            {
+              text: "Fitzroy store is in Fitzroy",
+              prov: "asserted · proposal #171, merged 2 May",
+            },
+            {
+              text: "Fitzroy is in Inner North",
+              prov: "asserted · seed import, 12 Apr",
+            },
+          ],
+        },
+      };
+      const VOCAB = [
+        {
+          type: "Disjoint classes",
+          note: "catches 0",
+          lines: ["Nothing is both a Task and a Gateway"],
+        },
+        {
+          type: "Inverse properties",
+          note: "derived 18 facts",
+          lines: ["owns is the inverse of owned by"],
+        },
+        {
+          type: "Transitive properties",
+          note: "derived 9 facts",
+          lines: ["part of chains upward"],
+        },
+      ];
+      const COMPETENCY = [
+        { q: "Who owns the Payments API?", pass: true },
+        { q: "Which sites sell the seasonal blend?", pass: true },
+        { q: "What breaks if the roastery goes offline?", pass: true },
+        {
+          q: "Which staff are trained for the espresso station?",
+          pass: false,
+          gap: "Missing: nothing links Staff to their training records.",
+        },
+        { q: "Which policies govern customer data?", pass: true },
+        {
+          q: "What did we pay per kilo, by supplier, last quarter?",
+          pass: false,
+          gap: "Missing: purchases carry no price, so cost cannot be totalled.",
+        },
+      ];
+      /* mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point.
+     Backed by the operation policy properties of plan §19.4 (Phase 2b). */
+      const AGENT_TASKS = [
+        {
+          id: "answer-question",
+          task: "Answer a question over the model",
+          agent: true,
+          reason: "",
+          escalates: "",
+          window: "any time",
+        },
+        {
+          id: "draft-term",
+          task: "Draft a glossary term",
+          agent: true,
+          reason: "",
+          escalates: "",
+          window: "any time",
+        },
+        {
+          id: "stage-entity",
+          task: "Stage a new entity",
+          agent: true,
+          reason: "",
+          escalates: "",
+          window: "any time",
+        },
+        {
+          id: "merge-proposal",
+          task: "Merge a proposal",
+          agent: false,
+          reason: "Changes what everyone reads as true",
+          escalates: "Model steward",
+          window: "business hours",
+        },
+        {
+          id: "publish-version",
+          task: "Publish a version",
+          agent: false,
+          reason: "Downstream systems pin to it",
+          escalates: "Model steward",
+          window: "business hours",
+        },
+        {
+          id: "retire-check",
+          task: "Retire a check",
+          agent: false,
+          reason: "Removes a guard rail",
+          escalates: "Compliance lead",
+          window: "business hours",
+        },
+        {
+          id: "apply-derivation",
+          task: "Apply a derivation run",
+          agent: false,
+          reason: "Writes many facts at once",
+          escalates: "Model steward",
+          window: "business hours",
+        },
+      ];
+
+      function buildAxioms() {
+        buildDerivations();
+        buildVocabulary();
+        buildQuestions();
+        buildAgentPerms();
+      }
+      function derivKept(d) {
+        return d.facts.filter((f) => !f.excluded).length;
+      }
+      function derivApplyCount(d) {
+        /* The listed facts are a sample of `total`; the excluded ones come off it. */
+        return d.total - d.facts.filter((f) => f.excluded).length;
+      }
+      function buildDerivations() {
+        document.getElementById("ax-derivations").innerHTML =
+          `<p class="page-sub" style="margin-top:0;">A derivation works out new facts from facts already in the model. Nothing is written until you apply a run, and a run applies as one proposal.</p>` +
+          DERIVATIONS.map((d) => {
+            const excluded = d.facts.filter((f) => f.excluded).length;
+            const facts = d.facts
+              .map(
+                (f) => `<div class="fact-row">
+        <label><input type="checkbox" ${f.excluded ? "" : "checked"} onchange="derivExclude('${d.id}','${f.id}',this.checked)">
+          <span${f.excluded ? ` style="text-decoration:line-through; color:var(--text-subtle);"` : ""}>${f.text}</span></label>
+        ${
+          f.excluded
+            ? `<span class="mono" style="font-size:var(--text-2xs); color:var(--text-subtle);">excluded — kept as an exception, never re-proposed</span>`
+            : `<button class="ghost-btn" style="height:24px;" onclick="openWhy('${f.id}')">Why?</button>`
+        }</div>`,
+              )
+              .join("");
+            return `<div class="doc-card deriv-card">
+      <div class="dc-head">
+        <span class="kind-swatch" style="background:color-mix(in srgb, var(--k-policy) 20%, transparent); color:var(--k-policy);">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-brain"/></svg></span>
+        <b>${d.title}</b><span class="pill">derivation</span>
+        <span class="mono" style="margin-left:auto; font-size:var(--text-2xs); color:var(--success);"
+          title="Monotonicity check — this rule only adds facts, so the reasoner is guaranteed to finish.">safe · only adds facts</span>
+      </div>
+      <p class="cell-desc" style="margin:0 0 8px;">${d.sentence}</p>
+      <div class="dc-stats"><span>fires on <b>${d.total}</b> facts across <b>${d.entities}</b> entities</span><span><b>${excluded}</b> excluded</span></div>
+      <details class="deriv-facts">
+        <summary>Preview the ${d.total} facts</summary>
+        ${facts}
+      </details>
+      <div style="display:flex; gap:8px;">
+        <button class="ghost-btn" style="height:28px;" onclick="openRuleEditor('${d.id}')">Edit rule and re-preview</button>
+        <button class="btn-grad" style="height:28px;" onclick="derivApply('${d.id}')">Apply ${derivApplyCount(d)} facts as one proposal</button>
+      </div>
+    </div>`;
+          }).join("");
+      }
+      function derivExclude(ruleId, factId, checked) {
+        const d = DERIVATIONS.find((x) => x.id === ruleId);
+        d.facts.find((f) => f.id === factId).excluded = !checked;
+        /* Re-render keeps whichever previews were expanded — an exclusion is
+       judged against the list it was made in. */
+        const open = [
+          ...document.querySelectorAll("#ax-derivations details"),
+        ].map((el) => el.open);
+        buildDerivations();
+        document
+          .querySelectorAll("#ax-derivations details")
+          .forEach((el, i) => (el.open = open[i] || false));
+      }
+      function derivApply(ruleId) {
+        const d = DERIVATIONS.find((x) => x.id === ruleId);
+        toast(
+          "success",
+          `Staged ${derivApplyCount(d)} derived facts as one proposal, attributed to “${d.title}”.`,
+          "View proposal",
+          () => {
+            switchSection("constitution");
+            showSub("versions", "Versions & changes");
+          },
+        );
+      }
+      function buildVocabulary() {
+        document.getElementById("ax-vocabulary").innerHTML =
+          `<p class="page-sub" style="margin-top:0;">What the types mean, said as sentences. These feed the reasoner and the checks alike.</p>` +
+          VOCAB.map(
+            (g) => `<div class="doc-card" style="margin-bottom:10px;">
+      <div class="dc-head"><b>${g.type}</b><span class="pill">${g.lines.length}</span>
+        <span class="mono" style="margin-left:auto; font-size:var(--text-2xs); color:var(--text-subtle);">${g.note}</span></div>
+      ${g.lines.map((l) => `<p class="cell-desc" style="margin:0;">${l}</p>`).join("")}
+    </div>`,
+          ).join("") +
+          `<p class="hint">These are ordinary facts in the main graph. Edit them through a proposal, like any other fact.</p>`;
+      }
+      function buildQuestions() {
+        const pass = COMPETENCY.filter((c) => c.pass).length;
+        document.getElementById("ax-questions").innerHTML =
+          `<div class="cq-score"><div class="n">${41}</div>
+      <div><b style="font-size:var(--text-lg);">of 47 competency questions answered</b>
+      <div class="cell-desc">A competency question is a question the model must be able to answer. Six still cannot be answered, and each names what is missing.</div></div></div>` +
+          `<div class="table-card"><table class="data-table"><thead><tr>
+      <th>Question</th><th style="width:90px;">Answered</th><th style="width:44%;">What is missing</th></tr></thead><tbody>` +
+          COMPETENCY.map(
+            (c) => `<tr>
+        <td class="cell-desc">${c.q}</td>
+        <td><span class="sev sev-${c.pass ? "normal" : "violation"}" style="${c.pass ? "color:var(--success);" : ""}">${c.pass ? "pass" : "fail"}</span></td>
+        <td class="cell-desc" style="color:${c.pass ? "var(--text-subtle)" : "var(--text-muted)"};">${c.gap || "—"}</td>
+      </tr>`,
+          ).join("") +
+          `</tbody></table></div>
+      <p class="hint">Sampled from the 47 recorded questions. ${pass} of the ${COMPETENCY.length} shown pass.</p>`;
+      }
+      function apSelected() {
+        return [
+          ...document.querySelectorAll("#ap-body input[data-ap]:checked"),
+        ].map((el) => el.dataset.ap);
+      }
+      function apSet(agent) {
+        const ids = apSelected();
+        if (!ids.length) {
+          toast("error", "Select at least one task first.");
+          return;
+        }
+        ids.forEach((id) => {
+          const t = AGENT_TASKS.find((x) => x.id === id);
+          t.agent = agent;
+          if (agent) {
+            t.reason = "";
+            t.escalates = "";
+            t.window = "any time";
+          } else if (!t.reason) {
+            t.reason = "Set a reason";
+            t.escalates = "Model steward";
+            t.window = "business hours";
+          }
+        });
+        buildAgentPerms();
+        toast(
+          "success",
+          `${ids.length} task${ids.length === 1 ? "" : "s"} set to ${agent ? "agent-executable" : "human-only"}.`,
+        );
+      }
+      function buildAgentPerms() {
+        document.getElementById("ap-body").innerHTML =
+          `<div class="ap-bulk"><b style="color:var(--text);">Set selected:</b>
+      <button class="ghost-btn" style="height:26px;" onclick="apSet(true)">agent-executable</button>
+      <button class="ghost-btn" style="height:26px;" onclick="apSet(false)">human-only</button>
+      <span>Bulk edit is the point — a per-task form never gets filled in.</span></div>` +
+          `<div class="table-card"><table class="data-table"><thead><tr>
+      <th style="width:34px;"></th><th>Task</th><th style="width:150px;">Agent-executable</th>
+      <th style="width:26%;">Reason (when human-only)</th><th style="width:150px;">Escalates to</th><th style="width:130px;">Window</th>
+      </tr></thead><tbody>` +
+          AGENT_TASKS.map(
+            (t) => `<tr>
+        <td><input type="checkbox" data-ap="${t.id}"></td>
+        <td><b>${t.task}</b></td>
+        <td><span class="sev sev-${t.agent ? "normal" : "violation"}" style="${t.agent ? "color:var(--success);" : ""}">${t.agent ? "agent" : "human only"}</span></td>
+        <td class="cell-desc">${t.reason || "—"}</td>
+        <td class="cell-desc">${t.escalates || "—"}</td>
+        <td class="cell-desc">${t.window}</td>
+      </tr>`,
+          ).join("") +
+          `</tbody></table></div>
+      <p class="hint">An agent reads this before it acts: <span class="mono" style="font-size:var(--text-xs);">operation_policy(task)</span> answers with the row, and a human-only row tells the agent who to ask.</p>`;
+      }
+
+      /* mock-ahead: WhyPanel over justify.ts proof trees (plan §7.4) */
+      function openWhy(factId) {
+        const w = WHY[factId] || {
+          fact: factId,
+          rule: "owned-governed",
+          ruleTitle: "Owned components are governed",
+          premises: [
+            {
+              text: "The premises for this fact are not seeded in the mock",
+              prov: "asserted · seed import",
+            },
+          ],
+        };
+        document.getElementById("why-fact").textContent = w.fact;
+        document.getElementById("why-body").innerHTML = `<div class="why-step">
+      <span class="pill">rule</span> <b>${w.ruleTitle}</b>
+      <span class="hint">fired because:</span>
+      <ul class="why-premises">
+        ${w.premises
+          .map((p) =>
+            p.derived
+              ? `<li class="why-derived" onclick="openWhy('${p.derived}')">${p.text} <span class="mono">derived — click to see why</span></li>`
+              : `<li class="why-asserted">${p.text} <span class="mono">${p.prov}</span></li>`,
+          )
+          .join("")}
+      </ul>
+    </div>`;
+        document.getElementById("why-rule-btn").onclick = () =>
+          openRuleEditor(w.rule);
+        document.getElementById("why-backdrop").classList.add("show");
+        document.getElementById("why-drawer").classList.add("show");
+      }
+      function closeWhy() {
+        document.getElementById("why-backdrop").classList.remove("show");
+        document.getElementById("why-drawer").classList.remove("show");
+      }
+
+      /* mock-ahead: live verdict from monotonic.ts (plan §7.3). One banned token per
+     check; a derivation rule that can test for absence has no least fixed point. */
+      const MONOTONICITY_BANS = [
+        { re: /NOT\s+EXISTS/i, name: "NOT EXISTS" },
+        { re: /\bMINUS\b/i, name: "MINUS" },
+        { re: /BNODE\s*\(/i, name: "BNODE()" },
+        { re: /BIND\s*\(\s*IRI\s*\(/i, name: "BIND(IRI())" },
+        { re: /\b(COUNT|SUM|AVG|MIN|MAX|GROUP_CONCAT|SAMPLE)\s*\(/i, name: "an aggregate" },
+        { re: /\bGRAPH\b/i, name: "GRAPH" },
+        { re: /\bFROM\b/i, name: "FROM" },
+      ];
+      function monotonicityVerdict(body) {
+        const hit = MONOTONICITY_BANS.find((b) => b.re.test(body));
+        return hit
+          ? {
+              safe: false,
+              text: `Blocked: ${hit.name}. Derivation rules must only add facts; they can never test for absence.`,
+            }
+          : { safe: true, text: "Safe: this rule only adds facts." };
+      }
+      function updateMonotonicity() {
+        const v = monotonicityVerdict(
+          document.getElementById("deriv-rule-body").value,
+        );
+        const el = document.getElementById("deriv-verdict");
+        el.className = `mono-verdict ${v.safe ? "safe" : "blocked"}`;
+        el.textContent = v.text;
+        document.getElementById("deriv-repreview").disabled = !v.safe;
+      }
+      function openRuleEditor(ruleId) {
+        const d = DERIVATIONS.find((x) => x.id === ruleId) || DERIVATIONS[0];
+        document.getElementById("deriv-rule-title").textContent =
+          `Edit rule — ${d.title}`;
+        document.getElementById("deriv-rule-body").value = d.body;
+        document.getElementById("deriv-repreview").onclick = () => {
+          d.body = document.getElementById("deriv-rule-body").value;
+          closeRuleEditor();
+          axJump("derivations");
+          toast(
+            "success",
+            `Re-previewed “${d.title}” — ${d.total} facts, ${d.entities} entities.`,
+          );
+        };
+        updateMonotonicity();
+        document.getElementById("deriv-rule-backdrop").classList.add("show");
+        document.getElementById("deriv-rule-drawer").classList.add("show");
+      }
+      function closeRuleEditor() {
+        document
+          .getElementById("deriv-rule-backdrop")
+          .classList.remove("show");
+        document.getElementById("deriv-rule-drawer").classList.remove("show");
+      }
+
       /* wave2b: rule drawer — 17-kind target select, live SHACL preview, message validation */
       function openRuleDrawer(name) {
         document.getElementById("rule-drawer-title").textContent = name
@@ -21424,25 +22247,47 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       ];
       /* x-ray edges — kept OUT of EDGES so asserted counts (60 relations, legend, conn table) stay honest */
       var INFERRED_EDGES = [
-        ["task-drink", "con-loyalty", "serves (inferred)"],
-        ["con-pci", "fact-sales", "classifies (inferred)"],
-        ["cmp-web", "svc-pay", "realizes (inferred)"],
-        ["con-food", "dim-menu", "applies to (inferred)"],
-        ["sub-eod", "node-aws", "depends on (inferred)"],
+        ["task-drink", "con-loyalty", "serves (derived)", "task-drink-loyalty"],
+        ["con-pci", "fact-sales", "classifies (derived)", "pci-sales"],
+        ["cmp-web", "svc-pay", "realizes (derived)", "web-realizes-pay"],
+        ["con-food", "dim-menu", "applies to (derived)", "food-menu"],
+        ["sub-eod", "node-aws", "depends on (derived)", "eod-aws"],
+      ];
+      /* Derived NODES, not just edges: a rule can conclude that something is of a
+     type nobody asserted. Rendered with a dashed outline by the same toggle. */
+      var DERIVED_NODES = [
+        ["svc-pay", "payments-api-governed"],
+        ["cmp-web", "web-realizes-pay"],
       ];
       var showInferred = false;
       window.INFERRED_EDGES = INFERRED_EDGES;
       function drawInferred() {
         const svg = document.getElementById("graph");
         svg.querySelectorAll(".inf-x").forEach((el) => el.remove());
-        INFERRED_EDGES.forEach(([a, b, label]) => {
+        INFERRED_EDGES.forEach(([a, b, label, why]) => {
           const geo = edgeGeom(nmap[a], nmap[b], -22);
           svg.insertAdjacentHTML(
             "beforeend",
-            `<g class="edgeg inf-x"><path class="hit" d="${geo.d}"/>` +
+            `<g class="edgeg inf-x" style="cursor:pointer;" onclick="openWhy('${why}')"><path class="hit" d="${geo.d}"/>` +
               `<path class="edge inferred" d="${geo.d}" marker-end="url(#mk-open)"/>` +
               `<text class="edge-label" x="${geo.lx}" y="${geo.ly}" text-anchor="middle" style="fill:var(--accent);">⊨ ${label}</text></g>`,
           );
+        });
+        /* Dashed nodes take over their own click: a derived thing explains itself
+       before it selects. Asserted nodes keep selectNode. */
+        DERIVED_NODES.forEach(([id, why]) => {
+          const g = svg.querySelector(`.node[data-id="${id}"]`);
+          if (!g) return;
+          g.classList.add("derived");
+          g.setAttribute("onclick", `openWhy('${why}')`);
+        });
+      }
+      function clearDerivedNodes() {
+        DERIVED_NODES.forEach(([id]) => {
+          const g = document.querySelector(`#graph .node[data-id="${id}"]`);
+          if (!g) return;
+          g.classList.remove("derived");
+          g.setAttribute("onclick", `selectNode('${id}')`);
         });
       }
       window.drawInferred = drawInferred;
@@ -21450,16 +22295,18 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         showInferred = !showInferred;
         window.showInferred = showInferred;
         if (showInferred) drawInferred();
-        else
+        else {
           document
             .querySelectorAll("#graph .inf-x")
             .forEach((el) => el.remove());
+          clearDerivedNodes();
+        }
         buildLegend();
         toast(
           "info",
           showInferred
-            ? "Inferred links shown — dashed edges are worked out by the reasoner, not asserted."
-            : "Inferred links hidden.",
+            ? "Derived facts shown — dashed edges and nodes are worked out by the reasoner, not asserted. Click one to see why."
+            : "Derived facts hidden.",
         );
       }
       let applyIdx = null;
@@ -21854,6 +22701,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       buildInstances();
       buildGlossary();
       buildGovDocs();
+      buildAxioms();
       buildBilling();
       hydrateTips();
       fillTopKpis(); /* impl-sync 2026-07-31: same ordering constraint applies to ExploreStats — Topbar.tsx's counts arrive once the container's violation count is computed (app/src/app/(workspace)/layout.tsx buildExploreControls) */
