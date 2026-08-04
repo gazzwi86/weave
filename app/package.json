@@ -80,6 +80,7 @@
     "eslint-plugin-sonarjs": "^4.2.0",
     "eslint-plugin-storybook": "^10.5.3",
     "eslint-plugin-tsdoc": "^0.5.2",
+    "eyereasoner": "^21.1.16",
     "jsdom": "^29.1.1",
     "playwright": "1.61.1",
     "prettier": "^3.9.6",

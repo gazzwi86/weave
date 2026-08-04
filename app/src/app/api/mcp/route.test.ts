@@ -62,6 +62,6 @@ describe("POST /api/mcp — auth", () => {
     });
     const client = await connect("wvat_valid");
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(13);
   });
 });

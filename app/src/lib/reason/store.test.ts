@@ -1,0 +1,134 @@
+// @vitest-environment node
+import type { PoolClient } from "pg";
+import { namedNode, quad } from "oxigraph";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { getPool } from "../db/pool";
+
+import type { FiredFact } from "./fixpoint";
+import {
+  factKey,
+  finishRun,
+  getRunWithFacts,
+  insertFacts,
+  insertRun,
+  listAxioms,
+  listExceptions,
+  listRuns,
+  termToPremise,
+} from "./store";
+
+describe("termToPremise", () => {
+  it("serialises premises as StagedTerm-shaped JSON keyed by variable", () => {
+    const row = new Map([
+      ["x", namedNode("urn:weave:x")],
+      [
+        "y",
+        {
+          termType: "Literal",
+          value: "3",
+          language: "",
+          datatype: namedNode("http://www.w3.org/2001/XMLSchema#integer"),
+        } as never,
+      ],
+    ]);
+    const x = row.get("x");
+    const y = row.get("y");
+    if (x === undefined || y === undefined) throw new Error("test setup bug");
+    expect(termToPremise(x)).toEqual({ type: "iri", value: "urn:weave:x" });
+    expect(termToPremise(y)).toEqual({
+      type: "literal",
+      value: "3",
+      datatype: "http://www.w3.org/2001/XMLSchema#integer",
+      lang: undefined,
+    });
+  });
+});
+
+// Integration — skipped (not failed) when there is no database, e.g. in CI.
+describe.skipIf(!process.env.DATABASE_URL)("reason/store (Postgres)", () => {
+  let tx: PoolClient;
+
+  beforeEach(async () => {
+    tx = await getPool().connect();
+    await tx.query("BEGIN");
+    await tx.query(
+      `INSERT INTO axiom (iri, kind, label, graph, enabled, created_by)
+       VALUES ($1, 'derivation', 'test rule', 'urn:weave:policy:test', TRUE, 'test')`,
+      ["urn:weave:axiom:test"],
+    );
+  });
+  afterEach(async () => {
+    await tx.query("ROLLBACK");
+    tx.release();
+  });
+  afterAll(async () => {
+    await getPool().end();
+  });
+
+  it("lists axioms filtered by kind and enabled", async () => {
+    const rows = await listAxioms({ kind: "derivation", enabled: true }, tx);
+    expect(rows.map((r) => r.iri)).toEqual(["urn:weave:axiom:test"]);
+  });
+
+  it("filters conclusions named by axiom_exception before insert", async () => {
+    const runId = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    const fact: FiredFact = {
+      axiomIri: "urn:weave:axiom:test",
+      iteration: 1,
+      quad: quad(
+        namedNode("urn:weave:s"),
+        namedNode("urn:weave:p"),
+        namedNode("urn:weave:o"),
+        namedNode("urn:weave:graph:main"),
+      ),
+      premises: new Map([["x", namedNode("urn:weave:s")]]),
+    };
+    await tx.query(
+      `INSERT INTO axiom_exception (axiom_iri, s, p, o, o_kind, reason, excluded_by)
+       VALUES ($1, $2, $3, $4, $5, 'not true here', 'test-user')`,
+      ["urn:weave:axiom:test", "urn:weave:s", "urn:weave:p", "urn:weave:o", "NamedNode"],
+    );
+
+    const exceptions = await listExceptions(tx);
+    const key = factKey(
+      "urn:weave:axiom:test",
+      "urn:weave:s",
+      "urn:weave:p",
+      "urn:weave:o",
+      "NamedNode",
+      "",
+      "",
+    );
+    expect(exceptions.has(key)).toBe(true);
+
+    // Caller (run.ts, task 9) is responsible for filtering before calling
+    // insertFacts — this test proves the exception key insertFacts' callers
+    // must check matches exactly what insertFacts itself would record.
+    const inserted = await insertFacts(tx, runId, [fact]);
+    expect(inserted).toBe(1);
+    const detail = await getRunWithFacts(runId, tx);
+    if (detail === null) throw new Error("run should exist");
+    expect(detail.facts).toHaveLength(1);
+    const row = detail.facts[0];
+    const recordedKey = factKey(
+      row.axiomIri,
+      row.s,
+      row.p,
+      row.o,
+      row.oKind,
+      row.oDatatype,
+      row.oLang,
+    );
+    expect(recordedKey).toBe(key);
+    expect(row.premises).toEqual({ x: { type: "iri", value: "urn:weave:s" } });
+  });
+
+  it("round-trips a run through insertRun/finishRun/listRuns", async () => {
+    const runId = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    await finishRun(tx, runId, "done", 3, 0, null);
+    const runs = await listRuns(tx);
+    const mine = runs.find((r) => r.id === runId);
+    expect(mine).toMatchObject({ status: "done", iterations: 3, derived: 0 });
+  });
+});

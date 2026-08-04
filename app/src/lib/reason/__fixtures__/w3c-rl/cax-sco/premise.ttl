@@ -1,0 +1,8 @@
+# Minimal case for OWL 2 RL cax-sco (class-membership propagation up a
+# subClassOf edge), same structure as the W3C OWL 2 RL rule table's cax-sco
+# row.
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+
+ex:C1 rdfs:subClassOf ex:C2 .
+ex:x a ex:C1 .

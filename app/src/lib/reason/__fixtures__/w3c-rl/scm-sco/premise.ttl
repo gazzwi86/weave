@@ -1,0 +1,9 @@
+# Minimal case for OWL 2 RL scm-sco (subClassOf transitivity), authored to
+# match the shape of the W3C OWL 2 conformance "New Feature" subclass-chain
+# tests (https://www.w3.org/2007/OWL/wiki/Test_Cases) without reproducing a
+# specific test IRI. Two hops so the fixed-point loop must chain once.
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+
+ex:A rdfs:subClassOf ex:B .
+ex:B rdfs:subClassOf ex:C .

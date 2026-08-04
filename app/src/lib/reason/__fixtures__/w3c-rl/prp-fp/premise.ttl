@@ -1,0 +1,9 @@
+# Minimal case for OWL 2 RL prp-fp (owl:FunctionalProperty). Structure per
+# the W3C OWL 2 RL rule table's prp-fp row. Two distinct objects of the same
+# functional property on the same subject.
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+ex:p a owl:FunctionalProperty .
+ex:x ex:p ex:y1 .
+ex:x ex:p ex:y2 .

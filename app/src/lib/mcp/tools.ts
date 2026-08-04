@@ -16,19 +16,27 @@
  * note at the bottom of this file.
  */
 import { z } from "zod";
+import { namedNode } from "oxigraph";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import { can } from "../auth/access";
 import { getPool, type Executor } from "../db/pool";
 import { addProposalChange, findProposal, wikiPage } from "../store";
+import { blockingViolations, touchedNodes } from "../store/merge";
 import { checkQuery, guardedQuery } from "../sparql/guarded";
+import { loadDeltaView } from "../sparql/branch";
 import { getReport, validateGraph } from "../shacl";
 import { getStore } from "../sparql/store";
-import { MAIN_GRAPH } from "../store/triples";
+import { MAIN_GRAPH, RDF, toTriple } from "../store/triples";
 import { StagedTripleSchema, type NewChange } from "../schemas/proposals";
 
 import { formatViolations, lintProse } from "../prose/validate";
+
+import { OWL_RL_RULES } from "../reason/owlrl";
+import { runFixpoint, type FiredFact } from "../reason/fixpoint";
+import { startDerivationRun } from "../reason/run";
+import { latestDerivations, listAxioms, loadRules, ruleBodies } from "../reason/store";
 
 import type { AgentPrincipal } from "./tokens";
 import { getUserName } from "./tokens";
@@ -51,6 +59,25 @@ function requireRole(
 ): string | null {
   if (can(principal.role, permission)) return null;
   return `Refused: role '${principal.role}' does not hold '${permission}'.`;
+}
+
+/** A fired fact reduced to plain JSON — `FiredFact.quad` is an oxigraph `Quad`
+ *  (not itself JSON-serialisable the way a caller wants) and `premises` is a
+ *  `Map`, which `JSON.stringify` renders as `{}`. */
+function serializeFired(f: FiredFact): {
+  axiomIri: string;
+  iteration: number;
+  s: string;
+  p: string;
+  o: string;
+} {
+  return {
+    axiomIri: f.axiomIri,
+    iteration: f.iteration,
+    s: f.quad.subject.value,
+    p: f.quad.predicate.value,
+    o: f.quad.object.value,
+  };
 }
 
 const ChangeInputSchema = z.object({
@@ -250,6 +277,117 @@ export function buildMcpServer(
           ? staged
           : { ...staged, proseAdvisory: formatViolations(prose) },
       );
+    },
+  );
+
+  server.registerTool(
+    "list_axioms",
+    {
+      description:
+        "The stored axiom registry (checks, derivations, vocabulary),\n" +
+        "optionally filtered by kind/enabled. Each derivation axiom carries its\n" +
+        "rule body text.",
+      inputSchema: {
+        kind: z.enum(["check", "derivation", "vocabulary"]).optional(),
+        enabled: z.boolean().optional(),
+      },
+    },
+    async ({ kind, enabled }) => {
+      const axioms = await listAxioms({ kind, enabled }, x);
+      const bodies = await ruleBodies(x);
+      return text(axioms.map((a) => ({ ...a, body: bodies.get(a.iri) ?? null })));
+    },
+  );
+
+  server.registerTool(
+    "constraints_for",
+    {
+      description:
+        "What constrains one entity: its rdf:type classes, the SHACL\n" +
+        "checks currently failing against it, and which axioms derived a fact about\n" +
+        "it in the most recent completed derivation run.",
+      inputSchema: { iri: z.string().min(1) },
+    },
+    async ({ iri }) => {
+      const classes = getStore()
+        .match(namedNode(iri), namedNode(`${RDF}type`), null, namedNode(MAIN_GRAPH))
+        .map((q) => q.object.value);
+      const { report } = await getReport(x, getStore(), MAIN_GRAPH);
+      // ponytail: one entry per FAILING shape, `satisfied` always false. A true
+      // pass/fail per targeting shape needs each shape's own target query
+      // re-run for this one focus node — machinery `shacl/validate.ts` owns
+      // internally and does not expose at that grain. Ceiling: a caller cannot
+      // tell "not targeted" from "not yet checked" for a shape absent here.
+      // Upgrade path: export a per-node target check from shacl/applicability.ts.
+      const checks = report.results
+        .filter((r) => r.focusNode === iri)
+        .map((r) => ({
+          axiom: r.sourceShape,
+          severity: r.resultSeverity,
+          path: r.resultPath,
+          message: r.resultMessage,
+          satisfied: false,
+        }));
+      const derivations = await latestDerivations(iri, x);
+      return text({ classes, checks, derivations });
+    },
+  );
+
+  server.registerTool(
+    "may_i",
+    {
+      description:
+        "The merge gate, read-only: would this change validate, and what\n" +
+        "would it derive? Runs the same before/after SHACL diff `blockingViolations`\n" +
+        "uses at merge, then reasons over the after-view. WRITES NOTHING: this is\n" +
+        "data, not a runtime firewall; the merge gate itself still runs at merge time.",
+      inputSchema: { changes: z.array(StagedTripleSchema).min(1).max(200) },
+    },
+    async ({ changes }) => {
+      const delta = {
+        adds: changes.filter((c) => c.op === "add").map(toTriple),
+        dels: changes.filter((c) => c.op === "del").map(toTriple),
+      };
+      const before = await validateGraph(
+        x,
+        await loadDeltaView(x, { adds: [], dels: [] }, MAIN_GRAPH),
+        MAIN_GRAPH,
+      );
+      const afterStore = await loadDeltaView(x, delta, MAIN_GRAPH);
+      const after = await validateGraph(x, afterStore, MAIN_GRAPH);
+      const touched = touchedNodes([...delta.adds, ...delta.dels]);
+      const blocking = blockingViolations(before, after, touched);
+      const warnings = after.results.filter((r) => r.resultSeverity === "Warning");
+      const { rules } = await loadRules(x);
+      const fired = runFixpoint(afterStore, MAIN_GRAPH, [
+        ...OWL_RL_RULES,
+        ...rules,
+      ]).fired;
+      return text({
+        allowed: blocking.length === 0,
+        blocking,
+        warnings,
+        wouldDerive: fired.slice(0, 50).map(serializeFired),
+      });
+    },
+  );
+
+  server.registerTool(
+    "run_derivation",
+    {
+      description:
+        "Run the OWL 2 RL fixed-point reasoner over a graph (default the\n" +
+        "main graph) as a background job. Returns the run id; poll it, or check the\n" +
+        "runs page. Derived facts land in derived_fact and, for a main-graph run,\n" +
+        "urn:weave:graph:derived, never urn:weave:graph:main directly.",
+      inputSchema: { graph: z.string().optional() },
+    },
+    async ({ graph }) => {
+      const denial = requireRole(principal, "graph:stage");
+      if (denial !== null) return refused(denial);
+      const authorName = await getUserName(principal.userId, x);
+      const runId = await startDerivationRun(graph ?? MAIN_GRAPH, authorName);
+      return text({ runId, status: "running" });
     },
   );
 

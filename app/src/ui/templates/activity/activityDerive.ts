@@ -85,9 +85,12 @@ export interface InferenceRun {
  * Runs ARE the ledger's reasoning activities — one source of truth, so the runs
  * table always agrees with the history.
  *
- * "Reasoning" here means an AI advisor read the corpus and suggested something,
- * NOT entailment: no reasoner runs in this codebase, so nothing in this table
- * may claim OWL or RDFS materialisation.
+ * "Reasoning" covers two different producers of the same ledger row shape: an
+ * AI advisor reading the corpus and suggesting something (`lib/insights`), and
+ * `lib/reason`'s OWL 2 RL derivation loop materialising entailed facts. This
+ * function does not (and should not) distinguish them — both write a
+ * `label`/`used`/`generated` row the same way, and the runs page has no reason
+ * to care which one produced a given row.
  */
 export function deriveRuns(items: readonly LedgerEntry[]): InferenceRun[] {
   return items

@@ -1,0 +1,356 @@
+/**
+ * The thin DB shell for the reasoner (migrations/0026_derivation_run.sql):
+ * reads/writes `derivation_run` and `derived_fact`, reads `axiom` and
+ * `axiom_exception` (0024), and compiles stored derivation rules off the
+ * policy store. Same shape as `lib/insights/`: pure core elsewhere in this
+ * module, I/O only here.
+ *
+ * `oKind` below is oxigraph's own `Term.termType` string ("NamedNode",
+ * "BlankNode", "Literal") — chosen because every writer already holds an
+ * oxigraph `Quad`/`Term` and no other code in this codebase reads
+ * `derived_fact`/`axiom_exception`'s `o_kind` column yet (0024/0026 are
+ * unread until this file), so there is no existing convention to match.
+ */
+import type { Quad, Term } from "oxigraph";
+
+import type { Executor } from "../db/pool";
+import { getPool } from "../db/pool";
+
+import type { FiredFact } from "./fixpoint";
+import { compileRule, type Rule } from "./rules";
+
+export const DERIVED_GRAPH = "urn:weave:graph:derived";
+
+/** Wire-compatible with `StagedTermSchema` (lib/schemas/proposals.ts:12) for
+ *  the iri/literal cases; `bnode` appears only when a rule body matched a
+ *  blank node — skolemised graphs should never produce one, but the format
+ *  must not lose it if they do. */
+export type PremiseTerm =
+  | { type: "iri"; value: string }
+  | { type: "literal"; value: string; datatype?: string; lang?: string }
+  | { type: "bnode"; value: string };
+
+export type Premises = Record<string, PremiseTerm>;
+
+export function termToPremise(t: Term): PremiseTerm {
+  if (t.termType === "NamedNode") return { type: "iri", value: t.value };
+  if (t.termType === "BlankNode") return { type: "bnode", value: t.value };
+  if (t.termType === "Literal") {
+    return {
+      type: "literal",
+      value: t.value,
+      datatype:
+        t.datatype.value === "http://www.w3.org/2001/XMLSchema#string"
+          ? undefined
+          : t.datatype.value,
+      lang: t.language === "" ? undefined : t.language,
+    };
+  }
+  throw new Error(`cannot record a '${t.termType}' as a derivation premise`);
+}
+
+function premisesOf(row: ReadonlyMap<string, Term>): Premises {
+  const out: Premises = {};
+  for (const [k, v] of row) out[k] = termToPremise(v);
+  return out;
+}
+
+function objectKind(q: Quad): { oKind: string; oDatatype: string; oLang: string } {
+  const o = q.object;
+  return {
+    oKind: o.termType,
+    oDatatype: o.termType === "Literal" ? o.datatype.value : "",
+    oLang: o.termType === "Literal" ? o.language : "",
+  };
+}
+
+/** Conclusion-identity key, matching `axiom_exception`/`derived_fact`'s
+ *  primary key exactly (empty-string sentinels for a non-literal object). */
+export function factKey(
+  axiomIri: string,
+  s: string,
+  p: string,
+  o: string,
+  oKind: string,
+  oDatatype: string,
+  oLang: string,
+): string {
+  return [axiomIri, s, p, o, oKind, oDatatype, oLang].join("\u0000");
+}
+
+export interface AxiomRow {
+  iri: string;
+  kind: "check" | "derivation" | "vocabulary";
+  label: string;
+  graph: string;
+  enabled: boolean;
+  severity: string | null;
+  source: string | null;
+  quote: string | null;
+}
+
+interface AxiomDbRow {
+  iri: string;
+  kind: string;
+  label: string;
+  graph: string;
+  enabled: boolean;
+  severity: string | null;
+  source: string | null;
+  quote: string | null;
+}
+
+export async function listAxioms(
+  filter: { kind?: AxiomRow["kind"]; enabled?: boolean },
+  x: Executor = getPool(),
+): Promise<AxiomRow[]> {
+  const clauses: string[] = [];
+  const params: (string | boolean)[] = [];
+  if (filter.kind !== undefined) {
+    params.push(filter.kind);
+    clauses.push(`kind = $${String(params.length)}`);
+  }
+  if (filter.enabled !== undefined) {
+    params.push(filter.enabled);
+    clauses.push(`enabled = $${String(params.length)}`);
+  }
+  const where = clauses.length === 0 ? "" : `WHERE ${clauses.join(" AND ")}`;
+  const { rows } = await x.query<AxiomDbRow>(
+    `SELECT iri, kind, label, graph, enabled, severity, source, quote
+     FROM axiom ${where} ORDER BY iri`,
+    params,
+  );
+  return rows as AxiomRow[];
+}
+
+const RULE_SPARQL = `
+  PREFIX sh: <http://www.w3.org/ns/shacl#>
+  SELECT ?shape ?construct WHERE { ?shape sh:rule ?rule . ?rule sh:construct ?construct }`;
+
+/** `axiom.iri` → its `sh:construct` body text, for every derivation axiom the
+ *  policy store carries a `sh:rule`/`sh:construct` pair for — enabled or not.
+ *  Shared by `loadRules` (which then compiles and gate-checks the enabled
+ *  subset) and the `list_axioms` MCP tool (which just wants the text). */
+export async function ruleBodies(x: Executor = getPool()): Promise<Map<string, string>> {
+  // Deferred import: `loadPolicyStore` lives in `sparql/branch.ts`, which
+  // this module must not import at module scope (it would make every
+  // fixpoint-only caller pull in the branch/union machinery it doesn't use).
+  const { loadPolicyStore } = await import("../sparql/branch");
+  const { query } = await import("../sparql/store");
+
+  const store = await loadPolicyStore(x);
+  const bodyRows = query(RULE_SPARQL, store);
+  const bodies = new Map<string, string>();
+  if (Array.isArray(bodyRows)) {
+    for (const row of bodyRows as Map<string, Term>[]) {
+      const shape = row.get("shape");
+      const construct = row.get("construct");
+      if (shape !== undefined && construct !== undefined) {
+        bodies.set(shape.value, construct.value);
+      }
+    }
+  }
+  return bodies;
+}
+
+/** Enabled derivation axioms from the policy graphs, compiled and
+ *  gate-checked. A stored rule failing `assertMonotonic` at load is
+ *  returned in `skipped` with the error message, never silently dropped —
+ *  a rule that could write anything unbounded must never run just because
+ *  nobody noticed it stopped compiling. */
+export async function loadRules(
+  x: Executor = getPool(),
+): Promise<{ rules: Rule[]; skipped: { iri: string; reason: string }[] }> {
+  const bodies = await ruleBodies(x);
+  const axioms = await listAxioms({ kind: "derivation", enabled: true }, x);
+  const rules: Rule[] = [];
+  const skipped: { iri: string; reason: string }[] = [];
+  for (const axiom of axioms) {
+    const sparql = bodies.get(axiom.iri);
+    if (sparql === undefined) {
+      skipped.push({
+        iri: axiom.iri,
+        reason: "no sh:rule/sh:construct body in the policy store",
+      });
+      continue;
+    }
+    try {
+      rules.push(compileRule(axiom.iri, axiom.label, sparql));
+    } catch (err) {
+      skipped.push({
+        iri: axiom.iri,
+        reason: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  return { rules, skipped };
+}
+
+export async function insertRun(
+  x: Executor,
+  graph: string,
+  requestedBy: string,
+): Promise<string> {
+  const { randomUUID } = await import("node:crypto");
+  const id = randomUUID();
+  await x.query(
+    `INSERT INTO derivation_run (id, graph, status, requested_by) VALUES ($1, $2, 'running', $3)`,
+    [id, graph, requestedBy],
+  );
+  return id;
+}
+
+export type DerivationRunStatus = "running" | "done" | "capped" | "degraded" | "failed";
+
+export async function finishRun(
+  x: Executor,
+  runId: string,
+  status: Exclude<DerivationRunStatus, "running">,
+  iterations: number,
+  derived: number,
+  detail: string | null,
+): Promise<void> {
+  await x.query(
+    `UPDATE derivation_run
+     SET status = $2, finished_at = now(), iterations = $3, derived = $4, detail = $5
+     WHERE id = $1`,
+    [runId, status, iterations, derived, detail],
+  );
+}
+
+/** Inserts one `derived_fact` row per fired fact, `seq` in fired order.
+ *  Returns the number of rows inserted. */
+export async function insertFacts(
+  x: Executor,
+  runId: string,
+  facts: readonly FiredFact[],
+): Promise<number> {
+  let seq = 0;
+  for (const f of facts) {
+    const { oKind, oDatatype, oLang } = objectKind(f.quad);
+    await x.query(
+      `INSERT INTO derived_fact
+         (run_id, seq, axiom_iri, iteration, s, p, o, o_kind, o_datatype, o_lang, premises)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)`,
+      [
+        runId,
+        seq,
+        f.axiomIri,
+        f.iteration,
+        f.quad.subject.value,
+        f.quad.predicate.value,
+        f.quad.object.value,
+        oKind,
+        oDatatype,
+        oLang,
+        JSON.stringify(premisesOf(f.premises)),
+      ],
+    );
+    seq++;
+  }
+  return seq;
+}
+
+interface ExceptionKeyRow {
+  axiom_iri: string;
+  s: string;
+  p: string;
+  o: string;
+  o_kind: string;
+  o_datatype: string;
+  o_lang: string;
+}
+
+export async function listExceptions(x: Executor = getPool()): Promise<Set<string>> {
+  const { rows } = await x.query<ExceptionKeyRow>(
+    `SELECT axiom_iri, s, p, o, o_kind, o_datatype, o_lang FROM axiom_exception`,
+  );
+  return new Set(
+    rows.map((r) =>
+      factKey(r.axiom_iri, r.s, r.p, r.o, r.o_kind, r.o_datatype, r.o_lang),
+    ),
+  );
+}
+
+/** Distinct axiom IRIs that derived a fact about `subjectIri` in the most
+ *  recent 'done' run — the `constraints_for` MCP tool's `derivations` field
+ *  (axioms-and-reasoner.md §19.3 task 12). A 'capped'/'degraded'/'failed' run
+ *  is not "done": its facts are partial or untrustworthy, so it is skipped
+ *  rather than answered from. */
+export async function latestDerivations(
+  subjectIri: string,
+  x: Executor = getPool(),
+): Promise<string[]> {
+  const { rows } = await x.query<{ axiomIri: string }>(
+    `WITH latest AS (
+       SELECT id FROM derivation_run WHERE status = 'done' ORDER BY started_at DESC LIMIT 1
+     )
+     SELECT DISTINCT axiom_iri AS "axiomIri" FROM derived_fact
+     WHERE s = $1 AND run_id IN (SELECT id FROM latest)`,
+    [subjectIri],
+  );
+  return rows.map((r) => r.axiomIri);
+}
+
+export interface DerivationRunRow {
+  id: string;
+  graph: string;
+  status: DerivationRunStatus;
+  requestedBy: string;
+  startedAt: string;
+  finishedAt: string | null;
+  iterations: number | null;
+  derived: number | null;
+  detail: string | null;
+}
+
+const RUN_ROW_SQL = `
+  SELECT id, graph, status, requested_by AS "requestedBy",
+         started_at AS "startedAt", finished_at AS "finishedAt",
+         iterations, derived, detail
+  FROM derivation_run`;
+
+export async function listRuns(x: Executor = getPool()): Promise<DerivationRunRow[]> {
+  const { rows } = await x.query<DerivationRunRow>(
+    `${RUN_ROW_SQL} ORDER BY started_at DESC`,
+  );
+  return rows;
+}
+
+export interface DerivedFactRow {
+  runId: string;
+  seq: number;
+  axiomIri: string;
+  iteration: number;
+  s: string;
+  p: string;
+  o: string;
+  oKind: string;
+  oDatatype: string;
+  oLang: string;
+  premises: Premises;
+  status: "pending" | "excluded" | "applied";
+}
+
+export interface DerivationRunDetail extends DerivationRunRow {
+  facts: DerivedFactRow[];
+}
+
+const FACT_ROW_SQL = `
+  SELECT run_id AS "runId", seq, axiom_iri AS "axiomIri", iteration, s, p, o,
+         o_kind AS "oKind", o_datatype AS "oDatatype", o_lang AS "oLang",
+         premises, status
+  FROM derived_fact WHERE run_id = $1 ORDER BY seq`;
+
+export async function getRunWithFacts(
+  runId: string,
+  x: Executor = getPool(),
+): Promise<DerivationRunDetail | null> {
+  const { rows } = await x.query<DerivationRunRow>(`${RUN_ROW_SQL} WHERE id = $1`, [
+    runId,
+  ]);
+  const run = rows.at(0);
+  if (run === undefined) return null;
+  const { rows: facts } = await x.query<DerivedFactRow>(FACT_ROW_SQL, [runId]);
+  return { ...run, facts };
+}

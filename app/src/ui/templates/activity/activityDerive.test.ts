@@ -101,6 +101,26 @@ describe("deriveRuns", () => {
     const [run] = deriveRuns([entry({ generated: [] })]);
     expect(run.inferred).toBe(0);
   });
+
+  // lib/reason's derivation runs (run.ts) write the SAME label/used/generated
+  // shape as an insights run, just with a different label prefix — this is
+  // what THE LAW fix above documents: deriveRuns does not (and should not)
+  // distinguish the two producers. Written against the exact row run.ts's
+  // recordActivity call produces; it was already green before this test was
+  // added, because deriveRuns is fully generic over the '·'-separated label
+  // convention — there was no behaviour here for a reasoner row to break.
+  it("records a reasoning activity row the runs page can derive", () => {
+    const [run] = deriveRuns([
+      entry({
+        activity: "Derivation run · urn:weave:graph:main",
+        used: ["urn:weave:graph:main"],
+        generated: ["7 derived fact(s)"],
+      }),
+    ]);
+    expect(run.profile).toBe("urn:weave:graph:main");
+    expect(run.scope).toBe("urn:weave:graph:main");
+    expect(run.inferred).toBe(7);
+  });
 });
 
 describe("axisLabels", () => {
