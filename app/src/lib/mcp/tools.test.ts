@@ -19,6 +19,7 @@ const wikiPage = vi.hoisted(() => vi.fn());
 const operationPolicy = vi.hoisted(() => vi.fn());
 const findTerm = vi.hoisted(() => vi.fn());
 const entityIrisFor = vi.hoisted(() => vi.fn());
+const bindCode = vi.hoisted(() => vi.fn());
 vi.mock("../store", () => ({
   addProposalChange,
   findProposal,
@@ -27,6 +28,7 @@ vi.mock("../store", () => ({
   operationPolicy,
   findTerm,
   entityIrisFor,
+  bindCode,
 }));
 
 const search = vi.hoisted(() => vi.fn());
@@ -122,6 +124,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "neighborhood",
         "operation_policy",
         "glossary_lookup",
+        "bind_code",
         "sparql",
         "validate",
         "open_proposal",
@@ -364,6 +367,35 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     const first = (result.content as { type: string; text: string }[])[0];
     expect(first.text).toContain("No glossary term");
     expect(entityIrisFor).not.toHaveBeenCalled();
+  });
+
+  it("bind_code prefers an exact path match over a suffix match", async () => {
+    bindCode.mockResolvedValueOnce(["https://ont.bellbird.coffee/artefact/par-sheet"]);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "bind_code",
+      arguments: { path: "ops/kitchen/par-sheet.ts" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(bindCode).toHaveBeenCalledWith("ops/kitchen/par-sheet.ts", fakeExecutor);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("https://ont.bellbird.coffee/artefact/par-sheet");
+  });
+
+  it("bind_code falls back to suffix match and returns every binding", async () => {
+    bindCode.mockResolvedValueOnce([
+      "https://ont.bellbird.coffee/artefact/par-sheet",
+      "https://ont.bellbird.coffee/artefact/par-sheet-copy",
+    ]);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "bind_code",
+      arguments: { path: "par-sheet.ts" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("par-sheet");
+    expect(first.text).toContain("par-sheet-copy");
   });
 
   it("happy path: sparql", async () => {

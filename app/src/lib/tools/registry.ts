@@ -32,6 +32,7 @@ import { can, type Permission } from "../auth/access";
 import type { Executor } from "../db/pool";
 import {
   addProposalChange,
+  bindCode,
   entityIrisFor,
   findProposal,
   findTerm,
@@ -221,6 +222,16 @@ export const GRAPH_TOOLS = {
         describes,
       });
     },
+  }),
+
+  bind_code: tool({
+    description:
+      "Which entities is this file bound to? Exact weave:path match first,\n" +
+      "then suffix match. Chain the returned IRIs into constraints_for.",
+    access: "read",
+    permission: null,
+    inputSchema: { path: z.string().min(1) },
+    run: async ({ path }, { x }) => ok({ entities: await bindCode(path, x) }),
   }),
 
   sparql: tool({

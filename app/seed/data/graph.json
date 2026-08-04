@@ -907,7 +907,12 @@
       "status": "draft",
       "updated": "Jul 20",
       "updatedBy": "Ben Melbourne",
-      "domain": "Kitchen"
+      "domain": "Kitchen",
+      "codeBinding": {
+        "repoUrl": "https://github.com/bellbird-coffee/ops",
+        "path": "ops/kitchen/par-sheet.ts",
+        "symbol": "checkParLevels"
+      }
     },
     {
       "id": "ds-staff",

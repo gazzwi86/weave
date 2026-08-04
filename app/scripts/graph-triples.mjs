@@ -64,6 +64,7 @@ export function graphTriples(graph) {
     ...nodeTriples(graph.nodes),
     ...edgeTriples(graph),
     ...operationPolicyTriples(graph.nodes),
+    ...codeBindingTriples(graph.nodes),
   ];
 }
 
@@ -320,6 +321,52 @@ function operationPolicyTriples(nodes) {
   operationPolicyPropTriples(add);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   for (const node of nodes) operationPolicyValueTriples(add, node, byId);
+  return triples;
+}
+
+/**
+ * Code binding: three `weave:*` datatype properties on `artefact` (plan
+ * §19.8, Phase 5) so a coding agent can get from a file path to the rules
+ * that constrain it (`bind_code` -> `constraints_for`). Cross-workspace
+ * vocabulary, minted under `weave:` for the same reason operation policy is:
+ * this matters to every workspace, not one customer's per-kind properties.
+ *
+ * The three property definitions are emitted once, unconditionally; per-node
+ * value triples are emitted only for a node carrying a `codeBinding` object
+ * in seed data — unset stays unset, this never invents a default.
+ */
+const CODE_BINDING_PROPS = [
+  { key: "repoUrl", label: "Repository URL" },
+  { key: "path", label: "Path" },
+  { key: "symbol", label: "Symbol" },
+];
+
+function codeBindingPropTriples(add) {
+  const domain = iri(kindIri("artefact"));
+  for (const prop of CODE_BINDING_PROPS) {
+    const p = iri(`${WEAVE}${prop.key}`);
+    add(p, iri(`${RDF}type`), iri(`${OWL}DatatypeProperty`));
+    add(p, iri(`${RDFS}label`), lit(prop.label));
+    add(p, iri(`${RDFS}domain`), domain);
+    add(p, iri(`${RDFS}range`), iri(XSD_STR));
+    add(p, iri(`${WEAVE}propertyKind`), lit("text"));
+  }
+}
+
+function codeBindingValueTriples(add, node) {
+  const cb = node.codeBinding;
+  if (cb === undefined) return;
+  const s = iri(expand(node.iri));
+  if (cb.repoUrl !== undefined) add(s, iri(`${WEAVE}repoUrl`), lit(cb.repoUrl));
+  if (cb.path !== undefined) add(s, iri(`${WEAVE}path`), lit(cb.path));
+  if (cb.symbol !== undefined) add(s, iri(`${WEAVE}symbol`), lit(cb.symbol));
+}
+
+function codeBindingTriples(nodes) {
+  const triples = [];
+  const add = (s, p, o) => triples.push({ s, p, o });
+  codeBindingPropTriples(add);
+  for (const node of nodes) codeBindingValueTriples(add, node);
   return triples;
 }
 
