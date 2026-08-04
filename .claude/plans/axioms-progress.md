@@ -59,7 +59,7 @@ from its section 19 guide and track those instead.
 | T3B.1 | 3b | Checks panel: axiom-keyed rows, applicability badge, document grouping | T3A, T2 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1690 tests. `pnpm test`: exit 0. `pnpm crap`: worst 30.0, 0 over. Agent ran e2e in its own isolated stack, 78 passed, and tore it down. Commits `c4e038d`, `e67c016` |
 | T3B.2 | 3b | Derivations panel: review by rule, exclusions, apply as one proposal | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1704 tests. `pnpm test`: exit 0. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e` app project: 44 passed. Commits `b73e16c`, `6d3acfa` |
 | T3B.3 | 3b | Vocabulary panel: sentences, CRUD, live enforceability verdict | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1725 tests. `pnpm test`: exit 0, branches 81.46% against an 81% floor. `pnpm crap`: worst 30.0, 0 over. Commits `26050d3`, `2733242` |
-| T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1754 tests. `pnpm test`: 2162 passed, branches 81.21%. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 74 passed. `pnpm e2e:visual`: 4/4. Migration `0027`. Commits `ddcfec2`, `6b2df99` |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
@@ -95,6 +95,19 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: **Phase 3b is complete: every Rules tab is a real panel.** Two
+  operational findings from harvesting the last one.
+  1. **The projection stalls after e2e runs and only a restart clears it.** Every
+     time `pnpm e2e` finishes, `lag` sits at 19 and never drains; the rows are
+     ordinary branch and prov writes from the MCP smoke test, nothing malformed.
+     `docker compose restart app` fixes it instantly. Run `pnpm e2e:visual`
+     BEFORE `pnpm e2e`, or restart between them, or the two data-heaviest pages
+     render empty and the visual suite blames your diff. This is a product bug
+     worth its own ticket: a projection worker that stops and does not resume is
+     invisible until a page reads empty.
+  2. **Branch coverage is now 81.21% against an 81% floor**, about 13 branches of
+     headroom, down from 81.46% before this panel. It has fallen with every merge
+     today. T4 must add tests for its own branches; the fix is never a threshold.
 - 2026-08-04: **Branch coverage is down to 81.46% against an 81% floor.** Every
   panel adds branches and the margin has been shrinking all day. Whoever merges
   the Questions panel must check it, and the fix is a test, never a threshold.
