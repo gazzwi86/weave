@@ -567,7 +567,8 @@
       "status": "published",
       "updated": "2d ago",
       "updatedBy": "Liam Chapman",
-      "domain": "Front of House"
+      "domain": "Front of House",
+      "operationPolicy": { "agentExecutable": true, "humanOnly": false }
     },
     {
       "id": "task-food",
@@ -654,7 +655,14 @@
       "status": "published",
       "updated": "Jul 14",
       "updatedBy": "Ben Melbourne",
-      "domain": "Company-wide"
+      "domain": "Company-wide",
+      "operationPolicy": {
+        "agentExecutable": false,
+        "humanOnly": true,
+        "reason": "Commits company money to a supplier",
+        "escalatesTo": "act-gm",
+        "escalationWindow": "PT4H"
+      }
     },
     {
       "id": "cmp-web",

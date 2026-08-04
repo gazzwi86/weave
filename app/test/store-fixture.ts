@@ -74,6 +74,7 @@ import type {
 import { mergeNotification } from "@/lib/store/merge";
 import type { MergeResult } from "@/lib/store/merge";
 import type { NewNotification } from "@/lib/store/notifications";
+import type { OperationPolicyRow } from "@/lib/store/operationPolicy";
 // Pure id-derivation, real modules (not aliased) — the same algorithms the real
 // store uses, not a second hand-written copy that could drift.
 import { expandCurie, kindIri, RDF } from "@/lib/iri";
@@ -475,6 +476,52 @@ export function createTerm(term: Term): Promise<Term | null> {
 
 export function findTerm(name: string): Promise<Term | null> {
   return Promise.resolve(terms.find((t) => t.term === name) ?? null);
+}
+
+// ── operation policy ──────────────────────────────────────────────────────
+// Raw `graphJson.nodes` (not the zod-parsed `graph`) because `GraphNodeSchema`
+// has no `operationPolicy` field — widening it would leak the field into every
+// unrelated entity-list/detail API response. Mirrors `graph-triples.mjs`'s
+// `operationPolicyTriples`: unset stays unset, this never invents a default.
+type OperationPolicyNode = {
+  id: string;
+  iri: string;
+  kind: string;
+  name: string;
+  operationPolicy?: {
+    agentExecutable?: boolean;
+    humanOnly?: boolean;
+    reason?: string;
+    escalatesTo?: string;
+    escalationWindow?: string;
+  };
+};
+const opNodes = (graphJson as { nodes: OperationPolicyNode[] }).nodes;
+const opNodesById = new Map(opNodes.map((n) => [n.id, n]));
+
+export function operationPolicies(): Promise<OperationPolicyRow[]> {
+  const rows: OperationPolicyRow[] = opNodes
+    .filter((n) => n.kind === "task")
+    .map((n) => {
+      const op = n.operationPolicy;
+      const escalatesTo =
+        op?.escalatesTo !== undefined ? opNodesById.get(op.escalatesTo) : undefined;
+      return {
+        iri: expandCurie(n.iri),
+        label: n.name,
+        agentExecutable: op?.agentExecutable ?? null,
+        humanOnly: op?.humanOnly ?? null,
+        reason: op?.reason ?? null,
+        escalatesTo: escalatesTo ? expandCurie(escalatesTo.iri) : null,
+        escalatesToLabel: escalatesTo?.name ?? null,
+        escalationWindow: op?.escalationWindow ?? null,
+      };
+    });
+  return Promise.resolve(rows);
+}
+
+export function operationPolicy(iri: string): Promise<OperationPolicyRow | null> {
+  return operationPolicies().then((rows) => rows.find((r) => r.iri === iri) ?? null);
 }
 
 export function updateTerm(

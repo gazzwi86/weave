@@ -16,7 +16,18 @@ const addProposalChange = vi.hoisted(() => vi.fn());
 const findProposal = vi.hoisted(() => vi.fn());
 const mergeProposal = vi.hoisted(() => vi.fn());
 const wikiPage = vi.hoisted(() => vi.fn());
-vi.mock("../store", () => ({ addProposalChange, findProposal, mergeProposal, wikiPage }));
+const operationPolicy = vi.hoisted(() => vi.fn());
+const findTerm = vi.hoisted(() => vi.fn());
+const entityIrisFor = vi.hoisted(() => vi.fn());
+vi.mock("../store", () => ({
+  addProposalChange,
+  findProposal,
+  mergeProposal,
+  wikiPage,
+  operationPolicy,
+  findTerm,
+  entityIrisFor,
+}));
 
 const search = vi.hoisted(() => vi.fn());
 const getEntityByIri = vi.hoisted(() => vi.fn());
@@ -79,6 +90,8 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "get_entity",
         "get_wiki_page",
         "neighborhood",
+        "operation_policy",
+        "glossary_lookup",
         "sparql",
         "validate",
         "open_proposal",
@@ -244,6 +257,78 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(result.isError).toBe(true);
     const first = (result.content as { type: string; text: string }[])[0];
     expect(first.text).toContain("No entity at");
+  });
+
+  it("answers operation_policy for a seeded task", async () => {
+    operationPolicy.mockResolvedValueOnce({
+      iri: "https://ont.bellbird.coffee/task/raise-purchase-order",
+      label: "Raise purchase order",
+      agentExecutable: false,
+      humanOnly: true,
+      reason: "Commits company money to a supplier",
+      escalatesTo: "https://ont.bellbird.coffee/actor/founder-gm",
+      escalatesToLabel: "Founder & GM",
+      escalationWindow: "PT4H",
+    });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "operation_policy",
+      arguments: { iri: "https://ont.bellbird.coffee/task/raise-purchase-order" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("Commits company money to a supplier");
+    expect(first.text).toContain("PT4H");
+    expect(first.text).not.toContain("escalatesToLabel");
+  });
+
+  it("refuses operation_policy for an unknown iri", async () => {
+    operationPolicy.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "operation_policy",
+      arguments: { iri: "https://ont.bellbird.coffee/task/nope" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No task at");
+  });
+
+  it("answers glossary_lookup with skos relations and described entities", async () => {
+    findTerm.mockResolvedValueOnce({
+      term: "active customer",
+      definition: "A customer who ordered in the last 90 days.",
+      aka: ["regular"],
+      broader: "customer",
+      narrower: [],
+      related: [],
+      entities: ["cust-1"],
+      status: "published",
+    });
+    entityIrisFor.mockResolvedValueOnce(["https://ont.bellbird.coffee/customer/cust-1"]);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "glossary_lookup",
+      arguments: { term: "active customer" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("active customer");
+    expect(first.text).toContain("https://ont.bellbird.coffee/customer/cust-1");
+    expect(entityIrisFor).toHaveBeenCalledWith(["cust-1"], fakeExecutor);
+  });
+
+  it("refuses glossary_lookup for an unknown term", async () => {
+    findTerm.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "glossary_lookup",
+      arguments: { term: "nonexistent" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No glossary term");
+    expect(entityIrisFor).not.toHaveBeenCalled();
   });
 
   it("happy path: sparql", async () => {

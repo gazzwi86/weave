@@ -131,6 +131,17 @@ async function describesTriples(
   return linked.rows.map((r) => ({ s, p: iri(`${W}describes`), o: iri(r.iri) }));
 }
 
+/** A term's entity ids resolved to IRIs — same `NODE_IRIS_SQL` `termTriples`'s
+ * write path already runs, read-side for `glossary_lookup` (mcp/tools.ts). */
+export async function entityIrisFor(
+  entities: readonly string[],
+  x: Executor = getPool(),
+): Promise<string[]> {
+  if (entities.length === 0) return [];
+  const { rows } = await x.query<{ iri: string }>(NODE_IRIS_SQL, [MAIN_GRAPH, entities]);
+  return rows.map((r) => r.iri);
+}
+
 /**
  * Drafts a term. Returns `null` when one already exists under that label — the
  * route turns that into the 409 the contract promises.

@@ -1,5 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
@@ -8,6 +9,32 @@ import {
   type ProviderRow,
   type SettingsModelsTemplateProps,
 } from "./SettingsModelsTemplate";
+
+// `AgentPermissionsCard` (embedded below `PricesCard`) fetches its own data via
+// react-query, so every render needs a provider — same as `useGates.test.tsx`.
+// Its fetches are stubbed to resolve empty, since this suite is about the
+// tier-select seed bug, not the agent-permissions matrix.
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    ),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function queryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
 
 /**
  * Regression coverage for the tier-select seed bug: `tiers.*.selected` comes
@@ -25,31 +52,33 @@ const PROVIDERS: readonly ProviderRow[] = [
 
 function renderModels(props: Partial<SettingsModelsTemplateProps> = {}) {
   return render(
-    <ToastProvider>
-      <SettingsModelsTemplate
-        providers={PROVIDERS}
-        tiers={{
-          high: { selected: null, options: ["llama3"], hint: "" },
-          fast: { selected: null, options: ["llama3"], hint: "" },
-        }}
-        budget={{
-          enabled: true,
-          monthlyCapUsd: 100,
-          spendUsd: 0,
-          alertAtPct: 80,
-          hardStop: false,
-          resetsOn: "the 1st",
-        }}
-        prices={[]}
-        onAddProvider={vi.fn()}
-        onTestProvider={vi.fn()}
-        onRemoveProvider={vi.fn()}
-        onSaveTiers={vi.fn(() => Promise.resolve({ ok: true as const }))}
-        onSaveBudget={vi.fn(() => Promise.resolve({ ok: true as const }))}
-        onSavePrices={vi.fn(() => Promise.resolve({ ok: true as const }))}
-        {...props}
-      />
-    </ToastProvider>,
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <SettingsModelsTemplate
+          providers={PROVIDERS}
+          tiers={{
+            high: { selected: null, options: ["llama3"], hint: "" },
+            fast: { selected: null, options: ["llama3"], hint: "" },
+          }}
+          budget={{
+            enabled: true,
+            monthlyCapUsd: 100,
+            spendUsd: 0,
+            alertAtPct: 80,
+            hardStop: false,
+            resetsOn: "the 1st",
+          }}
+          prices={[]}
+          onAddProvider={vi.fn()}
+          onTestProvider={vi.fn()}
+          onRemoveProvider={vi.fn()}
+          onSaveTiers={vi.fn(() => Promise.resolve({ ok: true as const }))}
+          onSaveBudget={vi.fn(() => Promise.resolve({ ok: true as const }))}
+          onSavePrices={vi.fn(() => Promise.resolve({ ok: true as const }))}
+          {...props}
+        />
+      </ToastProvider>
+    </QueryClientProvider>,
   );
 }
 

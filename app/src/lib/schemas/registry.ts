@@ -18,6 +18,7 @@ import {
   PatchDriftFindingSchema,
 } from "./drift.ts";
 import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts";
+import { OperationPoliciesResponseSchema } from "./operation-policy.ts";
 import {
   GovernanceResponseSchema,
   RuleDraftRequestSchema,
@@ -225,6 +226,24 @@ const ROUTES_RAW: RouteDef[] = [
     tag: "Glossary",
     summary: "Glossary slice — terms + coverage gaps",
     responses: [{ status: 200, description: "Glossary", schema: GlossaryResponseSchema }],
+  },
+  {
+    method: "get",
+    path: "/api/v1/operation-policies",
+    tag: "Models & AI",
+    summary: "Operation policy — every seeded weave:Task, agent-executable or not",
+    description:
+      "The five `weave:*` predicates an agent reads before it acts (plan §19.4): may " +
+      "it run this task unsupervised, and if not, who does it escalate to and in what " +
+      "window. A human-only row does not block the agent — it still stages the " +
+      "proposal, and a person approves it on Versions (§10).",
+    responses: [
+      {
+        status: 200,
+        description: "Operation policies",
+        schema: OperationPoliciesResponseSchema,
+      },
+    ],
   },
   {
     method: "post",

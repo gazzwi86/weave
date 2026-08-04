@@ -1,3 +1,29 @@
+<https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/escalationWindow> "PT4H" .
+<https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/escalatesTo> <https://ont.bellbird.coffee/actor/founder-gm> .
+<https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/humanOnlyReason> "Commits company money to a supplier" .
+<https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/humanOnly> "true" .
+<https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/agentExecutable> "false" .
+<https://ont.bellbird.coffee/task/make-drink> <https://weave.io/ontology/humanOnly> "false" .
+<https://ont.bellbird.coffee/task/make-drink> <https://weave.io/ontology/agentExecutable> "true" .
+<https://weave.io/ontology/escalationWindow> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#duration> .
+<https://weave.io/ontology/escalationWindow> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Task> .
+<https://weave.io/ontology/escalationWindow> <http://www.w3.org/2000/01/rdf-schema#label> "Escalation window" .
+<https://weave.io/ontology/escalationWindow> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://weave.io/ontology/escalatesTo> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Task> .
+<https://weave.io/ontology/escalatesTo> <http://www.w3.org/2000/01/rdf-schema#label> "Escalates to" .
+<https://weave.io/ontology/escalatesTo> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://weave.io/ontology/humanOnlyReason> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
+<https://weave.io/ontology/humanOnlyReason> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Task> .
+<https://weave.io/ontology/humanOnlyReason> <http://www.w3.org/2000/01/rdf-schema#label> "Human-only reason" .
+<https://weave.io/ontology/humanOnlyReason> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://weave.io/ontology/humanOnly> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#boolean> .
+<https://weave.io/ontology/humanOnly> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Task> .
+<https://weave.io/ontology/humanOnly> <http://www.w3.org/2000/01/rdf-schema#label> "Human only" .
+<https://weave.io/ontology/humanOnly> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://weave.io/ontology/agentExecutable> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#boolean> .
+<https://weave.io/ontology/agentExecutable> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Task> .
+<https://weave.io/ontology/agentExecutable> <http://www.w3.org/2000/01/rdf-schema#label> "Agent executable" .
+<https://weave.io/ontology/agentExecutable> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
 <https://ont.bellbird.coffee/dataset/loyalty-ledger> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
 <https://ont.bellbird.coffee/dataset/sales-transactions> <https://ont.bellbird.coffee/relates> <https://ont.bellbird.coffee/component/snowflake> .
 <https://ont.bellbird.coffee/edge/art-par-relates-fact-inv> <https://weave.io/ontology/rationale> "The PAR sheet sets the reorder thresholds that inventory levels are measured against." .

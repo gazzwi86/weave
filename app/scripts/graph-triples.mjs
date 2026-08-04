@@ -16,6 +16,7 @@ export const SKOS = "http://www.w3.org/2004/02/skos/core#";
 export const OWL = "http://www.w3.org/2002/07/owl#";
 const XSD_STR = "http://www.w3.org/2001/XMLSchema#string";
 const XSD_BOOL = "http://www.w3.org/2001/XMLSchema#boolean";
+const XSD_DURATION = "http://www.w3.org/2001/XMLSchema#duration";
 
 // Two concept schemes, because there are two vocabularies and they are not the same
 // vocabulary: the meta-model's kinds (shipped by the product) and Bellbird's own
@@ -62,6 +63,7 @@ export function graphTriples(graph) {
     ...connectorTriples(graph),
     ...nodeTriples(graph.nodes),
     ...edgeTriples(graph),
+    ...operationPolicyTriples(graph.nodes),
   ];
 }
 
@@ -248,6 +250,76 @@ function edgeTriples(graph) {
     add(stmt, iri(`${WEAVE}rationale`), lit(edge.rationale));
   }
 
+  return triples;
+}
+
+/**
+ * Operation policy: five `weave:*` predicates (plan §19.4, Phase 2b) an agent
+ * reads before it acts on a `weave:Task` — "may I run this unsupervised, who
+ * do I escalate to, and in what window". Cross-workspace vocabulary, so it is
+ * minted under `weave:`, not the customer's `bellbird:` namespace the per-kind
+ * custom-property mechanism uses (namespace decision, plan §19.4).
+ *
+ * The five property definitions are emitted once, unconditionally; per-node
+ * value triples are emitted only for a node carrying an `operationPolicy`
+ * object in seed data — unset stays unset, this never invents a default.
+ */
+const OPERATION_POLICY_PROPS = [
+  {
+    key: "agentExecutable",
+    label: "Agent executable",
+    kind: "Datatype",
+    range: XSD_BOOL,
+  },
+  { key: "humanOnly", label: "Human only", kind: "Datatype", range: XSD_BOOL },
+  {
+    key: "humanOnlyReason",
+    label: "Human-only reason",
+    kind: "Datatype",
+    range: XSD_STR,
+  },
+  { key: "escalatesTo", label: "Escalates to", kind: "Object", range: null },
+  {
+    key: "escalationWindow",
+    label: "Escalation window",
+    kind: "Datatype",
+    range: XSD_DURATION,
+  },
+];
+
+function operationPolicyPropTriples(add) {
+  for (const prop of OPERATION_POLICY_PROPS) {
+    const p = iri(`${WEAVE}${prop.key}`);
+    add(p, iri(`${RDF}type`), iri(`${OWL}${prop.kind}Property`));
+    add(p, iri(`${RDFS}label`), lit(prop.label));
+    add(p, iri(`${RDFS}domain`), iri(`${WEAVE}Task`));
+    if (prop.range !== null) add(p, iri(`${RDFS}range`), iri(prop.range));
+  }
+}
+
+function operationPolicyValueTriples(add, node, byId) {
+  const op = node.operationPolicy;
+  if (op === undefined) return;
+  const s = iri(expand(node.iri));
+  if (op.agentExecutable !== undefined) {
+    add(s, iri(`${WEAVE}agentExecutable`), lit(op.agentExecutable));
+  }
+  if (op.humanOnly !== undefined) add(s, iri(`${WEAVE}humanOnly`), lit(op.humanOnly));
+  if (op.reason !== undefined) add(s, iri(`${WEAVE}humanOnlyReason`), lit(op.reason));
+  if (op.escalatesTo !== undefined) {
+    add(s, iri(`${WEAVE}escalatesTo`), iri(expand(byId.get(op.escalatesTo).iri)));
+  }
+  if (op.escalationWindow !== undefined) {
+    add(s, iri(`${WEAVE}escalationWindow`), lit(op.escalationWindow));
+  }
+}
+
+function operationPolicyTriples(nodes) {
+  const triples = [];
+  const add = (s, p, o) => triples.push({ s, p, o });
+  operationPolicyPropTriples(add);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  for (const node of nodes) operationPolicyValueTriples(add, node, byId);
   return triples;
 }
 

@@ -26,6 +26,9 @@
       "name": "Glossary"
     },
     {
+      "name": "Models & AI"
+    },
+    {
       "name": "Types"
     },
     {
@@ -33,9 +36,6 @@
     },
     {
       "name": "Governance"
-    },
-    {
-      "name": "Models & AI"
     },
     {
       "name": "Proposals"
@@ -1440,6 +1440,133 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/operation-policies": {
+      "get": {
+        "tags": [
+          "Models & AI"
+        ],
+        "summary": "Operation policy — every seeded weave:Task, agent-executable or not",
+        "operationId": "get-operation-policies",
+        "responses": {
+          "200": {
+            "description": "Operation policies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "iri": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "agentExecutable": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "humanOnly": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "weave:humanOnlyReason"
+                      },
+                      "escalatesTo": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Escalation target's IRI"
+                      },
+                      "escalatesToLabel": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "escalationWindow": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "ISO 8601 duration, e.g. PT4H"
+                      }
+                    },
+                    "required": [
+                      "iri",
+                      "label",
+                      "agentExecutable",
+                      "humanOnly",
+                      "reason",
+                      "escalatesTo",
+                      "escalatesToLabel",
+                      "escalationWindow"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Chaos-injected server error (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Chaos-injected gateway timeout (application/problem+json)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "description": "The five `weave:*` predicates an agent reads before it acts (plan §19.4): may it run this task unsupervised, and if not, who does it escalate to and in what window. A human-only row does not block the agent — it still stages the proposal, and a person approves it on Versions (§10)."
       }
     },
     "/api/v1/glossary/terms": {

@@ -20,6 +20,7 @@ export {
   confirmTerm,
   createTerm,
   deleteTerm,
+  entityIrisFor,
   findTerm,
   glossarySlice,
   updateTerm,
@@ -37,6 +38,11 @@ export {
 export { entitiesPage, entityDetail, exploreSlice, loadGraph } from "./graph";
 export { interviewsSlice } from "./interviews";
 export { findMember, listMembers, setMemberRole } from "./members";
+export {
+  operationPolicies,
+  operationPolicy,
+  type OperationPolicyRow,
+} from "./operationPolicy";
 export {
   addProposalChange,
   autoAttachProposal,
