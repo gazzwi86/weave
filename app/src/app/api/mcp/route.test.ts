@@ -7,6 +7,8 @@
  * implementation is swapped out entirely.
  */
 import { describe, expect, it, vi } from "vitest";
+
+import { GRAPH_TOOLS } from "@/lib/tools/registry";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -62,9 +64,12 @@ describe("POST /api/mcp — auth", () => {
     });
     const client = await connect("wvat_valid");
     const { tools } = await client.listTools();
-    // 9 before this epic, plus operation_policy and glossary_lookup from Phase 2b,
-    // plus list_axioms, constraints_for, may_i and run_derivation from Phase 2,
-    // plus competency_check from Phase 3b task 4 (§19.6).
-    expect(tools).toHaveLength(16);
+    // Derived from the registry, not hardcoded. A bare count here made every
+    // phase that adds a tool edit the same line, and three of them collided on
+    // it in one day. What this test is actually for is that the HTTP surface
+    // serves the registry whole, so that is what it asserts.
+    expect(tools.map((t) => t.name).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      Object.keys(GRAPH_TOOLS).toSorted((a, b) => a.localeCompare(b)),
+    );
   });
 });
