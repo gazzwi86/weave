@@ -8,6 +8,12 @@
 - A stale container or a stale `tsconfig.tsbuildinfo` is not evidence. Rebuild before trusting green.
 - Every parallel fan-out uses `isolation: worktree` (§11).
 - Every agent report includes the gate output plus a stated diff of what changed.
+- `pnpm crap` reads `coverage/coverage-final.json` and never regenerates it. Run `pnpm test` immediately before it, or the number is as stale as the last run. Two agents once disagreed about the same function for exactly this reason.
+- Unit tests run with `DATABASE_URL` unset, deliberately, so code only reachable through a database call scores zero coverage by construction. When CRAP breaches, lift the pure decision into a testable function. Never exclude a file, never move a threshold.
+- A raw NUL byte in a source file makes git treat it as binary, which blocks the commit and defeats grep. Spell separators as escapes, the way `sparql/branch.ts` does.
+- Verify a merge landed by grepping for a symbol it should have added, never by the gate going green. A worktree that merged `main` without committing yields a merge carrying the dependency and none of the work. The gate then passes at the pre-merge test count, which is the only tell.
+- Tidy an agent's containers when you harvest it. Two scratch databases left running by finished agents hammered the dev database with failed auth for hours and broke an unrelated suite two phases later.
+- Run `pnpm e2e:visual` before `pnpm e2e`, or restart the app between them. The projection stalls after an e2e run, and the symptom is the data-heaviest pages rendering empty, which reads as a code regression.
 
 Area-specific rules live in `.claude/rules/` and load only when a change touches their paths.
 
