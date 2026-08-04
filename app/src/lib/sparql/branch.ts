@@ -180,6 +180,36 @@ export async function loadGraph(x: Executor, graph: string): Promise<Store> {
   return store;
 }
 
+/** Every `urn:weave:policy:*` graph carries its own document's document-name
+ *  encoding (see `render.ts`/`backfill-shapes.mjs`'s `encodeURIComponent`
+ *  comment) — nothing here needs to decode it, this is a prefix match over
+ *  graph IRIs exactly as Postgres stored them. */
+const SELECT_POLICY_GRAPHS = `SELECT DISTINCT lexical FROM term WHERE lexical LIKE 'urn:weave:policy:%'`;
+
+const SELECT_GRAPH_VIEW = `
+  SELECT ${QUAD_TERMS}
+  FROM quad c ${TERM_JOINS}
+  WHERE gt.lexical = $1`;
+
+/**
+ * The union of every `urn:weave:policy:*` named graph, materialised under ONE
+ * graph IRI (`as`) — `parseShapes` (shacl/parse.ts) reads a single store, not
+ * one per document, and a shape's own targeting/severity/message triples all
+ * live together on its shape IRI regardless of which document graph holds it.
+ */
+export async function loadPolicyStore(
+  x: Executor,
+  as = "urn:weave:policy",
+): Promise<Store> {
+  const { rows: graphs } = await x.query<{ lexical: string }>(SELECT_POLICY_GRAPHS);
+  const store = new Store();
+  for (const g of graphs) {
+    const { rows } = await x.query<ProjectedQuadRow>(SELECT_GRAPH_VIEW, [g.lexical]);
+    for (const r of rows) store.add(toOxiQuad({ ...r, g_kind: 0, g_lexical: as }));
+  }
+  return store;
+}
+
 /** Read-only SPARQL against `read(branch)`. The branch IRI is the graph to name. */
 export async function queryBranch(
   x: Executor,

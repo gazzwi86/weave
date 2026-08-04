@@ -116,7 +116,9 @@ export const MergeBlockerSchema = z.object({
   inversePath: z.boolean().describe("true when resultPath is an sh:inversePath"),
   value: z.string().nullable().describe("sh:value — null for min-count/has-value"),
   resultSeverity: z.enum(["Violation", "Warning", "Info"]).describe("sh:severity"),
-  sourceShape: z.string().describe("sh:sourceShape, as the shape id"),
+  sourceShape: z
+    .string()
+    .describe("sh:sourceShape, as the shape IRI (shacl/render.ts's shapeIri())"),
   sourceConstraintComponent: z.string(),
   resultMessage: z.string().describe("sh:resultMessage, verbatim"),
 });

@@ -1,0 +1,114 @@
+{
+  "graph": "urn:weave:graph:main",
+  "conforms": false,
+  "results": [
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/deputy",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/loyalty-platform",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/marketman",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/salesforce-crm",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/snowflake",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/component/web-ordering",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Violation",
+      "sourceShape": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every component must have a domain or an actor accountable for it."
+    },
+    {
+      "focusNode": "https://ont.bellbird.coffee/task/accrue-loyalty-points",
+      "resultPath": "https://ont.bellbird.coffee/assignment",
+      "inversePath": true,
+      "value": null,
+      "resultSeverity": "Warning",
+      "sourceShape": "https://ont.bellbird.coffee/ProcessOwnerShape",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "resultMessage": "Every task should have an actor assigned to carry it out."
+    }
+  ],
+  "shapes": [
+    {
+      "id": "https://ont.bellbird.coffee/CardDataShape",
+      "severity": "Violation",
+      "targets": 1,
+      "applicable": true
+    },
+    {
+      "id": "https://ont.bellbird.coffee/ComponentOwnerShape",
+      "severity": "Violation",
+      "targets": 9,
+      "applicable": true
+    },
+    {
+      "id": "https://ont.bellbird.coffee/DatasetClassificationShape",
+      "severity": "Violation",
+      "targets": 1,
+      "applicable": true
+    },
+    {
+      "id": "https://ont.bellbird.coffee/ProcessOwnerShape",
+      "severity": "Warning",
+      "targets": 4,
+      "applicable": true
+    },
+    {
+      "id": "https://ont.bellbird.coffee/ServiceOwnerShape",
+      "severity": "Warning",
+      "targets": 1,
+      "applicable": true
+    }
+  ],
+  "stats": {
+    "shapes": 5,
+    "violations": 6,
+    "warnings": 1,
+    "info": 0
+  }
+}

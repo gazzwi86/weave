@@ -46,14 +46,11 @@ import type { Store } from "oxigraph";
 import type { Term } from "oxigraph";
 
 import type { Executor } from "../db/pool";
+import { loadPolicyStore } from "../sparql/branch";
 import { query } from "../sparql/store";
-import {
-  loadShapes,
-  ShaclError,
-  type CompiledShape,
-  type PathSpec,
-  type Severity,
-} from "./shapes";
+import { ShaclError, constraintQuery } from "./constraints";
+import { applicability } from "./applicability";
+import { parseShapes, type CompiledShape, type Severity } from "./parse";
 
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 const KIND_ID = "https://weave.io/ontology/kindId";
@@ -67,7 +64,7 @@ export interface ValidationResult {
   /** `sh:value`. Always null for min-count/has-value: SHACL reports none. */
   value: string | null;
   resultSeverity: Severity;
-  /** `sh:sourceShape`, as the `shacl_shape.id`. */
+  /** `sh:sourceShape`, as the shape's IRI (`shacl/render.ts`'s `shapeIri()`). */
   sourceShape: string;
   sourceConstraintComponent: string;
   resultMessage: string;
@@ -79,6 +76,10 @@ export interface ShapeReport {
   severity: Severity;
   /** How many focus nodes the shape was checked against — the denominator. */
   targets: number;
+  /** §8.4: replaces `assertPathOccurs`'s throw. `null` only for a path form
+   *  (sequence/alternative) this executor cannot run — unreachable from a
+   *  seeded shape today, since `parse.ts` refuses to compile one. */
+  applicable: boolean | null;
 }
 
 /** One `sh:ValidationReport` over one named graph. */
@@ -109,13 +110,6 @@ function bindings(store: Store, sparql: string): Map<string, Term>[] {
   return query(sparql, store) as Map<string, Term>[];
 }
 
-/** `?focus <p> ?v` or, for an inverse path, `?v <p> ?focus`. */
-function pathPattern(path: PathSpec, object: string): string {
-  return path.inverse
-    ? `${object} <${path.predicate}> ?focus`
-    : `?focus <${path.predicate}> ${object}`;
-}
-
 /** An empty graph must never be reported as a conforming one. */
 export function assertPopulated(store: Store, graph: string): void {
   // Safe: graph is validated by assertGraphIri before any caller reaches here,
@@ -125,47 +119,6 @@ export function assertPopulated(store: Store, graph: string): void {
     throw new ShaclError(
       `graph <${graph}> is empty — validating it would report conformance that was ` +
         `never checked. Project it first (sparql/projection.ts bootstrap/tick).`,
-    );
-  }
-}
-
-/**
- * A shape's path must occur at least once in the graph it targets.
- *
- * A shape nobody's data can satisfy OR violate is not a control, it is decoration:
- * min-count fails every target for a reason that has nothing to do with the target,
- * and has-value fails every target the same way. Both look like findings and neither
- * is one. The disjoint-vocabulary bug that motivates this (docs/risks.md item 9) was
- * invisible precisely because the reports it produced were plausible.
- *
- * Occurrence is counted over the WHOLE named graph, not just the shape's targets: a
- * predicate asserted somewhere and nowhere on this class is a real finding about this
- * class, while a predicate asserted nowhere at all is a finding about the shape.
- *
- * ponytail: this makes "no dataset carries a classification yet" a thrown error
- * rather than N violations, which is the wrong answer for a genuinely empty new
- * workspace (docs/risks.md item 14). Ceiling: it is right for a seeded demo and
- * wrong for a first-run graph. Upgrade path when empty workspaces are designed for:
- * demote to an `sh:Info` result carried in the report, so the shape reports "not yet
- * applicable" instead of vanishing.
- */
-export function assertPathOccurs(
-  store: Store,
-  graph: string,
-  shape: CompiledShape,
-): void {
-  // Safe: graph passes assertGraphIri and the predicate comes from the compiled
-  // shape registry, not from a request.
-  // nosemgrep: no-sparql-interpolation
-  const occurs = query(
-    `ASK { GRAPH <${graph}> { ?s <${shape.path.predicate}> ?o } }`,
-    store,
-  );
-  if (occurs !== true) {
-    throw new ShaclError(
-      `${shape.id}: sh:path <${shape.path.predicate}> occurs zero times in graph ` +
-        `<${graph}> — the shape and the model do not share a vocabulary, so it can ` +
-        `neither pass nor fail. Fix the shape, or assert the predicate.`,
     );
   }
 }
@@ -199,24 +152,23 @@ export function countTargets(store: Store, graph: string, cls: string): number {
   return Number(rows[0]?.get("n")?.value ?? "0");
 }
 
-/** Focus nodes failing the shape, as IRIs, ascending — the report must be stable. */
+/** Focus nodes (and, where the component reports one, the offending value)
+ *  failing the shape, ascending by focus node — the report must be stable.
+ *  The SPARQL itself is `constraints.ts`'s `constraintQuery` (task 2's
+ *  seven-component widening) — this is the whole reason task 7 is small. */
 function failingNodes(
   store: Store,
   graph: string,
   cls: string,
   shape: CompiledShape,
-): string[] {
-  const target = `?focus <${RDF_TYPE}> <${cls}> .`;
-  const where =
-    shape.constraint.component === "sh:MinCountConstraintComponent"
-      ? `SELECT ?focus (COUNT(?v) AS ?n) WHERE { GRAPH <${graph}> {
-           ${target} OPTIONAL { ${pathPattern(shape.path, "?v")} } } }
-         GROUP BY ?focus HAVING (COUNT(?v) < ${String(shape.constraint.minCount)})`
-      : `SELECT ?focus WHERE { GRAPH <${graph}> { ${target}
-           FILTER NOT EXISTS { ${pathPattern(shape.path, sparqlLiteral(shape.constraint.hasValue))} } } }`;
-  return bindings(store, where)
-    .map((b) => b.get("focus")?.value ?? "")
-    .sort((a, b) => (a < b ? -1 : 1));
+): { focusNode: string; value: string | null }[] {
+  const sparql = constraintQuery(graph, cls, shape.path, shape.constraint);
+  return bindings(store, sparql)
+    .map((b) => ({
+      focusNode: b.get("focus")?.value ?? "",
+      value: b.get("value")?.value ?? null,
+    }))
+    .sort((a, b) => (a.focusNode < b.focusNode ? -1 : 1));
 }
 
 /** One shape against one graph: its target count and its `sh:ValidationResult`s. */
@@ -226,23 +178,27 @@ export function validateShape(
   shape: CompiledShape,
 ): { report: ShapeReport; results: ValidationResult[] } {
   const cls = targetClass(store, graph, shape.targetKind);
-  assertPathOccurs(store, graph, shape);
-  const results = failingNodes(store, graph, cls, shape).map((focusNode) => ({
+  const targets = countTargets(store, graph, cls);
+  const applicable = applicability(store, graph, targets, shape.path);
+  // A shape that is not (yet) applicable reports no findings: min-count and
+  // has-value both fail every target for a reason that has nothing to do
+  // with the target when the path never occurs, and that is decoration, not
+  // a control (the docstring `assertPathOccurs` used to carry, now on
+  // `applicability.ts`). Every seeded shape is applicable today (its golden
+  // fixture is unaffected); this only changes the empty-workspace case.
+  const failures = applicable === true ? failingNodes(store, graph, cls, shape) : [];
+  const results = failures.map(({ focusNode, value }) => ({
     focusNode,
     resultPath: shape.path.predicate,
     inversePath: shape.path.inverse,
-    value: null,
+    value,
     resultSeverity: shape.severity,
     sourceShape: shape.id,
     sourceConstraintComponent: shape.constraint.component,
     resultMessage: shape.message,
   }));
   return {
-    report: {
-      id: shape.id,
-      severity: shape.severity,
-      targets: countTargets(store, graph, cls),
-    },
+    report: { id: shape.id, severity: shape.severity, targets, applicable },
     results,
   };
 }
@@ -282,7 +238,7 @@ export async function validateGraph(
 ): Promise<ValidationReport> {
   assertGraphIri(graph);
   assertPopulated(store, graph);
-  const shapes = await loadShapes(x);
+  const shapes = parseShapes(await loadPolicyStore(x));
   return buildReport(
     graph,
     shapes.map((shape) => validateShape(store, graph, shape)),

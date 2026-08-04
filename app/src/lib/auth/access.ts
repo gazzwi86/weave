@@ -350,8 +350,8 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/governance\/rule-draft$/,
     permission: "governance:shape",
   },
-  // Committing/retiring a shape writes `shacl_shape` — the same seat drafting one
-  // already costs.
+  // Committing/retiring a shape writes RDF + an `axiom` row — the same seat
+  // drafting one already costs.
   {
     method: "POST",
     path: /^\/api\/v1\/governance\/rule$/,

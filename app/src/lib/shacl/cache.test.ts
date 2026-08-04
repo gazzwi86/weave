@@ -4,8 +4,9 @@ import type { QueryResult, QueryResultRow } from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Executor } from "../db/pool";
+import type { ProjectedQuadRow } from "../sparql/terms";
 import { getReport, invalidate, isFresh, stamp, TTL_MS } from "./cache";
-import type { ShapeRow } from "./shapes";
+import { renderShapeToQuads, type ShapeRow } from "./render";
 import type { ValidationReport } from "./validate";
 
 const BB = "https://ont.bellbird.coffee/";
@@ -14,23 +15,67 @@ const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
 const SHAPE: ShapeRow = {
   id: "DatasetClassificationShape",
-  target_kind: "dataset",
+  targetKind: "dataset",
+  targetLabel: "Dataset",
+  path: "bellbird:dataClassification",
   severity: "violation",
-  constraint_: "sh:path bellbird:dataClassification · sh:minCount 1",
+  constraint: "sh:path bellbird:dataClassification · sh:minCount 1",
   message: "must be classified",
+  source: null,
+  note: null,
 };
+
+const POLICY_GRAPH = "urn:weave:policy:test";
+
+/** Oxigraph `Quad` → the dictionary-row shape `loadPolicyStore` reads out of
+ *  Postgres (sparql/terms.ts's `ProjectedQuadRow`). Mirrors `db/terms.ts`'s
+ *  kind encoding: 0 iri, 1 bnode, 2 literal. */
+function kindOf(t: { termType: string }): number {
+  if (t.termType === "BlankNode") return 1;
+  if (t.termType === "Literal") return 2;
+  return 0;
+}
+
+function toProjectedRow(
+  q: ReturnType<typeof renderShapeToQuads>[number],
+): ProjectedQuadRow {
+  const objectIsLiteral = q.object.termType === "Literal";
+  return {
+    g_kind: 0,
+    g_lexical: POLICY_GRAPH,
+    s_kind: kindOf(q.subject),
+    s_lexical: q.subject.value,
+    p_lexical: q.predicate.value,
+    o_kind: kindOf(q.object),
+    o_lexical: q.object.value,
+    o_datatype:
+      objectIsLiteral && "datatype" in q.object ? q.object.datatype.value : null,
+    o_lang: objectIsLiteral && "language" in q.object ? q.object.language || null : null,
+  };
+}
+
+const POLICY_ROWS: ProjectedQuadRow[] = renderShapeToQuads(SHAPE).map(toProjectedRow);
 
 // The shapes come from Postgres, but nothing in the cache's behaviour depends on
 // Postgres — a stub Executor keeps these tests running in CI without a database.
+// `loadPolicyStore` (sparql/branch.ts) issues two shapes of query: "which
+// policy graphs exist" and "give me graph X's rows" — the stub dispatches on
+// the SQL text rather than pretending to be a real Postgres.
 const stubExecutor: Executor = {
-  query: <R extends QueryResultRow = QueryResultRow>(): Promise<QueryResult<R>> =>
-    Promise.resolve({
-      rows: [SHAPE] as unknown as R[],
-      rowCount: 1,
+  query: <R extends QueryResultRow = QueryResultRow>(
+    sql: string,
+  ): Promise<QueryResult<R>> => {
+    const rows = (sql.includes("FROM term WHERE lexical LIKE")
+      ? [{ lexical: POLICY_GRAPH }]
+      : POLICY_ROWS) as unknown as R[];
+    return Promise.resolve({
+      rows,
+      rowCount: rows.length,
       command: "SELECT",
       oid: 0,
       fields: [],
-    }),
+    });
+  },
 };
 
 function graphWith(store: Store, graph: string, datasets: readonly string[]): Store {
@@ -45,8 +90,9 @@ function graphWith(store: Store, graph: string, datasets: readonly string[]): St
     );
   };
   add(`${WV}Dataset`, `${WV}kindId`, { lit: "dataset" });
-  // The shape's path has to occur somewhere in the graph or `assertPathOccurs`
-  // throws — a shape nobody's data can satisfy or violate is not a control. It is
+  // The shape's path has to occur somewhere in the graph or `applicability()`
+  // (shacl/applicability.ts) reports it not applicable and validateShape skips it
+  // — a shape nobody's data can satisfy or violate is not a control. It is
   // asserted on a subject that is NOT a Dataset on purpose: the vocabulary exists,
   // no focus node uses it, so every dataset below still fails and the failure means
   // something about the datasets rather than about the shape.

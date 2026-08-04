@@ -6,7 +6,7 @@
 import { queryPage, type Page } from "../db/page";
 import { getPool, type Executor } from "../db/pool";
 import type { FilterClause } from "../api/filter";
-import type { ValidationResult } from "../shacl";
+import { shapeId, type ValidationResult } from "../shacl";
 import {
   ConnectorIdSchema,
   KindIdSchema,
@@ -202,13 +202,16 @@ export function violationCounts(
   };
 }
 
-/** Pure: one `sh:ValidationResult`, reshaped for the inspector's Violations section. */
+/** Pure: one `sh:ValidationResult`, reshaped for the inspector's Violations section.
+ *  `sourceShape` is stripped back to the bare shape id (`shacl/render.ts`'s
+ *  `shapeId()`) — this API named a shape that way before task 7 widened
+ *  `sh:sourceShape` to a full IRI, and the contract stays unchanged. */
 export function toEntityViolation(r: ValidationResult): EntityViolation {
   return {
     severity: r.resultSeverity.toLowerCase() as EntityViolation["severity"],
     path: r.resultPath,
     message: r.resultMessage,
-    sourceShape: r.sourceShape,
+    sourceShape: shapeId(r.sourceShape),
   };
 }
 

@@ -5,7 +5,7 @@ import { complete, isAiConfigError, unfenceJson } from "@/lib/ai/complete";
 import { withChaos } from "@/lib/chaos";
 import { STYLE_BLOCK } from "@/lib/prose/validate";
 import { renderPrompt } from "@/lib/prompts";
-import { compileShape, ShaclError } from "@/lib/shacl";
+import { renderShape, ShaclError } from "@/lib/shacl";
 import {
   ConstraintTypeSchema,
   RuleDraftRequestSchema,
@@ -92,20 +92,32 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     }
     const draft = reply.data;
 
-    // The gate: the same compiler that runs the seeded shapes reads this one. An
-    // invented prefix, a path expression or a junk severity throws here.
-    // ponytail: the engine executes sh:minCount and sh:hasValue only
-    // (lib/shacl/shapes.ts), so the probe pins the path and the severity and the
-    // component is checked against the drawer's own list. Ceiling: the other five
-    // components go unchecked until shapes are stored as SHACL RDF and a real
-    // engine validates them, which that file already names as its upgrade path.
+    // sh:Info is never storable — `axiom.severity` (migration 0024_axioms.sql,
+    // formerly `shacl_shape.severity`) only ever allowed violation/warning. The
+    // old gate (shapes.ts's `compileShape`) accepted "info" and let it fail
+    // later at commit; refused here instead, which is a bugfix, not a new limit.
+    if (draft.severity === "Info") {
+      return problem("validationFailed", {
+        detail:
+          "sh:Info shapes cannot be committed yet — only Violation or Warning severities.",
+        instance,
+      });
+    }
+
+    // The gate: the same renderer that turns seeded shapes into SHACL RDF reads
+    // this one (render.ts, shared with seed.mjs/backfill-shapes.mjs). An invented
+    // prefix, a path expression or an unsupported constraint component throws here.
     try {
-      compileShape({
+      renderShape({
         id: draft.name,
-        target_kind: draft.target_kind,
-        severity: draft.severity.toLowerCase(),
-        constraint_: `sh:path ${draft.path} · sh:minCount 1`,
+        targetKind: draft.target_kind,
+        targetLabel: draft.name,
+        path: draft.path,
+        severity: draft.severity === "Violation" ? "violation" : "warning",
+        constraint: `sh:path ${draft.path} · sh:minCount 1`,
         message: draft.message,
+        source: null,
+        note: null,
       });
     } catch (e) {
       if (!(e instanceof ShaclError)) throw e;

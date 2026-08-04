@@ -6,12 +6,19 @@
  * `ShaclValidator` as a parameter for exactly this reason — no `lib/shacl` mock
  * needed.
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-import type { Executor } from "../db/pool";
+import { getPool, type Executor } from "../db/pool";
+import { shapeIri } from "../shacl";
 import type { Rule, StatementPatch } from "../schemas/governance";
 
-import { governanceSlice, mergeStatementPatch, shaclCounts } from "./governance";
+import {
+  commitRule,
+  governanceSlice,
+  mergeStatementPatch,
+  retireRule,
+  shaclCounts,
+} from "./governance";
 
 const rule = (over: Partial<Rule> = {}): Omit<Rule, "targets" | "fails"> => ({
   id: "shape-1",
@@ -25,18 +32,25 @@ const rule = (over: Partial<Rule> = {}): Omit<Rule, "targets" | "fails"> => ({
   ...over,
 });
 
-function fakeExecutor(rules: Omit<Rule, "targets" | "fails">[]): Executor {
+// `governanceSlice`'s own SQL query (`GOVERNANCE_SQL`) only carries
+// documents/statements now (task 8 drops `shacl_shape`'s `rules` subquery);
+// rules come from the third, injectable `loadRules` param instead — see
+// governance.ts's doc comment on why that seam exists.
+function fakeExecutor(): Executor {
   return {
     query: () =>
       Promise.resolve({
-        rows: [{ slice: { documents: [], statements: [], rules } }],
+        rows: [{ slice: { documents: [], statements: [] } }],
       }),
   } as unknown as Executor;
 }
 
+const loadRules = (rules: Omit<Rule, "targets" | "fails">[]) => () =>
+  Promise.resolve(rules);
+
 describe("governanceSlice", () => {
   it("merges each rule's validation results (targets/fails) from the injected validator", async () => {
-    const x = fakeExecutor([rule({ id: "shape-1" }), rule({ id: "shape-2" })]);
+    const x = fakeExecutor();
     const fail = {
       node: "n1",
       focus: "urn:n1",
@@ -44,8 +58,15 @@ describe("governanceSlice", () => {
       value: "",
       message: "missing",
     };
-    const slice = await governanceSlice(x, () =>
-      Promise.resolve(new Map([["shape-1", { targets: 3, fails: [fail] }]])),
+    // `governanceSlice` looks the validator's results up by shape IRI (`shapeIri()`,
+    // render.ts) — the reader's `id` is still the bare seed id (task 8 drops
+    // `shacl_shape`), so the fixture has to key on the IRI the same way the real
+    // validator (lib/store/governance.ts's `shaclResults`) does.
+    const slice = await governanceSlice(
+      x,
+      () =>
+        Promise.resolve(new Map([[shapeIri("shape-1"), { targets: 3, fails: [fail] }]])),
+      loadRules([rule({ id: "shape-1" }), rule({ id: "shape-2" })]),
     );
     expect(slice.rules).toEqual([
       { ...rule({ id: "shape-1" }), targets: 3, fails: [fail] },
@@ -54,25 +75,34 @@ describe("governanceSlice", () => {
   });
 
   it("defaults an unvalidated rule to zero targets and no fails", async () => {
-    const x = fakeExecutor([rule()]);
-    const slice = await governanceSlice(x, () => Promise.resolve(new Map()));
+    const x = fakeExecutor();
+    const slice = await governanceSlice(
+      x,
+      () => Promise.resolve(new Map()),
+      loadRules([rule()]),
+    );
     expect(slice.rules[0]).toMatchObject({ targets: 0, fails: [] });
   });
 
   it("counts stats over the SAME rules the response returns, so they cannot disagree", async () => {
-    const x = fakeExecutor([rule({ id: "s1" })]);
-    const slice = await governanceSlice(x, () =>
-      Promise.resolve(
-        new Map([
-          [
-            "s1",
-            {
-              targets: 1,
-              fails: [{ node: "n", focus: "urn:n", path: "p", value: "", message: "m" }],
-            },
-          ],
-        ]),
-      ),
+    const x = fakeExecutor();
+    const slice = await governanceSlice(
+      x,
+      () =>
+        Promise.resolve(
+          new Map([
+            [
+              shapeIri("s1"),
+              {
+                targets: 1,
+                fails: [
+                  { node: "n", focus: "urn:n", path: "p", value: "", message: "m" },
+                ],
+              },
+            ],
+          ]),
+        ),
+      loadRules([rule({ id: "s1" })]),
     );
     expect(slice.stats).toEqual({ shapes: 1, violations: 1, warnings: 0 });
   });
@@ -136,5 +166,42 @@ describe("mergeStatementPatch", () => {
     expect(mergeStatementPatch(withModel, { modelledAs: "urn:new" }).modelledAs).toBe(
       "urn:new",
     );
+  });
+});
+
+// The real Postgres-backed path — no injected loadRules/validate, so this is
+// the only place `shapeRows`, `commitRule`'s persistence (not just its gate
+// check), and `retireRule`'s axiom+quad deletion actually run against a
+// database, same reason golden.test.ts is `skipIf(!process.env.DATABASE_URL)`.
+describe.skipIf(!process.env.DATABASE_URL)("commitRule / retireRule (Postgres)", () => {
+  afterAll(async () => {
+    await getPool().end();
+  });
+
+  it("commits a hand-authored shape, surfaces it via the real governanceSlice, then retires it", async () => {
+    const id = "GovernanceRoundTripTestShape";
+    const committed = await commitRule({
+      id,
+      targetKindId: "component",
+      targetLabel: "Component",
+      path: "bellbird:testRoundTripPath",
+      constraintType: "required",
+      severity: "Violation",
+      message: "round-trip test rule",
+    });
+    expect(committed.id).toBe(id);
+    expect(committed.constraint).toContain("sh:minCount 1");
+
+    try {
+      const slice = await governanceSlice(getPool());
+      const found = slice.rules.find((r) => r.id === id);
+      expect(found).toBeDefined();
+      expect(found?.constraint).toContain("sh:minCount 1");
+    } finally {
+      expect(await retireRule(id)).toBe(true);
+    }
+
+    const after = await governanceSlice(getPool());
+    expect(after.rules.map((r) => r.id)).not.toContain(id);
   });
 });

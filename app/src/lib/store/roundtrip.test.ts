@@ -23,9 +23,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPool } from "../db/pool";
 import { matchQuads } from "../db/quads";
 import { internTerm } from "../db/terms";
-import { loadShapes, type CompiledShape } from "../shacl/shapes";
 import { validateGraph } from "../shacl";
-import { delGraph, loadBranchView, loadGraph, queryBranch } from "../sparql/branch";
+import type { CompiledShape } from "../shacl/parse";
+import { parseShapes } from "../shacl/parse";
+import {
+  delGraph,
+  loadBranchView,
+  loadGraph,
+  loadPolicyStore,
+  queryBranch,
+} from "../sparql/branch";
 import { query } from "../sparql/store";
 
 import { mergeProposal } from "./merge";
@@ -85,7 +92,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
     log(`\n[1] opened proposal '${ID}' on <${BRANCH}>`);
 
     // A violation-severity min-count shape decides what the probe must be missing.
-    const shapes = await loadShapes(tx);
+    const shapes = parseShapes(await loadPolicyStore(tx));
     const found = shapes.find(
       (s: CompiledShape) =>
         s.severity === "Violation" &&
@@ -316,7 +323,7 @@ describe.skipIf(!process.env.DATABASE_URL)("branch round trip (Postgres)", () =>
   // The other half of a delta: a retraction is not a quad, so it lives in the branch's
   // tombstone graph and merge replays it as a DELETE from main.
   it("stages a DEL as tombstones, hides it from read(branch), and removes it on merge", async () => {
-    const shapes = await loadShapes(tx);
+    const shapes = parseShapes(await loadPolicyStore(tx));
     const gated = shapes.filter((s: CompiledShape) => s.severity === "Violation");
     // A subject no violation shape targets and with no outgoing IRI edges but its type,
     // so deleting it cannot make some other node fail a shape.
