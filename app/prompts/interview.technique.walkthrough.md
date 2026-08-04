@@ -1,9 +1,9 @@
 ---
 name: interview.technique.walkthrough
-version: 1
+version: 2
 tier: high
 eval_model: claude-opus-5
-inputs: [topic, graph_context]
+inputs: [topic]
 outputs: session_skeleton
 eval: interview.technique.walkthrough
 ---
@@ -26,4 +26,5 @@ Session skeleton:
 
 Topic: {{topic}}
 
-Graph nodes and edges available for question generation: {{graph_context}}
+Look the topic up in the graph to find the nodes and edges worth walking: you
+search for them, nobody hands them to you.

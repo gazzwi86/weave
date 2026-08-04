@@ -20,11 +20,13 @@ import { useRouter } from "next/navigation";
 
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
+import { toolLabel } from "@ui/templates/ask/AskTemplate";
 import { InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate";
 import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
 import { postSse } from "@/lib/api/sse-client";
+import type { AskToolEvent } from "@/lib/schemas/ask";
 import type {
   InterviewClaim,
   SessionCreated,
@@ -110,6 +112,9 @@ export default function InterviewsPage() {
   // persisted turn to the transcript, so this is purely the live view of it
   // being written, not a second copy of the answer.
   const [draftReply, setDraftReply] = useState("");
+  // The lookup in flight, as a sentence. Cleared on `result` and at the end of
+  // the turn, so it never outlives the work it describes.
+  const [toolNote, setToolNote] = useState<string | undefined>(undefined);
   const [pendingClaimIds, setPendingClaimIds] = useState<ReadonlySet<string>>(new Set());
   const [wikiDraft, setWikiDraft] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
@@ -154,6 +159,7 @@ export default function InterviewsPage() {
     if (session === undefined || sending) return;
     setSending(true);
     setDraftReply("");
+    setToolNote(undefined);
     setSession((prev) => appendMessage(prev, { who: "sme", text }));
     try {
       await postUtterance(session.id, text, (event, data) => {
@@ -164,6 +170,11 @@ export default function InterviewsPage() {
         if (event === "token") {
           const chunk = data as { kind: "text" | "reasoning"; text: string };
           if (chunk.kind === "text") setDraftReply((prev) => prev + chunk.text);
+        } else if (event === "tool") {
+          // Same event and same payload /ask streams — one label function, so
+          // the two surfaces cannot drift into two vocabularies for one act.
+          const tool = data as AskToolEvent;
+          setToolNote(tool.phase === "result" ? undefined : toolLabel(tool));
         } else {
           applySseEvent(event, data, setSession, setNotice);
         }
@@ -173,6 +184,7 @@ export default function InterviewsPage() {
     } finally {
       setSending(false);
       setDraftReply("");
+      setToolNote(undefined);
     }
   };
 
@@ -241,6 +253,7 @@ export default function InterviewsPage() {
       }}
       sending={sending}
       draftReply={draftReply}
+      toolNote={toolNote}
       onSend={(text) => {
         void send(text);
       }}

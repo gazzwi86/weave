@@ -1,9 +1,9 @@
 ---
 name: interview.technique.critical-incident
-version: 1
+version: 2
 tier: high
 eval_model: claude-opus-5
-inputs: [topic, graph_context]
+inputs: [topic]
 outputs: session_skeleton
 eval: interview.technique.critical-incident
 ---
@@ -25,4 +25,5 @@ Session skeleton:
 
 Topic: {{topic}}
 
-Graph context: {{graph_context}}
+Look the topic up in the graph before you open: what it already holds is what you
+do not need to re-elicit.

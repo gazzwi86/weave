@@ -98,7 +98,16 @@ export const MODEL_DEFAULT: ToolName[] = MODEL_CALLABLE.filter(
   (name) => name !== "may_i",
 );
 
-function pick(name: string): ToolName {
+/**
+ * The one name check, shared by `modelTools` and by the PROMPT LOADER
+ * (src/lib/prompts/index.ts). A prompt declares its own `tools:` list, and the
+ * loader runs this over it so a typo or a write tool dies when the asset is read
+ * rather than when a model call is already in flight — the same stance the rest
+ * of the frontmatter takes.
+ *
+ * @throws when the name is unknown, or names a write tool.
+ */
+export function assertModelTool(name: string): ToolName {
   if (!(name in GRAPH_TOOLS)) throw new Error(`No such graph tool: '${name}'.`);
   const tool = GRAPH_TOOLS[name as ToolName];
   if (tool.access !== "read") {
@@ -126,7 +135,7 @@ export function modelTools(
   names: readonly string[] = MODEL_DEFAULT,
 ): Record<string, ModelTool> {
   return Object.fromEntries(
-    names.map(pick).map((name) => {
+    names.map(assertModelTool).map((name) => {
       const def = GRAPH_TOOLS[name];
       return [
         name,

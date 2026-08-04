@@ -17,15 +17,5 @@ Session skeleton (the probe prompt runs freely inside each stage):
 
 Topic: dialling in the espresso grinder at open
 
-What the graph already holds on it: Classes (kinds):
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Barista, Shift supervisor.
-- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow, done by an actor or component (BPMN task) — e.g. pull test shot, make drink.
-- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. morning grinder dial-in, end-of-day reconciliation.
-- <https://weave.io/ontology/Event> "Event" — Something that happens — starts, ends or redirects a flow (BPMN event), e.g. an order being placed at the till.
-- <https://weave.io/ontology/Gateway> "Gateway" — A decision point that routes a flow one way or another (BPMN gateway) — e.g. drink or food?
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Square POS, the bar screen, the kitchen printer, Deputy roster.
-
-Connectors (predicates between instances) [domain → range]:
-- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Barista performs morning grinder dial-in.
-- <https://ont.bellbird.coffee/owns> "Owns" [Generics → Element] — A domain or actor is accountable for the target — e.g. Front of House owns the order flow.
-- <https://ont.bellbird.coffee/relates> "Relates-to" [Element → Element] — A general association — including sequence flow between triggers.
+Look the topic up in the graph before you open: what it already holds is what you
+do not need to re-elicit.

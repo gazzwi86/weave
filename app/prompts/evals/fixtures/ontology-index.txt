@@ -1,0 +1,38 @@
+Classes (kinds):
+- "Actor" <https://weave.io/ontology/Actor>
+- "Artefact" <https://weave.io/ontology/Artefact>
+- "Capability" <https://weave.io/ontology/Capability>
+- "Component" <https://weave.io/ontology/Component>
+- "Constraint" <https://weave.io/ontology/Constraint>
+- "Dataset" <https://weave.io/ontology/Dataset>
+- "Domain" <https://weave.io/ontology/Domain>
+- "Driver" <https://weave.io/ontology/Driver>
+- "Event" <https://weave.io/ontology/Event>
+- "Field" <https://weave.io/ontology/Field>
+- "Function" <https://weave.io/ontology/Func>
+- "Gateway" <https://weave.io/ontology/Gateway>
+- "Goal" <https://weave.io/ontology/Goal>
+- "Location" <https://weave.io/ontology/Location>
+- "Metric" <https://weave.io/ontology/Metric>
+- "Node" <https://weave.io/ontology/Node>
+- "Process" <https://weave.io/ontology/Process>
+- "Product" <https://weave.io/ontology/Product>
+- "Service" <https://weave.io/ontology/Service>
+- "Task" <https://weave.io/ontology/Task>
+- "Team" <https://weave.io/ontology/Team>
+
+Connectors (predicates between instances):
+- "Assignment" <https://ont.bellbird.coffee/assignment>
+- "Composed-of" <https://ont.bellbird.coffee/composed>
+- "Influences" <https://ont.bellbird.coffee/influences>
+- "Manages" <https://ont.bellbird.coffee/manages>
+- "Owns" <https://ont.bellbird.coffee/owns>
+- "Realizes" <https://ont.bellbird.coffee/realizes>
+- "Relates-to" <https://ont.bellbird.coffee/relates>
+- "Serving" <https://ont.bellbird.coffee/serving>
+
+Datatype properties (literal values on instances):
+- "Data classification" <https://ont.bellbird.coffee/classification>
+- "On-call owner" <https://ont.bellbird.coffee/owner>
+- "Contains PII" <https://ont.bellbird.coffee/pii>
+- "SLA tier" <https://ont.bellbird.coffee/sla>

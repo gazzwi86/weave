@@ -18,27 +18,8 @@ Session skeleton:
 
 Topic: wholesale order despatch
 
-Current graph belief to recite from: Classes (kinds):
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Roaster, Packer. Nobody is recorded as owning wholesale despatch.
-- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Fresho for wholesale orders, Square POS for retail.
-- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — e.g. the despatch manifest printed each morning.
-
-Connectors (predicates between instances) [domain → range]:
-- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Packer performs pick and weigh.
-- <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data — e.g. Fresho manages wholesale orders.
-
-What the graph already believes (these are the system's beliefs, not the expert's words):
-
-Classes (kinds):
-- <https://weave.io/ontology/Actor> "Actor" — A person, team or role that owns, performs or approves work — e.g. Roaster, Packer. Nobody is recorded as owning wholesale despatch.
-- <https://weave.io/ontology/Process> "Process" — An end-to-end flow of tasks with one outcome (BPMN process) — e.g. wholesale despatch: pick, weigh, label, courier collection at 3pm.
-- <https://weave.io/ontology/Component> "Component" — A deployed piece of software — e.g. Fresho for wholesale orders, Square POS for retail.
-- <https://weave.io/ontology/Artefact> "Artefact" — A document or file the business produces and keeps — e.g. the despatch manifest printed each morning.
-
-Connectors (predicates between instances) [domain → range]:
-- <https://ont.bellbird.coffee/assignment> "Assignment" [Actor → Behaviour Element] — An actor or role is assigned to carry out the target task or process — e.g. Packer performs pick and weigh.
-- <https://ont.bellbird.coffee/manages> "Manages" [Component → Data] — The source component administers the target data — e.g. Fresho manages wholesale orders.
+Look the topic up in the graph first: the belief you recite back must be one you
+actually read, not one you remember.
 
 Transcript so far:
 

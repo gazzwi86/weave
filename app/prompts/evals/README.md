@@ -17,7 +17,7 @@ One suite per prompt, named by the prompt's `eval` frontmatter field, one
   "prompt": "nl2sparql.repair", // optional: defaults to the suite name
   "vars": {
     "question": "…",
-    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "ontology_index": { "@file": "../../fixtures/ontology-index.txt" },
   },
   "judge_context": { "@file": "t1-context.md" }, // what judge rubrics see as {{context}}
   "checks": {

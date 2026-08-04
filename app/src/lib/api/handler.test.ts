@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FilterError } from "./filter";
-import { apiError, requireSession } from "./handler";
-import { anonReq, expectProblem, req } from "./test-utils";
+import { apiError, requireSession, sessionPrincipal } from "./handler";
+import { anonReq, asRole, expectProblem, req } from "./test-utils";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,5 +64,25 @@ describe("requireSession", () => {
       "https://weave.dev/problems/internal",
     );
     expect(body.detail).not.toContain("connection refused");
+  });
+});
+
+describe("sessionPrincipal", () => {
+  it("binds a browser session to a tool principal carrying its live role", async () => {
+    const principal = await sessionPrincipal(
+      req("/api/v1/ask", { headers: asRole("contributor") }),
+    );
+    expect(principal).toEqual({
+      userId: "gareth",
+      role: "contributor",
+      // Not a minted agent token: this is a human in a browser, and the read
+      // tools a model may call cost no permission and write no provenance.
+      tokenId: "session",
+      label: "web session",
+    });
+  });
+
+  it("is null with no session at all, so every tool call is refused by name", async () => {
+    expect(await sessionPrincipal(anonReq("/api/v1/ask"))).toBeNull();
   });
 });

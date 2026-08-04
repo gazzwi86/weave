@@ -2,7 +2,7 @@
   "prompt": "nl2sparql.generate",
   "vars": {
     "question": "Which data does the Contoso ERP system manage?",
-    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "ontology_index": { "@file": "../../fixtures/ontology-index.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
   "checks": {

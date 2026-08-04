@@ -7,21 +7,6 @@ goals and values it serves.
 
 Topic: cold-chain batch logging in the kitchen
 
-What the graph already believes (these are the system's beliefs, not the
-expert's words):
-
-Classes (kinds):
-- <https://weave.io/ontology/Task> "Task" — A single unit of work in a flow — e.g.
-  log a batch's core temperature.
-- <https://weave.io/ontology/Constraint> "Driver" — A company-level rule,
-  regulation or ambition — e.g. a food-safety hold time.
-- <https://weave.io/ontology/Artefact> "Artefact" — A document the business
-  keeps — e.g. the cold-chain log sheet.
-
-Rules drafted from this conversation, not yet confirmed by the expert:
-
-- Every batch needs a temperature log before it goes on the line.
-
 Transcript so far:
 
 [b1] ai: Walk me through what happens to a batch of milk once it's delivered.

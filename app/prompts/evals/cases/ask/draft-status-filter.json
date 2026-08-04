@@ -2,7 +2,7 @@
   "prompt": "nl2sparql.generate",
   "vars": {
     "question": "Which things in the model still have their weave:status set to \"draft\"? Return one column, ?label, the rdfs:label of each one.",
-    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "ontology_index": { "@file": "../../fixtures/ontology-index.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
   "checks": {

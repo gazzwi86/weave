@@ -203,6 +203,43 @@ export async function ontologySlice(
   });
 }
 
+/**
+ * The same three blocks as `ontologySummary`, stripped to label and IRI.
+ *
+ * NL→SPARQL reads THIS one, not the summary. The prompt now carries graph tools
+ * (`search`, `get_entity`, `neighborhood`, `glossary_lookup`, `list_axioms`), and a
+ * prompt that also hands over every note and every domain/range teaches the model
+ * that it already has everything and the tools are decoration. An index answers the
+ * one question a lookup cannot start without — what is this ontology's word for the
+ * thing — and leaves every other question to a tool call, where the answer is
+ * current rather than a snapshot the route chose.
+ *
+ * Datatype properties are named here too. They were invisible to every prompt until
+ * `PROPERTIES_SQL` landed, and a model that cannot name `bellbird:classification`
+ * cannot write a query that filters on it — the index is the one place a name has
+ * to appear before a lookup can start.
+ *
+ * `ontologySummary` is still the right shape for the surfaces with no tools:
+ * extraction and claim distillation both classify against a fixed vocabulary in one
+ * shot, and both keep it. So is `ontologySlice`, for the same reason at a smaller
+ * scale: `axiom.propose` runs buffered, with nobody watching a lookup.
+ */
+export async function ontologyIndex(x: Executor = getPool()): Promise<string> {
+  const { kinds, connectors, properties } = await fetchOntologyRows(x);
+  const name = (row: { iri: string; label: string | null }): string =>
+    `- "${row.label ?? row.iri}" <${row.iri}>`;
+  return [
+    "Classes (kinds):",
+    ...kinds.map(name),
+    "",
+    "Connectors (predicates between instances):",
+    ...connectors.map(name),
+    "",
+    "Datatype properties (literal values on instances):",
+    ...properties.map(name),
+  ].join("\n");
+}
+
 /** The real weave:/bellbird: IRIs this ontology defines, split by kind vs
  * connector — the same rows ontologySummary renders into the generate
  * prompt, exposed as sets instead of text. The ask route's vocabulary check

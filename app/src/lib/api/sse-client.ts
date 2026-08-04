@@ -14,6 +14,7 @@ import type {
   AskPhaseEvent,
   AskResponse,
   AskTokenEvent,
+  AskToolEvent,
 } from "../schemas/ask";
 
 /** One `event: X\ndata: Y\n\n` block → `{event, data}`, or null for a keep-alive ping. */
@@ -65,6 +66,8 @@ export async function postSse(
 export interface AskProgress {
   onPhase?: (phase: AskPhaseEvent) => void;
   onToken?: (token: AskTokenEvent) => void;
+  /** The model reaching into the graph — see `AskToolEventSchema`'s doc. */
+  onTool?: (tool: AskToolEvent) => void;
 }
 
 /**
@@ -85,6 +88,7 @@ export async function ask(
     (event, data) => {
       if (event === "phase") progress.onPhase?.(data as AskPhaseEvent);
       else if (event === "token") progress.onToken?.(data as AskTokenEvent);
+      else if (event === "tool") progress.onTool?.(data as AskToolEvent);
       else if (event === "result") answer = data as AskResponse;
       else if (event === "error") failure = new Error((data as AskErrorEvent).message);
     },

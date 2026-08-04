@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import type { Executor } from "../db/pool";
 
@@ -17,9 +18,11 @@ import {
   complete,
   EmptyModelOutputError,
   isAiConfigError,
+  MAX_STEPS,
   ModelUnavailableError,
   NoModelKeyError,
   type OnChunk,
+  StepBudgetError,
   streamComplete,
   type StreamChunk,
   unfence,
@@ -93,6 +96,10 @@ const budgeted = (state: Record<string, unknown>): Executor =>
   }) as unknown as Executor;
 
 const okReply = (body: unknown) => vi.fn().mockResolvedValue(Response.json(body));
+
+/** The same body on EVERY call — a `Response` body reads once, so the tool-loop
+ * cases need a fresh one per request rather than one shared object. */
+const repeatedly = (body: unknown) => vi.fn(() => Promise.resolve(Response.json(body)));
 
 const failReply = (status: number, detail: string) =>
   vi.fn().mockResolvedValue(new Response(detail, { status }));
@@ -517,6 +524,123 @@ describe("streamComplete", () => {
       { kind: "reasoning", text: "hmm" },
       { kind: "text", text: "hi" },
     ]);
+  });
+});
+
+/**
+ * The tool loop, at the wire level like everything else here: a provider that
+ * answers every request with the SAME tool call is exactly the model this
+ * budget exists to stop, and it needs no mock of the SDK to reproduce.
+ */
+describe("the tool step budget", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  /** One OpenAI-compatible reply asking for `search` and nothing else. */
+  const TOOL_CALL = {
+    choices: [
+      {
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            {
+              id: "c1",
+              type: "function",
+              function: { name: "search", arguments: '{"query":"refund"}' },
+            },
+          ],
+        },
+        finish_reason: "tool_calls",
+      },
+    ],
+    usage: { prompt_tokens: 1, completion_tokens: 1 },
+  };
+
+  const searchTool = () => ({
+    search: {
+      description: "find things",
+      inputSchema: z.object({ query: z.string() }),
+      execute: () => Promise.resolve("[]"),
+    },
+  });
+
+  it("stops a model that never stops looking things up, and says which tool", async () => {
+    const fetchMock = repeatedly(TOOL_CALL);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      complete("fast", "p", route({}), { tools: searchTool() }),
+    ).rejects.toThrow(StepBudgetError);
+    // Cut at the budget, not left to run: MAX_STEPS requests, no more.
+    expect(fetchMock.mock.calls).toHaveLength(MAX_STEPS);
+  });
+
+  it("names the model and the tool, and reads as a settings problem, not a 500", async () => {
+    vi.stubGlobal("fetch", repeatedly(TOOL_CALL));
+
+    const failure = await complete("fast", "p", route({}), {
+      tools: searchTool(),
+    }).catch((e: unknown) => e);
+
+    expect(failure).toBeInstanceOf(StepBudgetError);
+    expect((failure as Error).message).toContain("qwen2.5-coder:14b");
+    expect((failure as Error).message).toContain("search");
+    // Recoverable by changing a setting, so it joins the family every SSE route
+    // already marks `recoverable: true`.
+    expect(isAiConfigError(failure)).toBe(true);
+  });
+
+  /** One streamed step that asks for `search`, then ends the step on tool-calls. */
+  const TOOL_STEP = [
+    'data: {"choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"search","arguments":"{\\"query\\":\\"refund\\"}"}}]},"finish_reason":null}]}',
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}',
+    "data: [DONE]",
+    "",
+  ].join("\n\n");
+
+  /** The step after it: the model finally writes the answer. */
+  const ANSWER_STEP = [
+    'data: {"choices":[{"index":0,"delta":{"content":"SELECT 1"},"finish_reason":null}]}',
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}',
+    "data: [DONE]",
+    "",
+  ].join("\n\n");
+
+  it("reports every streamed lookup, with the argument, before the answer arrives", async () => {
+    const fetchMock = vi
+      .fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(() => streamingReply(TOOL_STEP)("u", {}))
+      .mockImplementationOnce(() => streamingReply(ANSWER_STEP)("u", {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const seen: { name: string; phase: string; detail?: string }[] = [];
+
+    const out = await streamComplete("fast", "p", () => undefined, route({}), {
+      tools: searchTool(),
+      onTool: (a) => seen.push(a),
+    });
+
+    expect(out.text).toBe("SELECT 1");
+    // The whole point: a `call` lands the moment the model asks, naming what it
+    // is looking for, and a `result` lands when the answer is back. Between them
+    // the stream carries nothing else, which is the silence this reports over.
+    expect(seen).toEqual([
+      { name: "search", phase: "call", detail: "query: refund" },
+      { name: "search", phase: "result", detail: undefined },
+    ]);
+  });
+
+  it("sends no tools at all when the caller declares none", async () => {
+    const fetchMock = okReply(CHAT);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await complete("fast", "p", route({}));
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("tools");
   });
 });
 

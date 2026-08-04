@@ -7,9 +7,6 @@
     "transcript": {
       "@file": "t6.txt"
     },
-    "graph_context": {
-      "@file": "gc-bellbird.txt"
-    },
     "open_threads": "(not tracked yet)",
     "draft_axioms": "(none)"
   },

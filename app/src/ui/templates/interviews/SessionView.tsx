@@ -24,6 +24,9 @@ export interface SessionViewProps {
    * never renders here, same as the persisted turn it will settle into.
    * Empty/undefined shows the typing dots instead. */
   draftReply?: string;
+  /** The graph lookup the interviewer is making right now, as a sentence — the
+   * probe reads the graph mid-turn and that stretch is otherwise silent. */
+  toolNote?: string;
   onSend: (text: string) => void;
   onClaimAction: (claimId: string, action: "confirm" | "reject") => void;
   /** Claim ids with a confirm/reject in flight. */
@@ -123,6 +126,7 @@ export function SessionView({
   session,
   sending,
   draftReply,
+  toolNote,
   onSend,
   onClaimAction,
   pendingClaimIds = new Set(),
@@ -153,6 +157,7 @@ export function SessionView({
       <ChatThread
         typing={sending}
         draftText={draftReply}
+        toolNote={toolNote}
         label={`Interview: ${session.topic}`}
         className="flex-1"
       >

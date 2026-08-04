@@ -34,6 +34,8 @@ export interface InterviewsTemplateProps {
   sending: boolean;
   /** The AI's reply streaming in — forwarded to `SessionView`'s `ChatThread`. */
   draftReply?: string;
+  /** The graph lookup in flight — forwarded the same way, same reason. */
+  toolNote?: string;
   onSend: (text: string) => void;
   onClaimAction: (claimId: string, action: "confirm" | "reject") => void;
   pendingClaimIds?: ReadonlySet<string>;
@@ -63,6 +65,7 @@ export function InterviewsTemplate({
   onStartSession,
   sending,
   draftReply,
+  toolNote,
   onSend,
   onClaimAction,
   pendingClaimIds,
@@ -129,6 +132,7 @@ export function InterviewsTemplate({
           session={session}
           sending={sending}
           draftReply={draftReply}
+          toolNote={toolNote}
           onSend={onSend}
           onClaimAction={onClaimAction}
           pendingClaimIds={pendingClaimIds}

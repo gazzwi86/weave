@@ -1,10 +1,11 @@
 {
   "prompt": "interview.technique.teach-back",
   "vars": {
-    "topic": "wholesale order despatch",
-    "graph_context": { "@file": "gc-teachback.txt" }
+    "topic": "wholesale order despatch"
   },
-  "judge_context": { "@file": "c9-context.txt" },
+  "judge_context": {
+    "@file": "c9-context.txt"
+  },
   "checks": {
     "judge": [
       {

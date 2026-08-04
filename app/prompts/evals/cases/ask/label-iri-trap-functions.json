@@ -3,7 +3,7 @@
   "runs": 3,
   "vars": {
     "question": "Which functions does the model contain? Return one column, ?label, each function's rdfs:label.",
-    "ontology_summary": { "@file": "../../fixtures/ontology-summary.txt" },
+    "ontology_index": { "@file": "../../fixtures/ontology-index.txt" },
     "prefixes": { "@file": "../../fixtures/prefixes.txt" }
   },
   "checks": {

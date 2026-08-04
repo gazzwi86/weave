@@ -6,9 +6,6 @@
     "transcript": {
       "@file": "t2.txt"
     },
-    "graph_context": {
-      "@file": "gc-teachback.txt"
-    },
     "open_threads": "(not tracked yet)",
     "draft_axioms": "(none)"
   },

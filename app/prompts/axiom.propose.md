@@ -6,6 +6,7 @@ eval_model: claude-opus-5
 inputs: [source_text, ontology_slice, existing_axioms]
 outputs: candidate_axioms
 eval: axiom.propose
+tools: []
 ---
 
 You draft candidate policy axioms from a company document or interview transcript,
@@ -14,7 +15,9 @@ candidate is compiled by the real rule engine and then staged for a person to ac
 or reject.
 
 The ontology slice you draft against: only the kinds, connectors and datatype
-properties relevant to this text, not the whole model.
+properties relevant to this text, not the whole model. It is already scoped to this
+text, so it is what you have: there is nothing to look up, and a name that is not
+in the slice is a name to emit as `unknown_type`, not one to go hunting for.
 
 {{ontology_slice}}
 

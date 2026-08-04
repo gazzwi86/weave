@@ -1,2 +1,0 @@
-[b1] ai: Tell me about the last refund you handled that was over twenty dollars. What happened, start to finish?
-[b2] sme: Saturday. A wholesale customer got charged twice at the till, 38 dollars. I refunded it on the spot and moved on. Any of us can do that, we don't wait for anyone to sign anything.

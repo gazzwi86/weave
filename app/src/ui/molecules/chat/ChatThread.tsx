@@ -22,6 +22,13 @@ export interface ChatThreadProps {
    * Ignored while `typing` is false. Undefined/empty falls back to the dots.
    */
   draftText?: string;
+  /**
+   * What the interviewer is looking up right now, as a sentence ("Searching the
+   * graph for refund…"). The probe reads the graph mid-turn, and a lookup writes
+   * no draft text while it runs, so without this the thread shows three dots
+   * through work it could be naming. Ignored while `typing` is false.
+   */
+  toolNote?: string;
   /** Accessible name for the log region. */
   label?: string;
   className?: string;
@@ -61,10 +68,24 @@ function DraftBubble({ text }: Readonly<{ text: string }>) {
   );
 }
 
+/** The lookup in flight, in the thread's own margin — quieter than a bubble,
+ * because it is what the interviewer is doing, not something it said. */
+function ToolNote({ text }: Readonly<{ text: string }>) {
+  return (
+    <span
+      role="status"
+      className="self-start px-[13px] py-[6px] text-sm text-text-subtle italic"
+    >
+      {text}
+    </span>
+  );
+}
+
 export function ChatThread({
   children,
   typing = false,
   draftText,
+  toolNote,
   label = "Conversation",
   className,
 }: Readonly<ChatThreadProps>) {
@@ -74,7 +95,7 @@ export function ChatThread({
   useEffect(() => {
     const el = ref.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [children, typing, draftText]);
+  }, [children, typing, draftText, toolNote]);
 
   return (
     <div
@@ -84,6 +105,7 @@ export function ChatThread({
       className={cx("flex flex-col gap-2.5 overflow-y-auto p-4", className)}
     >
       {children}
+      {typing && toolNote !== undefined && <ToolNote text={toolNote} />}
       {typing &&
         (draftText !== undefined && draftText.trim() !== "" ? (
           <DraftBubble text={draftText} />

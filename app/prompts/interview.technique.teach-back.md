@@ -1,9 +1,9 @@
 ---
 name: interview.technique.teach-back
-version: 1
+version: 2
 tier: high
 eval_model: claude-opus-5
-inputs: [topic, graph_context]
+inputs: [topic]
 outputs: session_skeleton
 eval: interview.technique.teach-back
 ---
@@ -26,4 +26,5 @@ Session skeleton:
 
 Topic: {{topic}}
 
-Current graph belief to recite from: {{graph_context}}
+Look the topic up in the graph first: the belief you recite back must be one you
+actually read, not one you remember.
