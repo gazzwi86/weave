@@ -49,7 +49,7 @@ from its section 19 guide and track those instead.
 | ID | Phase | Task | Depends on | Status | Agent | Evidence |
 | -- | ----- | ---- | ---------- | ------ | ----- | -------- |
 | T0 | 0 | `prototype.html`: Axioms screen (4 tabs), Agent permissions matrix, Why panel, dashed derived rendering, monotonicity verdict, relabel Constitution rules to Policy sources | n/a | `done` | main thread, 2026-08-04 | `pnpm gate: PASS`. All nine §19.1 acceptance criteria checked headlessly in jsdom, all pass. Commits `2d85bf1`, `72ffcb4` |
-| G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `human` | | |
+| G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `human` | round 1 done 2026-08-04, commit `80030f5` | Awaiting confirmation that the refined screens are right |
 | G1 | 1 | HUMAN: rule on the query engine question | n/a | `human` | | |
 | T1 | 1 | SHACL engine swap, shapes to policy graphs, 0023 + 0024, backfill, `shapes.ts` deleted | G1, G2 | `todo` | | |
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `todo` | | |
@@ -91,6 +91,31 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: G2 review round 1. The human used the prototype and ruled on nine
+  points; the refinement is commit `80030f5` and the gate is green. Binding
+  decisions, all of which change later phases:
+  1. **Policy sources is deleted.** Documents become a tab on Import; statements
+     become the FIRST tab on the Rules screen. Phase 3a and 3b must build five
+     tabs, not four, and Phase 1 no longer has a governance screen to keep
+     behaviour-identical: it has the Statements tab instead.
+  2. **Axioms is renamed Rules in the UI only.** Route `/rules` with a redirect
+     from `/axioms`; the table, `axiom.propose` and `AxiomsTemplate` keep the
+     axiom noun. Every guide that says "the Axioms screen" means Rules.
+  3. **Agent permissions moves to Settings → Models & AI.** Phase 2b builds a
+     section of the settings template, not a Constitution route.
+  4. **An agent asks by staging.** A human-only operation policy means the agent
+     does the work and stages an ordinary proposal carrying an agent chip, plus a
+     notification. There is NO separate approvals queue. Phase 2b and Phase 4
+     both depend on this.
+  5. **Hand-written vocabulary and questions need a live enforceability verdict**,
+     on the same wiring as the monotonicity gate: every term named must exist.
+     What cannot be enforced saves inert rather than being blocked, and starts
+     working when the missing term appears. Phase 3b owns the UI, Phase 2 owns
+     the check.
+  6. **A failing competency question names its gap and links to the fix.** No
+     answer box: you close the gap and the question goes green by itself.
+  Also fixed: derivation cards were missing the house button recipe (inline
+  padding, radius, type size), which every `.btn-grad` in the prototype needs.
 - 2026-08-04: G3 evidence measured early, outside the repo, because G1 cannot be
   answered without it. 396 new runtime packages, 79 MB, no high or critical
   advisories, all permissive licences. Written up in
