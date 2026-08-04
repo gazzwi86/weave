@@ -61,7 +61,7 @@ from its section 19 guide and track those instead.
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
 | T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T4 | `todo` | | |
-| T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `done` | sonnet agent, harvested 2026-08-04 | `pnpm gate: PASS`, 1537 tests. `pnpm crap`: worst 30.0, 0 over threshold, on FRESH coverage. `pnpm e2e` api suite serially: 30 passed, only the 4 environment-dependent `ai-degraded` tests failing. Commits `fa6c040`, `5460d6f` |
 
 ## Cut from this epic
 
@@ -92,6 +92,23 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: T8 harvested. Two traps worth carrying forward, and one real bug.
+  1. **`pnpm crap` reads `coverage/coverage-final.json` and does not regenerate
+     it.** A CRAP number is only as fresh as the `pnpm test` before it. Two agents
+     disagreed about `toDbTerm` purely because of this: 42.0 against stale
+     coverage, 30.0 against fresh. Always run `pnpm test` immediately before
+     `pnpm crap`. `toDbTerm` did genuinely lack DB-free coverage, so it is
+     exported and tested now.
+  2. **Rebuilding the container to verify Phase 8 found a workspace-killing bug
+     that no test could see.** An insights run passed its bare uuid as a
+     `prov:used` activity target, `provTriples` wrote it as an IRI, and the next
+     projection bootstrap died on "No scheme found in an absolute IRI". Every
+     graph then read as empty behind a healthy database. It came from another
+     session's commit `32b3f5c`, not from this epic. Guarded at the write path all
+     callers route through, and the caller now mints a real IRI.
+  Follow-up worth considering, not done here because it is outside this epic: a
+  projection bootstrap that dies whole on one bad term leaves no way back. Log and
+  skip would be kinder to an operator than a workspace that reads as empty.
 - 2026-08-04: four agents launched in worktrees, T2, T2B, T3A and T8. Four, not
   six: §13 says these are the disjoint ones, and an idle slot costs less than a
   collision. T3B waits on T3A and T2 by dependency. Each agent was told which
