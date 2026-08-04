@@ -61,6 +61,19 @@ tool ever changes the published graph.
   main graph) as a background job. Returns the run id; poll it, or check the
   runs page. Derived facts land in derived_fact and, for a main-graph run,
   urn:weave:graph:derived, never urn:weave:graph:main directly.
+- **explain_fact**: Whether a fact is asserted in the main graph, and, if the
+  reasoner produced it, its full proof tree from the most recent completed
+  derivation run that recorded this exact conclusion. `proof` is null for an
+  asserted-only fact, or one no run has fired yet.
+- **apply_derivation**: Stage the surviving facts from a finished derivation run as
+  one proposal, one change per axiom. A human still reviews and merges it,
+  same as any other staged change. `exclude` carves conclusions out in the
+  same call as applying the rest, for a caller with one round-trip.
+- **impact_of**: What a change to one entity could ripple into: every node within
+  `hops` (default 2) of it, tagged with the connector that reaches it, who
+  owns each affected entity (a name, not an IRI: ownership is a property
+  value, not an edge), and which SHACL checks are currently failing on any of
+  them.
 
 There is no merge tool. Merging is a human's own act, done in the app: you stage,
 a person reviews and merges.

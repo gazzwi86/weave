@@ -1,0 +1,12 @@
+-- Fixes a Phase 1 mistake (0024_axioms.sql), found by writing the Phase 4
+-- e2e derivation loop (axioms-and-reasoner.md §19.7 task 8): excluding a
+-- fact fired by a built-in OWL 2 RL rule (owlrl:cax-sco, owlrl:scm-sco,
+-- ...) 500s, because axiom_exception.axiom_iri still FKs to axiom(iri).
+-- 0026_derivation_run.sql already made this exact call for derived_fact's
+-- own axiom_iri column: "a fired fact's axiom_iri is either a stored axiom
+-- OR one of owlrl.ts's built-in `owlrl:<rule-id>` identifiers... A FK here
+-- would reject every OWL 2 RL derivation." axiom_exception excludes the
+-- same identifier space and needs the same fix. Migrations are immutable
+-- (.claude/rules/migrations.md), so this drops and does not edit 0024's
+-- constraint.
+ALTER TABLE axiom_exception DROP CONSTRAINT axiom_exception_axiom_iri_fkey;
