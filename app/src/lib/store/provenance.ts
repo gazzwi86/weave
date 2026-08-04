@@ -109,18 +109,14 @@ export function provTriples(row: ProvRow): Triple[] {
   if (row.agentType !== null) {
     triples.push({ s: agent, p: iri(`${RDF}type`), o: iri(`${PROV}${row.agentType}`) });
   }
-  if (row.target !== null) {
-    // A caller that passes a bare id here takes the whole workspace down: the term
-    // lands in urn:weave:graph:prov, and the next projection bootstrap dies on
-    // "No scheme found in an absolute IRI" before it serves a single graph. That
-    // shipped once, from a run id. Refuse it where every caller routes through,
-    // rather than guarding each one.
-    if (!ABSOLUTE_IRI.test(row.target)) {
-      throw new Error(
-        `activity target must be an absolute IRI, got "${row.target}" — ` +
-          `mint one (urn:weave:<thing>:<id>) rather than passing a bare id`,
-      );
-    }
+  // A bare id here took the whole workspace down once: the term landed in
+  // urn:weave:graph:prov and the next bootstrap died on "No scheme found in an
+  // absolute IRI" before serving a single graph. Two different jobs follow from
+  // that, and putting both in one place was the mistake. THIS function replays
+  // history, including rows written before the guard existed, so it skips what it
+  // cannot express. `activityRow` refuses the same value at the write path, where
+  // stopping it still helps.
+  if (row.target !== null && ABSOLUTE_IRI.test(row.target)) {
     triples.push({ s, p: iri(`${PROV}used`), o: iri(row.target) });
   }
   if (row.payload.onBehalfOf !== undefined) {
@@ -241,6 +237,20 @@ export interface NewActivity {
  * The ledger row an activity becomes. Pure, and where every defaulting decision lives —
  * so the wrapper below is straight-line I/O with nothing to get wrong untested.
  */
+/** The write-path half of the guard: a target that cannot be written as an IRI is
+ *  refused here, before it reaches the ledger. `provTriples` skips rather than
+ *  throws, because it also replays rows written before this existed. */
+function assertTargetIri(target: string | null | undefined): string | null {
+  if (target === undefined || target === null) return null;
+  if (!ABSOLUTE_IRI.test(target)) {
+    throw new Error(
+      `activity target must be an absolute IRI, got "${target}" — ` +
+        `mint one (urn:weave:<thing>:<id>) rather than passing a bare id`,
+    );
+  }
+  return target;
+}
+
 export function activityRow(
   seq: string,
   input: NewActivity,
@@ -251,7 +261,7 @@ export function activityRow(
     externalId: `act-${seq}`,
     actorId: input.actorId,
     activity: input.activity,
-    target: input.target ?? null,
+    target: assertTargetIri(input.target),
     payload: {
       label: input.label,
       used: input.used ?? [],

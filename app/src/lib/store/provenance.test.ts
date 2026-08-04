@@ -14,12 +14,34 @@ describe("provTriples target", () => {
   // A bare id written as an IRI kills the projection bootstrap for the whole
   // workspace: oxigraph refuses it with "No scheme found in an absolute IRI" and
   // every graph stops being served. Seen in production data, not theorised.
-  it("refuses a target that is not an absolute IRI", () => {
+  // Replay must survive history. A bad target already in the ledger cannot be
+  // unwritten, and throwing here takes the whole projection down on bootstrap —
+  // which is exactly the outage this guard was added to prevent. Skip it instead,
+  // and refuse the same value at the write path, where it can still be stopped.
+  it("skips a target that is not an absolute IRI rather than failing the replay", () => {
+    const triples = provTriples({
+      ...base,
+      target: "c8bd10b3-a1c0-4cc8-bd69-632595b6148a",
+    });
+    expect(
+      triples.some((t) => t.o.kind === "iri" && t.o.value.includes("c8bd10b3")),
+    ).toBe(false);
+    expect(triples.length).toBeGreaterThan(0);
+  });
+
+  it("refuses a bad target at the write path", () => {
     expect(() =>
-      provTriples({
-        ...base,
-        target: "c8bd10b3-a1c0-4cc8-bd69-632595b6148a",
-      }),
+      activityRow(
+        "1",
+        {
+          actorId: "Weave agent",
+          activity: "ai",
+          target: "c8bd10b3-a1c0-4cc8-bd69-632595b6148a",
+          label: "Insights run",
+        },
+        null,
+        new Date("2026-07-25T09:12:00.000Z"),
+      ),
     ).toThrow(/absolute IRI/);
   });
 
