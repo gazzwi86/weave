@@ -35,8 +35,12 @@ All three are settled as of 2026-08-04. Nothing is waiting on a person.
 
 | Number | Owner | Contents |
 | ------ | ----- | -------- |
-| `0023_axioms.sql` | P1 | `axiom`, `axiom_exception`, `derivation_run`, `derived_fact`, `competency_question`, `gov_statement.axiom_iri`. **No `r2rml_mapping`**, the harvest is cut |
-| `0024_drop_shacl_shape.sql` | P1 | drop `gov_statement.shape_id`, drop `shacl_shape` |
+| ~~`0023`~~ → `0024_axioms.sql` | P1, LANDED | `axiom`, `axiom_exception`, `derivation_run`, `derived_fact`, `competency_question`, `gov_statement.axiom_iri`. **No `r2rml_mapping`**, the harvest is cut |
+| ~~`0024`~~ → `0025_drop_shacl_shape.sql` | P1, LANDED | drop `gov_statement.shape_id`, drop `shacl_shape` |
+
+**They collided again.** While T1 was in flight, `0023_run_failure_reason.sql`
+landed on main from another session. Both Phase 1 migrations were renumbered up
+one before merging. That is twice now. Nothing later than `0025` is assigned.
 
 ## Tasks
 
@@ -48,7 +52,7 @@ from its section 19 guide and track those instead.
 | T0 | 0 | `prototype.html`: Axioms screen (4 tabs), Agent permissions matrix, Why panel, dashed derived rendering, monotonicity verdict, relabel Constitution rules to Policy sources | n/a | `done` | main thread, 2026-08-04 | `pnpm gate: PASS`. All nine §19.1 acceptance criteria checked headlessly in jsdom, all pass. Commits `2d85bf1`, `72ffcb4` |
 | G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `done` | human, 2026-08-04 | Reviewed in use, refined in `80030f5`, signed off |
 | G1 | 1 | HUMAN: rule on the query engine question | n/a | `done` | human, 2026-08-04 | Two engines: oxigraph in production, EYE dev-only. Plan rewritten in the same change |
-| T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0023 + 0024, backfill, `shapes.ts` deleted | G1, G2 | `running` | main thread, claimed 2026-08-04 | |
+| T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0024 + 0025, backfill, `shapes.ts` deleted | G1, G2 | `done` | sonnet agent in worktree, harvested by main thread 2026-08-04 | `pnpm gate: PASS`, 1511 tests. `pnpm test`: 1913 passed. Coverage 87.28/82.76/85.25/89. `pnpm crap`: worst 30.0, **0 over threshold**, nothing excluded. `pnpm e2e`: app 38/38 serially; contracts 28/28, cmp-deputy guard included. `pnpm e2e:visual`: 4/4, `entities.png` unchanged. Commits `9e0a675`, `203404e` |
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `todo` | | |
 | T2B | 2b | Operation policy properties, Agent permissions view, `operation_policy` and `glossary_lookup` tools | T1 | `todo` | | |
 | T3A | 3a | Nav and prototype sync, alone. Routes, redirect, palette | T1 | `todo` | | |
@@ -88,6 +92,34 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: T1 harvested and merged. Four things the agent's own green missed,
+  all found by re-running everything on the merged tree, which is why the rule
+  exists:
+  1. **The migration numbers collided a second time.** `0023_run_failure_reason.sql`
+     landed on main from another session while T1 ran. Renumbered to `0024` and
+     `0025` before merge, with every in-code reference updated.
+  2. **A raw NUL byte in `constraints.ts`** made git treat the file as binary and
+     blocked the commit outright. It came from an empty-`sh:in` sentinel literal.
+     Replaced with a refusal: `sh:in ()` admits nothing, so it is refused where it
+     is authored, like the range pair. Red-to-green test added.
+  3. **The seeder image did not ship `src/lib/shacl/`,** so `seed.mjs` died with
+     ERR_MODULE_NOT_FOUND in the container. A fresh install was broken and no unit
+     test could see it. Dockerfile now copies `render.ts`, `constraints.ts` and
+     `skolem.ts` into the seeder target.
+  4. **`pnpm crap` was reported with a test file excluded**, which is what produced
+     its two over-threshold functions. Run whole, the merged tree scores 0 over
+     threshold.
+  Verified by hand on a rebuilt container: the `0025` guard correctly refuses a
+  seeded-but-unbackfilled database, the backfill is idempotent (second run wrote
+  zero quads), and migrate then seed then app comes up clean.
+  The golden-fixture diff claim could NOT be re-verified: the agent never committed
+  the task-1 fixture, so the intermediate state is gone. Behaviour identity rests
+  instead on two independent checks that do hold: `contracts.spec.ts` still asserts
+  `cmp-deputy` at `{violations: 1, warnings: 0}` and passes against the new engine,
+  and `entities.png` is unchanged.
+  Four `ai-degraded` e2e tests fail locally and are environment-dependent: they
+  assert no-key behaviour and this workspace has providers configured. They failed
+  identically before Phase 1.
 - 2026-08-04: G1 answered. **Two engines: oxigraph in production, `eyereasoner`
   dev-only.** Core SHACL is ours to build, about 200 lines widening
   `validate.ts` from two constraint components to seven. Binding decision 5 is

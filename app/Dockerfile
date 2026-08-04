@@ -63,6 +63,10 @@ COPY --chown=weave:weave package.json ./
 COPY --chown=weave:weave scripts/seed.mjs scripts/graph-triples.mjs ./scripts/
 COPY --chown=weave:weave src/lib/db ./src/lib/db
 COPY --chown=weave:weave src/lib/auth/bootstrap.ts ./src/lib/auth/
+# seed.mjs renders the seeded shapes to SHACL RDF through the same render.ts the
+# backfill uses, so seed and backfill cannot disagree. That pulls in skolem.ts.
+COPY --chown=weave:weave src/lib/shacl/render.ts src/lib/shacl/constraints.ts ./src/lib/shacl/
+COPY --chown=weave:weave src/lib/rdf/skolem.ts ./src/lib/rdf/
 COPY --chown=weave:weave seed/data ./seed/data
 USER weave
 CMD ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/seed.mjs"]
