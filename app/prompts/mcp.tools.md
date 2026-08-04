@@ -26,6 +26,8 @@ tool ever changes the published graph.
   and in what window.
 - **glossary_lookup**: What a term means here: skos:prefLabel, definition, alt
   labels, broader/narrower terms, and the entities it describes.
+- **bind_code**: Which entities is this file bound to? Exact weave:path match
+  first, then suffix match. Chain the returned IRIs into constraints_for.
 - **sparql**: Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE). SERVICE is
   blocked; queries have a time budget and a row cap.
 - **validate**: Run SHACL over a graph (main or a proposal branch). Returns the
