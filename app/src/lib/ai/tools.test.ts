@@ -44,6 +44,7 @@ describe("the model's tool surface", () => {
         "list_axioms",
         "competency_check",
         "constraints_for",
+        "compile_policy",
       ].sort((a, b) => a.localeCompare(b)),
     );
     for (const name of names) {

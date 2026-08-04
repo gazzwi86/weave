@@ -20,6 +20,7 @@ const operationPolicy = vi.hoisted(() => vi.fn());
 const findTerm = vi.hoisted(() => vi.fn());
 const entityIrisFor = vi.hoisted(() => vi.fn());
 const bindCode = vi.hoisted(() => vi.fn());
+const provenanceForAxiom = vi.hoisted(() => vi.fn());
 vi.mock("../store", () => ({
   addProposalChange,
   findProposal,
@@ -29,6 +30,7 @@ vi.mock("../store", () => ({
   findTerm,
   entityIrisFor,
   bindCode,
+  provenanceForAxiom,
 }));
 
 const search = vi.hoisted(() => vi.fn());
@@ -52,7 +54,15 @@ vi.mock("../sparql/guarded", () => ({ checkQuery, guardedQuery }));
 const getReport = vi.hoisted(() => vi.fn());
 const invalidate = vi.hoisted(() => vi.fn());
 const validateGraph = vi.hoisted(() => vi.fn());
-vi.mock("../shacl", () => ({ getReport, invalidate, validateGraph }));
+const loadPolicyStore = vi.hoisted(() => vi.fn());
+const parseShapes = vi.hoisted(() => vi.fn(() => [] as unknown[]));
+vi.mock("../shacl", () => ({
+  getReport,
+  invalidate,
+  validateGraph,
+  loadPolicyStore,
+  parseShapes,
+}));
 
 const matchMock = vi.hoisted(() => vi.fn(() => [] as unknown[]));
 vi.mock("../sparql/store", () => ({ getStore: () => ({ match: matchMock }) }));
@@ -76,11 +86,13 @@ const listAxioms = vi.hoisted(() => vi.fn());
 const loadRules = vi.hoisted(() => vi.fn(() => ({ rules: [], skipped: [] })));
 const ruleBodies = vi.hoisted(() => vi.fn(() => new Map<string, string>()));
 const latestDerivations = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
+const getAxiom = vi.hoisted(() => vi.fn());
 vi.mock("../reason/store", () => ({
   listAxioms,
   loadRules,
   ruleBodies,
   latestDerivations,
+  getAxiom,
 }));
 
 const runQuestions = vi.hoisted(() => vi.fn());
@@ -133,6 +145,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "list_axioms",
         "competency_check",
         "constraints_for",
+        "compile_policy",
         "may_i",
         "run_derivation",
       ].sort((a, b) => a.localeCompare(b)),
@@ -726,6 +739,130 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(first.text).toContain("bellbird:kind/System");
     expect(first.text).toContain("check-owner");
     expect(first.text).toContain("owlrl:cax-sco");
+  });
+
+  const CARD_DATA_IRI = "https://ont.bellbird.coffee/CardDataShape";
+  const cardDataShape = {
+    id: CARD_DATA_IRI,
+    targetKind: "field",
+    path: { predicate: "https://ont.bellbird.coffee/classification", inverse: false },
+    severity: "Violation",
+    constraint: { component: "sh:HasValueConstraintComponent", hasValue: "restricted" },
+    message: "A field holding cardholder data must be classified restricted.",
+  };
+  const cardDataProvenance = {
+    document: "PCI-DSS SAQ-A",
+    section: "§3.4",
+    quote: "The PAN MUST be rendered unreadable anywhere it is stored or displayed.",
+  };
+
+  it("compile_policy compiles a check axiom to Cedar for a steward", async () => {
+    getAxiom.mockResolvedValueOnce({
+      iri: CARD_DATA_IRI,
+      kind: "check",
+      label: "CardDataShape",
+      graph: "urn:weave:policy:PCI-DSS%20SAQ-A",
+      enabled: true,
+      severity: "violation",
+      source: "PCI-DSS SAQ-A §3.4",
+      quote: null,
+    });
+    provenanceForAxiom.mockResolvedValueOnce(cardDataProvenance);
+    parseShapes.mockReturnValueOnce([cardDataShape]);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: CARD_DATA_IRI, target: "cedar" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("forbid (principal, action, resource)");
+    expect(first.text).toContain('resource.classification != \\"restricted\\"');
+    expect(first.text).toContain("PCI-DSS SAQ-A");
+  });
+
+  it("compile_policy refuses a role without governance:shape", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: CARD_DATA_IRI, target: "cedar" },
+    });
+    expect(result.isError).toBe(true);
+    expect(getAxiom).not.toHaveBeenCalled();
+  });
+
+  it("compile_policy rejects a target other than cedar at the schema", async () => {
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: CARD_DATA_IRI, target: "rego" },
+    });
+    expect(result.isError).toBe(true);
+    expect(getAxiom).not.toHaveBeenCalled();
+  });
+
+  it("compile_policy names the shape it cannot compile", async () => {
+    getAxiom.mockResolvedValueOnce({
+      iri: CARD_DATA_IRI,
+      kind: "check",
+      label: "CardDataShape",
+      graph: "urn:weave:policy:PCI-DSS%20SAQ-A",
+      enabled: true,
+      severity: "violation",
+      source: "PCI-DSS SAQ-A §3.4",
+      quote: null,
+    });
+    provenanceForAxiom.mockResolvedValueOnce(cardDataProvenance);
+    parseShapes.mockReturnValueOnce([
+      {
+        ...cardDataShape,
+        constraint: { component: "sh:PatternConstraintComponent", pattern: "^x$" },
+      },
+    ]);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: CARD_DATA_IRI, target: "cedar" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("sh:pattern does not compile to Cedar yet");
+  });
+
+  it("compile_policy refuses when no policy document cites the axiom", async () => {
+    getAxiom.mockResolvedValueOnce({
+      iri: CARD_DATA_IRI,
+      kind: "check",
+      label: "CardDataShape",
+      graph: "urn:weave:policy:workspace",
+      enabled: true,
+      severity: "violation",
+      source: null,
+      quote: null,
+    });
+    provenanceForAxiom.mockResolvedValueOnce(null);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: CARD_DATA_IRI, target: "cedar" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("Refused: no policy-document statement cites axiom");
+    expect(parseShapes).not.toHaveBeenCalled();
+  });
+
+  it("compile_policy refuses an unknown axiom iri", async () => {
+    getAxiom.mockResolvedValueOnce(null);
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "compile_policy",
+      arguments: { axiomIri: "urn:weave:axiom:nope", target: "cedar" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No axiom at");
+    expect(provenanceForAxiom).not.toHaveBeenCalled();
   });
 
   it("answers may_i with blocking violations and would-derive facts", async () => {

@@ -37,10 +37,11 @@ import {
   findProposal,
   findTerm,
   operationPolicy,
+  provenanceForAxiom,
   wikiPage,
 } from "../store";
 import { checkQuery, guardedQuery } from "../sparql/guarded";
-import { getReport, validateGraph } from "../shacl";
+import { getReport, loadPolicyStore, parseShapes, validateGraph } from "../shacl";
 import { getStore } from "../sparql/store";
 import { MAIN_GRAPH, RDF, toTriple } from "../store/triples";
 import { StagedTripleSchema, type NewChange } from "../schemas/proposals";
@@ -49,8 +50,15 @@ import { blockingViolations, touchedNodes } from "../store/merge";
 import { loadDeltaView } from "../sparql/branch";
 import { OWL_RL_RULES } from "../reason/owlrl";
 import { runFixpoint, type FiredFact } from "../reason/fixpoint";
+import { compileAxiom } from "../policy/cedar";
 import { startDerivationRun } from "../reason/run";
-import { latestDerivations, listAxioms, loadRules, ruleBodies } from "../reason/store";
+import {
+  getAxiom,
+  latestDerivations,
+  listAxioms,
+  loadRules,
+  ruleBodies,
+} from "../reason/store";
 import { runQuestions } from "../store/competency";
 import type { AgentPrincipal } from "../mcp/tokens";
 import { getUserName } from "../mcp/tokens";
@@ -428,6 +436,35 @@ export const GRAPH_TOOLS = {
         }));
       const derivations = await latestDerivations(iri, x);
       return ok({ classes, checks, derivations });
+    },
+  }),
+
+  compile_policy: tool({
+    description:
+      "One axiom as an enforceable Cedar policy, with provenance comments\n" +
+      "naming the source document, section and quoted sentence. Compiles\n" +
+      "sh:hasValue / sh:minCount checks only; refuses other shapes by name.",
+    // READ: a rendering pass over an axiom already stored, nothing written.
+    // Gated at governance:shape (steward+) anyway — same rank as editing a
+    // shape, because reading a compiled enforcement policy off this graph is
+    // as sensitive as authoring the shape it came from (axioms-and-reasoner.md
+    // §19.10).
+    access: "read",
+    permission: "governance:shape",
+    inputSchema: { axiomIri: z.string().min(1), target: z.literal("cedar") },
+    run: async ({ axiomIri }, { x }) => {
+      const axiom = await getAxiom(axiomIri, x);
+      if (axiom === null) return no(`No axiom at '${axiomIri}'.`);
+      const provenance = await provenanceForAxiom(axiomIri, x);
+      if (provenance === null) {
+        return no(
+          `Refused: no policy-document statement cites axiom '${axiomIri}' — ` +
+            "nothing to trace the compiled policy back to.",
+        );
+      }
+      const shapes = parseShapes(await loadPolicyStore(x));
+      const result = compileAxiom(axiom, provenance, shapes);
+      return result.ok ? ok(result.compiled) : no(result.refused);
     },
   }),
 

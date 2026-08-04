@@ -50,6 +50,9 @@ tool ever changes the published graph.
 - **constraints_for**: What constrains one entity: its rdf:type classes, the SHACL
   checks currently failing against it, and which axioms derived a fact about
   it in the most recent completed derivation run.
+- **compile_policy**: One axiom as an enforceable Cedar policy, with provenance
+  comments naming the source document, section and quoted sentence. Compiles
+  sh:hasValue / sh:minCount checks only; refuses other shapes by name.
 - **may_i**: The merge gate, read-only: would this change validate, and what
   would it derive? Runs the same before/after SHACL diff `blockingViolations`
   uses at merge, then reasons over the after-view. WRITES NOTHING: this is
