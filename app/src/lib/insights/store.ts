@@ -69,7 +69,9 @@ export async function finishRun(
   await recordActivity(x, {
     actorId: INSIGHTS_AGENT,
     activity: "ai",
-    target: runId,
+    // Not the bare uuid: provTriples writes this as an IRI, and a schemeless one
+    // breaks the projection bootstrap for every graph.
+    target: `urn:weave:insight-run:${runId}`,
     label: `Insights run produced ${String(cards.length)} advisory card(s)`,
     onBehalfOf: requestedBy,
   });

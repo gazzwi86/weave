@@ -10,6 +10,29 @@ import {
   type ProvRow,
 } from "./provenance";
 
+describe("provTriples target", () => {
+  // A bare id written as an IRI kills the projection bootstrap for the whole
+  // workspace: oxigraph refuses it with "No scheme found in an absolute IRI" and
+  // every graph stops being served. Seen in production data, not theorised.
+  it("refuses a target that is not an absolute IRI", () => {
+    expect(() =>
+      provTriples({
+        ...base,
+        target: "c8bd10b3-a1c0-4cc8-bd69-632595b6148a",
+      }),
+    ).toThrow(/absolute IRI/);
+  });
+
+  it("accepts an absolute IRI target", () => {
+    const triples = provTriples({ ...base, target: "urn:weave:insight-run:abc" });
+    expect(
+      triples.some(
+        (t) => t.o.kind === "iri" && t.o.value === "urn:weave:insight-run:abc",
+      ),
+    ).toBe(true);
+  });
+});
+
 const base: ProvRow = {
   externalId: "act-42",
   actorId: "Weave agent",

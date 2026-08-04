@@ -66,7 +66,7 @@ describe("finishRun", () => {
       expect.objectContaining({
         actorId: "Weave agent",
         activity: "ai",
-        target: "run-1",
+        target: "urn:weave:insight-run:run-1",
         onBehalfOf: "Rod Sampera",
         label: "Insights run produced 1 advisory card(s)",
       }),

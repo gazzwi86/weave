@@ -82,6 +82,8 @@ const dateTime = (value: string): Term => ({
  * One ledger row as PROV-O triples. Pure: the shape of the record is exactly what a
  * reviewer disputes, so it is testable without a database.
  */
+const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]+$/;
+
 export function provTriples(row: ProvRow): Triple[] {
   const s = iri(`urn:weave:activity:${row.externalId}`);
   const assoc = iri(`urn:weave:assoc:${row.externalId}`);
@@ -108,6 +110,17 @@ export function provTriples(row: ProvRow): Triple[] {
     triples.push({ s: agent, p: iri(`${RDF}type`), o: iri(`${PROV}${row.agentType}`) });
   }
   if (row.target !== null) {
+    // A caller that passes a bare id here takes the whole workspace down: the term
+    // lands in urn:weave:graph:prov, and the next projection bootstrap dies on
+    // "No scheme found in an absolute IRI" before it serves a single graph. That
+    // shipped once, from a run id. Refuse it where every caller routes through,
+    // rather than guarding each one.
+    if (!ABSOLUTE_IRI.test(row.target)) {
+      throw new Error(
+        `activity target must be an absolute IRI, got "${row.target}" — ` +
+          `mint one (urn:weave:<thing>:<id>) rather than passing a bare id`,
+      );
+    }
     triples.push({ s, p: iri(`${PROV}used`), o: iri(row.target) });
   }
   if (row.payload.onBehalfOf !== undefined) {
