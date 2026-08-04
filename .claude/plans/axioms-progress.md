@@ -54,14 +54,14 @@ from its section 19 guide and track those instead.
 | G1 | 1 | HUMAN: rule on the query engine question | n/a | `done` | human, 2026-08-04 | Two engines: oxigraph in production, EYE dev-only. Plan rewritten in the same change |
 | T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0024 + 0025, backfill, `shapes.ts` deleted | G1, G2 | `done` | sonnet agent in worktree, harvested by main thread 2026-08-04 | `pnpm gate: PASS`, 1511 tests. `pnpm test`: 1913 passed. Coverage 87.28/82.76/85.25/89. `pnpm crap`: worst 30.0, **0 over threshold**, nothing excluded. `pnpm e2e`: app 38/38 serially; contracts 28/28, cmp-deputy guard included. `pnpm e2e:visual`: 4/4, `entities.png` unchanged. Commits `9e0a675`, `203404e` |
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
-| T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `ready` | | |
-| T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `ready` | | |
+| T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
 | T3B | 3b | Three tab panels fan out after T3A. Vocabulary and Questions are editable, with live enforceability verdicts | T3A, T2 | `todo` | | |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
 | T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T4 | `todo` | | |
-| T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `ready` | | |
+| T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
 
 ## Cut from this epic
 
@@ -92,6 +92,11 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: four agents launched in worktrees, T2, T2B, T3A and T8. Four, not
+  six: §13 says these are the disjoint ones, and an idle slot costs less than a
+  collision. T3B waits on T3A and T2 by dependency. Each agent was told which
+  files the others hold, and told about the two traps this epic has already hit,
+  the NUL byte and the container the gate never builds.
 - 2026-08-04: guides 19.4, 19.5 and 19.6 rewritten to match the G2 rulings before
   their phases launch. 19.5 was the worst of the three: it landed `/axioms` and
   `/agent-permissions` and relabelled `/governance`, and all three of those are
