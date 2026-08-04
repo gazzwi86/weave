@@ -60,7 +60,7 @@ from its section 19 guide and track those instead.
 | T3B.2 | 3b | Derivations panel: review by rule, exclusions, apply as one proposal | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1704 tests. `pnpm test`: exit 0. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e` app project: 44 passed. Commits `b73e16c`, `6d3acfa` |
 | T3B.3 | 3b | Vocabulary panel: sentences, CRUD, live enforceability verdict | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1725 tests. `pnpm test`: exit 0, branches 81.46% against an 81% floor. `pnpm crap`: worst 30.0, 0 over. Commits `26050d3`, `2733242` |
 | T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1754 tests. `pnpm test`: 2162 passed, branches 81.21%. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 74 passed. `pnpm e2e:visual`: 4/4. Migration `0027`. Commits `ddcfec2`, `6b2df99` |
-| T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
+| T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `running` | sonnet agent, claimed 2026-08-04 | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
 | T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T4 | `todo` | | |
