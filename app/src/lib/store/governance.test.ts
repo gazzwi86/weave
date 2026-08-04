@@ -18,6 +18,7 @@ import {
   mergeStatementPatch,
   retireRule,
   shaclCounts,
+  toDbTerm,
 } from "./governance";
 
 const rule = (over: Partial<Rule> = {}): Omit<Rule, "targets" | "fails"> => ({
@@ -105,6 +106,54 @@ describe("governanceSlice", () => {
       loadRules([rule({ id: "s1" })]),
     );
     expect(slice.stats).toEqual({ shapes: 1, violations: 1, warnings: 0 });
+  });
+});
+
+describe("toDbTerm", () => {
+  // Phase 1 wrote this and nothing covered it: the DB-backed tests that reach it
+  // skip without DATABASE_URL, so it scored CRAP 42 at 0%. It is pure, so it does
+  // not need a database to be tested.
+  it("maps a named node to an iri term", () => {
+    expect(toDbTerm({ termType: "NamedNode", value: "https://example.org/a" })).toEqual({
+      kind: "iri",
+      value: "https://example.org/a",
+    });
+  });
+
+  it("drops the datatype when a literal is a plain string", () => {
+    expect(
+      toDbTerm({
+        termType: "Literal",
+        value: "hello",
+        datatype: { value: "http://www.w3.org/2001/XMLSchema#string" },
+      }),
+    ).toEqual({ kind: "literal", value: "hello" });
+  });
+
+  it("keeps a non-string datatype", () => {
+    expect(
+      toDbTerm({
+        termType: "Literal",
+        value: "1",
+        datatype: { value: "http://www.w3.org/2001/XMLSchema#integer" },
+      }),
+    ).toEqual({
+      kind: "literal",
+      value: "1",
+      datatype: "http://www.w3.org/2001/XMLSchema#integer",
+    });
+  });
+
+  it("keeps a language tag", () => {
+    expect(toDbTerm({ termType: "Literal", value: "bonjour", language: "fr" })).toEqual({
+      kind: "literal",
+      value: "bonjour",
+      lang: "fr",
+    });
+  });
+
+  it("refuses a blank node, which would mean skolemisation missed one", () => {
+    expect(() => toDbTerm({ termType: "BlankNode", value: "b0" })).toThrow(/skolem bug/);
   });
 });
 

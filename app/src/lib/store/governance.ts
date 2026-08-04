@@ -39,7 +39,7 @@ const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
  *  shared because that script is plain Node .mjs and this is the one other
  *  caller, per THE LAW of not building a shared module for two call sites
  *  that will not gain a third. */
-function toDbTerm(t: {
+export function toDbTerm(t: {
   termType: string;
   value: string;
   datatype?: { value: string };
