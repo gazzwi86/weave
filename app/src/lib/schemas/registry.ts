@@ -26,6 +26,7 @@ import {
   DerivationRunsResponseSchema,
   StartDerivationRunSchema,
 } from "./reason.ts";
+import { VocabularyResponseSchema } from "./vocabulary.ts";
 import {
   GovernanceResponseSchema,
   RuleDraftRequestSchema,
@@ -954,6 +955,20 @@ const ROUTES_RAW: RouteDef[] = [
       { name: "enabled", description: "true | false" },
     ],
     responses: [{ status: 200, description: "Axioms", schema: AxiomsResponseSchema }],
+  },
+  {
+    method: "get",
+    path: "/api/v1/axioms/vocabulary",
+    tag: "Reasoner",
+    summary: "OWL vocabulary axioms, rendered as sentences",
+    description:
+      "Disjoint classes, inverse/functional properties, subclasses and equivalent " +
+      "classes on the main graph, one sentence per axiom (axioms-and-reasoner.md " +
+      "§19.6), plus the `resolution` type/property/entity IRI sets the Vocabulary " +
+      "panel's live enforceability check runs against (§8.6).",
+    responses: [
+      { status: 200, description: "Vocabulary axioms", schema: VocabularyResponseSchema },
+    ],
   },
   {
     method: "post",
