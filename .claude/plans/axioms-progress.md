@@ -53,10 +53,10 @@ from its section 19 guide and track those instead.
 | G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `done` | human, 2026-08-04 | Reviewed in use, refined in `80030f5`, signed off |
 | G1 | 1 | HUMAN: rule on the query engine question | n/a | `done` | human, 2026-08-04 | Two engines: oxigraph in production, EYE dev-only. Plan rewritten in the same change |
 | T1 | 1 | Seven constraint components over oxigraph, shapes to policy graphs, 0024 + 0025, backfill, `shapes.ts` deleted | G1, G2 | `done` | sonnet agent in worktree, harvested by main thread 2026-08-04 | `pnpm gate: PASS`, 1511 tests. `pnpm test`: 1913 passed. Coverage 87.28/82.76/85.25/89. `pnpm crap`: worst 30.0, **0 over threshold**, nothing excluded. `pnpm e2e`: app 38/38 serially; contracts 28/28, cmp-deputy guard included. `pnpm e2e:visual`: 4/4, `entities.png` unchanged. Commits `9e0a675`, `203404e` |
-| T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1667 tests. `pnpm test`: 2062 passed. `pnpm crap`: worst 30.0, 0 over, after lifting three pure functions out of `executeRun`. `pnpm e2e`: 70 passed. Migration `0026`. Commits `bc9820a`, `55c3d9d`, `b506088` |
 | T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1566 tests. `pnpm test`: 1972 passed. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 71 passed. `pnpm e2e:visual`: 4/4. Commits `c95f5d0`, `7332059` |
 | T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `done` | sonnet agent, harvested 2026-08-04 | Same merged-tree run as T2B. Visual baselines for glossary and entities regenerated on purpose: the diff is only the sidebar. Commits `f38b213`, `9c0b974` |
-| T3B | 3b | Three tab panels fan out after T3A. Vocabulary and Questions are editable, with live enforceability verdicts | T3A, T2 | `todo` | | |
+| T3B | 3b | Checks reshaping first, then three tab panels fan out. Vocabulary and Questions are editable, with live enforceability verdicts | T3A, T2 | `ready` | | |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
@@ -92,6 +92,21 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: T2 harvested. Three defects the agent's own green did not catch.
+  The NUL byte again, in two key-joining functions, which is the third time this
+  epic; `branch.ts` already spelled the same separator as an escape and they now
+  match it. A real CRAP breach at 90 on `executeRun`, which was NOT stale
+  coverage: unit tests run with `DATABASE_URL` unset by design, so DB-only code
+  is uncovered by construction, and three pure functions came out of it instead.
+  And an MCP tool-count conflict where both branches were wrong: 9 before this
+  epic, plus 2 from Phase 2b, plus 4 from Phase 2, is 15.
+  Unresolved and NOT claimed green: `pnpm e2e:visual` fails on glossary and
+  entities inside the Playwright container while both pass at localhost and the
+  data is present. The app logs a steady `pg-boss: Connection terminated
+  unexpectedly` with only 10 connections open. It passed 4/4 twice earlier today
+  after fresh restarts and degrades as the stack is hammered, so the read is
+  dev-stack instability, not a regression. Future phases should run e2e in their
+  own isolated stack, as T3A did, rather than trusting the shared one.
 - 2026-08-04: T3A and T2B harvested and merged. `/rules` exists with five tabs,
   `/governance` is gone and redirects, the Model group is Explore, Types,
   Entities, Rules, Ask, Glossary, and the permissions matrix is in Settings.
