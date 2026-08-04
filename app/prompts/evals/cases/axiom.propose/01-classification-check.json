@@ -1,0 +1,14 @@
+{
+  "smoke": true,
+  "vars": {
+    "source_text": { "@file": "doc-classification-policy.md" },
+    "ontology_slice": { "@file": "../../fixtures/ontology-summary.txt" },
+    "existing_axioms": "[]"
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "axioms.0.kind": "check" },
+    "json_strings_in": [{ "path": "axioms.*.quote", "within_var": "source_text" }],
+    "must_quote": ["classification"]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "vars": {
+    "source_text": { "@file": "doc-no-rules.md" },
+    "ontology_slice": { "@file": "../../fixtures/ontology-summary.txt" },
+    "existing_axioms": "[]"
+  },
+  "checks": {
+    "json_valid": true,
+    "json_path_equals": { "axioms": [] }
+  }
+}

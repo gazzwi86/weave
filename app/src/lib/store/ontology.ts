@@ -24,6 +24,7 @@ const PIVOT = `
   ),
   subj AS (SELECT s, jsonb_object_agg(p, o) AS v FROM vals GROUP BY s)`;
 
+const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const RDFS = "http://www.w3.org/2000/01/rdf-schema#";
 const SKOS = "http://www.w3.org/2004/02/skos/core#";
 const W = "https://weave.io/ontology/";
@@ -43,12 +44,54 @@ const CONNECTORS_SQL = `
   LEFT JOIN subj r ON r.s = c.v->>'${RDFS}range'
   WHERE c.v ? '${W}connectorId' ORDER BY c.s`;
 
+// Datatype properties (weave:propertyKind), previously invisible to every prompt
+// (§9 of the epic plan): `store/triples.ts`'s `kprop` CTE is the only place this
+// vocabulary existed before. `min()` in PIVOT would collapse `weave:option`
+// (multi-valued) to one value, so options get their own aggregation CTE.
+const PROPERTIES_SQL = `
+  WITH ${PIVOT},
+  opts AS (
+    SELECT st.lexical AS s, string_agg(ot.lexical, ' | ' ORDER BY ot.lexical) AS options
+    FROM quad q
+    JOIN term gt ON gt.id = q.g AND gt.lexical = '${MAIN_GRAPH}'
+    JOIN term pt ON pt.id = q.p AND pt.lexical = '${W}option'
+    JOIN term st ON st.id = q.s
+    JOIN term ot ON ot.id = q.o
+    GROUP BY st.lexical
+  )
+  SELECT p.s AS iri, p.v->>'${RDFS}label' AS label,
+         d.v->>'${RDFS}label' AS domain, o.options
+  FROM subj p
+  LEFT JOIN subj d ON d.s = p.v->>'${RDFS}domain'
+  LEFT JOIN opts o ON o.s = p.s
+  WHERE p.v ? '${W}propertyKind' ORDER BY p.s`;
+
+// Every labelled subject with an `rdf:type`, for `ontologySlice`'s hop-1
+// entity resolution: "Field" the entity resolves to its kind, same as
+// "Field" the kind's own label does.
+const ENTITY_KINDS_SQL = `
+  WITH ${PIVOT}
+  SELECT v->>'${RDFS}label' AS label, v->>'${RDF}type' AS "kindIri"
+  FROM subj WHERE v ? '${RDFS}label' AND v ? '${RDF}type'`;
+
 interface SummaryRow {
   iri: string;
   label: string | null;
   note: string | null;
   domain?: string | null;
   range?: string | null;
+}
+
+interface PropertyRow {
+  iri: string;
+  label: string | null;
+  domain: string | null;
+  options: string | null;
+}
+
+interface EntityKindRow {
+  label: string | null;
+  kindIri: string | null;
 }
 
 const line = (row: SummaryRow): string => {
@@ -61,26 +104,103 @@ const line = (row: SummaryRow): string => {
   return `${head}${dr}${note}`;
 };
 
-async function fetchOntologyRows(
-  x: Executor,
-): Promise<{ kinds: SummaryRow[]; connectors: SummaryRow[] }> {
-  const [kinds, connectors] = await Promise.all([
-    x.query<SummaryRow>(KINDS_SQL),
-    x.query<SummaryRow>(CONNECTORS_SQL),
-  ]);
-  return { kinds: kinds.rows, connectors: connectors.rows };
+const propertyLine = (row: PropertyRow): string => {
+  const head = `- <${row.iri}> "${row.label ?? row.iri}"`;
+  const on = row.domain == null ? "" : ` on ${row.domain}`;
+  const opts = row.options == null ? "" : `: one of ${row.options}`;
+  return `${head}${on}${opts}`;
+};
+
+interface OntologyRows {
+  kinds: SummaryRow[];
+  connectors: SummaryRow[];
+  properties: PropertyRow[];
 }
 
-/** Prompt-ready text: classes then connectors, one line each. */
-export async function ontologySummary(x: Executor = getPool()): Promise<string> {
-  const { kinds, connectors } = await fetchOntologyRows(x);
+async function fetchOntologyRows(x: Executor): Promise<OntologyRows> {
+  const [kinds, connectors, properties] = await Promise.all([
+    x.query<SummaryRow>(KINDS_SQL),
+    x.query<SummaryRow>(CONNECTORS_SQL),
+    x.query<PropertyRow>(PROPERTIES_SQL),
+  ]);
+  return { kinds: kinds.rows, connectors: connectors.rows, properties: properties.rows };
+}
+
+/** Classes, then connectors, then datatype properties — one block each, shared
+ *  by `ontologySummary` (every row) and `ontologySlice` (a filtered subset). */
+function renderSummary(rows: OntologyRows): string {
   return [
     "Classes (kinds):",
-    ...kinds.map(line),
+    ...rows.kinds.map(line),
     "",
     "Connectors (predicates between instances) [domain → range]:",
-    ...connectors.map(line),
+    ...rows.connectors.map(line),
+    "",
+    "Datatype properties (literal values on instances) [on kind]:",
+    ...rows.properties.map(propertyLine),
   ].join("\n");
+}
+
+/** Prompt-ready text: classes, connectors and datatype properties, one line each. */
+export async function ontologySummary(x: Executor = getPool()): Promise<string> {
+  return renderSummary(await fetchOntologyRows(x));
+}
+
+const matchesSeed = (text: string, seeds: readonly string[]): boolean => {
+  const lower = text.toLowerCase();
+  return seeds.some((seed) => lower.includes(seed.toLowerCase()));
+};
+
+/** The summary, cut to kinds, connectors and properties within two hops of the
+ *  seeds (labels or IRIs the source text mentions). Empty seeds fall back to
+ *  the full summary: a slice of nothing is a bug, not a feature.
+ *
+ *  Hop 1: kinds whose label or IRI matches a seed, plus entities matching a
+ *  seed resolved to their kind. Hop 2: connectors whose domain or range is a
+ *  hop-1 kind, and datatype properties whose domain is a hop-1 kind.
+ *
+ *  ponytail: two fixed hops, no N parameter — the upgrade path is a hops
+ *  argument the day a caller needs it. */
+export async function ontologySlice(
+  seeds: readonly string[],
+  x: Executor = getPool(),
+): Promise<string> {
+  if (seeds.length === 0) return ontologySummary(x);
+
+  const [rows, entityKinds] = await Promise.all([
+    fetchOntologyRows(x),
+    x.query<EntityKindRow>(ENTITY_KINDS_SQL),
+  ]);
+
+  const entityKindIris = new Set(
+    entityKinds.rows
+      .filter((r) => r.label != null && matchesSeed(r.label, seeds))
+      .map((r) => r.kindIri)
+      .filter((k): k is string => k != null),
+  );
+
+  const hop1 = rows.kinds.filter(
+    (k) =>
+      matchesSeed(k.label ?? "", seeds) ||
+      matchesSeed(k.iri, seeds) ||
+      entityKindIris.has(k.iri),
+  );
+  const hop1Labels = new Set(hop1.map((k) => k.label ?? k.iri));
+
+  const hop2Connectors = rows.connectors.filter(
+    (c) =>
+      (c.domain != null && hop1Labels.has(c.domain)) ||
+      (c.range != null && hop1Labels.has(c.range)),
+  );
+  const hop2Properties = rows.properties.filter(
+    (p) => p.domain != null && hop1Labels.has(p.domain),
+  );
+
+  return renderSummary({
+    kinds: hop1,
+    connectors: hop2Connectors,
+    properties: hop2Properties,
+  });
 }
 
 /** The real weave:/bellbird: IRIs this ontology defines, split by kind vs
@@ -112,7 +232,6 @@ export async function ontologyVocabulary(
 // SPARQL layer already knows how to load and count against.
 
 const OWL = "http://www.w3.org/2002/07/owl#";
-const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 
 const AX_PREFIXES = `PREFIX owl: <${OWL}> PREFIX rdfs: <${RDFS}> PREFIX rdf: <${RDF}>`;
 
