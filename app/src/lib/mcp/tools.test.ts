@@ -83,17 +83,36 @@ const startDerivationRun = vi.hoisted(() => vi.fn());
 vi.mock("../reason/run", () => ({ startDerivationRun }));
 
 const listAxioms = vi.hoisted(() => vi.fn());
-const loadRules = vi.hoisted(() => vi.fn(() => ({ rules: [], skipped: [] })));
+const loadRules = vi.hoisted(() => vi.fn());
 const ruleBodies = vi.hoisted(() => vi.fn(() => new Map<string, string>()));
 const latestDerivations = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
 const getAxiom = vi.hoisted(() => vi.fn());
+const findLatestDerivedFact = vi.hoisted(() => vi.fn());
+const getRunWithFacts = vi.hoisted(() => vi.fn());
 vi.mock("../reason/store", () => ({
   listAxioms,
   loadRules,
   ruleBodies,
   latestDerivations,
   getAxiom,
+  findLatestDerivedFact,
+  getRunWithFacts,
 }));
+
+const proofTree = vi.hoisted(() => vi.fn());
+vi.mock("../reason/justify", () => ({ proofTree }));
+
+const renderProof = vi.hoisted(() => vi.fn());
+vi.mock("../reason/proofView", () => ({ renderProof }));
+
+const applyRun = vi.hoisted(() => vi.fn());
+vi.mock("../reason/apply", () => ({ applyRun }));
+
+const matchQuads = vi.hoisted(() => vi.fn());
+vi.mock("../db/quads", () => ({ matchQuads }));
+
+const loadGraph = vi.hoisted(() => vi.fn());
+vi.mock("../store/graph", () => ({ loadGraph }));
 
 const runQuestions = vi.hoisted(() => vi.fn());
 vi.mock("../store/competency", () => ({ runQuestions }));
@@ -148,6 +167,9 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "compile_policy",
         "may_i",
         "run_derivation",
+        "explain_fact",
+        "apply_derivation",
+        "impact_of",
       ].sort((a, b) => a.localeCompare(b)),
     );
   });
@@ -932,5 +954,188 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     });
     expect(result.isError).toBe(true);
     expect(startDerivationRun).not.toHaveBeenCalled();
+  });
+
+  it("explains an asserted fact with no proof", async () => {
+    matchQuads.mockResolvedValueOnce({
+      rows: [
+        {
+          g: { kind: "iri", value: "urn:weave:graph:main" },
+          s: { kind: "iri", value: "bellbird:system/x" },
+          p: { kind: "iri", value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" },
+          o: { kind: "iri", value: "bellbird:kind/System" },
+        },
+      ],
+      total: 1,
+    });
+    findLatestDerivedFact.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "explain_fact",
+      arguments: {
+        s: "bellbird:system/x",
+        p: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+        o: "bellbird:kind/System",
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain('"asserted": true');
+    expect(first.text).toContain('"proof": null');
+    expect(getRunWithFacts).not.toHaveBeenCalled();
+  });
+
+  it("explains a derived fact with a proof tree", async () => {
+    matchQuads.mockResolvedValueOnce({ rows: [], total: 0 });
+    const derivedRow = {
+      runId: "run-1",
+      seq: 0,
+      axiomIri: "owlrl:cax-sco",
+      iteration: 1,
+      s: "bellbird:system/x",
+      p: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      o: "bellbird:kind/Base",
+      oKind: "NamedNode",
+      oDatatype: "",
+      oLang: "",
+      premises: {},
+      status: "pending" as const,
+    };
+    findLatestDerivedFact.mockResolvedValueOnce(derivedRow);
+    getRunWithFacts.mockResolvedValueOnce({
+      id: "run-1",
+      graph: "urn:weave:graph:main",
+      status: "done" as const,
+      requestedBy: "test",
+      startedAt: "now",
+      finishedAt: "now",
+      iterations: 1,
+      derived: 1,
+      detail: null,
+      facts: [derivedRow],
+    });
+    loadRules.mockResolvedValueOnce({
+      rules: [{ iri: "owlrl:cax-sco", label: "Class subsumption" }],
+      skipped: [],
+    });
+    proofTree.mockReturnValueOnce({
+      fact: { s: derivedRow.s, p: derivedRow.p, o: { type: "iri", value: derivedRow.o } },
+      axiomIri: "owlrl:cax-sco",
+      children: [],
+    });
+    renderProof.mockResolvedValueOnce({
+      sentence: "x is a Base",
+      axiomIri: "owlrl:cax-sco",
+      axiomLabel: "Class subsumption",
+      children: [],
+    });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "explain_fact",
+      arguments: {
+        s: derivedRow.s,
+        p: derivedRow.p,
+        o: derivedRow.o,
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain('"asserted": false');
+    expect(first.text).toContain("x is a Base");
+    expect(first.text).toContain("owlrl:cax-sco");
+  });
+
+  it("happy path: apply_derivation as a steward", async () => {
+    applyRun.mockResolvedValueOnce({ proposalId: "prop-1", applied: 2, excluded: 1 });
+    const client = await connectedClient(STEWARD);
+    const result = await client.callTool({
+      name: "apply_derivation",
+      arguments: { runId: "run-1", exclude: [3] },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(applyRun).toHaveBeenCalledWith(
+      "run-1",
+      "Name for u-steward",
+      [3],
+      fakeExecutor,
+    );
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("prop-1");
+  });
+
+  it("refuses apply_derivation for a reader token", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "apply_derivation",
+      arguments: { runId: "run-1" },
+    });
+    expect(result.isError).toBe(true);
+    expect(applyRun).not.toHaveBeenCalled();
+  });
+
+  it("reports impact with affected nodes, owners and checks at risk", async () => {
+    neighborhood.mockResolvedValueOnce({
+      nodes: [
+        { iri: "bellbird:system/y", name: "Y", kind: "system", hops: 1, via: "owns" },
+      ],
+      edges: [],
+    });
+    loadGraph.mockResolvedValueOnce({
+      nodes: [
+        {
+          id: "n-y",
+          iri: "bellbird:system/y",
+          kind: "system",
+          name: "Y",
+          x: 0,
+          y: 0,
+          status: "published",
+          updated: "now",
+          updatedBy: "test",
+          domain: "d",
+          values: { owner: "Jordan Barnard" },
+        },
+      ],
+      edges: [],
+    });
+    getReport.mockResolvedValueOnce({
+      report: {
+        results: [
+          {
+            focusNode: "bellbird:system/y",
+            resultPath: "bellbird:owner",
+            inversePath: false,
+            value: null,
+            resultSeverity: "Violation",
+            sourceShape: "urn:weave:axiom:check-owner",
+            sourceConstraintComponent: "sh:MinCountConstraintComponent",
+            resultMessage: "owner is required",
+          },
+        ],
+      },
+    });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "impact_of",
+      arguments: { iri: "bellbird:system/x" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("bellbird:system/y");
+    expect(first.text).toContain("owns");
+    expect(first.text).toContain("Jordan Barnard");
+    expect(first.text).toContain("check-owner");
+  });
+
+  it("reports no impact for an unknown entity", async () => {
+    neighborhood.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "impact_of",
+      arguments: { iri: "bellbird:system/nope" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("No entity at");
   });
 });

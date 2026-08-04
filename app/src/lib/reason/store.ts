@@ -348,6 +348,37 @@ export interface DerivedFactRow {
   status: "pending" | "excluded" | "applied";
 }
 
+/** The most recent 'done' run's `derived_fact` row matching a conclusion's
+ *  full term identity — `explain_fact`'s proof lookup (§19.7 task 7). A
+ *  'capped'/'degraded'/'failed' run is skipped, same reasoning as
+ *  `latestDerivations`: its facts are not something to explain a fact from
+ *  when the run that produced them is untrustworthy. */
+export async function findLatestDerivedFact(
+  s: string,
+  p: string,
+  o: string,
+  oKind: string,
+  oDatatype: string,
+  oLang: string,
+  x: Executor = getPool(),
+): Promise<DerivedFactRow | null> {
+  const { rows } = await x.query<DerivedFactRow>(
+    `WITH latest AS (
+       SELECT id FROM derivation_run WHERE status = 'done' ORDER BY started_at DESC LIMIT 1
+     )
+     SELECT run_id AS "runId", seq, axiom_iri AS "axiomIri", iteration, s, p, o,
+            o_kind AS "oKind", o_datatype AS "oDatatype", o_lang AS "oLang",
+            premises, status
+     FROM derived_fact
+     WHERE run_id IN (SELECT id FROM latest)
+       AND s = $1 AND p = $2 AND o = $3 AND o_kind = $4
+       AND o_datatype = $5 AND o_lang = $6
+     LIMIT 1`,
+    [s, p, o, oKind, oDatatype, oLang],
+  );
+  return rows.at(0) ?? null;
+}
+
 export interface DerivationRunDetail extends DerivationRunRow {
   facts: DerivedFactRow[];
 }

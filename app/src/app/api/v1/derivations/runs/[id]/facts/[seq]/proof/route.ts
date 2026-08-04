@@ -1,36 +1,11 @@
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
-import { proofTree, type ProofNode } from "@/lib/reason/justify";
+import { proofTree } from "@/lib/reason/justify";
+import { renderProof } from "@/lib/reason/proofView";
 import { getRunWithFacts, loadRules, type DerivedFactRow } from "@/lib/reason/store";
-import type { ProofNodeView, ProofResponse } from "@/lib/schemas/reason";
-import { renderClaimSentence } from "@/lib/store/readability";
+import type { ProofResponse } from "@/lib/schemas/reason";
 
 type Ctx = { params: Promise<{ id: string; seq: string }> };
-
-async function renderNode(
-  node: ProofNode,
-  labels: Map<string, string>,
-): Promise<ProofNodeView> {
-  const sentence = await renderClaimSentence({
-    s: node.fact.s,
-    p: node.fact.p,
-    o: node.fact.o.value,
-  });
-  const children: ProofNodeView[] = [];
-  // Sequential, not Promise.all: justify.ts documents the tree as acyclic by
-  // construction (iteration N only cites iterations below N) — there is
-  // nothing to guard against by parallelising, and a plain loop keeps the
-  // walk as simple to read as the tree it walks (warning 3: no visited set).
-  for (const child of node.children) {
-    children.push(await renderNode(child, labels));
-  }
-  return {
-    sentence,
-    axiomIri: node.axiomIri,
-    axiomLabel: node.axiomIri === null ? null : (labels.get(node.axiomIri) ?? null),
-    children,
-  };
-}
 
 /**
  * GET /api/v1/derivations/runs/\{id\}/facts/\{seq\}/proof — the Why? panel's
@@ -60,7 +35,7 @@ export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> =
   const labels = new Map(rules.map((r) => [r.iri, r.label]));
   const root = proofTree(target, run.facts, byIri);
   const body: ProofResponse = {
-    proof: await renderNode(root, labels),
+    proof: await renderProof(root, labels),
     ...(root.partial === true ? { partial: true } : {}),
   };
   return Response.json(body);

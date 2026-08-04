@@ -38,6 +38,9 @@ export interface NeighborhoodHit {
   name: string;
   kind: string;
   hops: number;
+  /** Connector of the edge that first reached this node — `impact_of`'s
+   *  `{iri, kind, via}` (axioms-and-reasoner.md §19.7 task 7). */
+  via: string;
 }
 
 export interface NeighborhoodResult {
@@ -58,11 +61,13 @@ function otherEnd(e: Graph["edges"][number], id: string): string | null {
   return null;
 }
 
-/** One BFS hop: every unvisited neighbour of `frontier`, recorded into `dist`. */
+/** One BFS hop: every unvisited neighbour of `frontier`, recorded into `dist`
+ *  and, in `via`, the connector of the edge that first reached it. */
 function expandFrontier(
   frontier: string[],
   edges: Graph["edges"],
   dist: Map<string, number>,
+  via: Map<string, string>,
   hop: number,
 ): string[] {
   const next: string[] = [];
@@ -71,6 +76,7 @@ function expandFrontier(
       const other = otherEnd(e, id);
       if (other === null || dist.has(other)) continue;
       dist.set(other, hop);
+      via.set(other, e.connector);
       next.push(other);
     }
   }
@@ -91,16 +97,23 @@ export async function neighborhood(
   );
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const dist = new Map<string, number>([[origin.id, 0]]);
+  const via = new Map<string, string>();
   let frontier = [origin.id];
   for (let hop = 1; hop <= hops; hop += 1) {
-    frontier = expandFrontier(frontier, edges, dist, hop);
+    frontier = expandFrontier(frontier, edges, dist, via, hop);
   }
   const nodes: NeighborhoodHit[] = [];
   for (const [id, hop] of dist) {
     if (hop === 0) continue;
     const n = byId.get(id);
     if (n !== undefined)
-      nodes.push({ iri: n.iri, name: n.name, kind: n.kind, hops: hop });
+      nodes.push({
+        iri: n.iri,
+        name: n.name,
+        kind: n.kind,
+        hops: hop,
+        via: via.get(id) ?? "",
+      });
   }
   const reachedIds = new Set(dist.keys());
   const inSubgraph = edges.filter(

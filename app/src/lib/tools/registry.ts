@@ -30,6 +30,8 @@ import { namedNode } from "oxigraph";
 
 import { can, type Permission } from "../auth/access";
 import type { Executor } from "../db/pool";
+import { matchQuads } from "../db/quads";
+import type { Term } from "../db/terms";
 import {
   addProposalChange,
   bindCode,
@@ -43,6 +45,7 @@ import {
 import { checkQuery, guardedQuery } from "../sparql/guarded";
 import { getReport, loadPolicyStore, parseShapes, validateGraph } from "../shacl";
 import { getStore } from "../sparql/store";
+import { loadGraph } from "../store/graph";
 import { MAIN_GRAPH, RDF, toTriple } from "../store/triples";
 import { StagedTripleSchema, type NewChange } from "../schemas/proposals";
 import { formatViolations, lintProse } from "../prose/validate";
@@ -51,9 +54,14 @@ import { loadDeltaView } from "../sparql/branch";
 import { OWL_RL_RULES } from "../reason/owlrl";
 import { runFixpoint, type FiredFact } from "../reason/fixpoint";
 import { compileAxiom } from "../policy/cedar";
+import { applyRun } from "../reason/apply";
+import { proofTree } from "../reason/justify";
+import { renderProof } from "../reason/proofView";
 import { startDerivationRun } from "../reason/run";
 import {
+  findLatestDerivedFact,
   getAxiom,
+  getRunWithFacts,
   latestDerivations,
   listAxioms,
   loadRules,
@@ -530,6 +538,125 @@ export const GRAPH_TOOLS = {
       const authorName = await getUserName(principal.userId, x);
       const runId = await startDerivationRun(graph ?? MAIN_GRAPH, authorName);
       return ok({ runId, status: "running" });
+    },
+  }),
+
+  explain_fact: tool({
+    description:
+      "Whether a fact is asserted in the main graph, and, if the\n" +
+      "reasoner produced it, its full proof tree from the most recent\n" +
+      "completed derivation run that recorded this exact conclusion. `proof`\n" +
+      "is null for an asserted-only fact, or one no run has fired yet.",
+    access: "read",
+    permission: null,
+    inputSchema: {
+      s: z.string().min(1),
+      p: z.string().min(1),
+      o: z.string().min(1),
+      oDatatype: z.string().optional(),
+      oLang: z.string().optional(),
+    },
+    run: async ({ s, p, o, oDatatype, oLang }, { x }) => {
+      const isLiteral = oDatatype !== undefined || oLang !== undefined;
+      const oTerm: Term = isLiteral
+        ? { kind: "literal", value: o, datatype: oDatatype, lang: oLang }
+        : { kind: "iri", value: o };
+      const { rows } = await matchQuads(
+        x,
+        {
+          g: { kind: "iri", value: MAIN_GRAPH },
+          s: { kind: "iri", value: s },
+          p: { kind: "iri", value: p },
+          o: oTerm,
+        },
+        { limit: 1, offset: 0 },
+      );
+      const asserted = rows.length > 0;
+
+      const oKind = isLiteral ? "Literal" : "NamedNode";
+      const latest = await findLatestDerivedFact(
+        s,
+        p,
+        o,
+        oKind,
+        oDatatype ?? "",
+        oLang ?? "",
+        x,
+      );
+      if (latest === null) return ok({ asserted, proof: null });
+      const run = await getRunWithFacts(latest.runId, x);
+      if (run === null) return ok({ asserted, proof: null });
+      const { rules } = await loadRules(x);
+      const byIri = new Map(rules.map((r) => [r.iri, r]));
+      const labels = new Map(rules.map((r) => [r.iri, r.label]));
+      const root = proofTree(latest, run.facts, byIri);
+      return ok({ asserted, proof: await renderProof(root, labels) });
+    },
+  }),
+
+  apply_derivation: tool({
+    description:
+      "Stage the surviving facts from a finished derivation run as one\n" +
+      "proposal, one change per axiom. A human still reviews and merges it,\n" +
+      "same as any other staged change. `exclude` carves conclusions out in\n" +
+      "the same call as applying the rest, for a caller with one round-trip.",
+    access: "write",
+    permission: "governance:shape",
+    inputSchema: {
+      runId: z.string().min(1),
+      exclude: z.array(z.number().int().nonnegative()).max(500).optional(),
+    },
+    run: async ({ runId, exclude }, { principal, x }) => {
+      const authorName = await getUserName(principal.userId, x);
+      const result = await applyRun(runId, authorName, exclude, x);
+      if (result === null) return no(`No derivation run '${runId}'.`);
+      return ok(result);
+    },
+  }),
+
+  impact_of: tool({
+    description:
+      "What a change to one entity could ripple into: every node\n" +
+      "within `hops` (default 2) of it, tagged with the connector that\n" +
+      "reaches it, who owns each affected entity (a name, not an IRI:\n" +
+      "ownership is a property value, not an edge), and which SHACL checks\n" +
+      "are currently failing on any of them.",
+    access: "read",
+    permission: null,
+    inputSchema: {
+      iri: z.string().min(1),
+      hops: z.number().int().min(1).max(5).optional(),
+    },
+    run: async ({ iri, hops }, { x }) => {
+      const result = await neighborhood(iri, hops ?? 2, undefined, x);
+      if (result === null) return no(`No entity at '${iri}'.`);
+      const affected = result.nodes.map((n) => ({
+        iri: n.iri,
+        kind: n.kind,
+        via: n.via,
+      }));
+      const affectedIris = new Set(affected.map((n) => n.iri));
+
+      const graph = await loadGraph(x);
+      const owners = [
+        ...new Set(
+          graph.nodes
+            .filter((n) => affectedIris.has(n.iri))
+            .map((n) => n.values?.owner)
+            .filter((owner): owner is string => owner !== undefined),
+        ),
+      ];
+
+      const { report } = await getReport(x, getStore(), MAIN_GRAPH);
+      const checksAtRisk = [
+        ...new Set(
+          report.results
+            .filter((r) => affectedIris.has(r.focusNode))
+            .map((r) => r.sourceShape),
+        ),
+      ];
+
+      return ok({ affected, owners, checksAtRisk });
     },
   }),
 

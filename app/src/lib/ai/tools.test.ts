@@ -45,6 +45,8 @@ describe("the model's tool surface", () => {
         "competency_check",
         "constraints_for",
         "compile_policy",
+        "explain_fact",
+        "impact_of",
       ].sort((a, b) => a.localeCompare(b)),
     );
     for (const name of names) {
@@ -79,6 +81,7 @@ describe("the model's tool surface", () => {
         .map(([name]) => name)
         .sort((a, b) => a.localeCompare(b)),
     ).toEqual([
+      "apply_derivation",
       "open_proposal",
       "propose_mutations",
       "run_derivation",
