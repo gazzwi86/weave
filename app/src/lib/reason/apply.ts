@@ -25,7 +25,7 @@ export interface ApplyResult {
   excluded: number;
 }
 
-function toStagedTriple(f: DerivedFactRow): StagedTriple {
+export function toStagedTriple(f: DerivedFactRow): StagedTriple {
   if (f.oKind === "BlankNode") {
     throw new Error(
       `derived fact ${f.runId}#${String(f.seq)} has a blank-node object — cannot stage`,
@@ -44,7 +44,7 @@ function toStagedTriple(f: DerivedFactRow): StagedTriple {
   };
 }
 
-function humanizeAxiomIri(iri: string): string {
+export function humanizeAxiomIri(iri: string): string {
   const cut = Math.max(iri.lastIndexOf("/"), iri.lastIndexOf("#"), iri.lastIndexOf(":"));
   return cut === -1 ? iri : iri.slice(cut + 1);
 }

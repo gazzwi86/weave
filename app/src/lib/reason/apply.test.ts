@@ -18,7 +18,7 @@ vi.mock("../store/proposals", () => ({ createProposal, addProposalChange }));
 const recordActivity = vi.hoisted(() => vi.fn());
 vi.mock("../store/provenance", () => ({ recordActivity }));
 
-import { applyRun } from "./apply";
+import { applyRun, humanizeAxiomIri, toStagedTriple } from "./apply";
 
 const x = { query: vi.fn().mockResolvedValue({ rows: [] }) } as never;
 
@@ -58,6 +58,57 @@ const run = (facts: DerivationRunDetail["facts"]): DerivationRunDetail => ({
 describe("applyRun", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  // The four term shapes and the IRI-shortening path are branches nothing else
+  // reaches: every other test in this file goes through the database and stops
+  // at the happy shape. A wrong datatype here silently changes what a derived
+  // fact means once it is staged.
+  it("stages an iri object as an iri term", () => {
+    expect(
+      toStagedTriple({
+        s: "urn:a",
+        p: "urn:p",
+        o: "urn:b",
+        oKind: "NamedNode",
+        oDatatype: "",
+        oLang: "",
+      } as never).o,
+    ).toEqual({ type: "iri", value: "urn:b", datatype: undefined, lang: undefined });
+  });
+
+  it("keeps a literal's datatype and drops the empty sentinel", () => {
+    const withType = toStagedTriple({
+      s: "urn:a",
+      p: "urn:p",
+      o: "2",
+      oKind: "Literal",
+      oDatatype: "http://www.w3.org/2001/XMLSchema#integer",
+      oLang: "",
+    } as never).o;
+    expect(withType).toMatchObject({
+      type: "literal",
+      datatype: "http://www.w3.org/2001/XMLSchema#integer",
+      lang: undefined,
+    });
+  });
+
+  it("keeps a language tag", () => {
+    expect(
+      toStagedTriple({
+        s: "urn:a",
+        p: "urn:p",
+        o: "bonjour",
+        oKind: "Literal",
+        oDatatype: "",
+        oLang: "fr",
+      } as never).o,
+    ).toMatchObject({ type: "literal", lang: "fr", datatype: undefined });
+  });
+
+  it("shortens an axiom iri to its local name, and leaves a bare one alone", () => {
+    expect(humanizeAxiomIri("https://example.org/axiom/OwnerShape")).toBe("OwnerShape");
+    expect(humanizeAxiomIri("OwnerShape")).toBe("OwnerShape");
   });
 
   it("returns null for an unknown run", async () => {
