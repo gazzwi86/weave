@@ -1,11 +1,20 @@
 {
   "vars": {
-    "technique_stage": { "@file": "stage-walkthrough.txt" },
-    "transcript": { "@file": "t7.txt" },
-    "graph_context": { "@file": "gc-bellbird.txt" },
-    "open_threads": "(not tracked yet)"
+    "technique_stage": {
+      "@file": "stage-walkthrough.txt"
+    },
+    "transcript": {
+      "@file": "t7.txt"
+    },
+    "graph_context": {
+      "@file": "gc-bellbird.txt"
+    },
+    "open_threads": "(not tracked yet)",
+    "draft_axioms": "(none)"
   },
-  "judge_context": { "@file": "c7-context.txt" },
+  "judge_context": {
+    "@file": "c7-context.txt"
+  },
   "checks": {
     "must_not": [],
     "gates": ["must_not"],

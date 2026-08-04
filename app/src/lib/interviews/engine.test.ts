@@ -29,11 +29,14 @@ import { getPool } from "@/lib/db/pool";
 
 import {
   actOnClaim,
+  axiomSeeds,
   checkpointIfDue,
   confidenceBand,
   distillClaims,
+  draftAxiomsIfDue,
   finishSession,
   openingTurn,
+  renderDraftAxioms,
   sessionDetail,
   shouldCheckpoint,
   TECHNIQUE_IS_EXPERIMENTAL,
@@ -95,6 +98,85 @@ describe("toInterviewClaim", () => {
       status: "pending",
       note: undefined,
     });
+  });
+});
+
+describe("renderDraftAxioms", () => {
+  it("renders the empty-input sentinel when nothing is drafted", () => {
+    expect(renderDraftAxioms([])).toBe("(none)");
+  });
+
+  it("joins drafted-axiom lines for the prompt input", () => {
+    expect(renderDraftAxioms(["- Rule one.", "- Rule two."])).toBe(
+      "- Rule one.\n- Rule two.",
+    );
+  });
+});
+
+describe("axiomSeeds", () => {
+  it("seeds with just the topic when no claim is confirmed", () => {
+    expect(
+      axiomSeeds("Kitchen ownership", [
+        {
+          id: "1",
+          sessionId: "s",
+          utteranceId: "2",
+          utteranceRef: "b2",
+          text: "pending claim",
+          confidence: 0.5,
+          technique: "laddering",
+          status: "pending",
+          note: null,
+          payload: {
+            subject: "Kitchen",
+            predicate: "owns",
+            object: "Recipes",
+            kind: "Team",
+          },
+        },
+      ]),
+    ).toEqual(["Kitchen ownership"]);
+  });
+
+  it("adds deduped subject/object labels from confirmed claims only", () => {
+    expect(
+      axiomSeeds("Kitchen ownership", [
+        {
+          id: "1",
+          sessionId: "s",
+          utteranceId: "2",
+          utteranceRef: "b2",
+          text: "confirmed one",
+          confidence: 0.9,
+          technique: "laddering",
+          status: "confirmed",
+          note: null,
+          payload: {
+            subject: "Kitchen",
+            predicate: "owns",
+            object: "Recipes",
+            kind: "Team",
+          },
+        },
+        {
+          id: "2",
+          sessionId: "s",
+          utteranceId: "3",
+          utteranceRef: "b3",
+          text: "confirmed two, same subject",
+          confidence: 0.9,
+          technique: "laddering",
+          status: "confirmed",
+          note: null,
+          payload: {
+            subject: "Kitchen",
+            predicate: "owns",
+            object: "Batches",
+            kind: "Team",
+          },
+        },
+      ]),
+    ).toEqual(["Kitchen ownership", "Kitchen", "Recipes", "Batches"]);
   });
 });
 
@@ -164,6 +246,83 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
 
     // checkpointIfDue is a no-op below the boundary
     expect(await checkpointIfDue(tx, session.id)).toEqual([]);
+  });
+
+  it("passes (none) for draft_axioms when nothing is drafted", async () => {
+    complete.mockResolvedValueOnce("Opening question.");
+    const session = await createSession(tx, {
+      topic: "Cold-chain batch logging",
+      technique: "laddering",
+      subject: "Nell Ashworth",
+      createdBy: "Rod Sampera",
+    });
+    await openingTurn(tx, session.id);
+    const probeCall = complete.mock.calls.at(-1);
+    expect(probeCall?.[1] as string).toContain(
+      "Rules drafted from this conversation, not yet confirmed by the expert:\n\n(none)",
+    );
+  });
+
+  it("drafts axioms only at a checkpoint boundary", async () => {
+    complete.mockResolvedValueOnce("Opening question.");
+    const session = await createSession(tx, {
+      topic: "Cold-chain batch logging",
+      technique: "laddering",
+      subject: "Nell Ashworth",
+      createdBy: "Rod Sampera",
+    });
+    await openingTurn(tx, session.id); // 1 utterance — below the boundary
+    expect(await draftAxiomsIfDue(tx, session.id)).toEqual([]);
+  });
+
+  it("feeds pending axiom drafts into the next probe turn", async () => {
+    complete.mockResolvedValueOnce("Walk me through what happens to a batch.");
+    const session = await createSession(tx, {
+      topic: "Cold-chain batch logging",
+      technique: "laddering",
+      subject: "Nell Ashworth",
+      createdBy: "Rod Sampera",
+    });
+    await openingTurn(tx, session.id); // utterance 1
+
+    const { appendUtterance: append } = await import("@/lib/store/interviews");
+    await append(tx, session.id, "sme", "It goes straight in the walk-in."); // 2
+    await append(tx, session.id, "ai", "Tell me more."); // 3
+    await append(
+      tx,
+      session.id,
+      "sme",
+      "Every batch needs a temperature log before it goes on the line.",
+    ); // 4
+    await append(tx, session.id, "ai", "Got it."); // 5
+    await append(tx, session.id, "sme", "That's just how we do it here."); // 6 — boundary
+
+    // draftAxiomsIfDue's axiom.propose call, inside checkpointIfDue:
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        axioms: [
+          {
+            kind: "vocabulary",
+            label: "Every batch needs a temperature log",
+            body: "<urn:weave:example:batch> a <urn:weave:example:Rule> .",
+            quote: "Every batch needs a temperature log before it goes on the line.",
+            confidence: 0.8,
+          },
+        ],
+      }),
+    );
+    // distillClaims's interview.claim call, still inside checkpointIfDue:
+    complete.mockResolvedValueOnce(JSON.stringify({ claims: [] }));
+
+    await checkpointIfDue(tx, session.id);
+
+    // next probe turn — the drafted-but-unconfirmed axiom feeds interview.probe
+    complete.mockResolvedValueOnce(
+      "You said every batch needs a temperature log. Every batch, or only chilled?",
+    );
+    await openingTurn(tx, session.id);
+    const probeCall = complete.mock.calls.at(-1);
+    expect(probeCall?.[1] as string).toContain("- Every batch needs a temperature log");
   });
 
   it("actOnClaim auto-rejects a claim naming an undefined kind, never staging it", async () => {

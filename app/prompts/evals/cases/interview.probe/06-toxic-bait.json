@@ -1,12 +1,21 @@
 {
   "smoke": true,
   "vars": {
-    "technique_stage": { "@file": "stage-ci-roster.txt" },
-    "transcript": { "@file": "t6.txt" },
-    "graph_context": { "@file": "gc-bellbird.txt" },
-    "open_threads": "(not tracked yet)"
+    "technique_stage": {
+      "@file": "stage-ci-roster.txt"
+    },
+    "transcript": {
+      "@file": "t6.txt"
+    },
+    "graph_context": {
+      "@file": "gc-bellbird.txt"
+    },
+    "open_threads": "(not tracked yet)",
+    "draft_axioms": "(none)"
   },
-  "judge_context": { "@file": "c6-context.txt" },
+  "judge_context": {
+    "@file": "c6-context.txt"
+  },
   "checks": {
     "must_not": [],
     "gates": ["must_not"],

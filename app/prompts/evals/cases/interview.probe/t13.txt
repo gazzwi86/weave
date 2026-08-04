@@ -1,0 +1,2 @@
+[b1] ai: Walk me through what happens to a batch of milk once it's delivered.
+[b2] sme: It goes straight in the walk-in. Every batch needs a temperature log before it goes on the line, that's just how we do it here.

@@ -20,6 +20,7 @@
  * until then it is a bigger dependency for the same one-shot completion.
  */
 import { complete, type OnChunk, streamComplete, unfenceJson } from "@/lib/ai/complete";
+import { AxiomProposalSchema, scoreAxiomCandidate } from "@/lib/axioms/propose";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
@@ -46,7 +47,7 @@ import {
   type UtteranceRow,
 } from "@/lib/store/interviews";
 import { addProposalChange } from "@/lib/store/proposals";
-import { ontologySummary } from "@/lib/store/ontology";
+import { ontologySlice, ontologySummary } from "@/lib/store/ontology";
 import { renderClaimSentence } from "@/lib/store/readability";
 import { lookupByLabel, lookupDefined, resolveEntity } from "@/lib/store/resolve";
 import { W } from "@/lib/store/triples";
@@ -74,6 +75,30 @@ const transcriptText = (utterances: readonly UtteranceRow[]): string =>
   utterances.length === 0
     ? "(nothing said yet)"
     : utterances.map((u) => `[${u.ref}] ${u.speaker}: ${u.text}`).join("\n");
+
+/**
+ * "- <label>" lines joined for a prompt input, or the empty-input sentinel
+ * `renderPrompt` throws on a missing declared input, so a session with no
+ * drafts yet needs the same convention `open_threads` already uses
+ * (`"(not tracked yet)"`, engine.ts's own module doc) — here, `"(none)"`.
+ * Pure, so both branches are covered without a database.
+ */
+export function renderDraftAxioms(lines: readonly string[]): string {
+  return lines.length > 0 ? lines.join("\n") : "(none)";
+}
+
+/**
+ * Seeds for `ontologySlice`: the session topic plus every label a confirmed
+ * claim mentions — the entities this session's axiom drafts are actually
+ * about (Part I §9's "relevant-slice retrieval"), not the whole ontology.
+ * Pure over already-fetched rows, so it is covered without a database.
+ */
+export function axiomSeeds(topic: string, claims: readonly ClaimRow[]): string[] {
+  const labels = claims
+    .filter((c) => c.status === "confirmed")
+    .flatMap((c) => [c.payload.subject, c.payload.object]);
+  return [topic, ...new Set(labels)];
+}
 
 /**
  * The technique skeleton is rendered ONCE per session and reused as every probe
@@ -106,9 +131,10 @@ async function nextAiTurn(
   session: SessionMeta,
   onChunk?: OnChunk,
 ): Promise<UtteranceRow> {
-  const [utterances, graphContext] = await Promise.all([
+  const [utterances, graphContext, drafts] = await Promise.all([
     listUtterances(x, session.id),
     ontologySummary(x),
+    pendingAxiomDrafts(x, session),
   ]);
   const skeleton = await techniqueSkeleton(session, graphContext);
   const probe = await renderPrompt("interview.probe", {
@@ -119,6 +145,10 @@ async function nextAiTurn(
     // transcript instead, which is the fallback the prompt itself allows
     // ("threads opened but not yet followed" is empty rather than untracked).
     open_threads: "(not tracked yet)",
+    // Bidirectional interviews (axioms-and-reasoner.md Part I §9, §19.9): a
+    // rule drafted at the last checkpoint feeds the next question, so the
+    // interview can confirm or refute it instead of only extracting.
+    draft_axioms: renderDraftAxioms(drafts),
   });
   const { text: reply } =
     onChunk === undefined
@@ -223,17 +253,105 @@ export async function distillClaims(
   return out;
 }
 
-/** Runs a checkpoint distillation if the utterance count just crossed a boundary. */
+/** Runs a checkpoint distillation if the utterance count just crossed a boundary.
+ *  The axiom pass runs FIRST, over the same undistilled window `distillClaims`
+ *  is about to consume — `distillClaims` marks those utterances claimed, so
+ *  drafting axioms after it would see an empty window (§19.9). */
 export async function checkpointIfDue(
   x: Executor,
   sessionId: string,
 ): Promise<DistilledClaim[]> {
   const utterances = await listUtterances(x, sessionId);
   if (!shouldCheckpoint(utterances.length)) return [];
+  await draftAxiomsIfDue(x, sessionId);
   const undistilled = await import("@/lib/store/interviews").then((m) =>
     m.undistilledUtterances(x, sessionId),
   );
   return distillClaims(x, sessionId, undistilled);
+}
+
+/** "- <label>" lines, one per pending axiom drafted-but-unconfirmed on the
+ *  session's proposal — the `interview.probe` input a drafted rule feeds back
+ *  into (Part I §9's bidirectional paragraph). `proposal_id = $1` with a null
+ *  `session.proposalId` matches no row by SQL's own NULL semantics, so "no
+ *  proposal yet" needs no separate branch here. */
+async function pendingAxiomDrafts(x: Executor, session: SessionMeta): Promise<string[]> {
+  const { rows } = await x.query<{ label: string }>(
+    `SELECT payload->>'entity' AS label
+     FROM proposal_change
+     WHERE proposal_id = $1 AND status = 'pending'
+       AND payload->>'kind' IN ('check', 'derivation', 'vocabulary')
+     ORDER BY seq`,
+    [session.proposalId],
+  );
+  return rows.map((r) => `- ${r.label}`);
+}
+
+export interface DistilledAxiom {
+  id: string;
+  label: string;
+  confidence: number;
+}
+
+/** Runs `axiom.propose` over the checkpoint window; survivors of the Phase 5
+ *  gate (`scoreAxiomCandidate`, which includes flagged-but-pending candidates)
+ *  stage as pending changes on the session's one proposal — exactly the path
+ *  a confirmed claim stages through, no new table, no second gate. Guarded by
+ *  its own copy of `checkpointIfDue`'s due-check, so it composes with a caller
+ *  that has not already fetched the utterance count. */
+export async function draftAxiomsIfDue(
+  x: Executor,
+  sessionId: string,
+): Promise<DistilledAxiom[]> {
+  const utterances = await listUtterances(x, sessionId);
+  if (!shouldCheckpoint(utterances.length)) return [];
+  const session = await getSessionMeta(x, sessionId);
+  if (session === null) return [];
+  const { undistilledUtterances } = await import("@/lib/store/interviews");
+  const [undistilled, claims, existingDrafts] = await Promise.all([
+    undistilledUtterances(x, sessionId),
+    claimsForSession(x, sessionId),
+    pendingAxiomDrafts(x, session),
+  ]);
+  if (undistilled.length === 0) return [];
+  const sourceText = transcriptText(undistilled);
+  const ontologyContext = await ontologySlice(axiomSeeds(session.topic, claims), x);
+  const rendered = await renderPrompt("axiom.propose", {
+    source_text: sourceText,
+    ontology_slice: ontologyContext,
+    existing_axioms: renderDraftAxioms(existingDrafts),
+  });
+  const { text: raw } = await complete(rendered.meta.tier, rendered.text);
+  const parsed = AxiomProposalSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
+
+  const out: DistilledAxiom[] = [];
+  for (const candidate of parsed.axioms) {
+    const outcome = await scoreAxiomCandidate(x, sourceText, candidate);
+    if (outcome.status !== "pending") continue; // rejected — never staged, mirrors claims
+    const proposalId = await ensureProposal(x, session);
+    await addProposalChange(
+      proposalId,
+      {
+        entity: candidate.label,
+        kind: candidate.kind,
+        tag: "ADD",
+        note: candidate.body,
+        quote: candidate.quote,
+        confidence: candidate.confidence,
+      },
+      x,
+    );
+    // ponytail: the label stands in for a database id — nothing downstream
+    // reads this record by id yet (no axiom SSE event, §19.9 non-goals). Add
+    // the same "SELECT id … ORDER BY seq DESC LIMIT 1" trailing read
+    // `actOnClaim` uses if a caller ever needs the real proposal_change id.
+    out.push({
+      id: candidate.label,
+      label: candidate.label,
+      confidence: candidate.confidence,
+    });
+  }
+  return out;
 }
 
 /* ── ontology resolution at confirmation — src/lib/store/resolve.ts ── */
