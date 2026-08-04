@@ -1,8 +1,7 @@
-import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
-
 import type { AxTab } from "./axiomsDerive";
 import { ChecksPanel, type ChecksPanelProps } from "./ChecksPanel";
 import { DerivationsPanel } from "./DerivationsPanel";
+import { QuestionsPanel } from "./QuestionsPanel";
 import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
 import { VocabularyPanel } from "./VocabularyPanel";
 
@@ -12,9 +11,9 @@ import { VocabularyPanel } from "./VocabularyPanel";
  * testable function instead of inflating the template's CC (same split
  * GovernanceTabPanels.tsx used before Governance was deleted).
  *
- * Statements, Checks, Derivations and Vocabulary are real panels. Questions is
- * the last placeholder, and Phase 3b task 4 is building it. Derivations is
- * self-contained rather than props-driven: see DerivationsPanel.tsx's header.
+ * Every tab is a real panel now: Phase 3b filled the last three. Derivations,
+ * Vocabulary and Questions are self-contained rather than props-driven, because
+ * each fetches its own slice; see DerivationsPanel.tsx's header for the reasoning.
  */
 export interface AxiomsTabPanelsProps {
   tab: AxTab;
@@ -31,9 +30,5 @@ export function AxiomsTabPanels({
   if (tab === "checks") return <ChecksPanel {...checks} />;
   if (tab === "derivations") return <DerivationsPanel />;
   if (tab === "vocabulary") return <VocabularyPanel />;
-  return (
-    <EmptyState icon="shield" title="Questions — coming in Phase 4">
-      Competency questions the reasoner can answer land here in Phase 4.
-    </EmptyState>
-  );
+  return <QuestionsPanel />;
 }

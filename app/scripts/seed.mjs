@@ -824,6 +824,28 @@ async function seedGovernance(x, gov) {
 }
 
 /**
+ * Competency questions (Phase 3b, .claude/plans/axioms-and-reasoner.md §19.6 task 4):
+ * a saved SPARQL ASK/SELECT plus its expected shape, run on demand from the Questions
+ * tab. `created_by: "seed"` matches every other demo-authored row.
+ */
+async function seedCompetency(x, questions) {
+  await upsert(
+    x,
+    "competency_question",
+    questions.map((q) => ({
+      id: q.id,
+      question: q.question,
+      sparql: q.sparql,
+      expect_kind: q.expectKind,
+      expect_value: q.expectValue,
+      source: q.source ?? null,
+      created_by: "seed",
+    })),
+    ["id"],
+  );
+}
+
+/**
  * A sign-in-able account per human member — so `docker compose up` produces a demo
  * anybody can open, not a login screen with no valid credential behind it.
  *
@@ -967,6 +989,7 @@ const run = async () => {
     await seedIntegrations(tx, read("integrations"));
     await seedModels(tx, read("models"));
     await seedGovernance(tx, read("governance"));
+    await seedCompetency(tx, read("competency"));
     await seedProposals(tx, read("proposals"), graph.versions);
     await seedInterviews(tx, read("interviews"));
     await seedWiki(tx, read("wiki"), mainId);

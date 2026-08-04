@@ -50,6 +50,7 @@ import { OWL_RL_RULES } from "../reason/owlrl";
 import { runFixpoint, type FiredFact } from "../reason/fixpoint";
 import { startDerivationRun } from "../reason/run";
 import { latestDerivations, listAxioms, loadRules, ruleBodies } from "../reason/store";
+import { runQuestions } from "../store/competency";
 import type { AgentPrincipal } from "../mcp/tokens";
 import { getUserName } from "../mcp/tokens";
 import { openProposal } from "../mcp/open-proposal";
@@ -357,6 +358,32 @@ export const GRAPH_TOOLS = {
       const axioms = await listAxioms({ kind, enabled }, x);
       const bodies = await ruleBodies(x);
       return ok(axioms.map((a) => ({ ...a, body: bodies.get(a.iri) ?? null })));
+    },
+  }),
+
+  competency_check: tool({
+    description:
+      "Runs every enabled competency question (axioms-and-reasoner.md\n" +
+      "§16.2, §19.6) against the main graph and reports which ones the model\n" +
+      "cannot yet answer. A question naming a type/property/entity IRI the\n" +
+      "model has no word for is reported inert, not failing — a different gap\n" +
+      "from one that ran and found nothing. Pass `id` to check a single\n" +
+      "question instead of the whole set.",
+    access: "read",
+    permission: null,
+    inputSchema: { id: z.string().optional() },
+    run: async ({ id }, { x }) => {
+      const { passed, total, results } = await runQuestions(x);
+      const scoped = id === undefined ? results : results.filter((r) => r.id === id);
+      const failures = scoped
+        .filter((r) => !r.passed)
+        .map((r) => ({
+          question: r.question,
+          inert: r.inert,
+          expected: r.expected,
+          got: r.got,
+        }));
+      return ok({ passed, total, failures });
     },
   }),
 

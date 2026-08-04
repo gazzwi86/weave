@@ -20,6 +20,13 @@ import {
 import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts";
 import { OperationPoliciesResponseSchema } from "./operation-policy.ts";
 import {
+  CompetencyQuestionsResponseSchema,
+  NewCompetencyQuestionSchema,
+  RunCompetencyQuestionsResponseSchema,
+  SavedCompetencyQuestionSchema,
+  UpdateCompetencyQuestionSchema,
+} from "./competency.ts";
+import {
   AxiomsResponseSchema,
   DerivationRunDetailViewSchema,
   DerivationRunEnqueuedSchema,
@@ -1005,6 +1012,86 @@ const ROUTES_RAW: RouteDef[] = [
     responses: [
       { status: 200, description: "Run detail", schema: DerivationRunDetailViewSchema },
       PROBLEM_404,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/competency-questions",
+    tag: "Reasoner",
+    summary: "List competency questions with their enforceability verdict",
+    description:
+      "Every saved question (axioms-and-reasoner.md §16.2, §19.6 task 4) plus " +
+      "whether it can run at all right now — a question naming a type/property/" +
+      "entity IRI the model has no word for is `enforceable: false` " +
+      "(`inertReason` names the missing IRI), never blocked from saving.",
+    responses: [
+      {
+        status: 200,
+        description: "Questions",
+        schema: CompetencyQuestionsResponseSchema,
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/competency-questions",
+    tag: "Reasoner",
+    summary: "Hand-author a competency question",
+    description:
+      "Saves a SPARQL ASK/SELECT plus its expected shape. Gated `graph:stage` — " +
+      "the same cost as staging any other change.",
+    body: NewCompetencyQuestionSchema,
+    responses: [
+      {
+        status: 201,
+        description: "Question saved",
+        schema: SavedCompetencyQuestionSchema,
+      },
+      PROBLEM_400,
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "patch",
+    path: "/api/v1/competency-questions/{id}",
+    tag: "Reasoner",
+    summary: "Edit a competency question",
+    params: [{ name: "id", description: "Question id" }],
+    body: UpdateCompetencyQuestionSchema,
+    responses: [
+      {
+        status: 200,
+        description: "Question saved",
+        schema: SavedCompetencyQuestionSchema,
+      },
+      PROBLEM_400,
+      PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "delete",
+    path: "/api/v1/competency-questions/{id}",
+    tag: "Reasoner",
+    summary: "Delete a competency question",
+    params: [{ name: "id", description: "Question id" }],
+    responses: [{ status: 204, description: "Deleted" }, PROBLEM_403, PROBLEM_404],
+  },
+  {
+    method: "post",
+    path: "/api/v1/competency-questions/run",
+    tag: "Reasoner",
+    summary: "Run every enabled competency question",
+    description:
+      "Runs each enabled question against the main graph and returns the score " +
+      "(`passed`/`total`) plus a per-question verdict. Gated `graph:read` — a " +
+      "run reads the graph, it never writes it.",
+    responses: [
+      {
+        status: 200,
+        description: "Score + results",
+        schema: RunCompetencyQuestionsResponseSchema,
+      },
     ],
   },
   {

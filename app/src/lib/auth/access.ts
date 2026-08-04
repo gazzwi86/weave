@@ -430,6 +430,30 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     path: /^\/api\/v1\/types\/[^/]+$/,
     permission: "governance:shape",
   },
+  // Running a competency question is a read of the current model, the same
+  // cost as any other query (axioms-and-reasoner.md §19.6 task 4).
+  {
+    method: "POST",
+    path: /^\/api\/v1\/competency-questions\/run$/,
+    permission: "graph:read",
+  },
+  // Saving/editing/deleting a question stages model content — the same tier as
+  // any other staged change (§19.6 G2 addition: questions are editable).
+  {
+    method: "POST",
+    path: /^\/api\/v1\/competency-questions$/,
+    permission: "graph:stage",
+  },
+  {
+    method: "PATCH",
+    path: /^\/api\/v1\/competency-questions\/[^/]+$/,
+    permission: "graph:stage",
+  },
+  {
+    method: "DELETE",
+    path: /^\/api\/v1\/competency-questions\/[^/]+$/,
+    permission: "graph:stage",
+  },
 ];
 
 /**

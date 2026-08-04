@@ -41,6 +41,7 @@ describe("the model's tool surface", () => {
         "sparql",
         "validate",
         "list_axioms",
+        "competency_check",
         "constraints_for",
       ].sort((a, b) => a.localeCompare(b)),
     );

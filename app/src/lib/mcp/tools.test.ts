@@ -81,6 +81,9 @@ vi.mock("../reason/store", () => ({
   latestDerivations,
 }));
 
+const runQuestions = vi.hoisted(() => vi.fn());
+vi.mock("../store/competency", () => ({ runQuestions }));
+
 const { buildMcpServer } = await import("./tools");
 
 const fakeExecutor = {} as Executor;
@@ -125,6 +128,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "propose_mutations",
         "write_wiki_page",
         "list_axioms",
+        "competency_check",
         "constraints_for",
         "may_i",
         "run_derivation",
@@ -599,6 +603,66 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     const first = (result.content as { type: string; text: string }[])[0];
     expect(first.text).toContain("urn:weave:axiom:1");
     expect(first.text).toContain("CONSTRUCT");
+  });
+
+  it("reports competency failures with expected and got", async () => {
+    runQuestions.mockResolvedValueOnce({
+      passed: 1,
+      total: 3,
+      results: [
+        {
+          id: "cq-pass",
+          question: "Is Kitchen a domain?",
+          passed: true,
+          inert: false,
+          expected: "true",
+          got: "true",
+        },
+        {
+          id: "cq-fail",
+          question: "Does a domain own the loyalty driver?",
+          passed: false,
+          inert: false,
+          expected: "true",
+          got: "false",
+        },
+        {
+          id: "cq-inert",
+          question: "Does the invented term hold?",
+          passed: false,
+          inert: true,
+          expected: "true",
+          got: "cannot run: no type, property or entity named 'urn:weave:invented'",
+        },
+      ],
+    });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({ name: "competency_check", arguments: {} });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    const body = JSON.parse(first.text) as {
+      passed: number;
+      total: number;
+      failures: { question: string; inert: boolean; expected: string; got: string }[];
+    };
+    expect(body).toEqual({
+      passed: 1,
+      total: 3,
+      failures: [
+        {
+          question: "Does a domain own the loyalty driver?",
+          inert: false,
+          expected: "true",
+          got: "false",
+        },
+        {
+          question: "Does the invented term hold?",
+          inert: true,
+          expected: "true",
+          got: "cannot run: no type, property or entity named 'urn:weave:invented'",
+        },
+      ],
+    });
   });
 
   it("answers constraints_for with checks and derivations for a seeded entity", async () => {
