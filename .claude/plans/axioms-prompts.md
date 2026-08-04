@@ -28,7 +28,7 @@ Invariants, never violate:
 - A green gate is necessary and not sufficient. `pnpm gate` runs no coverage, no
   CRAP and no Playwright. Touching `app/src/` also needs `pnpm test` and
   `pnpm crap`. Touching UI or routes also needs `pnpm e2e`. Say which you ran.
-- Never raise a threshold in `app/gate-thresholds.json`.
+- Never lower a threshold in `app/gate-thresholds.json`.
 - THE LAW: delete superseded content in the same change that supersedes it.
 - Prove a test fails before you fix it. Red to green evidence, every time.
 - Sub-agents never commit. The main thread merges and commits.

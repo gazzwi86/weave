@@ -2182,10 +2182,23 @@ Red-to-green evidence for every behavioural change per `CLAUDE.md`.
 
 **Goal.** Put operation-policy properties on `task` entities
 (`weave:agentExecutable`, `weave:humanOnly` plus `weave:humanOnlyReason`,
-`weave:escalatesTo`, `weave:escalationWindow`), ship the
-`MODEL → Agent permissions` bulk-edit matrix at `/agent-permissions`, and add
-the `operation_policy` and `glossary_lookup` MCP tools. An agent can then ask
-"may I run this unsupervised, who do I escalate to, and in what window".
+`weave:escalatesTo`, `weave:escalationWindow`), ship the bulk-edit matrix as a
+section of **Settings → Models & AI**, and add the `operation_policy` and
+`glossary_lookup` MCP tools. An agent can then ask "may I run this unsupervised,
+who do I escalate to, and in what window".
+
+*Amended 2026-08-04 by the G2 review.* The matrix was going to be its own
+Constitution page at `/agent-permissions`. It is not: it lives beside the
+providers and tiers it constrains, in `SettingsModelsTemplate.tsx`. There is no
+new route, no nav entry and no palette entry, which also removes this phase's
+only overlap with Phase 3a.
+
+**What a human-only row means, decided in the same review.** The agent still does
+the work. It stages an ordinary proposal carrying an agent chip and rings the
+bell, and a person approves it on Versions like any other proposal. There is no
+separate approvals queue. This phase writes the properties an agent reads; Phase
+4 owns the staging path itself. Say it in the section copy so the matrix does not
+read as "the agent is blocked".
 
 **Phase 2b does NOT depend on Phase 2** (ruled 2026-08-03). It needs only
 Phase 1. The properties are ordinary graph data and both MCP tools are reads
@@ -2295,11 +2308,12 @@ the matrix writes through `POST /api/v1/proposals/{id}/changes`, which
 already exists and is already gated `graph:stage`.
 Acceptance: route test green; `pnpm openapi:check` clean.
 
-**Task 4: the matrix view.**
-Create `app/src/app/(workspace)/agent-permissions/page.tsx`,
-`app/src/ui/templates/agent-permissions/AgentPermissionsTemplate.tsx`,
-`agentPermissionsDerive.ts` plus `.test.ts`, and
-`AgentPermissionsTemplate.stories.tsx`.
+**Task 4: the matrix section.**
+Create `app/src/ui/templates/settings/AgentPermissionsCard.tsx` and
+`agentPermissionsDerive.ts` plus `.test.ts`, and render the card from
+`SettingsModelsTemplate.tsx` beneath the existing prices card. Extend the
+existing `SettingsModelsTemplate.stories.tsx` rather than adding a second story
+file. No new route and no new page directory.
 
 The CRAP budget is load-bearing (Part I section 15): the template holds
 layout and cell inputs only. Every diff, validation and grouping lives in
@@ -2335,10 +2349,15 @@ Container: `useQuery` on `/api/v1/operation-policies`, `useGates()` for the
 `graph:stage` capability, and `useCanvasDrafts` (read its test first) to
 resolve the draft proposal; save posts one `diffToChange` result per dirty
 row through the existing changes endpoint, then invalidates. Copy the
-draft, dirty, single-save, `PermissionNote` gating shape from `PricesCard`.
-No nav or palette entry: Phase 3a owns `workspaceNav.tsx` and
-`paletteItems.ts`, and touching them here creates the merge conflict the
-fan-out exists to avoid. Until 3a lands the page is reachable by URL only.
+draft, dirty, single-save, `PermissionNote` gating shape from `PricesCard`,
+which sits directly above it in the same template.
+
+Selection plus a bulk bar is the point, not a per-row form: a checkbox column,
+and one bar reading "Set selected: agent-executable / human-only". A per-task
+form is how a matrix like this never gets filled in.
+
+No nav or palette entry, and none is needed: the settings sidebar already routes
+to Models & AI. Do not touch `workspaceNav.tsx` or `paletteItems.ts`.
 Acceptance: derive tests green; stories render all matrix states (empty,
 seeded, dirty, gated).
 
@@ -2390,7 +2409,12 @@ Acceptance: the four tool tests below green.
 
 ### Non-goals
 
-- Do NOT touch `workspaceNav.tsx` or `paletteItems.ts`. Phase 3a.
+- Do NOT touch `workspaceNav.tsx` or `paletteItems.ts`. Phase 3a owns both, and
+  after the G2 review this phase has no reason to: the matrix is a settings
+  section, not a page.
+- Do NOT create `/agent-permissions` or any new route for the matrix.
+- Do NOT touch `prototype.html`. Phase 3a owns the prototype sync, including
+  flipping this surface's `mock-ahead` comment to `impl-sync`.
 - Do NOT widen the shared `node.values` pivot in `store/triples.ts`.
 - Do NOT import anything from `lib/reason/`. This phase has no reasoner
   dependency; keeping it that way is what lets it run parallel with Phase 2.
@@ -2404,211 +2428,165 @@ Acceptance: the four tool tests below green.
 
 From `app/`: `pnpm gate` pasted verbatim, plus `pnpm test`, `pnpm crap`,
 `pnpm e2e` (a route and UI were touched), `pnpm openapi:check`. State which
-you ran. Manual proof: an MCP call to `operation_policy` for the seeded
+you ran, and run each whole: a CRAP number produced by excluding a file is not a
+CRAP number. Manual proof: an MCP call to `operation_policy` for the seeded
 human-only task returns the reason, the escalation target and the window.
 
 ## 19.5 Phase 3a execution guide
 
-**Goal.** Land the navigation and page shells alone, before any tab content:
-`/axioms` (four-tab shell), nav and palette entries for Axioms and Agent
-permissions, `/governance` relabelled "Policy sources" with its Rules tab
-removed, `/governance?tab=rules` redirecting to `/axioms?tab=checks`, and the
-prototype brought in sync. Landing this alone keeps the conflict-prone shared
-files out of the Phase 3b worktrees.
+*Rewritten 2026-08-04. The G2 review replaced the information architecture this
+guide was written against, so every route and nav change below is new. The old
+version landed `/axioms` and `/agent-permissions` and relabelled `/governance`
+to "Policy sources". None of that survives.*
 
-**Blocked by Phase 1** (the Checks data is axiom-keyed). Phase 2b's
-`/agent-permissions` page should be merged first so the nav entry points at a
-real page; if it is not, add the nav entry anyway and note the 404 window in
-your report.
+**Goal.** Land the navigation and the page shells alone, before any tab content.
+`/rules` with a five-tab shell, the nav restructured, `/governance` deleted with
+its two halves rehoused, the redirects that keep old links working, and
+`prototype.html`'s `mock-ahead` comments for these surfaces flipped to
+`impl-sync`. Landing alone keeps the conflict-prone shared files out of the
+Phase 3b worktrees.
+
+**Blocked on Phase 1**, which is done: the Checks data is axiom-keyed already.
+Phase 2b ships the Agent permissions matrix into Settings and touches neither
+`workspaceNav.tsx` nor `paletteItems.ts`, so the two can run in either order.
+
+### The target information architecture
+
+The UI word is **Rules**. The code word stays `axiom`: the table, `axiom.propose`,
+`AxiomsTemplate`. One screen holds every rule, in the order a rule comes into
+being.
+
+```
+MODEL                          TOOLS
+  Explore                        Import          <- gains a Documents tab
+  Types                          Interviews
+  Entities                       Insights
+  Rules        /rules
+    Statements   <- from /governance
+    Checks       <- from /governance?tab=rules
+    Derivations
+    Vocabulary
+    Questions
+  Ask
+  Glossary     <- moves up from the old Governance group
+```
+
+`/governance` is deleted, not relabelled. Its documents view becomes the
+Documents tab on Import, so a document enters the system in exactly one place.
+Its statements view becomes the first tab of Rules, so a governing sentence sits
+beside the check it compiled into. The Agent permissions matrix is not on this
+sidebar at all: Phase 2b puts it in Settings → Models & AI.
 
 ### Read first
 
 | File | Why |
 |---|---|
-| Part I sections 4(d), 13, 14, 15 | The relabel decision, the fan-out plan, the CRAP mandate. |
-| `app/src/ui/templates/workspace-shell/workspaceNav.tsx` | `CONSTITUTION_SIDEBAR` (L22), the Model group (L25-34), the Governance group (L43-49), `ITEM_ROUTES` (~L102). Two maps to edit per new page. |
-| `app/src/ui/organisms/command-palette/paletteItems.ts` | `PAGE_LABELS` keyed by the same item ids. |
-| `app/src/app/(workspace)/governance/page.tsx` | The container you will add the redirect to, and the container pattern the axioms page copies. |
-| `app/src/ui/templates/governance/GovernanceTemplate.tsx` | Header L44-56 (the CRAP ceiling note), `GovTab`, `TABS`, and how `GovernanceTabPanels` keeps branches out of the template. |
-| `app/src/ui/templates/governance/RulesPanel.tsx`, `RuleDrawer.tsx`, `useGovernanceDrawers.ts` | The files that move. |
+| Part I sections 13, 15, and the G2 log entry in `axioms-progress.md` | The fan-out plan, the CRAP mandate, and the six rulings this guide implements. |
+| `prototype.html` | The built answer. `SIDEBARS.constitution`, `#sub-axioms` with its five tabs, `#sub-ce-ingest`'s `impTab`, and `cpContextLabel`. Read it before writing any TSX: the IA questions are settled there. |
+| `app/src/ui/templates/workspace-shell/workspaceNav.tsx` | `CONSTITUTION_SIDEBAR`, the Model group, the Governance group that goes away, and `ITEM_ROUTES`. Two maps per page. |
+| `app/src/ui/organisms/command-palette/paletteItems.ts` | `PAGE_LABELS`, keyed by the same item ids. |
+| `app/src/app/(workspace)/governance/page.tsx` | The container that becomes a redirect, and the container pattern `/rules` copies. |
+| `app/src/ui/templates/governance/GovernanceTemplate.tsx` | `GovTab`, `TABS`, and how `GovernanceTabPanels` keeps branches out of the template. The header comment names the CRAP ceiling; respect it. |
+| `app/src/ui/templates/governance/RulesPanel.tsx`, `StatementsPanel.tsx`, `DocumentsPanel.tsx`, `RuleDrawer.tsx`, `useGovernanceDrawers.ts` | The files that move, and where. |
 | `app/src/app/page.tsx` | The one `redirect()` precedent. |
-| `app/e2e/personas.ts`, `app/e2e/specs/accessibility.spec.ts` L91-105, `app/e2e/visual/surfaces.spec.ts` | Where routes register for e2e; the three-line visual spec shape. |
-| `prototype.html` | `SIDEBARS.constitution` around L15184-15235, `SECTION_LABEL` and `SUB_LABEL` L15236-15247, `#sub-governance` L9241-9457 as the section model. |
+| `app/e2e/personas.ts`, `app/e2e/specs/accessibility.spec.ts`, `app/e2e/visual/surfaces.spec.ts` | Where routes register for e2e, and the three-line visual spec shape. |
 
 ### Ordered tasks (one commit each)
 
-**Task 1: the Axioms shell.**
-Create `app/src/app/(workspace)/axioms/page.tsx` and
-`app/src/ui/templates/axioms/`: `AxiomsTemplate.tsx`,
-`AxiomsTabPanels.tsx`, `axiomsDerive.ts` plus `.test.ts`,
-`useAxiomsDrawers.ts`, `AxiomsTemplate.stories.tsx`.
+**Task 1: the `/rules` shell.**
+Create `app/src/app/(workspace)/rules/page.tsx` and
+`app/src/ui/templates/axioms/`: `AxiomsTemplate.tsx`, `AxiomsTabPanels.tsx`,
+`axiomsDerive.ts` plus `.test.ts`, `useAxiomsDrawers.ts`,
+`AxiomsTemplate.stories.tsx`. Directory named for the code word, route named for
+the UI word; say so in the template header so the next reader is not confused.
 
 ```ts
 // axiomsDerive.ts (pure)
-export type AxTab = "checks" | "derivations" | "vocabulary" | "questions";
+export type AxTab = "statements" | "checks" | "derivations" | "vocabulary" | "questions";
 export const AXIOM_TABS: readonly { id: AxTab; label: string }[] = [
+  { id: "statements", label: "Statements" },
   { id: "checks", label: "Checks" },
   { id: "derivations", label: "Derivations" },
   { id: "vocabulary", label: "Vocabulary" },
   { id: "questions", label: "Questions" },
 ];
-export function parseAxiomsTab(v: string | null): AxTab; // fallback "checks"
+export function tabFromParam(raw: string | null): AxTab;  // unknown falls back to "statements"
 ```
 
-```ts
-// useAxiomsDrawers.ts: ONE useReducer, ALL FOUR drawer slots pre-allocated
-// NOW so the 3b worktrees never edit this shared file.
-interface AxiomsDrawerState {
-  check: { open: boolean; axiomIri: string | null };
-  fact: { open: boolean; runId: string | null; seq: number | null };
-  question: { open: boolean; id: string | null };
-}
-export function useAxiomsDrawers(): {
-  state: AxiomsDrawerState;
-  openCheck(axiomIri: string): void;
-  openFact(runId: string, seq: number): void;
-  openQuestion(id: string): void;
-  closeAll(): void;
-};
-```
+Every panel except Statements and Checks is an empty placeholder naming its
+phase. Phase 3b fills them.
 
-`AxiomsTemplate.tsx` holds layout ONLY: `PageHeader` (eyebrow
-"Constitution", title "Axioms"), `Tabs` over `AXIOM_TABS`, and
-`AxiomsTabPanels`. `AxiomsTabPanels.tsx` renders one clearly separated
-placeholder block per tab (an `EmptyState`-style pane naming the coming
-panel) so the 3b worktrees each replace a line-disjoint block. The container
-in `page.tsx` copies the governance container: `Suspense`,
-`useSearchParams` for `?tab=` and `?axiom=`, `useQuery(["governance"])` for
-the rules data the Checks tab needs from task 3, `LoadingPane` and
-`ErrorPane` gating.
-Acceptance: `axiomsDerive.test.ts` green; the page renders four tabs over
-placeholders in the story.
+**Task 2: move the two panels, delete `/governance`.**
+One commit, because THE LAW says the deletion ships with what supersedes it.
+`StatementsPanel.tsx` moves to `ui/templates/axioms/`, unchanged in behaviour.
+`RulesPanel.tsx` moves and becomes the Checks panel. `DocumentsPanel.tsx` moves
+to `ui/templates/ingest/` and renders as a tab on the Import page. Then delete
+`app/src/app/(workspace)/governance/page.tsx`'s template body,
+`GovernanceTemplate.tsx`, `GovernanceTabPanels.tsx` and their stories and tests,
+leaving `page.tsx` as a redirect only.
 
-**Task 2: nav and palette.**
-Modify `app/src/ui/templates/workspace-shell/workspaceNav.tsx`: add
-`{ id: "axioms", label: "Axioms" }` and
-`{ id: "agent-permissions", label: "Agent permissions" }` to the Model group
-of `CONSTITUTION_SIDEBAR`; relabel the `governance` item from "Constitution
-rules" to "Policy sources"; add both routes to `ITEM_ROUTES`. Modify
-`paletteItems.ts`: `PAGE_LABELS` gains `axioms` and `agent-permissions`, and
-the `governance` entry's name becomes "Policy sources". Update
-`workspaceNav.test.tsx` and `paletteItems.test.ts` in the same commit; write
-the failing assertions first.
-Acceptance: both unit test files green with the new names.
+**Task 3: the redirects.**
+`/governance?tab=rules` and `/governance?tab=statements` to the matching `/rules`
+tab. `/governance?tab=docs` and bare `/governance` to Import's Documents tab.
+`/axioms` to `/rules`, since Phase 0's prototype comments and the plan both used
+that name and links may exist. Keep the `rule=` deep-link parameter working:
+`?tab=rules&rule=<iri>` becomes `?tab=checks&axiom=<iri>`.
 
-**Task 3: Policy sources: relabel, detab, move, redirect.**
-One commit, per THE LAW, so the Rules surface is moved rather than orphaned
-or duplicated:
+**Task 4: nav and palette.**
+`workspaceNav.tsx`: the Model group becomes Explore, Types, Entities, Rules, Ask,
+Glossary. The Governance group is deleted. Import keeps its Tools slot. Update
+`ITEM_ROUTES` and `PAGE_LABELS` together, and add palette entries for each Rules
+tab, matching the prototype's five.
 
-- `git mv app/src/ui/templates/governance/RulesPanel.tsx app/src/ui/templates/axioms/RulesPanel.tsx`
-  and the same for `RuleDrawer.tsx`; fix imports. The Checks placeholder in
-  `AxiomsTabPanels.tsx` now renders `RulesPanel`, and the axioms container
-  threads the same props the governance container passed (rules data,
-  `onCommitRule`, `onRetireRule`, gates). Copy those prop wirings verbatim
-  from `governance/page.tsx`; Phase 3b reshapes them.
-- `GovernanceTemplate.tsx`: `GovTab` narrows to `"docs" | "statements"`,
-  `TABS` drops the rules entry, the rule drawer state leaves
-  `useGovernanceDrawers.ts`, and the `PageHeader` title becomes
-  "Policy sources". Update `GovernanceTemplate.stories.tsx`.
-- `governance/page.tsx` redirect, at the top of the container:
+**Task 5: Import grows a Documents tab.**
+The Import page gets the same two-tab treatment the prototype shows: Staged
+changes and Documents. Documents renders the moved panel plus its upload button.
 
-```tsx
-const tab = searchParams.get("tab");
-const rule = searchParams.get("rule");
-const router = useRouter();
-useEffect(() => {
-  if (tab === "rules") {
-    router.replace(
-      rule
-        ? `/axioms?tab=checks&axiom=${encodeURIComponent(rule)}`
-        : "/axioms?tab=checks",
-    );
-  }
-}, [tab, rule, router]);
-if (tab === "rules") return <LoadingPane label="Opening Axioms" />;
-```
-
-- Grep the app for `tab=rules` and `newRule=` links (Versions deep links,
-  notifications, palette actions such as `action:new-rule`) and repoint each
-  at `/axioms?tab=checks`. Delete what is superseded in this same commit.
-
-Acceptance: governance renders two tabs titled Policy sources; the e2e
-redirect test from task 5 passes; no reference to the old rules tab
-survives a repo-wide grep.
-
-**Task 4: prototype sync.**
-Phase 0 built these screens already, so this is a FLIP, not an add. In
-`prototype.html`: confirm `axioms` and `agent-permissions` sit in
-`SIDEBARS.constitution` with their `SECTION_LABEL` and `SUB_LABEL` entries and
-that Constitution rules now reads Policy sources, matching what task 1
-shipped. Then change the `<!-- mock-ahead: ... -->` comment on every surface
-this phase made real into
-`<!-- impl-sync 2026-MM-DD: AxiomsTemplate.tsx / AgentPermissionsTemplate.tsx -->`,
-naming the component and its file. Where the prototype and the shipped nav
-have drifted, the app wins and the prototype is corrected to match.
-Surfaces 3b has not built yet, the real tab panels, keep their `mock-ahead`
-comments, and 3b flips those when it lands.
-Acceptance: the prototype's constitution sidebar matches the app's; every
-surface this phase shipped carries an `impl-sync` comment naming its
-component and file; comment conventions per `CLAUDE.md`.
-
-**Task 5: e2e registration.**
-Modify `app/e2e/specs/accessibility.spec.ts`: `OWNER_AXE_ROUTES` gains
-`"/axioms?tab=checks"` and `"/agent-permissions"`, and the
-`"/governance?tab=rules"` entry becomes `"/governance?tab=statements"`.
-Modify `app/e2e/specs/workspace.spec.ts`: add the redirect test. Modify
-`app/e2e/visual/surfaces.spec.ts`: add the `axioms` screenshot in the
-three-line shape of the `glossary` spec; the baseline `axioms.png` is
-captured on the Linux runner (`pnpm e2e:visual`), not locally.
-Acceptance: `pnpm e2e` green; the new visual baseline committed from the
-Linux run.
+**Task 6: prototype sync.**
+Flip every `mock-ahead` comment covering a surface this phase built to
+`impl-sync 2026-08-04`, naming the component and file. Leave the comments on
+Derivations, Vocabulary, Questions, the Why panel and the derived rendering as
+`mock-ahead`: those are Phases 3b and 4. Do not restructure the prototype; it is
+already correct, and this task only records what has caught up with it.
 
 ### Named tests
 
-- `app/src/ui/templates/axioms/axiomsDerive.test.ts`
-  - `it("parses the tab parameter and falls back to checks")`
-  - `it("lists the four tabs in order")`
-- `app/src/ui/templates/workspace-shell/workspaceNav.test.tsx`
-  - `it("labels the governance item Policy sources")`
-  - `it("routes axioms and agent-permissions")`
-- `app/src/ui/organisms/command-palette/paletteItems.test.ts`
-  - `it("lists the Axioms and Agent permissions pages")`
-- `app/e2e/specs/workspace.spec.ts`
-  - `test("governance rules deep links land on Axioms checks")`
-- `app/e2e/visual/surfaces.spec.ts`
-  - `test("axioms")`
+- `app/src/ui/templates/axioms/axiomsDerive.test.ts`: `it("falls back to the statements tab for an unknown parameter")`, `it("keeps the five tabs in pipeline order")`.
+- `app/src/app/(workspace)/governance/page.test.ts` or the route's own test: `it("redirects the rules tab to /rules?tab=checks")`, `it("redirects a bare /governance to Import's documents tab")`, `it("carries a rule deep link through as axiom")`.
+- `app/e2e/specs/workspace.spec.ts`: the persona reaches Rules from the sidebar and sees five tabs.
+- `app/e2e/specs/accessibility.spec.ts`: `/rules` registers as a surface with zero moderate-plus violations.
 
 ### Precedent pointers
 
-- Container shape: `app/src/app/(workspace)/governance/page.tsx`.
-- Tab-branch extraction: `GovernanceTabPanels.tsx`.
-- Redirect: `app/src/app/page.tsx` (server) and the client
-  `router.replace` shape above (this codebase's workspace pages are client
-  components, so the client shape is the one to use here).
-- Visual spec: the `glossary` block in `app/e2e/visual/surfaces.spec.ts`.
+- Redirect: `app/src/app/page.tsx`.
+- Tab shell with panels split out to keep the template's CRAP down: `GovernanceTemplate.tsx` plus `GovernanceTabPanels.tsx`, which is exactly the shape being copied.
+- Surface registration for e2e and visual: `app/e2e/visual/surfaces.spec.ts`.
 
 ### Non-goals
 
-- Do NOT build any tab content beyond rendering the moved `RulesPanel`
-  under Checks. The four real panels are Phase 3b.
-- Do NOT touch `lib/` outside imports; this phase is UI wiring only.
-- Do NOT redesign `RulesPanel` while moving it. Move, compile, ship;
-  reshaping is 3b Checks.
-- Do NOT fork the prototype or add a second mock file.
+- No tab content beyond the two panels that move. Phase 3b owns the other three.
+- No Why panel, no derived rendering. Phase 4.
+- No Agent permissions anything. Phase 2b, in Settings.
+- No new API routes and no store changes. This phase is navigation and shells.
+- No visual baseline updates unless a moved panel genuinely changes a captured surface; if one does, say so in the report rather than regenerating quietly.
 
 ### Done when
 
-From `app/`: `pnpm gate` pasted verbatim, plus `pnpm test`, `pnpm crap`,
-`pnpm e2e`, and the `axioms.png` baseline from the Linux visual run. State
-which you ran. Manual proof: `/governance?tab=rules` lands on
-`/axioms?tab=checks` with the moved rules table rendering.
+`pnpm gate` pasted verbatim, plus `pnpm test`, `pnpm crap` and `pnpm e2e`, each
+run whole. Say which you ran. A person can reach every Rules tab from the
+sidebar, the palette and a bookmarked `/governance` link, and no route in the
+product still says "governance" in its UI copy.
 
 ## 19.6 Phase 3b execution guide
 
-**Goal.** Fill the four Axioms tab panels: Checks, Derivations, Vocabulary
-and Questions. Checks lands first and alone (it finishes the move Phase 3a
-started); the other three then run as parallel worktrees that each touch only
-their own files.
+**Goal.** Fill the Rules tab panels that Phase 3a left as placeholders:
+Derivations, Vocabulary and Questions. Checks and Statements already work,
+because 3a moved them across whole.
+
+*Amended 2026-08-04 by the G2 review.* The screen is called Rules, it has five
+tabs, and Statements is the first of them. The code word stays `axiom`, so the
+directory is still `ui/templates/axioms/`. Three panels fan out, not four:
+Checks needs only the reshaping in task 1.
 
 **Blocked by Phase 3a.** Derivations also needs Phase 2's API routes.
 Fan-out per section 11: every worktree uses `isolation: worktree`, agents do
@@ -2617,7 +2595,7 @@ order after Checks: Derivations first (largest), then Vocabulary, then
 Questions.
 
 **The CRAP budget is a task here, not a note.** `GovernanceTemplate.tsx` sat
-near the ceiling of 30 with three tabs; Axioms has four. The discipline that
+near the ceiling of 30 with three tabs; Rules has five. The discipline that
 keeps it green: `AxiomsTemplate.tsx` and `AxiomsTabPanels.tsx` stay layout
 only; every count, filter, grouping and row derivation lives in a pure
 derive file; drawer state stays in the `useAxiomsDrawers` reducer 3a
@@ -2641,6 +2619,30 @@ templates earn coverage in this repo.
 | `app/migrations/0023_axioms.sql` | The `competency_question` columns. |
 | `app/src/lib/store/glossary.ts` | Store shape for the two new store files. |
 | `app/src/ui/templates/activity/activityDerive.test.ts` | Derive tests over seed-fixture data, the pattern to copy. |
+
+### What the G2 review added to this phase
+
+Two panels gained behaviour the original guide did not plan for. Both are built
+in `prototype.html`; read it before designing anything.
+
+**Vocabulary and Questions are editable, and every edit is checked for
+enforceability as it is typed.** Add, edit and delete, each landing on a
+proposal like any other fact. The verdict line recomputes on every keystroke,
+the same wiring as the monotonicity gate: a vocabulary sentence must name terms
+the model actually has, and a question's terms must exist for it to run. Per
+section 8.6, resolution runs against type IRIs, property IRIs **and** entity
+IRIs, in that order, because `owl:sameAs` and a class assertion both name an
+individual. The verdict says which of the three it failed to find, because a
+missing property and a missing entity send the reader to different screens.
+
+**What cannot be enforced saves anyway, flagged inert.** It never runs, and the
+badge clears itself the day the missing term appears. Blocking the save was
+considered and rejected: a question you cannot answer yet is worth writing down.
+
+**A failing question names its gap and links to the fix.** There is no answer
+box. You do not answer a competency question by typing at it; you close the gap
+and it goes green by itself. The row carries the one-line gap, a button to the
+screen that closes it, and a Run button.
 
 ### Ordered tasks
 
