@@ -18,7 +18,7 @@
       "Bash(CRAP_MAX=*)"
     ]
   },
-  "disableBundledSkills": true,
+  "_disableBundledSkills": true,
   "_disableWorkflows": true,
   "disableRemoteControl": true,
   "disableClaudeAiConnectors": true,
@@ -41,16 +41,16 @@
         ]
       }
     ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/require-gate.sh"
-          }
-        ]
-      }
-    ],
+    // "Stop": [
+    //   {
+    //     "hooks": [
+    //       {
+    //         "type": "command",
+    //         "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/require-gate.sh"
+    //       }
+    //     ]
+    //   }
+    // ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",

@@ -36,6 +36,20 @@ tool ever changes the published graph.
   effect until then. Provide a clear note per change: a human reads it.
 - **write_wiki_page**: Stage a wiki page create/update on a proposal branch.
   Same review rule.
+- **list_axioms**: The stored axiom registry (checks, derivations, vocabulary),
+  optionally filtered by kind/enabled. Each derivation axiom carries its
+  rule body text.
+- **constraints_for**: What constrains one entity: its rdf:type classes, the SHACL
+  checks currently failing against it, and which axioms derived a fact about
+  it in the most recent completed derivation run.
+- **may_i**: The merge gate, read-only: would this change validate, and what
+  would it derive? Runs the same before/after SHACL diff `blockingViolations`
+  uses at merge, then reasons over the after-view. WRITES NOTHING: this is
+  data, not a runtime firewall; the merge gate itself still runs at merge time.
+- **run_derivation**: Run the OWL 2 RL fixed-point reasoner over a graph (default the
+  main graph) as a background job. Returns the run id; poll it, or check the
+  runs page. Derived facts land in derived_fact and, for a main-graph run,
+  urn:weave:graph:derived, never urn:weave:graph:main directly.
 
 There is no merge tool. Merging is a human's own act, done in the app: you stage,
 a person reviews and merges.

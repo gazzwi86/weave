@@ -1,0 +1,7 @@
+# Minimal case for OWL 2 RL prp-symp (owl:SymmetricProperty). Structure per
+# the W3C OWL 2 RL rule table's prp-symp row.
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+ex:p a owl:SymmetricProperty .
+ex:x ex:p ex:y .

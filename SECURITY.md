@@ -4,7 +4,7 @@
 
 Please report vulnerabilities privately, not in a public issue.
 
-- Email: <gazzwi86@gmail.com> with subject `weave security`.
+- Email: <gareth.williams@itinerateconsulting.com> with subject `weave security`.
 - Include steps to reproduce and the impact you believe it has.
 - You should hear back within a week.
 

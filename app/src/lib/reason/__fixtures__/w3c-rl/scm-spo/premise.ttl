@@ -1,0 +1,8 @@
+# Minimal case for OWL 2 RL scm-spo (subPropertyOf transitivity), authored
+# analogous to the W3C OWL 2 RL rule table (same structure as scm-sco, one
+# level up from classes to properties).
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+
+ex:p1 rdfs:subPropertyOf ex:p2 .
+ex:p2 rdfs:subPropertyOf ex:p3 .

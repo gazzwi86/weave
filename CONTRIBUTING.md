@@ -22,8 +22,8 @@ Welcome. This file is the short version: the full guides live in
 
 - **`pnpm gate` must pass** (run it in `app/`). Paste its output in your PR.
   No gate output, no review.
-- **Never raise a threshold.** Coverage floors and complexity caps live in
-  `app/gate-thresholds.json` and only ever tighten.
+- **Never lower a threshold.** Coverage floors and complexity caps live in
+  `app/gate-thresholds.json` and only ever tighten/raise.
 - **Delete superseded content in the same change that supersedes it.** No
   archived copies, no "old_" files, no dead flags.
 

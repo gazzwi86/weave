@@ -1,0 +1,7 @@
+# Minimal case for OWL 2 RL prp-spo1 (subPropertyOf triple propagation).
+# Structure per the W3C OWL 2 RL rule table's prp-spo1 row.
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+
+ex:p1 rdfs:subPropertyOf ex:p2 .
+ex:x ex:p1 ex:y .

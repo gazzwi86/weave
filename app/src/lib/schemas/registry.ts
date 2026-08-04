@@ -20,6 +20,13 @@ import {
 import { InsightRunEnqueuedSchema, InsightsResponseSchema } from "./insights.ts";
 import { OperationPoliciesResponseSchema } from "./operation-policy.ts";
 import {
+  AxiomsResponseSchema,
+  DerivationRunDetailSchema,
+  DerivationRunEnqueuedSchema,
+  DerivationRunsResponseSchema,
+  StartDerivationRunSchema,
+} from "./reason.ts";
+import {
   GovernanceResponseSchema,
   RuleDraftRequestSchema,
   RuleDraftResponseSchema,
@@ -931,6 +938,57 @@ const ROUTES_RAW: RouteDef[] = [
       { status: 200, description: "Updated finding", schema: DriftFindingSchema },
       PROBLEM_400,
       PROBLEM_403,
+      PROBLEM_404,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/axioms",
+    tag: "Reasoner",
+    summary: "List the stored axiom registry",
+    description:
+      "Checks, derivations and vocabulary axioms (axioms-and-reasoner.md §5), " +
+      "optionally filtered by kind/enabled.",
+    query: [
+      { name: "kind", description: "check | derivation | vocabulary" },
+      { name: "enabled", description: "true | false" },
+    ],
+    responses: [{ status: 200, description: "Axioms", schema: AxiomsResponseSchema }],
+  },
+  {
+    method: "post",
+    path: "/api/v1/derivations/runs",
+    tag: "Reasoner",
+    summary: "Enqueue an OWL 2 RL derivation run",
+    description:
+      "Runs the fixed-point rule loop (built-in OWL 2 RL plus stored derivation " +
+      "axioms) over `graph` (default the main graph) via a pg-boss job; derived " +
+      "facts land in `derived_fact`, and for a main-graph run also in " +
+      "`urn:weave:graph:derived`. Gated on `graph:stage` — the same cost as " +
+      "staging a proposal.",
+    body: StartDerivationRunSchema,
+    responses: [
+      { status: 202, description: "Run enqueued", schema: DerivationRunEnqueuedSchema },
+      PROBLEM_403,
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/derivations/runs",
+    tag: "Reasoner",
+    summary: "List derivation runs",
+    responses: [
+      { status: 200, description: "Runs", schema: DerivationRunsResponseSchema },
+    ],
+  },
+  {
+    method: "get",
+    path: "/api/v1/derivations/runs/{id}",
+    tag: "Reasoner",
+    summary: "One derivation run with its derived facts",
+    params: [{ name: "id", description: "Run id" }],
+    responses: [
+      { status: 200, description: "Run detail", schema: DerivationRunDetailSchema },
       PROBLEM_404,
     ],
   },

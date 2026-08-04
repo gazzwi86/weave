@@ -1,0 +1,58 @@
+# Fixture for the EYE differential (eye.differential.test.ts). Hand
+# authored, kept under 100 triples. Deliberately omits any
+# owl:FunctionalProperty / owl:InverseFunctionalProperty data: prp-fp and
+# prp-ifp have FILTER bodies with no N3 translation (toN3Rule returns null
+# for them), so EYE never runs them — data that would fire them here would
+# make the two engines' output sets diverge for a reason that has nothing to
+# do with a bug. Triple groups below, one per covered rule family:
+#
+#   ex:A..ex:E          scm-sco (4-deep subclass chain) + cax-sco (a class
+#                       member riding the chain up)
+#   ex:sp1/sp2/sp3      scm-spo (subproperty chain) + prp-spo1 (a triple
+#                       riding it up)
+#   ex:invP1/invP2      prp-inv1 and prp-inv2 (inverse pair, both directions)
+#   ex:transP           prp-trp (transitive property, 2-hop)
+#   ex:symP             prp-symp (symmetric property)
+#   ex:domP/ex:rngP     prp-dom and prp-rng (domain and range typing)
+#   ex:EC1/ex:EC2       cax-eqc1 and cax-eqc2 (equivalent classes, both
+#                       directions)
+
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+# scm-sco + cax-sco: a 4-deep subclass chain with one typed individual.
+ex:A rdfs:subClassOf ex:B .
+ex:B rdfs:subClassOf ex:C .
+ex:C rdfs:subClassOf ex:D .
+ex:D rdfs:subClassOf ex:E .
+ex:ind a ex:A .
+
+# scm-spo + prp-spo1: a subproperty chain with one triple riding it up.
+ex:sp1 rdfs:subPropertyOf ex:sp2 .
+ex:sp2 rdfs:subPropertyOf ex:sp3 .
+ex:m ex:sp1 ex:n .
+
+# prp-inv1 and prp-inv2: an inverse pair, exercised in both directions.
+ex:invP1 owl:inverseOf ex:invP2 .
+ex:x1 ex:invP1 ex:y1 .
+ex:x2 ex:invP2 ex:y2 .
+
+# prp-trp: a transitive property, 2-hop.
+ex:transP a owl:TransitiveProperty .
+ex:t1 ex:transP ex:t2 .
+ex:t2 ex:transP ex:t3 .
+
+# prp-symp: a symmetric property.
+ex:symP a owl:SymmetricProperty .
+ex:s1 ex:symP ex:s2 .
+
+# prp-dom and prp-rng: domain and range typing.
+ex:domP rdfs:domain ex:DomC .
+ex:domP rdfs:range ex:RngC .
+ex:dr1 ex:domP ex:dr2 .
+
+# cax-eqc1 and cax-eqc2: equivalent classes, both directions.
+ex:EC1 owl:equivalentClass ex:EC2 .
+ex:eqInd1 a ex:EC1 .
+ex:eqInd2 a ex:EC2 .

@@ -1,0 +1,7 @@
+# Minimal case for OWL 2 RL prp-dom (rdfs:domain typing). Structure per the
+# W3C OWL 2 RL rule table's prp-dom row.
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ex: <http://example.org/> .
+
+ex:p rdfs:domain ex:C .
+ex:x ex:p ex:y .

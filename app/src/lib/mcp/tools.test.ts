@@ -52,7 +52,34 @@ const invalidate = vi.hoisted(() => vi.fn());
 const validateGraph = vi.hoisted(() => vi.fn());
 vi.mock("../shacl", () => ({ getReport, invalidate, validateGraph }));
 
-vi.mock("../sparql/store", () => ({ getStore: () => ({}) }));
+const matchMock = vi.hoisted(() => vi.fn(() => [] as unknown[]));
+vi.mock("../sparql/store", () => ({ getStore: () => ({ match: matchMock }) }));
+
+const loadDeltaView = vi.hoisted(() => vi.fn());
+vi.mock("../sparql/branch", () => ({ loadDeltaView }));
+
+const blockingViolations = vi.hoisted(() => vi.fn(() => [] as unknown[]));
+const touchedNodes = vi.hoisted(() => vi.fn(() => new Set<string>()));
+vi.mock("../store/merge", () => ({ blockingViolations, touchedNodes }));
+
+const runFixpoint = vi.hoisted(() =>
+  vi.fn(() => ({ status: "fixed", iterations: 1, fired: [] as unknown[] })),
+);
+vi.mock("../reason/fixpoint", () => ({ runFixpoint }));
+
+const startDerivationRun = vi.hoisted(() => vi.fn());
+vi.mock("../reason/run", () => ({ startDerivationRun }));
+
+const listAxioms = vi.hoisted(() => vi.fn());
+const loadRules = vi.hoisted(() => vi.fn(() => ({ rules: [], skipped: [] })));
+const ruleBodies = vi.hoisted(() => vi.fn(() => new Map<string, string>()));
+const latestDerivations = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
+vi.mock("../reason/store", () => ({
+  listAxioms,
+  loadRules,
+  ruleBodies,
+  latestDerivations,
+}));
 
 const { buildMcpServer } = await import("./tools");
 
@@ -97,6 +124,10 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "open_proposal",
         "propose_mutations",
         "write_wiki_page",
+        "list_axioms",
+        "constraints_for",
+        "may_i",
+        "run_derivation",
       ].sort((a, b) => a.localeCompare(b)),
     );
   });
@@ -373,7 +404,11 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
       arguments: { graph: "urn:weave:branch:p1" },
     });
     expect(result.isError).not.toBe(true);
-    expect(validateGraph).toHaveBeenCalledWith(fakeExecutor, {}, "urn:weave:branch:p1");
+    expect(validateGraph).toHaveBeenCalledWith(
+      fakeExecutor,
+      expect.any(Object),
+      "urn:weave:branch:p1",
+    );
   });
 
   it("validate on a branch graph refuses cleanly when validation throws", async () => {
@@ -540,5 +575,129 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(addProposalChange).toHaveBeenCalledTimes(2);
     const first = (result.content as { type: string; text: string }[])[0];
     expect(first.text).toContain('"proposalId": "p1"');
+  });
+
+  it("lists axioms with their rule bodies", async () => {
+    listAxioms.mockResolvedValueOnce([
+      {
+        iri: "urn:weave:axiom:1",
+        kind: "derivation",
+        label: "example",
+        graph: "urn:weave:policy:core",
+        enabled: true,
+        severity: null,
+        source: null,
+        quote: null,
+      },
+    ]);
+    ruleBodies.mockResolvedValueOnce(
+      new Map([["urn:weave:axiom:1", "CONSTRUCT { ?s a ?c } WHERE { ?s a ?c }"]]),
+    );
+    const client = await connectedClient(READER);
+    const result = await client.callTool({ name: "list_axioms", arguments: {} });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("urn:weave:axiom:1");
+    expect(first.text).toContain("CONSTRUCT");
+  });
+
+  it("answers constraints_for with checks and derivations for a seeded entity", async () => {
+    matchMock.mockReturnValueOnce([{ object: { value: "bellbird:kind/System" } }]);
+    getReport.mockResolvedValueOnce({
+      report: {
+        results: [
+          {
+            focusNode: "bellbird:system/x",
+            resultPath: "bellbird:owner",
+            inversePath: false,
+            value: null,
+            resultSeverity: "Violation",
+            sourceShape: "urn:weave:axiom:check-owner",
+            sourceConstraintComponent: "sh:MinCountConstraintComponent",
+            resultMessage: "owner is required",
+          },
+        ],
+      },
+    });
+    latestDerivations.mockResolvedValueOnce(["owlrl:cax-sco"]);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "constraints_for",
+      arguments: { iri: "bellbird:system/x" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("bellbird:kind/System");
+    expect(first.text).toContain("check-owner");
+    expect(first.text).toContain("owlrl:cax-sco");
+  });
+
+  it("answers may_i with blocking violations and would-derive facts", async () => {
+    const before = { results: [] };
+    const after = { results: [{ resultSeverity: "Warning", focusNode: "x" }] };
+    loadDeltaView.mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    validateGraph.mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+    blockingViolations.mockReturnValueOnce([]);
+    loadRules.mockResolvedValueOnce({ rules: [], skipped: [] });
+    runFixpoint.mockReturnValueOnce({
+      status: "fixed",
+      iterations: 1,
+      fired: [
+        {
+          axiomIri: "owlrl:cax-sco",
+          iteration: 1,
+          quad: {
+            subject: { value: "bellbird:system/x" },
+            predicate: { value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" },
+            object: { value: "bellbird:kind/Base" },
+          },
+          premises: new Map(),
+        },
+      ],
+    });
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "may_i",
+      arguments: {
+        changes: [
+          {
+            op: "add",
+            s: "bellbird:system/x",
+            p: "bellbird:owner",
+            o: { type: "literal", value: "Jordan" },
+          },
+        ],
+      },
+    });
+    expect(result.isError).not.toBe(true);
+    const text = (result.content as { type: string; text: string }[])[0].text;
+    expect(text).toContain('"allowed": true');
+    expect(text).toContain("owlrl:cax-sco");
+  });
+
+  it("happy path: run_derivation as a contributor", async () => {
+    startDerivationRun.mockResolvedValueOnce("run-1");
+    const client = await connectedClient(CONTRIBUTOR);
+    const result = await client.callTool({
+      name: "run_derivation",
+      arguments: {},
+    });
+    expect(result.isError).not.toBe(true);
+    expect(startDerivationRun).toHaveBeenCalledWith(
+      "urn:weave:graph:main",
+      "Name for u-contrib",
+    );
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("run-1");
+  });
+
+  it("refuses run_derivation for a reader token", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "run_derivation",
+      arguments: {},
+    });
+    expect(result.isError).toBe(true);
+    expect(startDerivationRun).not.toHaveBeenCalled();
   });
 });

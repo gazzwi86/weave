@@ -12,6 +12,7 @@
  */
 import { matchQuads, type Triple } from "../db/quads";
 import type { Executor } from "../db/pool";
+import { DERIVED_GRAPH } from "../reason/store";
 
 import { bundlePath, renderPage, type WikiPage } from "./okf";
 import { s3Fetch } from "./s3";
@@ -33,10 +34,19 @@ export function exportKey(version: string): string {
   return `exports/${version.replace(/[^\w.-]+/g, "-")}.tar`;
 }
 
+/** Graph IRIs an export must never carry, however many quads they hold.
+ *  `DERIVED_GRAPH` is a reasoner cache, not something anyone asserted — an
+ *  export is what a customer walks away with, and shipping computed facts
+ *  as if they were graph content is how a re-run silently duplicates them
+ *  on re-import. */
+export const NON_EXPORTED_GRAPHS: readonly string[] = [DERIVED_GRAPH];
+
 /** Every named graph that has at least one quad, sorted for a stable bundle. */
 async function listGraphs(x: Executor): Promise<string[]> {
   const { rows } = await x.query<{ lexical: string }>(
-    `SELECT DISTINCT t.lexical FROM quad q JOIN term t ON t.id = q.g ORDER BY 1`,
+    `SELECT DISTINCT t.lexical FROM quad q JOIN term t ON t.id = q.g
+     WHERE t.lexical <> ALL($1) ORDER BY 1`,
+    [NON_EXPORTED_GRAPHS],
   );
   return rows.map((r) => r.lexical);
 }

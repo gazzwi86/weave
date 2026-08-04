@@ -1,0 +1,8 @@
+# Minimal case for OWL 2 RL prp-ifp (owl:InverseFunctionalProperty),
+# mirror of prp-fp. Structure per the W3C OWL 2 RL rule table's prp-ifp row.
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+ex:p a owl:InverseFunctionalProperty .
+ex:x1 ex:p ex:y .
+ex:x2 ex:p ex:y .

@@ -62,6 +62,8 @@ describe("POST /api/mcp — auth", () => {
     });
     const client = await connect("wvat_valid");
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(11);
+    // 9 before this epic, plus operation_policy and glossary_lookup from Phase 2b,
+    // plus list_axioms, constraints_for, may_i and run_derivation from Phase 2.
+    expect(tools).toHaveLength(15);
   });
 });

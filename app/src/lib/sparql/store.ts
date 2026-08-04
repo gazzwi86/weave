@@ -84,7 +84,7 @@ export const QUERY_LIMITS = {
 // occur, so "service" in a literal or an IRI never false-positives. Literals
 // first (an IRI cannot contain a quote, but a literal can contain `<`), then
 // comments, which cannot start inside either once both are gone.
-function stripLiteralsAndIris(sparql: string): string {
+export function stripLiteralsAndIris(sparql: string): string {
   return sparql
     .replace(/"""[\s\S]*?"""|'''[\s\S]*?'''/g, '""')
     .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, '""')
@@ -102,7 +102,7 @@ function stripLiteralsAndIris(sparql: string): string {
  * guard; a prefix `service:x` does not). Upgrade path: swap for a real parser
  * check if oxigraph ever exports one.
  */
-function assertWithinLimits(sparql: string): void {
+export function assertWithinLimits(sparql: string): void {
   if (sparql.length > QUERY_LIMITS.maxLength) {
     throw new Error(
       `query too long: ${String(sparql.length)} chars (max ${String(QUERY_LIMITS.maxLength)})`,

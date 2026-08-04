@@ -334,6 +334,13 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // Insights advises what to change next, so it costs what changing costs: whoever may
   // stage a proposal may ask for advice and promote a card into one.
   { method: "POST", path: /^\/api\/v1\/insights$/, permission: "graph:stage" },
+  // Running a derivation writes `derived_fact` rows and, for a main-graph run,
+  // `urn:weave:graph:derived` quads — the same cost as staging a proposal.
+  {
+    method: "POST",
+    path: /^\/api\/v1\/derivations\/runs$/,
+    permission: "graph:stage",
+  },
   // Marking a notification read is a member managing their OWN inbox state —
   // same seat as minting an agent token, not an admin action.
   {

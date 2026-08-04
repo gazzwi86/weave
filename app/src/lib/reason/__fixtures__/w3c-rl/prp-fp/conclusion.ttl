@@ -1,0 +1,7 @@
+# The rule's WHERE binds (y1,y2) in both orders (SPARQL has no ordering
+# constraint between the two ?x ?p ?y triples), so both directions fire.
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+ex:y1 owl:sameAs ex:y2 .
+ex:y2 owl:sameAs ex:y1 .

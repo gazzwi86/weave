@@ -1,0 +1,8 @@
+# Minimal case for OWL 2 RL cax-eqc2 (equivalentClass propagates membership
+# backward, mirror of cax-eqc1). Structure per the W3C OWL 2 RL rule table's
+# cax-eqc2 row.
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix ex: <http://example.org/> .
+
+ex:C1 owl:equivalentClass ex:C2 .
+ex:x a ex:C2 .

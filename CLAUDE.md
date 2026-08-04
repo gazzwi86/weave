@@ -2,7 +2,7 @@
 
 - Run `pnpm gate` (in `app/`) and paste its output **verbatim** before claiming done. No output, no acceptance.
 - **A green gate is necessary, not sufficient.** `pnpm gate` runs `test:unit`: no coverage, no CRAP, no Playwright. CI runs `pnpm test`, `pnpm crap`, `pnpm e2e` and `pnpm e2e:visual` as separate steps, so a gate can pass over a breached coverage floor or a broken e2e suite. Touching `app/src/` also runs `pnpm test` and `pnpm crap`. Touching UI or routes also runs `pnpm e2e`. Paste those too, and say which you ran.
-- Never raise a threshold. Thresholds live in `app/gate-thresholds.json`. If you change one, edit the tripwire test in the same diff.
+- Never lower a threshold. Thresholds live in `app/gate-thresholds.json`. If you change one, edit the tripwire test in the same diff.
 - THE LAW: delete superseded content in the same change that supersedes it.
 - Prove a test fails before you fix it. Provide red→green evidence for every behavioural change.
 - A stale container or a stale `tsconfig.tsbuildinfo` is not evidence. Rebuild before trusting green.
@@ -10,6 +10,14 @@
 - Every agent report includes the gate output plus a stated diff of what changed.
 
 Area-specific rules live in `.claude/rules/` and load only when a change touches their paths.
+
+Epic plans live in `.claude/plans/`, one file per epic, named for the epic. Git
+tracks them, so you review and version a plan like code. Write every plan as a
+handoff to a new session: state the decisions already made, say which bind, and
+give the evidence, so a later session does not reopen them. Prose lint covers
+plans at the relaxed tier, on purpose: a plan is the text a weaker model must
+follow, so it is the text that most needs plain words and short sentences.
+Delete a plan when its epic ships.
 
 # caveman / ponytail
 
