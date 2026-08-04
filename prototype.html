@@ -5962,7 +5962,7 @@
     }
     /* impl-sync 2026-08-01: entities and violations counts are buttons — entities opens
      the Entities screen, violations opens the failing rules (Topbar.tsx ExploreCounts
-     onViolationsClick → Constitution rules; entities route added in app/(workspace)/layout.tsx). */
+     onViolationsClick → Axioms → Checks; entities route added in app/(workspace)/layout.tsx). */
     #topbar-model .tk-link {
       background: none;
       border: none;
@@ -6604,7 +6604,7 @@
             <!-- impl-sync 2026-07-31: the counts render on EVERY route now — layout.tsx's
              deriveCounts feeds Topbar.tsx's ExploreCounts globally (hidden until the stats
              query lands, never zeroed); never hand-typed, same as fillTopKpis() below.
-             The violations cell is a button that opens the failing Constitution rules. -->
+             The violations cell is a button that opens the failing checks on Axioms. -->
             <div id="topbar-model">
               <span class="tk-rule"></span>
               <div class="tk-counts" id="topbar-counts"></div>
@@ -6789,7 +6789,7 @@
                     style="cursor: pointer"
                     onclick="
                       pageNotifRead(this);
-                      govJump('rules');
+                      axJump('checks');
                     "
                   >
                     <div class="ni" style="color: var(--danger)">
@@ -6810,7 +6810,7 @@
                       <b>DatasetClassificationShape violation</b> — the staff
                       dataset is missing a data classification.<span
                         class="when"
-                        >Constitution rules · Rules · 1h ago</span
+                        >Axioms · Checks · 1h ago</span
                       >
                     </div>
                     <div class="nd"></div>
@@ -8409,7 +8409,7 @@ SELECT ?entity WHERE {
                         class="echip"
                         id="cur-ver-shacl"
                         title="Open the failing rule so it can be resolved. Warnings don't block a publish; violations do."
-                        onclick="govJump('rules')"
+                        onclick="axJump('checks')"
                       ></button>
                       <span
                         class="echip"
@@ -9238,7 +9238,7 @@ SELECT ?entity WHERE {
               </div>
             </div>
 
-            <!-- GOVERNANCE (wave4a: Documents → Statements → Rules) -->
+            <!-- POLICY SOURCES (wave4a: Documents → Statements) -->
             <div class="subscreen content-page" id="sub-governance">
               <div class="content-inner">
                 <div class="page-eyebrow">Constitution</div>
@@ -9252,13 +9252,13 @@ SELECT ?entity WHERE {
                 >
                   <div>
                     <h1 class="page-title">
-                      Constitution rules<span data-qt="governance"></span>
+                      Policy sources<span data-qt="governance"></span>
                     </h1>
                     <!-- impl-sync 2026-07-31: renamed from "Governance" (GovernanceTemplate.tsx title, nav, palette; route unchanged) -->
+                    <!-- mock-ahead: renamed again to "Policy sources" and the Rules tab is DELETED here — rule content lives on Axioms → Checks. GovernanceTemplate.tsx keeps the /governance route. -->
                     <p class="page-sub">
-                      How the business governs itself — the source documents,
-                      the statements extracted from them, and the rules that
-                      enforce the checkable ones.
+                      How the business governs itself — the source documents and
+                      the statements extracted from them.
                     </p>
                   </div>
                   <button
@@ -9297,12 +9297,10 @@ SELECT ?entity WHERE {
                 >
                   <b style="color: var(--text)">Documents</b
                   ><span style="color: var(--text-subtle)">→</span
-                  ><b style="color: var(--text)">Statements</b
-                  ><span style="color: var(--text-subtle)">→</span
-                  ><b style="color: var(--text)">Rules</b>
+                  ><b style="color: var(--text)">Statements</b>
                   <span
                     >— sources are extracted into statements; the checkable ones
-                    compile to SHACL rules that validate the model.</span
+                    become Checks on the Axioms screen.</span
                   >
                 </div>
                 <div class="tabs">
@@ -9319,13 +9317,6 @@ SELECT ?entity WHERE {
                     onclick="govTab('statements')"
                   >
                     Statements<span data-qt="gov-statements"></span>
-                  </button>
-                  <button
-                    class="tab"
-                    data-govtab="rules"
-                    onclick="govTab('rules')"
-                  >
-                    Rules<span data-qt="gov-rules"></span>
                   </button>
                 </div>
 
@@ -9375,7 +9366,53 @@ SELECT ?entity WHERE {
                   <div id="statement-list"></div>
                 </div>
 
-                <div id="gov-rules" style="display: none">
+              </div>
+            </div>
+
+            <!-- AXIOMS -->
+            <!-- mock-ahead: MODEL → Axioms, four tabs; lands as app/src/app/(workspace)/axioms/page.tsx (AxiomsTemplate), absorbs /governance?tab=rules -->
+            <div class="subscreen content-page" id="sub-axioms">
+              <div class="content-inner">
+                <div class="page-eyebrow">Constitution</div>
+                <h1 class="page-title">Axioms</h1>
+                <p class="page-sub">
+                  The rules the model carries itself. Checks reject bad data.
+                  Derivations work out new facts. Vocabulary states what the
+                  types mean. Questions asks whether the model is finished.
+                </p>
+                <div class="tabs">
+                  <button
+                    class="tab active"
+                    data-axtab="checks"
+                    onclick="axTab('checks')"
+                  >
+                    Checks
+                  </button>
+                  <button
+                    class="tab"
+                    data-axtab="derivations"
+                    onclick="axTab('derivations')"
+                  >
+                    Derivations
+                  </button>
+                  <button
+                    class="tab"
+                    data-axtab="vocabulary"
+                    onclick="axTab('vocabulary')"
+                  >
+                    Vocabulary
+                  </button>
+                  <button
+                    class="tab"
+                    data-axtab="questions"
+                    onclick="axTab('questions')"
+                  >
+                    Questions
+                  </button>
+                </div>
+
+                <!-- mock-ahead: moved verbatim from #gov-rules; app impl reuses GovernanceTemplate's rules table -->
+                <div id="ax-checks">
                   <div class="kpi-row">
                     <div
                       class="stat-card"
@@ -9452,7 +9489,24 @@ SELECT ?entity WHERE {
                     — focus node, path, value, message.
                   </p>
                 </div>
-                <!-- /gov-rules -->
+                <!-- /ax-checks -->
+                <div id="ax-derivations" style="display: none"></div>
+                <div id="ax-vocabulary" style="display: none"></div>
+                <div id="ax-questions" style="display: none"></div>
+              </div>
+            </div>
+
+            <!-- AGENT PERMISSIONS -->
+            <!-- mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point -->
+            <div class="subscreen content-page" id="sub-agent-permissions">
+              <div class="content-inner">
+                <div class="page-eyebrow">Constitution</div>
+                <h1 class="page-title">Agent permissions</h1>
+                <p class="page-sub">
+                  Which tasks an agent may run on its own, and which need a
+                  person. An agent reads this before it acts.
+                </p>
+                <div id="ap-body"></div>
               </div>
             </div>
 
@@ -11182,7 +11236,7 @@ A unit of work inside a process, performed by an actor or component.</textarea>
                     "
                   >
                     Every entity of this type is checked on save — author the
-                    checks in plain English on Constitution rules → Rules.
+                    checks in plain English on Axioms → Checks.
                   </div>
                   <span class="hint"
                     >Stored as
@@ -14802,7 +14856,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             onclick="
               this.classList.add('read');
               closeFlyouts();
-              govJump('rules');
+              axJump('checks');
             "
           >
             <div class="ni" style="color: var(--danger)">
@@ -15343,6 +15397,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         ${item("i-tag", "Types", "", "", "types")}
         ${item("i-table", "Entities", "", "", "instances")}
         ${item("i-sparkles", "Ask", "", "", "query")}
+        ${item("i-brain", "Axioms", "", "", "axioms")}  <!-- mock-ahead: MODEL → Axioms, four tabs; lands as app/src/app/(workspace)/axioms/page.tsx (AxiomsTemplate), absorbs /governance?tab=rules -->
+        ${item("i-shield", "Agent permissions", "", "", "agent-permissions")}  <!-- mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point -->
       </div>
       <div class="sb-group"><div class="sb-group-label">Wiki</div>
         ${item("i-scroll", "Wiki", "", "", "wiki")}
@@ -15352,7 +15408,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       </div>
       <div class="sb-group"><div class="sb-group-label">Governance</div>
         ${item("i-book", "Glossary", "", "", "glossary")}
-        ${item("i-shield", "Constitution rules", "", "", "governance")}  <!-- impl-sync 2026-07-31: renamed from "Governance" (nav + palette + page title; /governance route unchanged). Goals & drivers page DELETED — goals are graph nodes now (kind goal, generics stratum) on the canvas and Entities register. -->
+        ${item("i-shield", "Policy sources", "", "", "governance")}  <!-- impl-sync 2026-07-31: renamed from "Governance" (nav + palette + page title; /governance route unchanged). Goals & drivers page DELETED — goals are graph nodes now (kind goal, generics stratum) on the canvas and Entities register. -->
       </div>
       <div class="sb-group"><div class="sb-group-label">Tools</div>
         ${item("i-upload", "Import", "", "", "ce-ingest")}
@@ -17085,7 +17141,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         document.getElementById("kpi-strip").innerHTML =
           `<div class="kpi" title="Everything modelled — one for each real thing in the business."><div class="v">${NODES.length}</div><div class="l">entities</div></div>` +
           `<div class="kpi" title="The typed links between entities — who owns what, what serves what."><div class="v">${EDGES.length}</div><div class="l">relations</div></div>` +
-          `<div class="kpi" title="Entities currently breaking a rule — see Constitution rules → Rules for which ones and why."><div class="v" style="color:var(--danger);">${VIOLATION_COUNT}</div><div class="l">violations</div></div>` +
+          `<div class="kpi" title="Entities currently breaking a rule — see Axioms → Checks for which ones and why."><div class="v" style="color:var(--danger);">${VIOLATION_COUNT}</div><div class="l">violations</div></div>` +
           `<div class="kpi" title="The frozen version answers are grounded in — edits stay on proposals until published."><div class="v">${CURRENT_VERSION}</div><div class="l">published</div></div>`;
       }
 
@@ -17118,8 +17174,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             "The typed links between entities — who owns what, what serves what.",
           ),
           /* impl-sync 2026-07-31: violations is a BUTTON — Topbar.tsx's ExploreCounts routes it
-         to the failing rules (onViolationsClick → Constitution rules → Rules tab). */
-          `<button class="tk tk-link" title="Open the rules that are failing" onclick="govJump('rules')"><span class="v" style="color:var(--danger);">${violations}</span><span class="l">violations</span></button>`,
+         to the failing rules (onViolationsClick → Axioms → Checks tab). */
+          `<button class="tk tk-link" title="Open the rules that are failing" onclick="axJump('checks')"><span class="v" style="color:var(--danger);">${violations}</span><span class="l">violations</span></button>`,
         ].join(
           '<span class="tk-sep"></span>',
         ); /* impl-sync 2026-07-31: hairline between each, matching ExploreCounts' per-span gap in Topbar.tsx */
@@ -18762,21 +18818,16 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           .forEach((t) =>
             t.classList.toggle("active", t.dataset.govtab === which),
           );
-        ["docs", "statements", "rules"].forEach(
+        ["docs", "statements"].forEach(
           (k) =>
             (document.getElementById("gov-" + k).style.display =
               k === which ? "block" : "none"),
         );
         document.getElementById("gov-new-label").textContent =
-          which === "rules"
-            ? "New rule"
-            : which === "statements"
-              ? "New statement"
-              : "Add document";
+          which === "statements" ? "New statement" : "Add document";
       }
       function govNew() {
-        if (govTabState === "rules") openRuleDrawer(null);
-        else if (govTabState === "statements")
+        if (govTabState === "statements")
           openStatementDrawer(
             null,
           ); /* impl-sync 2026-07-31: StatementDrawer.tsx */
@@ -18786,13 +18837,34 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       /* deep link: showSub('governance') + govJump(tab[, docFilter]) */
       function govJump(tab, doc) {
         switchSection("constitution");
-        showSub("governance", "Constitution rules");
+        showSub("governance", "Policy sources");
         if (doc !== undefined) {
           govDocFilter = doc || "all";
           govStatusFilter = "all";
           buildStatements();
         }
         govTab(tab);
+      }
+      /* mock-ahead: AxiomsTemplate tab switch; mirrors govTab() */
+      let axTabState = "checks";
+      function axTab(which) {
+        axTabState = which;
+        document
+          .querySelectorAll("#sub-axioms .tab")
+          .forEach((t) =>
+            t.classList.toggle("active", t.dataset.axtab === which),
+          );
+        ["checks", "derivations", "vocabulary", "questions"].forEach(
+          (k) =>
+            (document.getElementById("ax-" + k).style.display =
+              k === which ? "block" : "none"),
+        );
+      }
+      /* deep link: showSub('axioms') + axJump(tab) */
+      function axJump(tab) {
+        switchSection("constitution");
+        showSub("axioms", "Axioms");
+        axTab(tab);
       }
       /* wave2b: rule drawer — 17-kind target select, live SHACL preview, message validation */
       function openRuleDrawer(name) {
@@ -19158,7 +19230,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       /* ---- impl-sync 2026-07-31: the global New menu (Topbar.tsx NEW_MENU_ITEMS) — six
      creates, each routing to the surface that owns the flow (proposal drawer on
      Versions, entity/relationship on Explore, type drawer on Types, rule drawer on
-     Constitution rules, term drawer on Glossary). Role-blocked entries are HIDDEN in
+     Axioms → Checks, term drawer on Glossary). Role-blocked entries are HIDDEN in
      app, not disabled — see the RBAC note at the header markup. ---- */
       function buildNewMenu() {
         document.getElementById("new-menu").innerHTML =
@@ -19166,7 +19238,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
        <div class="menu-item" onclick="closeNewMenu();canvasNewEntity()">${ICON("i-plus")}New entity</div>
        <div class="menu-item" onclick="closeNewMenu();openRelModal(selectedNodeId)">${ICON("i-git")}New relationship</div>
        <div class="menu-item" onclick="closeNewMenu();switchSection('constitution');showSub('types','Types');openDrawer('new')">${ICON("i-tag")}New type</div>
-       <div class="menu-item" onclick="closeNewMenu();govJump('rules');openRuleDrawer(null)">${ICON("i-shield")}New rule</div>
+       <div class="menu-item" onclick="closeNewMenu();axJump('checks');openRuleDrawer(null)">${ICON("i-shield")}New rule</div>
        <div class="menu-item" onclick="closeNewMenu();switchSection('constitution');showSub('glossary','Glossary');openTermDrawer()">${ICON("i-book")}New term</div>`;
       }
       /* mock-ahead: Topbar.tsx's NewMenu (app/src/ui/organisms/topbar/Topbar.tsx) is a plain
@@ -19417,26 +19489,57 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         },
         /* impl-sync 2026-07-31: "Constitution rules" (renamed from Governance, paletteItems.ts);
        Goals & drivers page entry deleted — goals live on the canvas as `goal` nodes. */
+        /* mock-ahead: renamed again to "Policy sources"; the third entry now points at
+       Axioms → Checks, and two new entries cover Axioms and Agent permissions. */
         {
           group: "Pages",
           icon: "i-shield",
-          name: "Constitution rules — Documents",
+          name: "Policy sources — Documents",
           type: "Constitution",
           go: () => govJump("docs"),
         },
         {
           group: "Pages",
           icon: "i-shield",
-          name: "Constitution rules — Statements",
+          name: "Policy sources — Statements",
           type: "Constitution",
           go: () => govJump("statements"),
         },
         {
           group: "Pages",
           icon: "i-shield",
-          name: "Constitution rules — Rules",
+          name: "Axioms — Checks",
           type: "Constitution",
-          go: () => govJump("rules"),
+          go: () => axJump("checks"),
+        },
+        {
+          group: "Pages",
+          icon: "i-brain",
+          name: "Axioms — Derivations",
+          type: "Constitution",
+          go: () => axJump("derivations"),
+        },
+        {
+          group: "Pages",
+          icon: "i-brain",
+          name: "Axioms — Vocabulary",
+          type: "Constitution",
+          go: () => axJump("vocabulary"),
+        },
+        {
+          group: "Pages",
+          icon: "i-brain",
+          name: "Axioms — Questions",
+          type: "Constitution",
+          go: () => axJump("questions"),
+        },
+        {
+          group: "Pages",
+          icon: "i-shield",
+          name: "Agent permissions",
+          type: "Constitution",
+          go: () =>
+            palGoSub("constitution", "agent-permissions", "Agent permissions"),
         },
         {
           group: "Pages",
@@ -19596,7 +19699,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           name: "New rule",
           type: "Create",
           go: () => {
-            govJump("rules");
+            axJump("checks");
             openRuleDrawer(null);
           },
         },
@@ -20320,7 +20423,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         return `<div class="prop-detail" onclick="event.stopPropagation()">
       <p style="margin:0 0 10px; font-size:var(--text-md); color:var(--text-muted);">${p.intent} <span class="mono" style="font-size:var(--text-xs); color:var(--text-subtle);">· prov:hadPlan</span></p>
       <div style="border:1px solid var(--border-soft); border-radius:var(--radius-lg); margin-bottom:12px; overflow:hidden;">${rows}</div>
-      ${p.softNote ? `<div style="display:flex; align-items:center; gap:8px; font-size:var(--text-md); color:var(--warn); margin-bottom:10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>1 soft issue became a Warning on the changeset — <span class="lnk" style="color:var(--accent); cursor:pointer;" onclick="govJump('rules')">view in Rules</span>.</div>` : ""}
+      ${p.softNote ? `<div style="display:flex; align-items:center; gap:8px; font-size:var(--text-md); color:var(--warn); margin-bottom:10px;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>1 soft issue became a Warning on the changeset — <span class="lnk" style="color:var(--accent); cursor:pointer;" onclick="axJump('checks')">view in Rules</span>.</div>` : ""}
       ${
         p.blocking && p.blocking.length
           ? `<div style="border:1px solid color-mix(in srgb, var(--danger) 45%, transparent); background:color-mix(in srgb, var(--danger) 6%, transparent); border-radius:var(--radius-lg); padding:12px 14px; margin-bottom:10px;">
@@ -20503,7 +20606,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           "success",
           `Merged “${p.name}” into main — ${p.changes.filter((c) => c.st === "accepted").length} changes on the changeset.${carriedNote}`,
           "View in Rules",
-          () => govJump("rules"),
+          () => axJump("checks"),
         );
         buildProposals();
       }
@@ -21249,7 +21352,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         );
       }
       function jumpToShape(shapeId) {
-        govJump("rules");
+        axJump("checks");
         ruleOpen = RULES.findIndex((r) => r.id === shapeId);
         buildRules();
       }
@@ -21623,9 +21726,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           "Page edits become PAGE changes on the same proposals as model edits — one review, one history.",
         ],
         governance: [
-          "Constitution rules",
-          "How the business governs itself, in one place: the source documents, the individual statements extracted from them, and the machine-checked rules the checkable statements compile into.",
-          "Documents → Statements → Rules — each tab is one step of that pipeline.",
+          "Policy sources",
+          "Where the rules come from: the source documents and the individual statements extracted from them. The checkable statements become Checks on the Axioms screen.",
+          "Documents → Statements — each tab is one step of that pipeline.",
         ],
         "gov-docs": [
           "Documents",
@@ -21637,8 +21740,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           "One card per governing sentence, quoted verbatim with its source kept (dcterms:source · prov:wasQuotedFrom). The MUST / SHOULD / MAY wording maps to Violation / Warning / Info severity.",
           "Enforced statements link to the SHACL shape that checks them; the rest are recorded only until you compile them into a rule.",
         ],
-        "gov-rules": [
-          "Rules",
+        "ax-checks": [
+          "Checks",
           "A rule is a SHACL constraint checked automatically on every save — like “every dataset must carry a data classification”. Break a violation-severity rule and the edit is rejected with a plain-English reason.",
           "Severity: violation blocks the edit · warning flags it · info is advisory.",
         ],
@@ -23510,7 +23613,11 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           glossary: () =>
             `Glossary — ${TERMS.length} terms, ${glossaryGapNodes().length} uncovered entities`,
           governance: () =>
-            `Constitution rules — ${{ docs: "Documents", statements: "Statements", rules: "Rules" }[govTabState]} tab`,
+            `Policy sources — ${{ docs: "Documents", statements: "Statements" }[govTabState]} tab`,
+          axioms: () =>
+            `Axioms — ${{ checks: "Checks", derivations: "Derivations", vocabulary: "Vocabulary", questions: "Questions" }[axTabState]} tab`,
+          "agent-permissions": () =>
+            `Agent permissions — ${AGENT_TASKS.length} tasks`,
           "ce-ingest": () => `Import — ${MUTS.length} staged changes`,
           "ce-reasoning": () =>
             `Insights — ${INSIGHT_CARDS.length} suggestions`,
