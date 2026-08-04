@@ -21,4 +21,31 @@ describe("ChatThread", () => {
     rerender(<ChatThread typing>hi</ChatThread>);
     expect(screen.getByRole("status", { name: "Assistant is typing" })).toBeTruthy();
   });
+
+  it("shows the streaming draft instead of the dots once text arrives", () => {
+    const { rerender } = render(
+      <ChatThread typing draftText="">
+        hi
+      </ChatThread>,
+    );
+    expect(screen.getByRole("status", { name: "Assistant is typing" })).toBeTruthy();
+    rerender(
+      <ChatThread typing draftText="Go on">
+        hi
+      </ChatThread>,
+    );
+    expect(
+      screen.getByRole("status", { name: "Assistant is replying" }).textContent,
+    ).toBe("Go on");
+    expect(screen.queryByRole("status", { name: "Assistant is typing" })).toBeNull();
+  });
+
+  it("ignores draftText once typing stops", () => {
+    render(
+      <ChatThread typing={false} draftText="Go on">
+        hi
+      </ChatThread>,
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 });

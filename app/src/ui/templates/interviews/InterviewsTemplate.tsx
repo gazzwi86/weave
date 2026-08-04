@@ -32,6 +32,8 @@ export interface InterviewsTemplateProps {
   creating: boolean;
   onStartSession: (topic: string, technique: Technique, subject: string) => void;
   sending: boolean;
+  /** The AI's reply streaming in — forwarded to `SessionView`'s `ChatThread`. */
+  draftReply?: string;
   onSend: (text: string) => void;
   onClaimAction: (claimId: string, action: "confirm" | "reject") => void;
   pendingClaimIds?: ReadonlySet<string>;
@@ -60,6 +62,7 @@ export function InterviewsTemplate({
   creating,
   onStartSession,
   sending,
+  draftReply,
   onSend,
   onClaimAction,
   pendingClaimIds,
@@ -125,6 +128,7 @@ export function InterviewsTemplate({
         <SessionView
           session={session}
           sending={sending}
+          draftReply={draftReply}
           onSend={onSend}
           onClaimAction={onClaimAction}
           pendingClaimIds={pendingClaimIds}

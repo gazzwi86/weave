@@ -17,13 +17,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import type { AskActivity } from "@ui/templates/ask/AskTemplate";
 import { ASK_EXAMPLES, type AskExampleId } from "@ui/templates/ask/askExamples";
 import { AskTemplate } from "@ui/templates/ask/AskTemplate";
 import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
 import { ask as askStream } from "@/lib/api/sse-client";
+import type { AskPhaseEvent, AskTokenEvent } from "@/lib/schemas/ask";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
+import type { ModelsConfig } from "@/lib/schemas/models";
 import type { QueryResponse } from "@/lib/schemas/query";
 
 import { useAiKeyMissing, useGates } from "../useGates";
@@ -58,6 +61,42 @@ export default function AskPage() {
     queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
   });
 
+  // Real-event-driven progress for the streaming generate → run → repair loop
+  // — see AskTemplate's `askActivityLabel` doc for why nothing here is a
+  // timer-invented state. `askAttemptRef` resets the token buffer exactly
+  // when the contract says a fresh generation started: a `phase` with a new
+  // `attempt`.
+  const [askPhase, setAskPhase] = useState<AskPhaseEvent | undefined>(undefined);
+  const [askTokenKind, setAskTokenKind] = useState<AskTokenEvent["kind"] | undefined>(
+    undefined,
+  );
+  const [askPreview, setAskPreview] = useState("");
+  const [askStartedAt, setAskStartedAt] = useState<number | undefined>(undefined);
+  const [askElapsedMs, setAskElapsedMs] = useState(0);
+  const askAttemptRef = useRef<number | undefined>(undefined);
+
+  // Ticks only while a question is streaming, purely to display "how long has
+  // this been running" — it never decides which activity label shows.
+  useEffect(() => {
+    if (askStartedAt === undefined) return;
+    const id = setInterval(() => {
+      setAskElapsedMs(Date.now() - askStartedAt);
+    }, 250);
+    return () => {
+      clearInterval(id);
+    };
+  }, [askStartedAt]);
+
+  // Both nl2sparql prompts (prompts/nl2sparql.*.md) run on the 'fast' tier —
+  // the ledger (Settings → Models) is the only thing that knows which model
+  // currently serves it. Secondary: the activity indicator just omits the
+  // model name if this hasn't loaded yet.
+  const modelsConfigQuery = useQuery({
+    queryKey: ["models-config"],
+    queryFn: () => api<ModelsConfig>("/api/v1/models-config"),
+  });
+  const answeringModel = modelsConfigQuery.data?.data.tiers.fast.selected ?? undefined;
+
   // .SPEC.md §7 connect-key state: no connected provider → the AI half is paused.
   const keyMissing = useAiKeyMissing();
   const aiDisabled = keyMissing === true;
@@ -78,15 +117,52 @@ export default function AskPage() {
 
   // NL→SPARQL: the generated query replaces the editor's text, so what the
   // result answers is always visible and re-runnable (§5 "inspectable").
-  // mock-ahead for the UI pass: `askStream` also reports `onPhase`/`onToken`,
-  // which is the whole point of the route streaming — nothing renders them yet.
+  // `onPhase`/`onToken` feed the activity indicator (AskTemplate's
+  // `AskActivity`) — `askStream`'s resolved value is still the only thing
+  // that ever lands in the editor or the result pane; the streamed text is
+  // progress, not the query (see AskActivity's doc comment).
   const ask = useMutation({
-    mutationFn: (q: string) => askStream(q),
+    mutationFn: (q: string) =>
+      askStream(q, {
+        onPhase: (phase) => {
+          setAskPhase(phase);
+          if (askAttemptRef.current !== phase.attempt) {
+            askAttemptRef.current = phase.attempt;
+            setAskPreview("");
+            setAskTokenKind(undefined);
+          }
+        },
+        onToken: (token) => {
+          setAskTokenKind(token.kind);
+          if (token.kind === "text") setAskPreview((prev) => prev + token.text);
+        },
+      }),
+    onMutate: () => {
+      askAttemptRef.current = undefined;
+      setAskPhase(undefined);
+      setAskPreview("");
+      setAskTokenKind(undefined);
+      setAskStartedAt(Date.now());
+      setAskElapsedMs(0);
+    },
     onSuccess: (data) => {
       setSparql(data.sparql);
       setAskNote(data.note);
     },
+    onSettled: () => {
+      setAskStartedAt(undefined);
+    },
   });
+
+  const activity: AskActivity | undefined = ask.isPending
+    ? {
+        phase: askPhase,
+        tokenKind: askTokenKind,
+        preview: askPreview,
+        elapsedMs: askElapsedMs,
+        model: answeringModel,
+      }
+    : undefined;
 
   // The first example runs on arrival, so the surface opens on a real answer
   // rather than an empty pane (mock remediation R6). The ref keeps React 19's
@@ -125,6 +201,7 @@ export default function AskPage() {
         if (question.trim() !== "" && !ask.isPending) ask.mutate(question);
       }}
       asking={ask.isPending}
+      activity={activity}
       askNote={askNote}
       aiDisabled={aiDisabled}
       onConnectKey={() => {

@@ -15,6 +15,13 @@ export interface ChatThreadProps {
   children: ReactNode;
   /** Show the assistant-is-typing placeholder after the last message. */
   typing?: boolean;
+  /**
+   * The assistant's reply as it streams in, before it is persisted — shown as
+   * a live bubble in place of the dots once text starts arriving, so the
+   * turn is read being written rather than just "something is happening".
+   * Ignored while `typing` is false. Undefined/empty falls back to the dots.
+   */
+  draftText?: string;
   /** Accessible name for the log region. */
   label?: string;
   className?: string;
@@ -39,9 +46,25 @@ function TypingDots() {
   );
 }
 
+/** The reply being written, in the same bubble shape as a settled `ChatBubble`
+ * — swapped for the real transcript entry the moment the terminal `reply`
+ * event lands, so nothing here is ever mistaken for the persisted turn. */
+function DraftBubble({ text }: Readonly<{ text: string }>) {
+  return (
+    <div
+      role="status"
+      aria-label="Assistant is replying"
+      className="max-w-[88%] self-start rounded-xl rounded-bl-sm border border-border bg-surface px-3 py-2 text-md leading-[1.55] text-text-muted"
+    >
+      {text}
+    </div>
+  );
+}
+
 export function ChatThread({
   children,
   typing = false,
+  draftText,
   label = "Conversation",
   className,
 }: Readonly<ChatThreadProps>) {
@@ -51,7 +74,7 @@ export function ChatThread({
   useEffect(() => {
     const el = ref.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [children, typing]);
+  }, [children, typing, draftText]);
 
   return (
     <div
@@ -61,7 +84,12 @@ export function ChatThread({
       className={cx("flex flex-col gap-2.5 overflow-y-auto p-4", className)}
     >
       {children}
-      {typing && <TypingDots />}
+      {typing &&
+        (draftText !== undefined && draftText.trim() !== "" ? (
+          <DraftBubble text={draftText} />
+        ) : (
+          <TypingDots />
+        ))}
     </div>
   );
 }

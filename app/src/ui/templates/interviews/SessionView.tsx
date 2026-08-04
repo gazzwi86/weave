@@ -20,6 +20,10 @@ export interface SessionViewProps {
   session: SessionDetail;
   /** True while an utterance round-trip (POST + SSE reply) is in flight. */
   sending: boolean;
+  /** The AI's reply as it streams in, `kind: "text"` tokens only — reasoning
+   * never renders here, same as the persisted turn it will settle into.
+   * Empty/undefined shows the typing dots instead. */
+  draftReply?: string;
   onSend: (text: string) => void;
   onClaimAction: (claimId: string, action: "confirm" | "reject") => void;
   /** Claim ids with a confirm/reject in flight. */
@@ -118,6 +122,7 @@ function ClaimList({
 export function SessionView({
   session,
   sending,
+  draftReply,
   onSend,
   onClaimAction,
   pendingClaimIds = new Set(),
@@ -147,6 +152,7 @@ export function SessionView({
       </div>
       <ChatThread
         typing={sending}
+        draftText={draftReply}
         label={`Interview: ${session.topic}`}
         className="flex-1"
       >

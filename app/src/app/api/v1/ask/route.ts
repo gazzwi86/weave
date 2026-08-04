@@ -1,5 +1,5 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { isAiConfigError, streamComplete, unfence } from "@/lib/ai/complete";
+import { streamComplete, unfence } from "@/lib/ai/complete";
 import { sseResponse, type SseSender } from "@/lib/api/sse";
 import { withChaos } from "@/lib/chaos";
 import { renderPrompt } from "@/lib/prompts";
@@ -193,16 +193,11 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     });
   }
 
+  // The §7 degraded state and its siblings used to be a 400 here. A stream is
+  // already open by the time they surface, so they become a terminal `error`
+  // event instead — `sseResponse` is what marks the "change a setting" family
+  // `recoverable`, uniformly for every SSE route, ask included.
   return sseResponse(async (sse) => {
-    try {
-      sse.send("result", await answer(parsed.data.question, sse));
-    } catch (e) {
-      // The §7 degraded state and its siblings used to be a 400 here. A stream
-      // is already open by the time they surface, so they become a terminal
-      // event instead — `recoverable` keeps the "change a setting" family
-      // distinguishable from a server fault, which sseResponse reports bare.
-      if (!isAiConfigError(e)) throw e;
-      sse.send("error", { message: e.message, recoverable: true });
-    }
+    sse.send("result", await answer(parsed.data.question, sse));
   });
 });

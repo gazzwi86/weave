@@ -8956,6 +8956,18 @@ SELECT ?entity WHERE {
                 <!-- impl-sync 2026-07-30: ConnectKeyNotice (AskTemplate) — shown when aiConfigured() is false.
                  The demo workspace has a key, so hidden; run demoNoKey() in the console to preview all of these.
                  The app also disables the question bar into an "Asking…" state while NL→SPARQL runs. -->
+                <!-- impl-sync 2026-08-04: the "Asking…" button above is now real-event-driven
+                 (AskTemplate.tsx AskActivityView, app/src/ui/templates/ask/) — button text tracks
+                 the actual SSE phase ("Thinking…" while generating, "Checking…" while running,
+                 "Fixing (2/2)…" on a repair attempt), never a timer, and a status region shows
+                 elapsed time, the ledger model answering (GET /api/v1/models-config
+                 tiers.fast.selected) and the raw in-flight text verbatim (fences and all — no
+                 client-side cleanup, since only the server knows the final unfenced query). This
+                 static pill is left as the always-answered mock; a live phase/token replay is
+                 mock-ahead if this prototype ever grows a "simulate streaming" toggle. -->
+                <!-- mock-ahead: no interactive replay of the Ask SSE phases (generating/running/
+                 repairing, token dribble) exists in this static prototype — see AskTemplate.stories.tsx
+                 AskingWithActivity for the real states instead. -->
                 <div
                   class="connect-key-note"
                   style="
@@ -26563,6 +26575,15 @@ WHERE {
           text: 'That sounds like an unwritten rule worth keeping — I’ve tagged it as a candidate constraint <span class="mono" style="font-size:var(--text-xs);">(escalation · ~$50 / allergen → chef)</span>. Still on the ladder: when the sheet says something’s short but you <i>know</i> it won’t sell today, who wins — you or the sheet?',
         },
       ];
+      /* impl-sync 2026-08-04: ChatThread.tsx (app/src/ui/molecules/chat/) now takes a
+     `draftText` prop — while an utterance round-trips, `token` SSE events (kind:"text")
+     append into it and the three-dot typing indicator is replaced by the reply being
+     written live; on the terminal `reply` event the draft clears and the persisted
+     transcript entry (identical text) takes over, so nothing double-renders. `token` is
+     otherwise unknown to interviews/page.tsx's `applySseEvent` on purpose — matched by
+     name, ignored if unrecognised — the draft is built alongside it, not inside it. This
+     mock still resolves ivSay() instantly (no token dribble to replay); see
+     ChatThread.stories.tsx's StreamingReply story for the live states. */
       function ivSay() {
         const inp = document.getElementById("iv-text");
         const t = inp.value.trim();

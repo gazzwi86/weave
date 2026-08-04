@@ -73,6 +73,20 @@ export const Typing: Story = {
   },
 };
 
+/** Once the reply's own tokens start arriving, the dots give way to the text
+ * being written — swapped for the real transcript entry on the terminal
+ * `reply` event (interviews/page.tsx). */
+export const StreamingReply: Story = {
+  args: { typing: true, draftText: "You did counts before any knife work. Why" },
+  play: async ({ canvas }) => {
+    const draft = canvas.getByRole("status", { name: "Assistant is replying" });
+    await expect(draft).toHaveTextContent("Why");
+    await expect(
+      canvas.queryByRole("status", { name: "Assistant is typing" }),
+    ).not.toBeInTheDocument();
+  },
+};
+
 /** The full interview surface: disclosure banner, thread, chips, input bar. */
 export const FullInterviewSurface: Story = {
   render: (args) => (
