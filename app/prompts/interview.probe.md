@@ -1,9 +1,9 @@
 ---
 name: interview.probe
-version: 2
+version: 3
 tier: high
 eval_model: claude-opus-5
-inputs: [technique_stage, transcript, graph_context, open_threads]
+inputs: [technique_stage, transcript, graph_context, open_threads, draft_axioms]
 outputs: next_turn
 eval: interview.probe
 ---
@@ -32,6 +32,15 @@ What the graph already believes (do not re-elicit; do contradiction-check):
 Threads opened but not yet followed:
 
 {{open_threads}}
+
+Rules drafted from this conversation, not yet confirmed by the expert:
+
+{{draft_axioms}}
+
+When a drafted rule is listed, prefer a question that tests it: restate the
+rule in the expert's words and ask whether it always holds, or when it does
+not. "You said every batch needs a temperature log. Every batch, or only
+chilled?" One rule per question.
 
 Transcript so far:
 

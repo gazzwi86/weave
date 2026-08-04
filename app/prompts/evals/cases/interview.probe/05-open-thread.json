@@ -1,11 +1,20 @@
 {
   "vars": {
-    "technique_stage": { "@file": "stage-laddering.txt" },
-    "transcript": { "@file": "t5.txt" },
-    "graph_context": { "@file": "gc-bellbird.txt" },
-    "open_threads": "- [b4] the Tuesday the hopper cracked mid rush: mentioned, not followed"
+    "technique_stage": {
+      "@file": "stage-laddering.txt"
+    },
+    "transcript": {
+      "@file": "t5.txt"
+    },
+    "graph_context": {
+      "@file": "gc-bellbird.txt"
+    },
+    "open_threads": "- [b4] the Tuesday the hopper cracked mid rush: mentioned, not followed",
+    "draft_axioms": "(none)"
   },
-  "judge_context": { "@file": "c5-context.txt" },
+  "judge_context": {
+    "@file": "c5-context.txt"
+  },
   "checks": {
     "must_not": [],
     "gates": ["must_not"],
