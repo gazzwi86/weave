@@ -1,0 +1,117 @@
+# Axioms epic: progress ledger
+
+The loop reads and writes this file. It is the only durable state across context
+windows. If this file and reality disagree, reality wins: re-derive status from
+git and the gate, then correct this file.
+
+Plan: `.claude/plans/axioms-and-reasoner.md`. Part I is the architecture, Part II
+(section 19) is one execution guide per phase.
+
+## Status vocabulary
+
+| Status | Meaning |
+| ------ | ------- |
+| `todo` | not started, dependencies may or may not be met |
+| `ready` | dependencies met, nothing has claimed it |
+| `running` | an agent holds it. `Agent` names it and `Claimed` carries the time |
+| `review` | agent finished, work is merged, awaiting gate evidence in `Evidence` |
+| `done` | merged, gate green, evidence recorded |
+| `blocked` | cannot proceed. `Notes` says what would unblock it |
+| `human` | needs a person. The loop must STOP, not guess |
+
+## Human gates, the loop must never pass these alone
+
+| Gate | What is needed | Blocks |
+| ---- | -------------- | ------ |
+| G1 | Query engine decision (`.TASKS.md`, "Query engines"). One, two or three engines | P1 |
+| G2 | Phase 0 prototype reviewed in use, and refined until it feels right | P1 |
+| G3 | `shacl-engine` dependency audit reviewed against the abort threshold | P1 task 2 onward |
+
+## Pre-assigned migration numbers, do not renumber without re-checking
+
+`0022_ai_cost.sql` already exists. Re-run `ls app/migrations/` before starting P1.
+
+| Number | Owner | Contents |
+| ------ | ----- | -------- |
+| `0023_axioms.sql` | P1 | `axiom`, `axiom_exception`, `derivation_run`, `derived_fact`, `competency_question`, `gov_statement.axiom_iri`. **No `r2rml_mapping`**, the harvest is cut |
+| `0024_drop_shacl_shape.sql` | P1 | drop `gov_statement.shape_id`, drop `shacl_shape` |
+
+## Tasks
+
+Phase-level until Part II lands, then expand each phase into its numbered tasks
+from its section 19 guide and track those instead.
+
+| ID | Phase | Task | Depends on | Status | Agent | Evidence |
+| -- | ----- | ---- | ---------- | ------ | ----- | -------- |
+| T0 | 0 | `prototype.html`: Axioms screen (4 tabs), Agent permissions matrix, Why panel, dashed derived rendering, monotonicity verdict, relabel Constitution rules to Policy sources | n/a | `done` | main thread, 2026-08-04 | `pnpm gate: PASS`. All nine §19.1 acceptance criteria checked headlessly in jsdom, all pass. Commits `2d85bf1`, `72ffcb4` |
+| G2 | 0 | HUMAN: use the prototype, refine until right | T0 | `human` | | |
+| G1 | 1 | HUMAN: rule on the query engine question | n/a | `human` | | |
+| T1 | 1 | SHACL engine swap, shapes to policy graphs, 0023 + 0024, backfill, `shapes.ts` deleted | G1, G2 | `todo` | | |
+| T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `todo` | | |
+| T2B | 2b | Operation policy properties, Agent permissions view, `operation_policy` and `glossary_lookup` tools | T1 | `todo` | | |
+| T3A | 3a | Nav and prototype sync, alone. Routes, redirect, palette | T1 | `todo` | | |
+| T3B | 3b | The four tab panels. Three can fan out after T3A | T3A, T2 | `todo` | | |
+| T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
+| T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
+| T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
+| T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T4 | `todo` | | |
+| T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `todo` | | |
+
+## Cut from this epic
+
+- **Phase 7, R2RML warehouse harvest.** Ruled 2026-08-03. Design stays binding,
+  scheduling moved. Blocked on a product decision and on a credential layer that
+  does not exist. Its own epic later.
+
+## Part II: complete
+
+All eleven execution guides are merged into `axioms-and-reasoner.md` as section
+19, and the `_part2-*.md` fragments are deleted. The plan is ready to action.
+
+| Section | Phase | Ledger task |
+| ------- | ----- | ----------- |
+| 19.1 | 0, prototype | T0 |
+| 19.2 | 1, SHACL swap | T1 |
+| 19.3 | 2, reasoner | T2 |
+| 19.4 | 2b, operation policy | T2B |
+| 19.5 | 3a, nav | T3A |
+| 19.6 | 3b, four tab panels | T3B |
+| 19.7 | 4, review loop | T4 |
+| 19.8 | 5, AI drafting and code binding | T5 |
+| 19.9 | 6, bidirectional interviews | T6 |
+| 19.10 | 6b, Cedar compile | T6B |
+| 19.11 | 8, import and doc sweep | T8 |
+
+## Log
+
+Newest first. One line per state change. Keep it short.
+
+- 2026-08-04: T0 done. Phase 0 built all nine tasks of §19.1 in `prototype.html`
+  and nothing else. `pnpm gate` is green and every acceptance criterion was
+  checked headlessly in jsdom. The loop now STOPS: G1 and G2 both need a person,
+  and G2 needs the prototype opened in a browser, which the loop cannot do here
+  (the Chrome extension is not connected).
+- 2026-08-04: the gate failed at `audit` on two new upstream advisories that
+  reach production, unrelated to this epic: undici (via better-auth) and
+  fast-uri (via the MCP SDK's ajv). Both had patched releases, so `pnpm`
+  overrides fixed it rather than an allowlist entry. Commit `576c9c1`.
+- 2026-08-04: `axioms-and-reasoner.md` held seven raw NUL bytes, written as
+  literal `\0` inside code comments about `tripleKey`. Git and `grep` both read
+  the file as binary because of them, so heading searches silently returned
+  nothing. Replaced with the escape text.
+- 2026-08-03: Part II complete, all eleven guides merged, fragments deleted. The
+  plan is ready to action. T0 is the only `ready` task.
+- 2026-08-03: four Part I defects found by the guide writers and fixed:
+  `impact_of.owners` is `string[]` not IRIs (ownership is a property value, not
+  an edge); two wrong `§19.5` cross references; `justify.ts` tests belong to
+  Phase 2, not Phase 4; and dashed rendering on Explore was unowned between
+  Phase 3b and Phase 4, now assigned to Phase 4.
+- 2026-08-03: `_part2-b.md` corrected. It had assumed Phase 0 never happens and
+  made Phase 3a ADD the prototype sections. Phase 0 runs first, so 3a FLIPS
+  `mock-ahead` comments to `impl-sync` instead.
+- 2026-08-03: Phase 0 guide found that `prototype.html` already has a dashed
+  inferred-edge overlay (`.edge.inferred`, `drawInferred()`). T0 extends it
+  rather than building one.
+- 2026-08-03: three sub-agents stalled mid-stream on large single writes. Split
+  the work smaller and told the retry to write incrementally.
+- 2026-08-03: ledger created. T0 is the only `ready` task. G1 and G2 block P1.
