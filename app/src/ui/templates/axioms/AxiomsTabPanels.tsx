@@ -2,6 +2,7 @@ import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 
 import type { AxTab } from "./axiomsDerive";
 import { ChecksPanel, type ChecksPanelProps } from "./ChecksPanel";
+import { QuestionsPanel } from "./QuestionsPanel";
 import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
 
 /**
@@ -43,9 +44,5 @@ export function AxiomsTabPanels({
         Phase 4.
       </EmptyState>
     );
-  return (
-    <EmptyState icon="shield" title="Questions — coming in Phase 4">
-      Competency questions the reasoner can answer land here in Phase 4.
-    </EmptyState>
-  );
+  return <QuestionsPanel />;
 }

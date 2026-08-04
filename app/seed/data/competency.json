@@ -1,0 +1,58 @@
+[
+  {
+    "id": "cq-pci-constraint",
+    "question": "Is PCI-DSS compliance modelled as a constraint?",
+    "sparql": "ASK { GRAPH <urn:weave:graph:main> { <https://ont.bellbird.coffee/constraint/pci-dss-compliance> a <https://weave.io/ontology/Constraint> } }",
+    "expectKind": "ask",
+    "expectValue": "true",
+    "source": "Data Governance Policy v2"
+  },
+  {
+    "id": "cq-foh-domain",
+    "question": "Is Front of House modelled as a domain?",
+    "sparql": "ASK { GRAPH <urn:weave:graph:main> { <https://ont.bellbird.coffee/domain/front-of-house> a <https://weave.io/ontology/Domain> } }",
+    "expectKind": "ask",
+    "expectValue": "true",
+    "source": null
+  },
+  {
+    "id": "cq-goal-count",
+    "question": "Does the model carry at least two goals?",
+    "sparql": "SELECT ?g WHERE { GRAPH <urn:weave:graph:main> { ?g a <https://weave.io/ontology/Goal> } }",
+    "expectKind": "rows_min",
+    "expectValue": "2",
+    "source": null
+  },
+  {
+    "id": "cq-loyalty-owned",
+    "question": "Does a domain own the loyalty growth driver?",
+    "sparql": "ASK { GRAPH <urn:weave:graph:main> { ?domain <https://ont.bellbird.coffee/owns> <https://ont.bellbird.coffee/driver/loyalty-growth-initiative> } }",
+    "expectKind": "ask",
+    "expectValue": "true",
+    "source": "Loyalty growth initiative"
+  },
+  {
+    "id": "cq-domain-count",
+    "question": "Does the model carry at least five domains?",
+    "sparql": "SELECT ?d WHERE { GRAPH <urn:weave:graph:main> { ?d a <https://weave.io/ontology/Domain> } }",
+    "expectKind": "rows_min",
+    "expectValue": "5",
+    "source": null
+  },
+  {
+    "id": "cq-constraint-severity",
+    "question": "Does every constraint declare a severity level?",
+    "sparql": "SELECT ?c WHERE { GRAPH <urn:weave:graph:main> { ?c a <https://weave.io/ontology/Constraint> . ?c <https://ont.bellbird.coffee/severityLevel> ?level } }",
+    "expectKind": "rows_min",
+    "expectValue": "3",
+    "source": "Data Governance Policy v2"
+  },
+  {
+    "id": "cq-owner-role",
+    "question": "Is a workspace owner role recorded against the admin domain?",
+    "sparql": "ASK { GRAPH <urn:weave:graph:main> { <https://ont.bellbird.coffee/domain/admin> <https://ont.bellbird.coffee/ownerRole> ?role } }",
+    "expectKind": "ask",
+    "expectValue": "true",
+    "source": null
+  }
+]
