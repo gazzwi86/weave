@@ -4,7 +4,11 @@
  * JSON, because the model reads it, not a parser. One query per shape, pivoted in
  * SQL like every other slice.
  */
+import type { Store, Term } from "oxigraph";
+
 import { getPool, type Executor } from "../db/pool";
+import { loadGraph } from "../sparql/branch";
+import { query } from "../sparql/store";
 
 import { MAIN_GRAPH } from "./triples";
 
@@ -96,6 +100,177 @@ export async function ontologyVocabulary(
   return {
     classes: new Set(kinds.map((r) => r.iri)),
     connectors: new Set(connectors.map((r) => r.iri)),
+  };
+}
+
+// ── vocabulary axioms (Phase 3b task 3, axioms-and-reasoner.md §19.6) ──────
+//
+// OWL axioms from the main graph, rendered as sentences a person can read
+// (ui/templates/axioms/vocabularyDerive.ts owns the sentence text). Reads
+// through the oxigraph path (loadGraph + query), like shacl/validate.ts —
+// NOT the raw-SQL PIVOT above, because these are ordinary triples the
+// SPARQL layer already knows how to load and count against.
+
+const OWL = "http://www.w3.org/2002/07/owl#";
+const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+
+const AX_PREFIXES = `PREFIX owl: <${OWL}> PREFIX rdfs: <${RDFS}> PREFIX rdf: <${RDF}>`;
+
+export type VocabAxiomType =
+  "inverseOf" | "disjointWith" | "functionalProperty" | "subClassOf" | "equivalentClass";
+
+export interface VocabularyAxiom {
+  type: VocabAxiomType;
+  sIri: string;
+  sLabel: string;
+  oIri: string | null;
+  oLabel: string | null;
+  catches: number;
+}
+
+const BINARY_PREDICATE: Readonly<
+  Record<Exclude<VocabAxiomType, "functionalProperty">, string>
+> = {
+  disjointWith: "owl:disjointWith",
+  inverseOf: "owl:inverseOf",
+  subClassOf: "rdfs:subClassOf",
+  equivalentClass: "owl:equivalentClass",
+};
+
+function binaryQuery(predicate: string): string {
+  return `${AX_PREFIXES} SELECT ?s ?sLabel ?o ?oLabel WHERE {
+    GRAPH <${MAIN_GRAPH}> {
+      ?s ${predicate} ?o .
+      OPTIONAL { ?s rdfs:label ?sLabel }
+      OPTIONAL { ?o rdfs:label ?oLabel }
+    } }`;
+}
+
+const FUNCTIONAL_QUERY = `${AX_PREFIXES} SELECT ?s ?sLabel WHERE {
+  GRAPH <${MAIN_GRAPH}> {
+    ?s a owl:FunctionalProperty .
+    OPTIONAL { ?s rdfs:label ?sLabel }
+  } }`;
+
+function localName(iri: string): string {
+  const idx = Math.max(iri.lastIndexOf("/"), iri.lastIndexOf("#"));
+  return idx === -1 ? iri : iri.slice(idx + 1);
+}
+
+function rows(store: Store, sparql: string): Map<string, Term>[] {
+  return query(sparql, store) as Map<string, Term>[];
+}
+
+// The IRIs interpolated below always come from a row already read out of
+// the loaded store, never from a caller — same trust boundary as
+// shacl/validate.ts's targetClass/countTargets.
+// nosemgrep: no-sparql-interpolation
+function countOf(store: Store, pattern: string): number {
+  const result = rows(
+    store,
+    `${AX_PREFIXES} SELECT (COUNT(*) AS ?c) WHERE { GRAPH <${MAIN_GRAPH}> { ${pattern} } }`,
+  );
+  return Number(result[0]?.get("c")?.value ?? "0");
+}
+
+/** Instances of a class, or triples using a property — what a binary axiom
+ *  "catches". disjointWith catches instances of BOTH classes. */
+function catchesFor(
+  store: Store,
+  type: VocabAxiomType,
+  sIri: string,
+  oIri: string | null,
+): number {
+  if (type === "inverseOf" || type === "functionalProperty") {
+    return countOf(store, `?x <${sIri}> ?y`);
+  }
+  if (type === "disjointWith") {
+    return countOf(store, `?x a <${sIri}>`) + countOf(store, `?x a <${oIri ?? ""}>`);
+  }
+  return countOf(store, `?x a <${sIri}>`); // subClassOf / equivalentClass
+}
+
+function binaryAxioms(
+  store: Store,
+  type: Exclude<VocabAxiomType, "functionalProperty">,
+  predicate: string,
+): VocabularyAxiom[] {
+  return rows(store, binaryQuery(predicate)).map((row) => {
+    const sIri = row.get("s")?.value ?? "";
+    const oIri = row.get("o")?.value ?? "";
+    return {
+      type,
+      sIri,
+      sLabel: row.get("sLabel")?.value ?? localName(sIri),
+      oIri,
+      oLabel: row.get("oLabel")?.value ?? localName(oIri),
+      catches: catchesFor(store, type, sIri, oIri),
+    };
+  });
+}
+
+function functionalAxioms(store: Store): VocabularyAxiom[] {
+  return rows(store, FUNCTIONAL_QUERY).map((row) => {
+    const sIri = row.get("s")?.value ?? "";
+    return {
+      type: "functionalProperty" as const,
+      sIri,
+      sLabel: row.get("sLabel")?.value ?? localName(sIri),
+      oIri: null,
+      oLabel: null,
+      catches: catchesFor(store, "functionalProperty", sIri, null),
+    };
+  });
+}
+
+/** OWL vocabulary axioms on the main graph, one SELECT per axiom type, with
+ *  the "catches" count that grounds the sentence's plain-language claim. */
+export async function vocabularyAxioms(
+  x: Executor = getPool(),
+): Promise<VocabularyAxiom[]> {
+  const store = await loadGraph(x, MAIN_GRAPH);
+  const binaryTypes = Object.entries(BINARY_PREDICATE) as [
+    Exclude<VocabAxiomType, "functionalProperty">,
+    string,
+  ][];
+  return [
+    ...binaryTypes.flatMap(([type, predicate]) => binaryAxioms(store, type, predicate)),
+    ...functionalAxioms(store),
+  ];
+}
+
+export interface VocabResolution {
+  types: string[];
+  properties: string[];
+  entities: string[];
+}
+
+// Everything with an rdfs:label that is NOT itself a marked class or
+// connector — the same "real thing the model has" bar §8.6 draws for
+// entities (an owl:sameAs/differentFrom/class-assertion axiom names one of
+// these, not a type or a property).
+const ENTITY_QUERY = `${AX_PREFIXES} PREFIX weave: <${W}> SELECT DISTINCT ?s WHERE {
+  GRAPH <${MAIN_GRAPH}> {
+    ?s rdfs:label ?l .
+    FILTER NOT EXISTS { ?s weave:kindId ?k }
+    FILTER NOT EXISTS { ?s weave:connectorId ?c }
+  } }`;
+
+/** The type/property/entity IRIs a typed vocabulary term can resolve
+ *  against, in §8.6's checking order — the live data behind the Vocabulary
+ *  panel's per-keystroke enforceability check. Reuses `ontologyVocabulary`
+ *  for types/properties (the same "real vocabulary" source the ask route's
+ *  invented-vocabulary check already trusts) and adds entities from the
+ *  same loaded store. */
+export async function vocabResolution(x: Executor = getPool()): Promise<VocabResolution> {
+  const [{ classes, connectors }, store] = await Promise.all([
+    ontologyVocabulary(x),
+    loadGraph(x, MAIN_GRAPH),
+  ]);
+  return {
+    types: [...classes],
+    properties: [...connectors],
+    entities: rows(store, ENTITY_QUERY).map((r) => r.get("s")?.value ?? ""),
   };
 }
 
