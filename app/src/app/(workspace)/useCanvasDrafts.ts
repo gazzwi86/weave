@@ -54,6 +54,9 @@ export interface CanvasDraftsApi {
   /** Stages an entity retraction — no `triples`, the server derives the full
    * MAIN_GRAPH retraction by label match (`store/proposals.ts` `deriveDelta`). */
   stageEntityDelete: (entity: string, kindLabel: string) => Promise<void>;
+  /** Stages an arbitrary change verbatim — the escape hatch for callers (e.g. the
+   * agent-permissions matrix) that already built their own `NewChange`. */
+  stageChange: (change: NewChange) => Promise<void>;
 }
 
 async function openDraftProposal(): Promise<string> {
@@ -117,6 +120,9 @@ export function useCanvasDrafts(published?: readonly NodeRef[]): CanvasDraftsApi
         tag: "DEL",
         note: `Deleted “${entity}”.`,
       });
+    },
+    stageChange: async (change) => {
+      await stage.mutateAsync(change);
     },
   };
 }

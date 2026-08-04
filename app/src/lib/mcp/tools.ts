@@ -21,7 +21,14 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import { can } from "../auth/access";
 import { getPool, type Executor } from "../db/pool";
-import { addProposalChange, findProposal, wikiPage } from "../store";
+import {
+  addProposalChange,
+  entityIrisFor,
+  findProposal,
+  findTerm,
+  operationPolicy,
+  wikiPage,
+} from "../store";
 import { checkQuery, guardedQuery } from "../sparql/guarded";
 import { getReport, validateGraph } from "../shacl";
 import { getStore } from "../sparql/store";
@@ -121,6 +128,47 @@ export function buildMcpServer(
     async ({ iri, hops, connector }) => {
       const result = await neighborhood(iri, hops, connector, x);
       return result === null ? refused(`No entity at '${iri}'.`) : text(result);
+    },
+  );
+
+  server.registerTool(
+    "operation_policy",
+    {
+      description:
+        "May an agent run this task unsupervised? By IRI: agentExecutable,\n" +
+        "humanOnly, the reason when human-only, and who to escalate to and in\n" +
+        "what window.",
+      inputSchema: { iri: z.string().min(1) },
+    },
+    async ({ iri }) => {
+      const policy = await operationPolicy(iri, x);
+      if (policy === null) return refused(`No task at '${iri}'.`);
+      const { agentExecutable, humanOnly, reason, escalatesTo, escalationWindow } =
+        policy;
+      return text({ agentExecutable, humanOnly, reason, escalatesTo, escalationWindow });
+    },
+  );
+
+  server.registerTool(
+    "glossary_lookup",
+    {
+      description:
+        "What a term means here: skos:prefLabel, definition, alt labels,\n" +
+        "broader/narrower terms, and the entities it describes.",
+      inputSchema: { term: z.string().min(1) },
+    },
+    async ({ term }) => {
+      const found = await findTerm(term, x);
+      if (found === null) return refused(`No glossary term '${term}'.`);
+      const describes = await entityIrisFor(found.entities, x);
+      return text({
+        prefLabel: found.term,
+        definition: found.definition,
+        altLabels: found.aka,
+        broader: found.broader,
+        narrower: found.narrower,
+        describes,
+      });
     },
   );
 

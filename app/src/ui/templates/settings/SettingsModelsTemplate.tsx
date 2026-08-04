@@ -19,6 +19,7 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import type { TestKeyResponse } from "@/lib/schemas/ask";
 
 import type { Gates } from "../permissions";
+import { AgentPermissionsCard } from "./AgentPermissionsCard";
 import { ProviderDrawer, type ProviderChoice } from "./ProviderDrawer";
 
 /**
@@ -643,6 +644,7 @@ export function SettingsModelsTemplate({
         <TiersCard tiers={tiers} reason={rowReason} onSaveTiers={onSaveTiers} />
         <BudgetCard budget={budget} reason={rowReason} onSaveBudget={onSaveBudget} />
         <PricesCard prices={prices} reason={rowReason} onSavePrices={onSavePrices} />
+        <AgentPermissionsCard />
       </div>
 
       <ProviderDrawer

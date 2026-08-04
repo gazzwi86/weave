@@ -1,13 +1,106 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, waitFor, within } from "storybook/test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import modelsJson from "@seed/data/models.json";
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import { GATE_REASONS } from "@ui/templates/permissions";
 
 import type { TestKeyResponse } from "@/lib/schemas/ask";
+import type { OperationPolicyRow } from "@/lib/schemas/operation-policy";
 
 import { SettingsModelsTemplate, type ProviderRow } from "./SettingsModelsTemplate";
+
+// AgentPermissionsCard (rendered below the prices card) is self-contained: its
+// own useQuery/useGates/useCanvasDrafts, real `fetch`. Storybook has no live
+// API behind it, so every story now needs a QueryClientProvider (meta-level
+// decorator below) plus a default `window.fetch` stub resolving empty for
+// `/api/v1/operation-policies` and `/api/v1/members` — the four
+// AgentPermissions* stories below override it with real rows via
+// `stubAgentPermissionsFetch`.
+function defaultFetchStub(): typeof fetch {
+  return (input) => {
+    let url: string;
+    if (typeof input === "string") url = input;
+    else if (input instanceof URL) url = input.href;
+    else url = input.url;
+    if (url.includes("/api/v1/operation-policies"))
+      return Promise.resolve(jsonResponse([]));
+    if (url.includes("/api/v1/members"))
+      return Promise.resolve(jsonResponse([OWNER_MEMBER]));
+    if (url.includes("/api/v1/proposals"))
+      return Promise.resolve(jsonResponse({ proposals: [] }));
+    return Promise.resolve(jsonResponse({}));
+  };
+}
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+const OWNER_MEMBER = {
+  id: "m-owner",
+  name: "Aroha",
+  title: "Owner",
+  email: "aroha@example.com",
+  initials: "A",
+  role: "owner",
+  type: "person" as const,
+  status: "active" as const,
+  lastActive: "Just now",
+  you: true,
+};
+
+const READER_MEMBER = { ...OWNER_MEMBER, role: "reader" };
+
+const POLICY_ROWS: OperationPolicyRow[] = [
+  {
+    iri: "https://ont.bellbird.coffee/task/make-drink",
+    label: "Make drink",
+    agentExecutable: true,
+    humanOnly: false,
+    reason: null,
+    escalatesTo: null,
+    escalatesToLabel: null,
+    escalationWindow: null,
+  },
+  {
+    iri: "https://ont.bellbird.coffee/task/raise-purchase-order",
+    label: "Raise purchase order",
+    agentExecutable: false,
+    humanOnly: true,
+    reason: "Commits company money to a supplier",
+    escalatesTo: "https://ont.bellbird.coffee/actor/founder-gm",
+    escalatesToLabel: "Founder & GM",
+    escalationWindow: "PT4H",
+  },
+];
+
+function stubAgentPermissionsFetch(
+  policies: OperationPolicyRow[],
+  member = OWNER_MEMBER,
+) {
+  const real = globalThis.fetch;
+  const fake: typeof fetch = (input, init) => {
+    let url: string;
+    if (typeof input === "string") url = input;
+    else if (input instanceof URL) url = input.href;
+    else url = input.url;
+    if (url.includes("/api/v1/operation-policies")) {
+      return Promise.resolve(jsonResponse(policies));
+    }
+    if (url.includes("/api/v1/members")) {
+      return Promise.resolve(jsonResponse([member]));
+    }
+    if (url.includes("/api/v1/proposals")) {
+      return Promise.resolve(jsonResponse({ proposals: [] }));
+    }
+    return real(input, init);
+  };
+  globalThis.fetch = fake;
+}
 
 const PROVIDERS = modelsJson.providers as unknown as readonly ProviderRow[];
 const NO_PROVIDERS = PROVIDERS.filter((p) => p.status === "available");
@@ -33,13 +126,23 @@ const meta = {
   component: SettingsModelsTemplate,
   parameters: { layout: "fullscreen" },
   decorators: [
-    (Story) => (
-      <ToastProvider>
-        <div style={{ height: "100dvh" }}>
-          <Story />
-        </div>
-      </ToastProvider>
-    ),
+    (Story) => {
+      // Every story renders `AgentPermissionsCard` (embedded in the template),
+      // which needs a QueryClientProvider and a `fetch` to hit. Per-story
+      // decorators for the four AgentPermissions* stories below override this
+      // default stub with real rows via `stubAgentPermissionsFetch`.
+      globalThis.fetch = defaultFetchStub();
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      return (
+        <QueryClientProvider client={client}>
+          <ToastProvider>
+            <div style={{ height: "100dvh" }}>
+              <Story />
+            </div>
+          </ToastProvider>
+        </QueryClientProvider>
+      );
+    },
   ],
   args: {
     providers: PROVIDERS,
@@ -321,5 +424,89 @@ export const NotOwnerDisabled: Story = {
 
     const removeButton = canvas.getByRole("button", { name: "Remove OpenAI" });
     await expect(removeButton).toHaveAttribute("aria-disabled", "true");
+  },
+};
+
+/** Agent permissions: no tasks — the matrix's own empty state, not a blank card. */
+export const AgentPermissionsEmpty: Story = {
+  decorators: [
+    (Story) => {
+      stubAgentPermissionsFetch([]);
+      return <Story />;
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(canvas.getByText("No tasks yet.")).toBeVisible();
+    });
+  },
+};
+
+/** Agent permissions: seeded rows — one agent-executable, one human-only with
+ * its reason and escalation target, per the plan's own seed. */
+export const AgentPermissionsSeeded: Story = {
+  decorators: [
+    (Story) => {
+      stubAgentPermissionsFetch(POLICY_ROWS);
+      return <Story />;
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(canvas.getByText("Make drink")).toBeVisible();
+    });
+    await expect(canvas.getByText("Commits company money to a supplier")).toBeVisible();
+    await expect(canvas.getByText("Founder & GM")).toBeVisible();
+    await expect(canvas.getByText("PT4H")).toBeVisible();
+  },
+};
+
+/** Selecting rows and bulk-setting a field dirties them and enables Save —
+ * the checkbox column + "Set selected" bar is the point, not a per-row form. */
+export const AgentPermissionsDirty: Story = {
+  decorators: [
+    (Story) => {
+      stubAgentPermissionsFetch(POLICY_ROWS);
+      return <Story />;
+    },
+  ],
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(canvas.getByText("Make drink")).toBeVisible();
+    });
+    await userEvent.click(canvas.getByLabelText("Select Make drink"));
+    await userEvent.click(canvas.getByRole("button", { name: "Set human only" }));
+    const saveButtons = canvas.getAllByRole("button", { name: "Save" });
+    await expect(saveButtons[saveButtons.length - 1]).toBeEnabled();
+  },
+};
+
+/** A non-Owner sees the matrix's Save gated with a reason, same as every other
+ * card on this page — the server is the boundary, this is honesty about it. */
+export const AgentPermissionsGated: Story = {
+  decorators: [
+    (Story) => {
+      stubAgentPermissionsFetch(POLICY_ROWS, READER_MEMBER);
+      return <Story />;
+    },
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(async () => {
+      await expect(canvas.getByText("Make drink")).toBeVisible();
+    });
+    const saveButtons = canvas.getAllByRole("button", { name: "Save" });
+    await expect(saveButtons[saveButtons.length - 1]).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(
+      canvas.getByText(
+        "A Contributor stages changes on a proposal — ask an Owner for the role.",
+      ),
+    ).toBeVisible();
   },
 };

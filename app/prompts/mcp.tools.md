@@ -21,6 +21,11 @@ tool ever changes the published graph.
 - **get_wiki_page**: One wiki page by path: markdown body + frontmatter.
 - **neighborhood**: Entities within N hops of an IRI, optionally filtered by
   connector type. The programmatic "Search Around".
+- **operation_policy**: May an agent run this task unsupervised? By IRI:
+  agentExecutable, humanOnly, the reason when human-only, and who to escalate to
+  and in what window.
+- **glossary_lookup**: What a term means here: skos:prefLabel, definition, alt
+  labels, broader/narrower terms, and the entities it describes.
 - **sparql**: Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE). SERVICE is
   blocked; queries have a time budget and a row cap.
 - **validate**: Run SHACL over a graph (main or a proposal branch). Returns the
