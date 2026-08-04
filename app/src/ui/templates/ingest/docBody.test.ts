@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { EntityRef } from "@ui/templates/axioms/axiomsDerive";
+
 import type { Statement } from "@/lib/schemas/governance";
 
-import type { EntityRef } from "./governanceDerive";
 import { parseDocBody, plainText } from "./docBody";
 
 /**

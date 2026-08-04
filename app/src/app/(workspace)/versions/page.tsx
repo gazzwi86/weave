@@ -153,13 +153,13 @@ function VersionsContainer() {
         router.push("/explore");
       }}
       onViewRules={() => {
-        router.push("/governance?tab=rules");
+        router.push("/rules?tab=checks");
       }}
       onOpenRule={(ruleId) => {
         router.push(
           ruleId === undefined
-            ? "/governance?tab=rules"
-            : `/governance?tab=rules&rule=${encodeURIComponent(ruleId)}`,
+            ? "/rules?tab=checks"
+            : `/rules?tab=checks&axiom=${encodeURIComponent(ruleId)}`,
         );
       }}
     />

@@ -9,7 +9,7 @@ import type { RuleFail } from "@ui/molecules/rule-row/RuleRow";
 
 import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
 
-import { ruleHealth } from "./governanceDerive";
+import { ruleHealth } from "./axiomsDerive";
 
 /**
  * RulesPanel — the Governance Rules tab (Q5=C severity split): derived KPI

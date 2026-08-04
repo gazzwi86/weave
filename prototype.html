@@ -9424,9 +9424,13 @@ SELECT ?entity WHERE {
             </div>
 
             <!-- AXIOMS -->
-            <!-- mock-ahead: MODEL → Rules, five tabs; lands as app/src/app/(workspace)/rules/page.tsx
-             (AxiomsTemplate), and absorbs the whole /governance screen. The UI word is "Rules";
-             the code keeps the axiom noun, so /axioms redirects to /rules. -->
+            <!-- impl-sync 2026-08-04: MODEL → Rules, five tabs — the shell is
+             app/src/ui/templates/axioms/AxiomsTemplate.tsx, routed at
+             app/src/app/(workspace)/rules/page.tsx, absorbing the whole deleted
+             /governance screen. UI word is "Rules"; code keeps the axiom noun
+             (axiom table, axiom.propose), so /axioms redirects to /rules. Only
+             Statements and Checks are real tabs — Derivations, Vocabulary and
+             Questions stay mock-ahead placeholders (see below). -->
             <div class="subscreen content-page" id="sub-axioms">
               <div class="content-inner">
                 <div class="page-eyebrow">Constitution</div>
@@ -9506,7 +9510,10 @@ SELECT ?entity WHERE {
                   <div id="statement-list"></div>
                 </div>
                 <!-- /ax-statements -->
-                <!-- mock-ahead: moved verbatim from #gov-rules; app impl reuses GovernanceTemplate's rules table -->
+                <!-- impl-sync 2026-08-04: Statements + Checks (RulesPanel.tsx,
+                 app/src/ui/templates/axioms/) — moved unchanged off the deleted
+                 GovernanceTemplate/#gov-rules; content untouched, only the tab
+                 and route around it moved. -->
                 <div id="ax-checks" style="display: none">
                   <div class="kpi-row">
                     <div
@@ -9602,9 +9609,12 @@ SELECT ?entity WHERE {
                   the source passage that justified each one. Nothing commits
                   until you approve it onto a proposal.
                 </p>
-                <!-- mock-ahead: the Documents view, moved verbatim off the deleted Policy
-                 sources screen. Import is now the ONE place a document enters the system;
-                 the statements extracted from it live on Rules → Statements. -->
+                <!-- impl-sync 2026-08-04: the Documents tab (DocumentsPanel.tsx,
+                 app/src/ui/templates/ingest/, rendered from
+                 ImportTemplate.tsx) — moved off the deleted Policy sources
+                 screen. Import is now the ONE place a document enters the
+                 system; the statements extracted from it live on Rules →
+                 Statements. -->
                 <div class="tabs">
                   <button
                     class="tab active"
@@ -15842,7 +15852,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
 
         ${item("i-tag", "Types", "", "", "types")}
         ${item("i-table", "Entities", "", "", "instances")}
-        ${item("i-brain", "Rules", "", "", "axioms")}  <!-- mock-ahead: MODEL → Rules, five tabs; lands as app/src/app/(workspace)/rules/page.tsx (AxiomsTemplate), absorbs /governance entirely. UI says Rules, the code keeps the axiom noun: axiom table, axiom.propose, AxiomsTemplate. -->
+        ${item("i-brain", "Rules", "", "", "axioms")}  <!-- impl-sync 2026-08-04: workspaceNav.tsx's CONSTITUTION_SIDEBAR Model group — id "axioms" routes to /rules (AxiomsTemplate). UI says Rules, code keeps the axiom noun: axiom table, axiom.propose, AxiomsTemplate. -->
         ${item("i-sparkles", "Ask", "", "", "query")}
         ${item("i-book", "Glossary", "", "", "glossary")}
       </div>
@@ -15853,7 +15863,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         ${item("i-git", "Versions & changes", "", "", "versions")}
       </div>
       <div class="sb-group"><div class="sb-group-label">Tools</div>
-        ${item("i-upload", "Import", "", "", "ce-ingest")}  <!-- mock-ahead: Import absorbs the old Policy sources screen as its Documents tab — one place documents enter the system. The statements they produce live on Rules → Statements. -->
+        ${item("i-upload", "Import", "", "", "ce-ingest")}  <!-- impl-sync 2026-08-04: Import absorbs the old Policy sources screen as its Documents tab (ImportTemplate.tsx) — one place documents enter the system. The statements they produce live on Rules → Statements. -->
 
         ${item("i-msg", "Interviews", "", "", "ce-interviews")}
         ${item("i-brain", "Insights", "", "", "ce-reasoning")}
@@ -19256,9 +19266,11 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           },
         ).join("");
       }
-      /* mock-ahead: the Policy sources screen is DELETED. Its documents view is the
-     Documents tab on Import, and its statements view is the Statements tab on Rules.
-     govTab/govJump are gone; impTab and axJump replace them. */
+      /* impl-sync 2026-08-04: the Policy sources screen is DELETED, matching
+     app/src/app/(workspace)/governance/'s deletion. Its documents view is the
+     Documents tab on Import (ImportTemplate.tsx), and its statements view is
+     the Statements tab on Rules (AxiomsTemplate.tsx). govTab/govJump are gone;
+     impTab and axJump mirror the app's tab state / deep-link params. */
       let impTabState = "queue";
       function impTab(which) {
         impTabState = which;
@@ -19279,7 +19291,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         showSub("ce-ingest", "Import");
         impTab(tab);
       }
-      /* mock-ahead: AxiomsTemplate tab switch */
+      /* impl-sync 2026-08-04: mirrors AxiomsTemplate.tsx's tab switch —
+       axiomsDerive.ts's AXIOM_TABS/tabFromParam pick the same five ids in the
+       same order (statements, checks, derivations, vocabulary, questions). */
       let axTabState = "statements";
       function axTab(which) {
         axTabState = which;
@@ -20755,9 +20769,10 @@ WHERE {
         },
         /* impl-sync 2026-07-31: "Constitution rules" (renamed from Governance, paletteItems.ts);
        Goals & drivers page entry deleted — goals live on the canvas as `goal` nodes. */
-        /* mock-ahead: the Policy sources entries now point at Import → Documents and
-       Rules → Statements, because that screen is deleted. Agent permissions moved to
-       Settings → Models & AI, so it has no page entry of its own. */
+        /* impl-sync 2026-08-04: paletteItems.ts's TAB_PAGE_ITEMS — the Policy
+       sources entries now point at Import → Documents and Rules' five tabs,
+       because that screen is deleted. Agent permissions moved to Settings →
+       Models & AI, so it has no page entry of its own (Phase 2b, not this row). */
         {
           group: "Pages",
           icon: "i-shield",

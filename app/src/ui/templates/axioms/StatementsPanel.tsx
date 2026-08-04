@@ -10,7 +10,7 @@ import { StatementCard } from "@ui/molecules/statement-card/StatementCard";
 
 import type { Statement } from "@/lib/schemas/governance";
 
-import type { EntityRef, GovDocument } from "./governanceDerive";
+import type { EntityRef, GovDocument } from "./axiomsDerive";
 
 /**
  * StatementsPanel — the Governance Statements tab (Q9=C): one StatementCard

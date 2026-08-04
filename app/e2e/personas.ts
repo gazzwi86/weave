@@ -34,6 +34,9 @@ const SURFACES = {
   entities: { path: "/entities", nav: "Entities", url: /\/entities$/ },
   glossary: { path: "/glossary", nav: "Glossary", url: /\/glossary$/ },
   versions: { path: "/versions", nav: "Versions & changes", url: /\/versions$/ },
+  // Rules (Phase 3a) — replaced the deleted /governance page; code/table/tool
+  // names still say "axiom" (documented in AxiomsTemplate.tsx's header).
+  rules: { path: "/rules", nav: "Rules", url: /\/rules$/ },
 } as const;
 
 export type Surface = keyof typeof SURFACES;

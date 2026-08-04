@@ -10,7 +10,7 @@ import { PencilIcon } from "@ui/molecules/mutation-card/icons";
 
 import type { Statement } from "@/lib/schemas/governance";
 
-import { docStats, type GovDocument } from "./governanceDerive";
+import { docStats, type GovDocument } from "./documentsDerive";
 
 /**
  * DocumentsPanel — the Governance Documents tab: one card per source

@@ -13,17 +13,40 @@ import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 
+import { entityLookup } from "@ui/templates/axioms/axiomsDerive";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
+import { wikiPathForDoc } from "@ui/templates/ingest/documentsDerive";
 import { ImportTemplate } from "@ui/templates/import/ImportTemplate";
 import type { IngestUploadState } from "@ui/templates/import/ImportTemplate";
 
 import { api, toProblem } from "@/lib/api/client";
+import type { GovernanceResponse } from "@/lib/schemas/governance";
+import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { ImportResponse } from "@/lib/schemas/import";
 import type { IngestDocument, IngestDocumentsResponse } from "@/lib/schemas/ingest";
+import type { WikiPage } from "@/lib/schemas/wiki";
 
 import { useAiKeyMissing, useGates } from "../useGates";
+
+/** Fetch each governance document's wiki page; a 404 (no page yet) is a valid
+ *  absence. Same shape as the deleted governance/page.tsx's fetchDocPages. */
+async function fetchDocPages(
+  documents: GovernanceResponse["documents"],
+): Promise<Partial<Record<string, WikiPage>>> {
+  const entries = await Promise.all(
+    documents.map(async (doc) => {
+      try {
+        const page = await api<WikiPage>(`/api/v1/wiki/${wikiPathForDoc(doc.name)}`);
+        return [doc.name, page.data] as const;
+      } catch {
+        return [doc.name, undefined] as const;
+      }
+    }),
+  );
+  return Object.fromEntries(entries.filter(([, page]) => page !== undefined));
+}
 
 const TERMINAL = new Set(["done", "failed", "unsupported-format-yet"]);
 
@@ -96,6 +119,12 @@ export default function ImportPage() {
   const queryClient = useQueryClient();
   const gates = useGates();
   const [uploads, setUploads] = useState<readonly IngestUploadState[]>([]);
+  // Documents tab (Phase 3a — moved off the deleted /governance page). Local,
+  // not derived from the governance slice: which named graphs are dimmed is
+  // pure view state, same as the deleted GovernanceTemplate kept it.
+  const [activeGraphs, setActiveGraphs] = useState<
+    Readonly<Partial<Record<string, boolean>>>
+  >({});
 
   const onUploadFile = useCallback((file: File) => {
     void uploadAndTrack(file, setUploads);
@@ -123,6 +152,23 @@ export default function ImportPage() {
   const documentsQuery = useQuery({
     queryKey: ["ingest-documents"],
     queryFn: () => api<IngestDocumentsResponse>("/api/v1/ingest/documents"),
+  });
+  // Documents tab meta — same governance + explore-graph slices Rules uses;
+  // this route degrades gracefully if either is still loading/erroring, since
+  // Staged changes (the default tab) doesn't need them.
+  const governanceQuery = useQuery({
+    queryKey: ["governance"],
+    queryFn: () => api<GovernanceResponse>("/api/v1/governance"),
+  });
+  const graphQuery = useQuery({
+    queryKey: ["explore-graph"],
+    queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
+  });
+  const govDocuments = governanceQuery.data?.data.documents;
+  const pagesQuery = useQuery({
+    queryKey: ["governance-doc-pages"],
+    queryFn: () => fetchDocPages(govDocuments ?? []),
+    enabled: govDocuments !== undefined,
   });
 
   const reviewChange = useMutation({
@@ -202,6 +248,26 @@ export default function ImportPage() {
       }}
       uploads={uploads}
       onUploadFile={onUploadFile}
+      govDocuments={governanceQuery.data?.data.documents}
+      govStatements={governanceQuery.data?.data.statements}
+      activeGraphs={activeGraphs}
+      onToggleGraph={(docName) => {
+        setActiveGraphs((prev) => ({ ...prev, [docName]: !(prev[docName] ?? true) }));
+      }}
+      docPages={pagesQuery.data}
+      entities={graphQuery.data === undefined ? {} : entityLookup(graphQuery.data.data)}
+      onOpenEntity={(id) => {
+        router.push(`/explore?select=${encodeURIComponent(id)}`);
+      }}
+      onOpenWikilink={(path) => {
+        router.push(`/wiki?page=${encodeURIComponent(path)}`);
+      }}
+      onEditDocument={(docName) => {
+        router.push(`/wiki?page=${encodeURIComponent(wikiPathForDoc(docName))}`);
+      }}
+      onViewStatements={() => {
+        router.push("/rules?tab=statements");
+      }}
     />
   );
 }

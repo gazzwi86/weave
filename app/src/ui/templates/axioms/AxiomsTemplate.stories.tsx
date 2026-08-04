@@ -5,19 +5,12 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
-import wikiJson from "@seed/data/wiki.json";
 import type { GovernanceResponse, RuleDraftResponse } from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
-import type { WikiPage } from "@/lib/schemas/wiki";
 
-import { GovernanceTemplate } from "./GovernanceTemplate";
+import { AxiomsTemplate } from "./AxiomsTemplate";
 import { GATE_REASONS } from "../permissions";
-import {
-  entityLookup,
-  kindColors,
-  kindOptionGroups,
-  wikiPathForDoc,
-} from "./governanceDerive";
+import { entityLookup, kindColors, kindOptionGroups } from "./axiomsDerive";
 
 /* Bellbird fixtures — the same JSON the BFF serves; all counts derived. */
 const SLICE = governanceJson as unknown as Omit<GovernanceResponse, "stats">;
@@ -31,15 +24,6 @@ const STATS: GovernanceResponse["stats"] = {
     .filter((r) => r.severity === "warning")
     .reduce((n, r) => n + r.fails.length, 0),
 };
-/* Governance documents ARE wiki pages (W2) — matched by derived path. */
-const DOC_PAGES = Object.fromEntries(
-  SLICE.documents.flatMap((doc) => {
-    const page = (wikiJson.pages as unknown as WikiPage[]).find(
-      (p) => p.id === wikiPathForDoc(doc.name),
-    );
-    return page === undefined ? [] : [[doc.name, page] as const];
-  }),
-);
 
 /* Storybook has no BFF, so the drafting call is stubbed with one fixed answer:
  * the shape POST /api/v1/governance/rule-draft returns once its SHACL check
@@ -70,10 +54,10 @@ const untilVisible = async (get: () => HTMLElement) => {
 };
 
 const meta = {
-  title: "Templates/GovernanceTemplate",
-  component: GovernanceTemplate,
-  // The template now calls useRouter() directly (FIX 4: "Open instance" pushes
-  // to /entities?selected=<node>) — opt into the addon's App Router mock so it
+  title: "Templates/AxiomsTemplate",
+  component: AxiomsTemplate,
+  // The template calls useRouter() directly ("Open instance" pushes to
+  // /entities?selected=<node>) — opt into the addon's App Router mock so it
   // doesn't fall through to the real Next.js hook, which throws with no provider.
   parameters: { layout: "fullscreen", nextjs: { appDirectory: true } },
   decorators: [
@@ -93,7 +77,6 @@ const meta = {
     kindGroups: kindOptionGroups(GRAPH),
     kindColors: kindColors(GRAPH),
     entities: entityLookup(GRAPH),
-    docPages: DOC_PAGES,
     onDraftRule: () => Promise.resolve(DRAFT),
     onCommitRule: () => Promise.resolve(),
     onRetireRule: () => Promise.resolve(),
@@ -101,111 +84,33 @@ const meta = {
     onSaveStatement: () => Promise.resolve(),
     onDeleteStatement: () => Promise.resolve(),
   },
-} satisfies Meta<typeof GovernanceTemplate>;
+} satisfies Meta<typeof AxiomsTemplate>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Documents tab: pipeline strip and per-doc counts derived from statements. */
-export const Documents: Story = {
+/** The five-tab shell renders, Statements is the default. */
+export const Statements: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByText("Constitution rules")).toBeVisible();
-    await expect(canvas.getByText(/sources are extracted into statements/)).toBeVisible();
-    // Brand Guidelines v3: 5 statements, 0 compiled, 5 annotation only —
-    // derived from the statements list, never stored.
-    const brand = within(
-      canvas
-        .getByText("Brand Guidelines v3")
-        .closest("div[class*=rounded-lg]") as HTMLElement,
+    await expect(canvas.getByText("Rules")).toBeVisible();
+    await expect(canvas.getByRole("tab", { name: "Statements" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
-    expect(brand.getAllByText("5")).toHaveLength(2);
-    await expect(brand.getByText("0")).toBeVisible();
-    // Food Safety Manual v2: 2 statements, 0 compiled, 2 annotation only — the
-    // allergen shape was retired because no allergen predicate exists to check.
-    const food = within(
-      canvas
-        .getByText("Food Safety Manual v2")
-        .closest("div[class*=rounded-lg]") as HTMLElement,
-    );
-    expect(food.getAllByText("2")).toHaveLength(2);
-    await expect(food.getByText("0")).toBeVisible();
-  },
-};
-
-/** Named-graph toggle: deactivating a document dims it and its statements. */
-export const NamedGraphToggle: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole("switch", { name: "Enterprise Cloud Standard policy graph" }),
-    );
-    await untilVisible(() =>
-      canvas.getByText(/policy graph deactivated — its shapes stop running/),
-    );
-    await expect(canvas.getByText("named graph · off")).toBeVisible();
-    // Its statements now carry the sh:deactivated pill.
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
-    await expect(canvas.getAllByText("sh:deactivated")).toHaveLength(3);
-  },
-};
-
-/** View document: the doc IS its wiki page — rendered with annotations. */
-export const ViewDocument: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    const foodCard = canvas
-      .getByText("Food Safety Manual v2")
-      .closest("div[class*=rounded-lg]") as HTMLElement;
-    await userEvent.click(
-      within(foodCard).getByRole("button", { name: /View document/ }),
-    );
-    // Wiki-page render: headings, the annotation highlight (= the extracted
-    // statement's quote, verbatim) and the entity/wikilink chips.
-    await untilVisible(() => body.getByRole("dialog"));
-    const drawer = within(body.getByRole("dialog"));
-    await untilVisible(() => drawer.getByText("§2 Temperature control"));
-    await expect(
-      drawer.getByText(/Temperature logs MUST be retained for a minimum of three months/),
-    ).toBeVisible();
-    await expect(
-      drawer.getByRole("button", { name: "Food safety, day to day" }),
-    ).toBeVisible();
-    await expect(drawer.getByText("policy-doc")).toBeVisible();
-    // T1c: a doc with a wiki page offers Edit → deep-links to /wiki?page=…
-    // (default handler here just toasts the hand-off).
-    await userEvent.click(drawer.getByRole("button", { name: /Edit/ }));
-    await untilVisible(() =>
-      canvas.getByText(/Opening “Food Safety Manual v2” in the Wiki editor/),
-    );
-  },
-};
-
-/** Add document (wave-7 item 5): wiki-page creation stub, one substrate. */
-export const AddDocument: Story = {
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("button", { name: "Add document" }));
-    await untilVisible(() => body.getByRole("dialog"));
-    const drawer = within(body.getByRole("dialog"));
-    await untilVisible(() => drawer.getByText(/one substrate, two/));
-    await expect(drawer.getByText(/drop a file on/)).toBeVisible();
-    // Title is required.
-    await userEvent.click(drawer.getByRole("button", { name: "Create page" }));
-    await expect(drawer.getByText(/Name the document/)).toBeVisible();
-    await userEvent.type(
-      drawer.getByLabelText("Document title *"),
-      "Workplace Safety Policy v1",
-    );
-    await userEvent.click(drawer.getByRole("button", { name: "Create page" }));
-    await untilVisible(() =>
-      canvas.getByText(/Draft policy page “Workplace Safety Policy v1” created/),
-    );
+    for (const label of [
+      "Statements",
+      "Checks",
+      "Derivations",
+      "Vocabulary",
+      "Questions",
+    ])
+      await expect(canvas.getByRole("tab", { name: label })).toBeVisible();
   },
 };
 
 /** Statements tab: doc + enforced/recorded filters over the StatementCards. */
 export const StatementFilters: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     // 13 statements in the slice (each card's q-src line carries the source).
     expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(13);
     // Filter to the Payments doc: only PAN masking remains.
@@ -223,14 +128,13 @@ export const StatementFilters: Story = {
   },
 };
 
-/** Enforced-by chip jumps to the Rules tab with that shape expanded. */
+/** Enforced-by chip jumps to the Checks tab with that shape expanded. */
 export const JumpToShape: Story = {
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     await userEvent.click(
       canvas.getByRole("button", { name: /Enforced by CardDataShape/ }),
     );
-    await expect(canvas.getByRole("tab", { name: "Rules" })).toHaveAttribute(
+    await expect(canvas.getByRole("tab", { name: "Checks" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
@@ -239,9 +143,9 @@ export const JumpToShape: Story = {
   },
 };
 
-/** Rules tab: derived KPIs, health strip, expandable ValidationReport rows. */
-export const Rules: Story = {
-  args: { initialTab: "rules" },
+/** Checks tab: derived KPIs, health strip, expandable ValidationReport rows. */
+export const Checks: Story = {
+  args: { initialTab: "checks" },
   play: async ({ canvas, userEvent }) => {
     // KPI values derive from the rules: 5 shapes, 6 violations, 1 warning.
     await expect(canvas.getByText("active rules (shapes)")).toBeVisible();
@@ -265,7 +169,7 @@ export const Rules: Story = {
 
 /** Retire routes through the shared confirm modal (destructive pattern). */
 export const RetireRule: Story = {
-  args: { initialTab: "rules" },
+  args: { initialTab: "checks" },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(
@@ -281,7 +185,7 @@ export const RetireRule: Story = {
 
 /** Rule authoring: NL draft → humanised pickers → SHACL preview → validation. */
 export const AuthorRule: Story = {
-  args: { initialTab: "rules" },
+  args: { initialTab: "checks" },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
@@ -326,7 +230,7 @@ export const AuthorRule: Story = {
  * by hand (.SPEC.md §7 degraded state, manual scenario 3).
  */
 export const RuleDrawerNoModelKey: Story = {
-  args: { initialTab: "rules", aiDisabled: true },
+  args: { initialTab: "checks", aiDisabled: true },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole("button", { name: "New rule" }));
@@ -346,7 +250,7 @@ export const RuleDrawerNoModelKey: Story = {
  */
 export const RuleDrawerDraftRefused: Story = {
   args: {
-    initialTab: "rules",
+    initialTab: "checks",
     onDraftRule: () =>
       Promise.reject(
         new Error(
@@ -371,7 +275,6 @@ export const RuleDrawerDraftRefused: Story = {
 export const CompileStatement: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     await userEvent.click(
       canvas.getAllByRole("button", { name: /Compile to rule with AI/ })[0],
     );
@@ -396,7 +299,6 @@ export const CompileStatement: Story = {
 export const AuthorStatement: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     await userEvent.click(canvas.getByRole("button", { name: "New statement" }));
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
@@ -425,7 +327,6 @@ export const AuthorStatement: Story = {
 export const EditAndDeleteStatement: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole("tab", { name: "Statements" }));
     await userEvent.click(canvas.getByRole("button", { name: "Edit PAN masking" }));
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
@@ -441,7 +342,15 @@ export const EditAndDeleteStatement: Story = {
   },
 };
 
-/** A CONTRIBUTOR on the Rules tab: shapes are Steward work, and say so. */
+/** A CONTRIBUTOR on the Checks tab: shapes are Steward work, and say so. */
 export const GatedForContributor: Story = {
-  args: { initialTab: "rules", gates: { shape: GATE_REASONS.shape } },
+  args: { initialTab: "checks", gates: { shape: GATE_REASONS.shape } },
+};
+
+/** The three placeholder tabs name the phase that builds them. */
+export const DerivationsPlaceholder: Story = {
+  args: { initialTab: "derivations" },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Derivations — coming in Phase 4")).toBeVisible();
+  },
 };

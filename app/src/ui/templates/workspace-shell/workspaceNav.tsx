@@ -29,7 +29,9 @@ export const CONSTITUTION_SIDEBAR: SidebarConfig = {
         { id: "explore", label: "Explore", icon: <Icon name="graph" /> },
         { id: "types", label: "Types", icon: <Icon name="tag" /> },
         { id: "instances", label: "Entities", icon: <Icon name="table" /> },
+        { id: "axioms", label: "Rules", icon: <Icon name="brain" /> },
         { id: "query", label: "Ask", icon: <Icon name="sparkles" /> },
+        { id: "glossary", label: "Glossary", icon: <Icon name="book" /> },
       ],
     },
     {
@@ -39,13 +41,6 @@ export const CONSTITUTION_SIDEBAR: SidebarConfig = {
     {
       label: "Changes",
       items: [{ id: "versions", label: "Versions & changes", icon: <Icon name="git" /> }],
-    },
-    {
-      label: "Governance",
-      items: [
-        { id: "glossary", label: "Glossary", icon: <Icon name="book" /> },
-        { id: "governance", label: "Constitution rules", icon: <Icon name="shield" /> },
-      ],
     },
     {
       label: "Tools",
@@ -109,7 +104,7 @@ export const ITEM_ROUTES: Readonly<Record<string, string>> = {
   wiki: "/wiki",
   versions: "/versions",
   glossary: "/glossary",
-  governance: "/governance",
+  axioms: "/rules",
   "ce-ingest": "/import",
   "ce-interviews": "/interviews",
   "ce-reasoning": "/insights",

@@ -18,7 +18,7 @@ import {
   type ConstraintType,
   type KindOptionGroup,
   type RuleForm,
-} from "./governanceDerive";
+} from "./axiomsDerive";
 
 /**
  * RuleDrawer — SHACL rule authoring, form-first: the structured form (shape

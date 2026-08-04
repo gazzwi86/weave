@@ -291,7 +291,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
     router.push(`/types?newType=${crypto.randomUUID()}`);
   }, [router]);
   const openNewRule = useCallback(() => {
-    router.push(`/governance?tab=rules&newRule=${crypto.randomUUID()}`);
+    router.push(`/rules?tab=checks&newRule=${crypto.randomUUID()}`);
   }, [router]);
   const openNewTerm = useCallback(() => {
     router.push(`/glossary?newTerm=${crypto.randomUUID()}`);
@@ -353,7 +353,7 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         }}
         counts={counts}
         onViolationsClick={() => {
-          router.push("/governance?tab=rules");
+          router.push("/rules?tab=checks");
         }}
         onEntitiesClick={() => {
           router.push("/entities");

@@ -133,7 +133,11 @@ describe("ImportTemplate", () => {
   const rejectFromRow = () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[0]);
   };
-  const dialog = () => within(screen.getByRole("dialog", { hidden: true }));
+  // Two native <dialog>s are always mounted (RejectReasonModal + the Documents
+  // tab's AddDocumentDrawer, closed-but-in-DOM per Drawer.tsx's comment) — name
+  // the reject one explicitly rather than assume it's the only dialog role.
+  const dialog = () =>
+    within(screen.getByRole("dialog", { hidden: true, name: /^Reject / }));
 
   it("rejecting opens the reason modal and submits the trimmed reason", () => {
     const onReviewChange = vi.fn();
@@ -278,5 +282,25 @@ describe("ImportTemplate", () => {
     expect(
       screen.getAllByText("A Steward merges changes — ask an Owner for the role.").length,
     ).toBeGreaterThan(0);
+  });
+
+  // Documents tab (Phase 3a — moved off the deleted /governance page).
+  it("switching to the Documents tab shows the moved DocumentsPanel and its Add document action", () => {
+    renderImport();
+    expect(screen.queryByText("Add document")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Documents" }));
+    expect(screen.queryByText("Scan for changes")).toBeNull();
+    expect(screen.getByText("Add document")).not.toBeNull();
+  });
+
+  it("Add document opens the AddDocumentDrawer, which creates a draft and toasts", () => {
+    renderImport();
+    fireEvent.click(screen.getByRole("tab", { name: "Documents" }));
+    fireEvent.click(screen.getByText("Add document"));
+    fireEvent.change(screen.getByLabelText("Document title *"), {
+      target: { value: "New Policy" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create page" }));
+    expect(screen.queryByText(/Draft policy page/)).not.toBeNull();
   });
 });

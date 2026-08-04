@@ -134,4 +134,23 @@ test.describe("Governance surfaces", () => {
     await officer.sees("MOD");
     await expect(page.getByRole("button", { name: "Merge into main" })).toBeVisible();
   });
+
+  // Rules (Phase 3a) — replaced the deleted /governance page; the five tabs are
+  // Statements, Checks, Derivations, Vocabulary, Questions, Statements default.
+  test("the architect reaches Rules from the sidebar and sees five tabs", async ({
+    page,
+  }) => {
+    const architect = asArchitect(page);
+    await architect.opens("overview");
+
+    await architect.navigatesTo("rules");
+
+    const tabs = page.getByRole("tab");
+    await expect(tabs).toHaveCount(5);
+    await expect(
+      page.getByRole("tab", { name: "Statements", selected: true }),
+    ).toBeVisible();
+    for (const label of ["Checks", "Derivations", "Vocabulary", "Questions"])
+      await expect(page.getByRole("tab", { name: label })).toBeVisible();
+  });
 });
