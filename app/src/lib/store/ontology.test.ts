@@ -5,6 +5,7 @@ import type { Executor } from "../db/pool";
 import type { ProjectedQuadRow } from "../sparql/terms";
 
 import {
+  ontologySlice,
   ontologySummary,
   PROMPT_PREFIXES,
   vocabResolution,
@@ -12,10 +13,19 @@ import {
 } from "./ontology";
 
 /** A fake executor: kinds query answers first, connectors second. */
-function fakeExecutor(kinds: unknown[], connectors: unknown[]): Executor {
+function fakeExecutor(
+  kinds: unknown[],
+  connectors: unknown[],
+  properties: unknown[] = [],
+  entityKinds: unknown[] = [],
+): Executor {
   return {
-    query: (sql: string) =>
-      Promise.resolve({ rows: sql.includes("connectorId") ? connectors : kinds }),
+    query: (sql: string) => {
+      if (sql.includes("connectorId")) return Promise.resolve({ rows: connectors });
+      if (sql.includes("propertyKind")) return Promise.resolve({ rows: properties });
+      if (sql.includes('"kindIri"')) return Promise.resolve({ rows: entityKinds });
+      return Promise.resolve({ rows: kinds });
+    },
   } as unknown as Executor;
 }
 
@@ -54,6 +64,69 @@ describe("ontologySummary", () => {
     for (const line of PROMPT_PREFIXES.split("\n")) {
       expect(line).toMatch(/^PREFIX /);
     }
+  });
+
+  it("renders datatype properties with their enum options as a third section", async () => {
+    const x = fakeExecutor(
+      [{ iri: "w:Field", label: "Field", note: null }],
+      [],
+      [
+        {
+          iri: "b:classification",
+          label: "classification",
+          domain: "Field",
+          options: "confidential | internal | public | restricted",
+        },
+      ],
+    );
+    const text = await ontologySummary(x);
+    expect(text).toContain(
+      "Datatype properties (literal values on instances) [on kind]:",
+    );
+    expect(text).toContain(
+      '- <b:classification> "classification" on Field: one of confidential | internal | public | restricted',
+    );
+  });
+});
+
+describe("ontologySlice", () => {
+  const kinds = [
+    { iri: "w:Field", label: "Field", note: null },
+    { iri: "w:Roastery", label: "Roastery", note: null },
+  ];
+  const connectors = [
+    {
+      iri: "b:serving",
+      label: "Serving",
+      note: null,
+      domain: "Field",
+      range: "Roastery",
+    },
+    { iri: "b:owns", label: "Owns", note: null, domain: "Roastery", range: "Roastery" },
+  ];
+  const properties = [
+    { iri: "b:classification", label: "classification", domain: "Field", options: null },
+    { iri: "b:capacity", label: "capacity", domain: "Roastery", options: null },
+  ];
+
+  it("slices to kinds, connectors and properties within two hops of the seeds", async () => {
+    const x = fakeExecutor(kinds, connectors, properties, []);
+    const text = await ontologySlice(["Field"], x);
+    expect(text).toContain('"Field"');
+    expect(text).not.toContain('"Roastery"');
+    // hop 2: a connector touching the hop-1 kind survives even though its
+    // OTHER end (Roastery) is not itself a seed match.
+    expect(text).toContain('"Serving"');
+    expect(text).not.toContain('"Owns"');
+    expect(text).toContain('"classification"');
+    expect(text).not.toContain('"capacity"');
+  });
+
+  it("falls back to the full summary when seeds are empty", async () => {
+    const x = fakeExecutor(kinds, connectors, properties, []);
+    const full = await ontologySummary(x);
+    const sliced = await ontologySlice([], x);
+    expect(sliced).toBe(full);
   });
 });
 

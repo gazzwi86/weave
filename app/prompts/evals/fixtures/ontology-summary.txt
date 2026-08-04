@@ -30,3 +30,9 @@ Connectors (predicates between instances) [domain → range]:
 - <https://ont.bellbird.coffee/realizes> "Realizes" [Element → Element] — The source implements or delivers the target.
 - <https://ont.bellbird.coffee/relates> "Relates-to" [Element → Element] — A general association — including sequence flow between triggers.
 - <https://ont.bellbird.coffee/serving> "Serving" [Element → Element] — The source provides its functionality to the target.
+
+Datatype properties (literal values on instances) [on kind]:
+- <https://ont.bellbird.coffee/classification> "Data classification" on Field: one of confidential | internal | public | restricted
+- <https://ont.bellbird.coffee/owner> "On-call owner" on Service
+- <https://ont.bellbird.coffee/pii> "Contains PII" on Field
+- <https://ont.bellbird.coffee/sla> "SLA tier" on Service: one of bronze | gold | silver

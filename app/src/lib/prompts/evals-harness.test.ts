@@ -29,6 +29,7 @@ describe("render parity with src/lib/prompts", () => {
     "drift.detect",
     "insights.suggest",
     "governance.shape",
+    "axiom.propose",
   ])("renders %s exactly as renderPrompt does", async (name) => {
     const real = await renderPrompt(
       name,
