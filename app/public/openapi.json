@@ -1233,7 +1233,7 @@
                           },
                           "sourceShape": {
                             "type": "string",
-                            "description": "sh:sourceShape, the shacl_shape.id"
+                            "description": "sh:sourceShape, the bare shape id (shacl/render.ts's shapeId())"
                           }
                         },
                         "required": [
@@ -4288,7 +4288,7 @@
                           },
                           "sourceShape": {
                             "type": "string",
-                            "description": "sh:sourceShape, as the shape id"
+                            "description": "sh:sourceShape, as the shape IRI (shacl/render.ts's shapeIri())"
                           },
                           "sourceConstraintComponent": {
                             "type": "string"

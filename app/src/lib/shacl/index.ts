@@ -24,6 +24,24 @@ export {
   type ValidationReport,
   type ValidationResult,
 } from "./validate";
-// `compileShape` is exported for the rule drawer's AI draft: a drafted shape is
-// parsed by the engine that would execute it before it reaches the editor.
-export { compileShape, ShaclError, type CompiledShape, type Severity } from "./shapes";
+export { ShaclError } from "./constraints";
+export {
+  parseShapeMeta,
+  parseShapes,
+  type CompiledShape,
+  type Severity,
+  type ShapeMeta,
+} from "./parse";
+export { loadPolicyStore } from "../sparql/branch";
+// `renderShape`/`shapeIri` are exported for the rule drawer's AI draft: a
+// drafted shape is rendered by the same code path seed/backfill use, so a
+// constraint clause the engine cannot express throws `ShaclError` before it
+// reaches the editor (formerly `compileShape`, `shapes.ts`, task 7).
+export {
+  constraintText,
+  renderShape,
+  renderShapeToQuads,
+  shapeId,
+  shapeIri,
+  type ShapeRow,
+} from "./render";

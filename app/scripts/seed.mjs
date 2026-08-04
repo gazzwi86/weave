@@ -34,6 +34,7 @@ import { ensureMembership } from "../src/lib/auth/bootstrap.ts";
 import { addQuads } from "../src/lib/db/quads.ts";
 import { withTransaction } from "../src/lib/db/pool.ts";
 import { internTerm } from "../src/lib/db/terms.ts";
+import { renderShapeToQuads, shapeIri } from "../src/lib/shacl/render.ts";
 // Triple derivation lives in graph-triples.mjs so the eval fixture generator
 // (prompts/evals/fixtures/gen.mjs) derives the SAME graph this seeder loads.
 import {
@@ -711,6 +712,26 @@ async function seedWiki(x, wiki, graphId) {
  * reads them: a shape's targets and fails are validation results, computed on demand
  * and cached ~1h per named graph.
  */
+// oxigraph term (post-skolemise: NamedNode or Literal, never a blank node) ->
+// the `db/terms.ts` `Term` shape `addQuads` expects. Duplicated from
+// `backfill-shapes.mjs` on purpose: this file has no shared-script module to
+// hang a one-off helper off, same reasoning as `constraints.ts`'s duplicated
+// `ShaclError` (task 2's header).
+const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
+function toDbTerm(t) {
+  if (t.termType === "NamedNode") return { kind: "iri", value: t.value };
+  if (t.termType === "Literal") {
+    const datatype = t.datatype.value;
+    return {
+      kind: "literal",
+      value: t.value,
+      ...(datatype && datatype !== XSD_STRING ? { datatype } : {}),
+      ...(t.language ? { lang: t.language } : {}),
+    };
+  }
+  throw new Error(`renderShapeToQuads left a ${t.termType} in the output — a skolem bug`);
+}
+
 async function seedGovernance(x, gov) {
   await upsert(
     x,
@@ -721,29 +742,63 @@ async function seedGovernance(x, gov) {
   // Definitions only. `fails` and `targets` are validation RESULTS: Gate 3 decided
   // those are computed on demand and cached ~1h per named graph (.TASKS.md item 5),
   // and seeding them would freeze a report that must be recomputed to mean anything.
-  // Shapes that left the fixture must leave the database, or a workspace keeps
-  // validating a rule nobody can see the definition of. `gov_statement.shape_id` is
-  // ON DELETE SET NULL, so a statement whose shape is retired becomes what 0003 calls
-  // "recorded only" rather than dangling.
-  await x.query(`DELETE FROM shacl_shape WHERE id <> ALL ($1::text[])`, [
-    gov.rules.map((r) => r.id),
-  ]);
-  await upsert(
-    x,
-    "shacl_shape",
-    gov.rules.map((r) => ({
-      id: r.id,
-      target_kind: r.targetKind,
-      target_label: r.targetLabel,
-      path: r.path,
-      severity: r.severity,
-      constraint_: r.constraint,
-      message: r.message,
-      source: r.source ?? null,
-      note: r.note ?? null,
-    })),
-    ["id"],
+  //
+  // Shapes render straight into their policy graph as SHACL RDF (axioms-and-reasoner.md
+  // §6.3): `shacl_shape` is gone (migration 0025), and `renderShapeToQuads` is the
+  // SAME function `scripts/backfill-shapes.mjs` uses, so seed and backfill can never
+  // disagree about what a shape means. A shape ties to the document of whichever
+  // statement cites it; the seed has no unattached shape, so `urn:weave:policy:workspace`
+  // never fires here — it exists for the rule drawer (task 8), not this loop.
+  const documentByShapeId = new Map(
+    gov.statements.filter((s) => s.shape).map((s) => [s.shape, s.document]),
   );
+  const shapeIriById = new Map();
+  for (const rule of gov.rules) {
+    // encodeURIComponent: a gov_document.name is human prose ("Data Governance
+    // Policy v2") and a raw space is not a legal IRI code point — see the
+    // matching comment in backfill-shapes.mjs, which hit this first.
+    const graph = documentByShapeId.has(rule.id)
+      ? `urn:weave:policy:${encodeURIComponent(documentByShapeId.get(rule.id))}`
+      : "urn:weave:policy:workspace";
+    const quads = renderShapeToQuads({
+      id: rule.id,
+      targetKind: rule.targetKind,
+      targetLabel: rule.targetLabel,
+      path: rule.path,
+      severity: rule.severity,
+      constraint: rule.constraint,
+      message: rule.message,
+      source: rule.source ?? null,
+      note: rule.note ?? null,
+    });
+    await addQuads(
+      x,
+      graph,
+      quads.map((q) => ({
+        s: toDbTerm(q.subject),
+        p: toDbTerm(q.predicate),
+        o: toDbTerm(q.object),
+      })),
+    );
+    const iri = shapeIri(rule.id);
+    shapeIriById.set(rule.id, iri);
+    await upsert(
+      x,
+      "axiom",
+      [
+        {
+          iri,
+          kind: "check",
+          label: rule.id,
+          graph,
+          severity: rule.severity,
+          source: rule.source ?? null,
+          created_by: "seed",
+        },
+      ],
+      ["iri"],
+    );
+  }
   await upsert(
     x,
     "gov_statement",
@@ -753,7 +808,7 @@ async function seedGovernance(x, gov) {
       section: s.section,
       quote: s.quote,
       rfc: s.rfc,
-      shape_id: s.shape,
+      axiom_iri: s.shape ? (shapeIriById.get(s.shape) ?? null) : null,
       modelled_as: s.modelledAs ?? null,
     })),
     ["name"],

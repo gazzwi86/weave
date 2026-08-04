@@ -40,9 +40,9 @@ import type {
   Statement,
   StatementPatch,
 } from "@/lib/schemas/governance";
-import { ShaclError, compileShape } from "@/lib/shacl";
+import { renderShape, ShaclError } from "@/lib/shacl";
 // Pure constraint-string builder, real module (not aliased) — same reasoning as
-// `typeId` below: one grammar `compileShape` parses, not a second hand-written copy.
+// `typeId` below: one grammar `renderShape` parses, not a second hand-written copy.
 import { constraintClause } from "@/lib/store/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
 import type {
@@ -532,12 +532,16 @@ export function commitRule(input: NewRule): Promise<Rule> {
     );
   }
   const constraint_ = constraintClause(input.path, input.constraintType);
-  compileShape({
+  renderShape({
     id: input.id,
-    target_kind: input.targetKindId,
+    targetKind: input.targetKindId,
+    targetLabel: input.targetLabel,
+    path: input.path,
     severity,
-    constraint_,
+    constraint: constraint_,
     message: input.message,
+    source: null,
+    note: null,
   });
   const rule: Rule = {
     id: input.id,

@@ -8,7 +8,19 @@
  * compute them — `app/src/lib/shacl/` owns that and is built separately.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
-import { compileShape, invalidate, ShaclError } from "../shacl";
+import { addQuads } from "../db/quads";
+import type { Term } from "../db/terms";
+import {
+  constraintText,
+  invalidate,
+  loadPolicyStore,
+  parseShapeMeta,
+  parseShapes,
+  renderShapeToQuads,
+  ShaclError,
+  shapeId,
+  shapeIri,
+} from "../shacl";
 import type {
   GovernanceResponse,
   NewRule,
@@ -18,6 +30,35 @@ import type {
   StatementPatch,
 } from "../schemas/governance";
 import { MAIN_GRAPH, W } from "./triples";
+
+const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
+
+/** oxigraph term (post-skolemise: NamedNode or Literal, never a blank node) →
+ *  the `db/terms.ts` `Term` shape `addQuads`/`removeQuads` expect. Same
+ *  conversion `scripts/backfill-shapes.mjs` does — duplicated rather than
+ *  shared because that script is plain Node .mjs and this is the one other
+ *  caller, per THE LAW of not building a shared module for two call sites
+ *  that will not gain a third. */
+function toDbTerm(t: {
+  termType: string;
+  value: string;
+  datatype?: { value: string };
+  language?: string;
+}): Term {
+  if (t.termType === "NamedNode") return { kind: "iri", value: t.value };
+  if (t.termType === "Literal") {
+    const datatype = t.datatype?.value;
+    return {
+      kind: "literal",
+      value: t.value,
+      ...(datatype && datatype !== XSD_STRING ? { datatype } : {}),
+      ...(t.language ? { lang: t.language } : {}),
+    };
+  }
+  throw new ShaclError(
+    `renderShapeToQuads left a ${t.termType} in the output — a skolem bug`,
+  );
+}
 
 /** One shape's current validation report, keyed by shape id. */
 export type ShaclResults = ReadonlyMap<string, Pick<Rule, "targets" | "fails">>;
@@ -100,6 +141,12 @@ const validated: ShaclValidator = async (graph, x) => {
   }
 };
 
+// `rules` used to be a third subquery here (`FROM shacl_shape`), dropped in
+// migration 0025 — the RDF is the one source of truth now (task 8). Rules
+// come from `shapeRows()` below instead, off `loadPolicyStore`/`parseShapes`.
+// `shape` on a statement is the raw `axiom_iri` here; `governanceSlice`
+// converts it to the bare id (`shapeId()`) the `Statement.shape` contract
+// has always carried, same as `SELECT_STATEMENT_SQL` below.
 const GOVERNANCE_SQL = `
   SELECT jsonb_build_object(
     'documents', COALESCE((
@@ -111,40 +158,89 @@ const GOVERNANCE_SQL = `
                'quote', s.quote, 'rfc', s.rfc, 'modelledAs', s.modelled_as,
                'dictates', (SELECT jsonb_agg(d.node_id ORDER BY d.node_id)
                             FROM gov_statement_dictates d WHERE d.statement_name = s.name)
-             )) || jsonb_build_object('shape', s.shape_id) ORDER BY s.name)
-      FROM gov_statement s), '[]'::jsonb),
-    'rules', COALESCE((
-      SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
-               'id', id, 'targetKind', target_kind, 'targetLabel', target_label,
-               'path', path, 'severity', severity, 'constraint', constraint_,
-               'message', message, 'source', source, 'note', note
-             )) ORDER BY id)
-      FROM shacl_shape), '[]'::jsonb)
+             )) || jsonb_build_object('shape', s.axiom_iri) ORDER BY s.name)
+      FROM gov_statement s), '[]'::jsonb)
   ) AS slice`;
 
 interface StoredGovernance {
   documents: GovernanceResponse["documents"];
-  statements: GovernanceResponse["statements"];
-  rules: Omit<Rule, "targets" | "fails">[];
+  statements: (Omit<Statement, "shape"> & { shape: string | null })[];
+}
+
+/**
+ * Every shape currently in the RDF (`urn:weave:policy:*`), reshaped into the
+ * `Rule` fields that are not validation results — `targets`/`fails` are added
+ * by `governanceSlice` from the separately-cached SHACL report. `parseShapes`
+ * gives id/targetKind/path/severity/constraint/message; `parseShapeMeta`
+ * gives targetLabel/source/note, which live on the shape IRI as
+ * `weave:targetLabel`/`source`/`note`, not SHACL vocabulary, so `parseShapes`
+ * has no reason to carry them.
+ */
+async function shapeRows(x: Executor): Promise<Omit<Rule, "targets" | "fails">[]> {
+  const policy = await loadPolicyStore(x);
+  const shapes = parseShapes(policy);
+  const meta = parseShapeMeta(policy);
+  // `CompiledShape.severity` is SHACL-cased and includes "Info"
+  // (`parse.ts`'s `Severity`); `Rule.severity` is lowercase and only ever
+  // "violation"/"warning" — `commitRule` already refuses to persist an Info
+  // shape, so this filter should never drop a row in practice, but an Info
+  // shape genuinely has no `Rule` to become, so it is excluded rather than
+  // mislabelled.
+  return shapes
+    .filter((s) => s.severity !== "Info")
+    .map((s) => {
+      const m = meta.get(s.id);
+      return {
+        id: shapeId(s.id),
+        targetKind: s.targetKind as Rule["targetKind"],
+        targetLabel: m?.targetLabel ?? shapeId(s.id),
+        path: s.path.predicate,
+        severity:
+          s.severity === "Violation" ? ("violation" as const) : ("warning" as const),
+        constraint: constraintText(s.path, s.constraint),
+        message: s.message,
+        source: m?.source ?? undefined,
+        note: m?.note ?? undefined,
+      };
+    })
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /**
  * Governance page. `stats` is counted over the rules returned in the same response,
  * so the headline numbers cannot disagree with the table under them (§4).
+ *
+ * `loadRules` is injectable for the same reason `validate` is (governance.test.ts):
+ * `shapeRows` composes `loadPolicyStore`'s own SQL on top of `x`, which a
+ * DB-free fake `Executor` cannot satisfy generically — the seam is here, not
+ * in a bigger fake.
  */
 export async function governanceSlice(
   x: Executor = getPool(),
   validate: ShaclValidator = validated,
+  loadRules: (x: Executor) => Promise<Omit<Rule, "targets" | "fails">[]> = shapeRows,
 ): Promise<GovernanceResponse> {
-  const { rows } = await x.query<{ slice: StoredGovernance }>(GOVERNANCE_SQL);
-  const results = await validate(MAIN_GRAPH, x);
-  const rules: Rule[] = rows[0].slice.rules.map((r) => ({
+  const [{ rows }, shapes, results] = await Promise.all([
+    x.query<{ slice: StoredGovernance }>(GOVERNANCE_SQL),
+    loadRules(x),
+    validate(MAIN_GRAPH, x),
+  ]);
+  // `results` is keyed by shape IRI (validate.ts's `sourceShape`/`ShapeReport.id`,
+  // parse.ts's `CompiledShape.id`); `r.id` here is the bare id `shapeRows` already
+  // converted back — `shapeIri()` (render.ts) is the one place both sides agree
+  // that bare id maps to.
+  const rules: Rule[] = shapes.map((r) => ({
     ...r,
-    targets: results.get(r.id)?.targets ?? 0,
-    fails: results.get(r.id)?.fails ?? [],
+    targets: results.get(shapeIri(r.id))?.targets ?? 0,
+    fails: results.get(shapeIri(r.id))?.fails ?? [],
+  }));
+  const statements = rows[0].slice.statements.map((s) => ({
+    ...s,
+    shape: s.shape === null ? null : shapeId(s.shape),
   }));
   return {
-    ...rows[0].slice,
+    documents: rows[0].slice.documents,
+    statements,
     rules,
     stats: { shapes: rules.length, ...shaclCounts(rules) },
   };
@@ -161,15 +257,15 @@ export function shaclCounts(rules: readonly Rule[]): {
 }
 
 /**
- * `constraint_`, in the exact grammar `compileShape` (lib/shacl/shapes.ts) parses.
+ * `constraint_`, in the exact grammar `renderShape` (lib/shacl/render.ts) parses.
  *
- * ponytail: the rule drawer offers seven constraint types for the live preview, but
- * the engine executes only `sh:minCount` and `sh:hasValue` (shapes.ts's own header) —
- * so only "required" compiles to something real today. Anything else throws the same
- * `ShaclError` the drawer already renders for a refused AI draft, rather than storing
- * a shape that claims to check something it cannot. Upgrade path: shapes.ts's own —
- * seed as SHACL RDF, validate with a real engine, and every constraint type here
- * becomes reachable at once.
+ * ponytail: the engine (constraints.ts) now runs all seven SHACL components the
+ * rule drawer offers, but this hand-authoring path only ever builds "required"
+ * (sh:minCount 1) — nothing here yet turns the drawer's other six constraint-type
+ * choices into a clause. Anything else throws the same `ShaclError` the drawer
+ * already renders for a refused AI draft, rather than storing a shape that claims
+ * to check something it cannot. Upgrade path: build the other six clauses here;
+ * the engine underneath is already ready for them.
  */
 export function constraintClause(
   path: string,
@@ -185,21 +281,52 @@ export function constraintClause(
   return `sh:path ${pathCurie} · sh:minCount 1`;
 }
 
-const UPSERT_SHAPE_SQL = `
-  INSERT INTO shacl_shape (id, target_kind, target_label, path, severity, constraint_, message, source)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-  ON CONFLICT (id) DO UPDATE SET
-    target_kind = EXCLUDED.target_kind, target_label = EXCLUDED.target_label,
-    path = EXCLUDED.path, severity = EXCLUDED.severity,
-    constraint_ = EXCLUDED.constraint_, message = EXCLUDED.message, source = EXCLUDED.source
-  RETURNING id, target_kind AS "targetKind", target_label AS "targetLabel", path,
-            severity, constraint_ AS constraint, message, source, note`;
+// Hand-authored shapes (the drawer) all land in one policy graph — unlike
+// `scripts/backfill-shapes.mjs`'s per-document graph, `commitRule` has no
+// `gov_document` to key off (a rule is not necessarily tied to a statement).
+const HAND_AUTHORED_GRAPH = "urn:weave:policy:hand-authored";
+
+/**
+ * Deletes every quad whose subject is `iri` itself, or one of the IRIs
+ * `lib/rdf/skolem.ts` mints beneath it (always prefixed `iri + "/"`, by
+ * that module's own contract) — across whichever graph(s) it lives in.
+ * `addQuads`/`removeQuads` (db/quads.ts) only take an explicit triple list,
+ * and an edited shape's OLD quads are not enumerable without a query first;
+ * this is the one place Phase 1 needs a subject-prefix delete instead.
+ *
+ * ponytail: `LIKE` with no ESCAPE — safe here because every shape id this
+ * writes comes from `NewRule.id`, which the drawer restricts to identifier
+ * characters (no `%`/`_`); upgrade path if that constraint ever loosens is
+ * an explicit ESCAPE clause.
+ */
+const DELETE_SHAPE_QUADS_SQL = `
+  WITH del AS (
+    DELETE FROM quad q
+    USING term st
+    WHERE q.s = st.id AND st.kind = 0 AND (st.lexical = $1 OR st.lexical LIKE $2)
+    RETURNING q.g, q.s, q.p, q.o
+  )
+  INSERT INTO change_log (op, g, s, p, o) SELECT 1, g, s, p, o FROM del`;
+
+async function deleteShapeQuads(x: Executor, iri: string): Promise<void> {
+  await x.query(DELETE_SHAPE_QUADS_SQL, [iri, `${iri}/%`]);
+}
+
+const UPSERT_AXIOM_SQL = `
+  INSERT INTO axiom (iri, kind, label, graph, severity, source, created_by)
+  VALUES ($1, 'check', $2, $3, $4, 'hand-authored', 'governance')
+  ON CONFLICT (iri) DO UPDATE SET
+    label = EXCLUDED.label, graph = EXCLUDED.graph, severity = EXCLUDED.severity,
+    source = EXCLUDED.source, created_by = EXCLUDED.created_by`;
 
 /**
  * Commit a rule from the drawer — INSERT or, keyed on `id`, overwrite in place
- * (an "Edit shape" commit and a "New rule" commit are the same statement). The
- * same `compileShape` the reader runs proves the row parses before it lands, so
- * a shape a steward can save is always one the SHACL cache can execute.
+ * (an "Edit shape" commit and a "New rule" commit are the same call). The
+ * same `renderShapeToQuads` the seed/backfill scripts run proves the row
+ * parses before it lands, so a shape a steward can save is always one the
+ * SHACL cache can execute. An edit deletes the shape's old quads first
+ * (`deleteShapeQuads`) so a changed clause does not leave the stale one
+ * behind on the same skolemised property node.
  *
  * `invalidate`s the ~1h SHACL report cache (lib/shacl/cache.ts) so the next read
  * recomputes against the new shape set rather than serving a stale report.
@@ -207,46 +334,69 @@ const UPSERT_SHAPE_SQL = `
 export async function commitRule(input: NewRule): Promise<Rule> {
   const severity = input.severity.toLowerCase();
   if (severity === "info") {
-    // shacl_shape.severity CHECKs violation/warning only (migrations/0003_baseline.sql)
-    // — sh:Info is modelled but has never had a lane to persist through (schemas/governance.ts).
+    // `axiom.severity` CHECKs violation/warning only (migrations/0024_axioms.sql,
+    // formerly shacl_shape's constraint) — sh:Info is modelled but has never had
+    // a lane to persist through (schemas/governance.ts).
     throw new ShaclError(
-      "sh:Info shapes cannot be committed yet — shacl_shape only stores Violation or Warning severities.",
+      "sh:Info shapes cannot be committed yet — only Violation or Warning severities persist.",
     );
   }
+  const ruleSeverity: Rule["severity"] =
+    severity === "violation" ? "violation" : "warning";
   const constraint_ = constraintClause(input.path, input.constraintType);
-  compileShape({
+  const shapeRow = {
     id: input.id,
-    target_kind: input.targetKindId,
-    severity,
-    constraint_,
+    targetKind: input.targetKindId,
+    targetLabel: input.targetLabel,
+    path: input.path,
+    severity: ruleSeverity,
+    constraint: constraint_,
     message: input.message,
+    source: "hand-authored",
+    note: null,
+  };
+  const quads = renderShapeToQuads(shapeRow);
+  const triples = quads.map((q) => ({
+    s: toDbTerm(q.subject),
+    p: toDbTerm(q.predicate),
+    o: toDbTerm(q.object),
+  }));
+  const iri = shapeIri(input.id);
+  await withTransaction(async (tx) => {
+    await deleteShapeQuads(tx, iri);
+    await addQuads(tx, HAND_AUTHORED_GRAPH, triples);
+    await tx.query(UPSERT_AXIOM_SQL, [iri, input.id, HAND_AUTHORED_GRAPH, severity]);
   });
-  const { rows } = await getPool().query<Omit<Rule, "targets" | "fails">>(
-    UPSERT_SHAPE_SQL,
-    [
-      input.id,
-      input.targetKindId,
-      input.targetLabel,
-      input.path,
-      severity,
-      constraint_,
-      input.message,
-      "hand-authored",
-    ],
-  );
   invalidate(MAIN_GRAPH);
-  return { ...rows[0], targets: 0, fails: [] };
+  return {
+    id: input.id,
+    targetKind: input.targetKindId,
+    targetLabel: input.targetLabel,
+    path: input.path,
+    severity: ruleSeverity,
+    constraint: constraint_,
+    message: input.message,
+    source: "hand-authored",
+    targets: 0,
+    fails: [],
+  };
 }
 
 /**
- * Retire a rule — deletes the `shacl_shape` row. Any statement citing it as its
- * enforcing shape falls back to "recorded only" (`ON DELETE SET NULL`, 0003).
- * Returns false when the id never existed. Invalidates the SHACL cache like commit.
+ * Retire a rule — deletes the `axiom` row (any `axiom_exception` cascades,
+ * migrations/0024_axioms.sql) and the shape's RDF quads (`deleteShapeQuads`).
+ * Any statement citing it as its enforcing shape falls back to "recorded
+ * only" (`gov_statement.axiom_iri ON DELETE SET NULL`, same semantics
+ * `shape_id` had before task 8). Returns false when the id never existed.
+ * Invalidates the SHACL cache like commit.
  */
 export async function retireRule(id: string): Promise<boolean> {
-  const { rowCount } = await getPool().query("DELETE FROM shacl_shape WHERE id = $1", [
-    id,
-  ]);
+  const iri = shapeIri(id);
+  const { rowCount } = await withTransaction(async (tx) => {
+    const result = await tx.query("DELETE FROM axiom WHERE iri = $1", [iri]);
+    await deleteShapeQuads(tx, iri);
+    return result;
+  });
   invalidate(MAIN_GRAPH);
   return (rowCount ?? 0) > 0;
 }
@@ -303,8 +453,11 @@ export async function createStatement(input: NewStatement): Promise<Statement | 
   });
 }
 
+// `shape` is the raw `axiom_iri` here — `updateStatement` converts it to the
+// bare id `Statement.shape` has always carried (`shapeId()`, same contract
+// as `governanceSlice`'s statements mapping above).
 const SELECT_STATEMENT_SQL = `
-  SELECT document, section, quote, rfc, modelled_as AS "modelledAs", shape_id AS shape
+  SELECT document, section, quote, rfc, modelled_as AS "modelledAs", axiom_iri AS shape
   FROM gov_statement WHERE name = $1`;
 
 interface StatementRow {
@@ -368,7 +521,7 @@ export async function updateStatement(
       name,
       ...merged,
       rfc: merged.rfc as Statement["rfc"],
-      shape: row.shape,
+      shape: row.shape === null ? null : shapeId(row.shape),
       dictates: dictates.rows.map((r) => r.node_id),
     };
   });

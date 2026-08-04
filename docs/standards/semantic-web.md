@@ -73,17 +73,18 @@ weave:BusinessActor
 
 ## IRI naming
 
-| Kind                                | Pattern                         | Example                       |
-| ----------------------------------- | ------------------------------- | ----------------------------- |
-| Ontology class                      | `weave:PascalCase`              | `weave:BusinessActor`         |
-| Object property                     | `weave:camelCase`               | `weave:assignedTo`            |
-| Datatype property                   | `weave:camelCase`               | `weave:label`                 |
-| Named graph (draft)                 | `weave:graph/draft`             | `weave:graph/draft`           |
-| Named graph (published version)     | `weave:graph/<semver>`          | `weave:graph/v1.2.0`          |
-| Named graph (inferred, per version) | `weave:graph/<semver>/inferred` | `weave:graph/v1.2.0/inferred` |
-| Named graph (provenance)            | `weave:graph/prov`              | `weave:graph/prov`            |
-| Curated vocabulary term             | `weave:vocab/slug`              | `weave:vocab/billing-process` |
-| Runtime instance                    | UUID IRI                        | `ex:e4b1a2f0-...`             |
+| Kind                               | Pattern                   | Example                          |
+| ---------------------------------- | ------------------------- | -------------------------------- |
+| Ontology class                     | `weave:PascalCase`        | `weave:BusinessActor`            |
+| Object property                    | `weave:camelCase`         | `weave:assignedTo`               |
+| Datatype property                  | `weave:camelCase`         | `weave:label`                    |
+| Named graph (main)                 | `urn:weave:graph:main`    | `urn:weave:graph:main`           |
+| Named graph (branch)               | `urn:weave:branch:{ulid}` | `urn:weave:branch:01H...`        |
+| Named graph (policy, per document) | `urn:weave:policy:{doc}`  | `urn:weave:policy:hand-authored` |
+| Named graph (derived facts)        | `urn:weave:graph:derived` | `urn:weave:graph:derived`        |
+| Named graph (provenance)           | `urn:weave:graph:prov`    | `urn:weave:graph:prov`           |
+| Curated vocabulary term            | `weave:vocab/slug`        | `weave:vocab/billing-process`    |
+| Runtime instance                   | UUID IRI                  | `ex:e4b1a2f0-...`                |
 
 Never abbreviate IRIs with `[]` blank nodes for an entity referenced more
 than once. Use blank nodes only for structurally anonymous
@@ -113,7 +114,10 @@ weave:assignedTo
 | Class/individual punning (one IRI as both `owl:Class` and `owl:NamedIndividual`) | Not used here. Distinct from the blessed class/concept identity below |
 | Role-chain axioms combined with universal restrictions on the same property      | Can breach DL decidability                                            |
 
-Run `owl-api-tools` or `HermiT` reasoning in CI to verify the ontology stays within DL.
+The ontology stays DL-shaped as authoring discipline. No CI reasoner enforces
+it. The reasoner Weave builds (axioms-and-reasoner.md) implements OWL 2 RL
+entailment over the ontology, not DL classification: sound but incomplete for
+DL. Nothing runs HermiT or any other DL reasoner in CI.
 
 ### Class + concept identity (blessed punning pattern)
 
@@ -224,11 +228,11 @@ weave:BusinessActorShape
 
 **Severity levels:**
 
-| Level          | When to use                                                            |
-| -------------- | ---------------------------------------------------------------------- |
-| `sh:Violation` | Hard constraint. The entity is invalid without it. Blocks save.        |
-| `sh:Warning`   | Best practice. The entity is incomplete but saveable. Surfaced in UI.  |
-| `sh:Info`      | Hint / suggestion. Surfaced as a nudge, never blocks.                  |
+| Level          | When to use                                                           |
+| -------------- | --------------------------------------------------------------------- |
+| `sh:Violation` | Hard constraint. The entity is invalid without it. Blocks save.       |
+| `sh:Warning`   | Best practice. The entity is incomplete but saveable. Surfaced in UI. |
+| `sh:Info`      | Hint / suggestion. Surfaced as a nudge, never blocks.                 |
 
 **Principles:**
 
@@ -237,9 +241,14 @@ weave:BusinessActorShape
   a reason that has nothing to do with the focus node, has-value does the same, and both
   produce reports that look like findings and are not. This is not hypothetical: the
   seeded shapes and the seeded model once shared no vocabulary at all, so the governance
-  layer ran green while checking nothing. Testable: the validator throws on a
-  zero-occurrence path (`assertPathOccurs` in `app/src/lib/shacl/validate.ts`). A validator
-  that reports conformance for such a shape violates this standard.
+  layer ran green while checking nothing. Testable: every report carries an
+  `applicable: boolean | null` field (`app/src/lib/shacl/applicability.ts`):
+  `false` when the shape has no targets or its path never occurs, `true` when
+  it does, `null` for a path this engine cannot resolve to a single predicate
+  (a sequence, alternative, or `sh:zeroOrMorePath`). `applicability.test.ts`
+  is the CI guard: every seeded axiom must report `applicable: true`. A
+  validator that reports conformance for a shape with `applicable: false`
+  violates this standard.
 - One `sh:NodeShape` per class. Do not scatter constraints across multiple shapes.
 - Reuse `sh:PropertyShape` nodes (give them IRIs) when the same constraint appears on multiple classes.
 - Keep OWL axioms (subclassing, domain/range) in the ontology. Keep cardinalities and data constraints in SHACL. Do not duplicate in both.

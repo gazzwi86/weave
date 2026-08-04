@@ -6,8 +6,9 @@ import { commitRule } from "@/lib/store";
 
 /**
  * POST /api/v1/governance/rule — the rule drawer's "Commit rule": writes the shape
- * into `shacl_shape`, the same stored representation `lib/shacl` reads to validate
- * (governance.ts's `commitRule`). Steward-and-Owner only (`governance:shape`,
+ * as SHACL RDF into `urn:weave:policy:*` and an `axiom` row, the same stored
+ * representation `lib/shacl` reads to validate (governance.ts's `commitRule`).
+ * Steward-and-Owner only (`governance:shape`,
  * src/lib/auth/access.ts) — the same seat the AI draft already costs.
  *
  * `id` is the natural key: committing an id already in the store overwrites it in

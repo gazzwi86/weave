@@ -113,7 +113,9 @@ export const EntityViolationSchema = z.object({
   severity: z.enum(["violation", "warning", "info"]),
   path: z.string().describe("sh:resultPath"),
   message: z.string().describe("sh:resultMessage, verbatim"),
-  sourceShape: z.string().describe("sh:sourceShape, the shacl_shape.id"),
+  sourceShape: z
+    .string()
+    .describe("sh:sourceShape, the bare shape id (shacl/render.ts's shapeId())"),
 });
 export type EntityViolation = z.infer<typeof EntityViolationSchema>;
 

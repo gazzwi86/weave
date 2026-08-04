@@ -4,10 +4,10 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { getPool } from "../db/pool";
 import { bootstrap } from "../sparql/projection";
-import { compileShape, ShaclError, type ShapeRow } from "./shapes";
+import { ShaclError } from "./constraints";
+import type { CompiledShape } from "./parse";
 import {
   assertGraphIri,
-  assertPathOccurs,
   assertPopulated,
   countTargets,
   targetClass,
@@ -20,11 +20,15 @@ const BB = "https://ont.bellbird.coffee/";
 const WV = "https://weave.io/ontology/";
 const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
 
-const shape = (over: Partial<ShapeRow>): ShapeRow => ({
+/** Builds a `CompiledShape` directly — `shapes.ts`'s mini-language compiler is
+ *  gone (task 7), and these tests exercise `validateShape`'s SPARQL, not the
+ *  RDF round-trip (that is `render.test.ts`/`parse.test.ts`'s job). */
+const cs = (over: Partial<CompiledShape>): CompiledShape => ({
   id: "S",
-  target_kind: "dataset",
-  severity: "violation",
-  constraint_: "sh:path bellbird:dataClassification · sh:minCount 1",
+  targetKind: "dataset",
+  path: { predicate: `${BB}dataClassification`, inverse: false },
+  severity: "Violation",
+  constraint: { component: "sh:MinCountConstraintComponent", minCount: 1 },
   message: "must be classified",
   ...over,
 });
@@ -92,68 +96,6 @@ describe("assertPopulated", () => {
   });
 });
 
-describe("assertPathOccurs", () => {
-  const compiled = (constraint_: string) => compileShape(shape({ constraint_ }));
-
-  it("passes a path the graph actually asserts", () => {
-    expect(() => {
-      assertPathOccurs(
-        fixture(),
-        G,
-        compiled("sh:path bellbird:dataClassification · sh:minCount 1"),
-      );
-    }).not.toThrow();
-  });
-
-  // The bug this exists for: every seeded shape used to check a predicate the model
-  // had never contained, so the governance layer ran green while checking nothing
-  // (docs/risks.md item 9). A shape nobody's data can satisfy OR violate is not a
-  // control, and it must not look like a clean report.
-  it("throws on a shape whose path nothing in the graph asserts", () => {
-    expect(() => {
-      assertPathOccurs(
-        fixture(),
-        G,
-        compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"),
-      );
-    }).toThrow(ShaclError);
-    expect(() => {
-      assertPathOccurs(
-        fixture(),
-        G,
-        compiled("sh:path bellbird:allergenMatrix · sh:minCount 1"),
-      );
-    }).toThrow(/occurs zero times/);
-  });
-
-  it("counts an inverse path the same way — direction does not change occurrence", () => {
-    expect(() => {
-      assertPathOccurs(
-        fixture(),
-        G,
-        compiled("sh:path [ sh:inversePath bellbird:assignment ] · sh:minCount 1"),
-      );
-    }).not.toThrow();
-    expect(() => {
-      assertPathOccurs(
-        fixture(),
-        G,
-        compiled("sh:path [ sh:inversePath bellbird:owns ] · sh:minCount 1"),
-      );
-    }).toThrow(/occurs zero times/);
-  });
-
-  it("is enforced by validateShape, not just available to it", () => {
-    expect(() =>
-      validateShape(
-        fixture(),
-        G,
-        compiled('sh:path bellbird:riskClassification · sh:hasValue "high"'),
-      ),
-    ).toThrow(/occurs zero times/);
-  });
-});
-
 describe("targetClass", () => {
   it("resolves a KindId to its class", () => {
     expect(targetClass(fixture(), G, "dataset")).toBe(`${WV}Dataset`);
@@ -166,12 +108,16 @@ describe("targetClass", () => {
 });
 
 describe("validateShape", () => {
-  const run = (row: Partial<ShapeRow>) =>
-    validateShape(fixture(), G, compileShape(shape(row)));
+  const run = (over: Partial<CompiledShape>) => validateShape(fixture(), G, cs(over));
 
   it("fails min-count on the node missing the property, and only that one", () => {
     const { report, results } = run({});
-    expect(report).toEqual({ id: "S", severity: "Violation", targets: 2 });
+    expect(report).toEqual({
+      id: "S",
+      severity: "Violation",
+      targets: 2,
+      applicable: true,
+    });
     expect(results).toEqual([
       {
         focusNode: `${BB}dataset/bad`,
@@ -188,9 +134,9 @@ describe("validateShape", () => {
 
   it("carries sh:severity through — a warning shape yields Warning results", () => {
     const { results } = run({
-      target_kind: "task",
-      severity: "warning",
-      constraint_: "sh:path [ sh:inversePath bellbird:assignment ] · sh:minCount 1",
+      targetKind: "task",
+      severity: "Warning",
+      path: { predicate: `${BB}assignment`, inverse: true },
       message: "should have an owner",
     });
     expect(results.map((r) => [r.focusNode, r.resultSeverity, r.inversePath])).toEqual([
@@ -200,8 +146,9 @@ describe("validateShape", () => {
 
   it("fails sh:hasValue on the node whose value differs", () => {
     const { results } = run({
-      target_kind: "field",
-      constraint_: 'sh:path bellbird:masking · sh:hasValue "tokenised"',
+      targetKind: "field",
+      path: { predicate: `${BB}masking`, inverse: false },
+      constraint: { component: "sh:HasValueConstraintComponent", hasValue: "tokenised" },
     });
     expect(results.map((r) => r.focusNode)).toEqual([`${BB}field/bad`]);
     expect(results[0].sourceConstraintComponent).toBe("sh:HasValueConstraintComponent");
@@ -209,9 +156,32 @@ describe("validateShape", () => {
 
   it("reports no results when every target satisfies the shape", () => {
     const { results } = run({
-      constraint_: "sh:path bellbird:dataClassification · sh:minCount 0",
+      constraint: { component: "sh:MinCountConstraintComponent", minCount: 0 },
     });
     expect(results).toEqual([]);
+  });
+
+  // The bug `applicable` exists for (§8.4, formerly `assertPathOccurs`'s throw):
+  // every seeded shape used to check a predicate the model had never contained,
+  // so the governance layer ran green while checking nothing (docs/risks.md
+  // item 9). A shape nobody's data can satisfy OR violate is not a control —
+  // it reports `applicable: false` and no findings, rather than N false
+  // violations or a thrown 500.
+  it("marks a shape not applicable, with no findings, when its path occurs nowhere", () => {
+    const { report, results } = run({
+      path: { predicate: `${BB}riskClassification`, inverse: false },
+      constraint: { component: "sh:HasValueConstraintComponent", hasValue: "high" },
+    });
+    expect(report.applicable).toBe(false);
+    expect(results).toEqual([]);
+  });
+
+  it("counts an inverse path occurrence the same way — direction does not change applicability", () => {
+    const { report } = run({
+      targetKind: "task",
+      path: { predicate: `${BB}assignment`, inverse: true },
+    });
+    expect(report.applicable).toBe(true);
   });
 });
 
@@ -235,17 +205,22 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       // The oracle. `weave:Task` has 4 members and inverse `bellbird:assignment` covers
       // three of them, so exactly one task is unowned — and it is the one the authored
-      // fixture (the seed `governance.json`) also names.
-      const owner = report.results.filter((r) => r.sourceShape === "ProcessOwnerShape");
+      // fixture (the seed `governance.json`) also names. `sourceShape` is now the shape
+      // IRI (render.ts's `shapeIri()`), not the bare seed id.
+      const owner = report.results.filter(
+        (r) => r.sourceShape === "https://ont.bellbird.coffee/ProcessOwnerShape",
+      );
       expect(owner.map((r) => r.focusNode)).toEqual([
         "https://ont.bellbird.coffee/task/accrue-loyalty-points",
       ]);
       expect(owner[0].resultSeverity).toBe("Warning");
 
-      // The other four shapes cite predicates that do not occur in the graph at all
-      // (dataClassification, riskClassification, allergenMatrix, masking), so every
-      // target of those shapes fails. See the report notes: the fixture's 5/1 split was
-      // authored, not computed.
+      // Every seeded shape's path is applicable (asserted somewhere in the graph) —
+      // the golden fixture (__fixtures__/seeded-report.golden.json) is the record of
+      // exactly which 6 violations and 1 warning that produces; three of the five
+      // shapes report targets with zero findings (the data already satisfies them),
+      // not because their path is unapplied.
+      expect(report.shapes.every((s) => s.applicable === true)).toBe(true);
       expect(report.stats.violations).toBeGreaterThan(report.stats.warnings);
       for (const s of report.shapes) expect(s.targets).toBeGreaterThan(0);
     });
