@@ -27,6 +27,11 @@ Plan: `.claude/plans/axioms-and-reasoner.md`. Part I is the architecture, Part I
 | G2 | Phase 0 prototype reviewed in use, and refined until it feels right | P1 |
 | G3 | `shacl-engine` dependency audit reviewed against the abort threshold | P1 task 2 onward |
 
+The G3 evidence is measured and waiting: `.claude/plans/axioms-dependency-audit.md`.
+It was taken in a scratch directory, so `app/` is untouched and Phase 1 task 2
+still has to do the real install. Read it before answering G1: the numbers are
+what the query engine choice turns on.
+
 ## Pre-assigned migration numbers, do not renumber without re-checking
 
 `0022_ai_cost.sql` already exists. Re-run `ls app/migrations/` before starting P1.
@@ -86,6 +91,10 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: G3 evidence measured early, outside the repo, because G1 cannot be
+  answered without it. 396 new runtime packages, 79 MB, no high or critical
+  advisories, all permissive licences. Written up in
+  `.claude/plans/axioms-dependency-audit.md`. Nothing installed into `app/`.
 - 2026-08-04: T0 done. Phase 0 built all nine tasks of §19.1 in `prototype.html`
   and nothing else. `pnpm gate` is green and every acceptance criterion was
   checked headlessly in jsdom. The loop now STOPS: G1 and G2 both need a person,
