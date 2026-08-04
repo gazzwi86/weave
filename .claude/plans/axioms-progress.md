@@ -100,13 +100,21 @@ Newest first. One line per state change. Keep it short.
   is uncovered by construction, and three pure functions came out of it instead.
   And an MCP tool-count conflict where both branches were wrong: 9 before this
   epic, plus 2 from Phase 2b, plus 4 from Phase 2, is 15.
-  Unresolved and NOT claimed green: `pnpm e2e:visual` fails on glossary and
-  entities inside the Playwright container while both pass at localhost and the
-  data is present. The app logs a steady `pg-boss: Connection terminated
-  unexpectedly` with only 10 connections open. It passed 4/4 twice earlier today
-  after fresh restarts and degrades as the stack is hammered, so the read is
-  dev-stack instability, not a regression. Future phases should run e2e in their
-  own isolated stack, as T3A did, rather than trusting the shared one.
+  RESOLVED, and it was never the code. `pnpm e2e:visual` was failing on glossary
+  and entities while both passed at localhost. The database log had the answer:
+  a storm of `FATAL: password authentication failed for user "weave_app"`, a role
+  that does not exist in this database. Two scratch Postgres containers left
+  behind by the finished T1 and T2 agents were still running and hammering the
+  dev database, which destabilised pg-boss and starved page renders. Removing
+  them stopped the auth storm, and the suites went green immediately: visual 4/4,
+  e2e 74 passed.
+  **Tidy up an agent's containers when you harvest it, not eventually.** A
+  finished agent's leftovers are not inert; these ones were breaking a suite two
+  phases later and looked exactly like a code regression.
+  The remaining four `ai-degraded` e2e failures are the suite working as
+  designed. Its own header says so: "If a key ever IS connected in the e2e
+  environment, the assertions below fail, which is correct." This workspace has
+  providers configured; CI seeds a fresh stack with none.
 - 2026-08-04: T3A and T2B harvested and merged. `/rules` exists with five tabs,
   `/governance` is gone and redirects, the Model group is Explore, Types,
   Entities, Rules, Ask, Glossary, and the permissions matrix is in Settings.
