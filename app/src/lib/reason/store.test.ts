@@ -7,6 +7,7 @@ import { getPool } from "../db/pool";
 
 import type { FiredFact } from "./fixpoint";
 import {
+  excludeFacts,
   factKey,
   finishRun,
   getRunWithFacts,
@@ -122,6 +123,48 @@ describe.skipIf(!process.env.DATABASE_URL)("reason/store (Postgres)", () => {
     );
     expect(recordedKey).toBe(key);
     expect(row.premises).toEqual({ x: { type: "iri", value: "urn:weave:s" } });
+  });
+
+  it("excludeFacts marks the fact excluded and records the conclusion as an axiom_exception, keyed by conclusion not run", async () => {
+    const runId = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    const fact: FiredFact = {
+      axiomIri: "urn:weave:axiom:test",
+      iteration: 1,
+      quad: quad(
+        namedNode("urn:weave:s2"),
+        namedNode("urn:weave:p2"),
+        namedNode("urn:weave:o2"),
+        namedNode("urn:weave:graph:main"),
+      ),
+      premises: new Map([["x", namedNode("urn:weave:s2")]]),
+    };
+    await insertFacts(tx, runId, [fact]);
+
+    const marked = await excludeFacts(runId, [0], "test-user", "not applicable", tx);
+    expect(marked).toBe(1);
+
+    const detail = await getRunWithFacts(runId, tx);
+    if (detail === null) throw new Error("run should exist");
+    expect(detail.facts[0]?.status).toBe("excluded");
+
+    // Keyed by conclusion, not by run (warning 4): a second, unrelated run
+    // firing the same conclusion is still caught by the exception.
+    const exceptions = await listExceptions(tx);
+    const key = factKey(
+      "urn:weave:axiom:test",
+      "urn:weave:s2",
+      "urn:weave:p2",
+      "urn:weave:o2",
+      "NamedNode",
+      "",
+      "",
+    );
+    expect(exceptions.has(key)).toBe(true);
+  });
+
+  it("excludeFacts is a no-op on an empty seq list", async () => {
+    const runId = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    expect(await excludeFacts(runId, [], "test-user", undefined, tx)).toBe(0);
   });
 
   it("round-trips a run through insertRun/finishRun/listRuns", async () => {

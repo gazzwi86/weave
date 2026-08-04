@@ -129,3 +129,59 @@ export const DerivationRunEnqueuedSchema = z.object({
   id: z.string(),
 });
 export type DerivationRunEnqueued = z.infer<typeof DerivationRunEnqueuedSchema>;
+
+/** POST /api/v1/derivations/runs/\{id\}/exclusions request body
+ *  (axioms-and-reasoner.md §19.7 task 2). Excluding is a per-conclusion
+ *  decision, never re-proposed once excluded — decision 3, "review by rule,
+ *  not by fact". */
+export const ExcludeFactsRequestSchema = z.object({
+  seqs: z.array(z.number().int().nonnegative()).min(1).max(500),
+  reason: z.string().optional(),
+});
+export type ExcludeFactsRequest = z.infer<typeof ExcludeFactsRequestSchema>;
+
+export const ExcludeFactsResponseSchema = z.object({
+  excluded: z.number(),
+});
+export type ExcludeFactsResponse = z.infer<typeof ExcludeFactsResponseSchema>;
+
+/** POST /api/v1/derivations/runs/\{id\}/apply request body — task 3. */
+export const ApplyRunRequestSchema = z.object({
+  exclude: z.array(z.number().int().nonnegative()).max(500).optional(),
+});
+export type ApplyRunRequest = z.infer<typeof ApplyRunRequestSchema>;
+
+export const ApplyRunResponseSchema = z.object({
+  proposalId: z.string(),
+  applied: z.number(),
+  excluded: z.number(),
+});
+export type ApplyRunResponse = z.infer<typeof ApplyRunResponseSchema>;
+
+/**
+ * GET /api/v1/derivations/runs/\{id\}/facts/\{seq\}/proof response — the Why?
+ * panel (§7.4, §19.7 task 5). Recursive: each node is one instantiated
+ * antecedent triple, `axiomIri: null` marks an asserted leaf (no further
+ * derivation found). No cycle field — the tree is acyclic by construction
+ * (justify.ts only cites earlier iterations), so there is nothing to guard.
+ */
+export interface ProofNodeView {
+  sentence: string;
+  axiomIri: string | null;
+  axiomLabel: string | null;
+  children: ProofNodeView[];
+}
+export const ProofNodeViewSchema: z.ZodType<ProofNodeView> = z.lazy(() =>
+  z.object({
+    sentence: z.string(),
+    axiomIri: z.string().nullable(),
+    axiomLabel: z.string().nullable(),
+    children: z.array(ProofNodeViewSchema),
+  }),
+);
+
+export const ProofResponseSchema = z.object({
+  proof: ProofNodeViewSchema,
+  partial: z.boolean().optional(),
+});
+export type ProofResponse = z.infer<typeof ProofResponseSchema>;

@@ -1,6 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import type { PoolClient } from "pg";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { getPool } from "../db/pool";
+import { addQuads, matchQuads } from "../db/quads";
+import { internTerm } from "../db/terms";
+import { DERIVED_GRAPH } from "../reason/store";
 import type { StagedTriple } from "../schemas/proposals";
 import type { ValidationReport, ValidationResult } from "../shacl";
 
@@ -9,9 +14,11 @@ import {
   blockingViolations,
   disposition,
   mergeNotification,
+  mergeProposal,
   touchedNodes,
 } from "./merge";
-import { iri, lit } from "./triples";
+import { addProposalChange } from "./proposals";
+import { iri, lit, MAIN_GRAPH } from "./triples";
 
 const result = (
   focusNode: string,
@@ -186,3 +193,95 @@ describe("mergeNotification", () => {
     );
   });
 });
+
+// Integration — skipped (not failed) when there is no database, e.g. in CI.
+// §19.7 task 4: a merged quad must stop being shadowed by the reasoner's own
+// preview graph (§7.5) — this is `replay()`'s one write to DERIVED_GRAPH.
+describe.skipIf(!process.env.DATABASE_URL)(
+  "replay() clears merged quads from DERIVED_GRAPH (Postgres)",
+  () => {
+    let tx: PoolClient;
+    const ID = "derived-clear-probe";
+    const BRANCH = `urn:weave:branch:${ID}`;
+    const S = "https://ont.bellbird.coffee/system/derived-clear-probe";
+    const P = "https://weave.io/ontology/note";
+    const MERGER = "Gareth Williams";
+
+    beforeEach(async () => {
+      tx = await getPool().connect();
+      await tx.query("BEGIN");
+      const graphId = await internTerm(tx, iri(BRANCH));
+      await tx.query(
+        `INSERT INTO proposal (id, graph_id, title, author_id, intent, opened_label)
+       VALUES ($1, $2, 'Derived clear probe', 'Rod Sampera', 'Prove the clear', 'today')`,
+        [ID, graphId],
+      );
+      await addProposalChange(
+        ID,
+        {
+          entity: "Probe",
+          kind: "system",
+          tag: "ADD",
+          note: "probe change",
+          triples: [
+            {
+              op: "add" as const,
+              s: `${S}/1`,
+              p: P,
+              o: { type: "literal" as const, value: "value 1" },
+            },
+          ],
+        },
+        tx,
+      );
+      // Seed the same quad in DERIVED_GRAPH, as a real derivation run would
+      // have (run.ts writes derived_fact rows into main-graph runs' preview
+      // graph too) — this is what merging the identical fact must clear.
+      await addQuads(tx, DERIVED_GRAPH, [
+        { s: iri(`${S}/1`), p: iri(P), o: lit("value 1") },
+      ]);
+    });
+
+    afterEach(async () => {
+      await tx.query("ROLLBACK");
+      tx.release();
+    });
+    afterAll(async () => {
+      await getPool().end();
+    });
+
+    it("removes a merged quad from DERIVED_GRAPH", async () => {
+      const before = await matchQuads(
+        tx,
+        { g: iri(DERIVED_GRAPH) },
+        { limit: 10, offset: 0 },
+      );
+      expect(before.total).toBe(1);
+
+      const result = await mergeProposal(ID, MERGER, {}, tx);
+      expect(result?.merged).toBe(true);
+
+      const after = await matchQuads(
+        tx,
+        { g: iri(DERIVED_GRAPH) },
+        { limit: 10, offset: 0 },
+      );
+      expect(after.total).toBe(0);
+      const main = await matchQuads(tx, { g: iri(MAIN_GRAPH) }, { limit: 10, offset: 0 });
+      expect(main.total).toBeGreaterThanOrEqual(1);
+    });
+
+    it("leaves an unrelated DERIVED_GRAPH quad alone", async () => {
+      await addQuads(tx, DERIVED_GRAPH, [
+        { s: iri(`${S}/unrelated`), p: iri(P), o: lit("still pending") },
+      ]);
+      await mergeProposal(ID, MERGER, {}, tx);
+      const after = await matchQuads(
+        tx,
+        { g: iri(DERIVED_GRAPH) },
+        { limit: 10, offset: 0 },
+      );
+      expect(after.total).toBe(1);
+    });
+  },
+);
