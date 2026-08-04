@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -105,6 +107,14 @@ test.describe("Accessibility gate — axe-core, zero violations at moderate+", (
     "/notifications",
     "/settings",
     "/settings/notifications",
+    // /ask (2026-08-04): gained a live-updating region (AskActivityView, a
+    // streamed query preview) that the earlier sweeps never had a route for.
+    // This test covers its RESTING state — the first example auto-runs on
+    // load, so by the time `networkidle` settles the page is a real answer,
+    // not an empty shell. The streaming state itself gets its own test below,
+    // because axe here would never see it: the panel opens, runs and settles
+    // well before a `page.goto` + `networkidle` wait ever gets a look in.
+    "/ask",
   ] as const;
 
   for (const route of OWNER_AXE_ROUTES) {
@@ -180,6 +190,7 @@ const GATED_SURFACES = [
   "/types",
   "/settings",
   "/insights",
+  // /ask deliberately NOT here — see the dedicated test below for why.
 ] as const;
 
 test.describe("Accessibility gate — permission-gated controls (Reader)", () => {
@@ -279,6 +290,44 @@ test.describe("Accessibility gate — permission-gated controls (Contributor)", 
 });
 
 /*
+ * WHY /ask ISN'T IN GATED_SURFACES ABOVE. Every other route there has at least
+ * one control the role matrix actually disables. `/ask` never does:
+ * permissions.ts's own `Capability["ask"]` doc comment says the current rank
+ * has no role that blocks `graph:read`, so `GATE_REASONS.ask` never renders —
+ * confirmed here rather than taken on faith, because a Reader run against the
+ * real seeded stack (seed/data/models.json ships Anthropic `status:
+ * "connected"`, so the workspace-wide no-key precondition `withKeyGate` merges
+ * in is also never live) hits zero `[aria-disabled="true"]` nodes on /ask,
+ * which is exactly what `GATED_SURFACES`'s "should gate at least one control"
+ * assertion refuses to accept. The honest test for this route is the inverse
+ * of every other one: prove the control stays LIVE for the role with the
+ * fewest permissions, not that it gates.
+ */
+test.describe("Accessibility gate — permission-gated controls (Reader) — /ask", () => {
+  test("a Reader may ask a question — Capability['ask'] never gates it — no axe violations", async ({
+    page,
+    context,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await restoreSession(context, ACCOUNTS.engineer.email);
+    await page.goto("/ask");
+    await expect(page.getByRole("main")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByLabel("Ask a question in plain language")).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(
+      page.getByRole("main").getByRole("button", { name: "Ask", exact: true }),
+    ).not.toHaveAttribute("aria-disabled", "true");
+
+    const violations = await gatedViolations(page);
+    expect(violations.map(describe_), "axe violations on /ask for a Reader").toEqual([]);
+  });
+});
+
+/*
  * THE KEYBOARD PROOF FOR THE ONE INTERACTION CHANGE THIS GATE CAUSED.
  * `nested-interactive` on /governance was not cosmetic: the rule row was itself a
  * `role="button"` with the Edit and Retire buttons INSIDE it, which is exactly the
@@ -333,5 +382,115 @@ test.describe("Accessibility — governance rule rows work from the keyboard", (
     await row.focus();
     await page.keyboard.press(" ");
     await expect(row).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+/**
+ * A real local server, streaming a real response — not `route.fulfill`.
+ * `route.fulfill` can only ever hand the browser a complete response in one
+ * shot; the `phase`/`token` events and the end of the stream would then arrive
+ * in the same tick, so the client would race straight past "generating" to
+ * "the stream ended before the query finished" and axe would never see the
+ * mid-stream DOM at all. Holding a real HTTP connection open (`res.write`,
+ * then never `res.end`, until the test's own `server.close()`) is what makes
+ * "mid-stream" a real, waitable state instead of a timing accident.
+ */
+function startMockAskStream(): Promise<{ port: number; server: Server }> {
+  return new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "POST, OPTIONS",
+          "access-control-allow-headers": "content-type, accept",
+        });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+        "access-control-allow-origin": "*",
+      });
+      // event/data shape matches src/lib/api/sse.ts's `sseSender.send` exactly
+      // — this is the contract src/lib/api/sse-client.ts parses, not a fixture
+      // format invented for the test.
+      res.write(
+        `event: phase\ndata: ${JSON.stringify({ phase: "generating", attempt: 1 })}\n\n`,
+      );
+      res.write(
+        `event: token\ndata: ${JSON.stringify({ kind: "reasoning", text: "" })}\n\n`,
+      );
+      // No res.end(): see the function doc comment above.
+    });
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        throw new Error("mock /ask SSE server did not bind a port");
+      }
+      resolve({ port: address.port, server });
+    });
+  });
+}
+
+/**
+ * THE SURFACE THE REST OF THIS FILE CANNOT REACH. Every other /ask test above
+ * scans either the resting page (OWNER_AXE_ROUTES) or the gated-control shape
+ * (GATED_SURFACES) — neither ever puts a `phase`/`token` event through
+ * AskActivityView (AskTemplate.tsx), the one genuinely live-updating region
+ * `/ask` has. This test drives that region for real.
+ *
+ * ONE NETWORK STUB, stated plainly. Only `/api/v1/ask` is redirected to the
+ * real local server above, so the client genuinely streams. No stub is needed
+ * to unlock the Ask control itself — the block above already established that
+ * this seeded stack (seed/data/models.json ships Anthropic `status: "connected"`)
+ * never gates it, for any role.
+ *
+ * Driving a real Ollama call was ruled out: this seeded "connected" provider
+ * is a display fixture, not a live credential, so a real generation call
+ * would still degrade rather than stream, and would be slow even if it
+ * didn't. Storybook was ruled out too — this repo has no `addon-a11y` and no
+ * axe pass over `storybook-static` (`.storybook/main.ts` lists only
+ * `@chromatic-com/storybook` and `@storybook/addon-vitest`), so scanning
+ * `AskTemplate.stories.tsx`'s existing `AskingWithActivity` story would mean
+ * standing up a second axe pipeline rather than reusing this one.
+ */
+test.describe("Accessibility — Ask streaming activity view", () => {
+  test("the mid-stream activity indicator has no serious/critical/moderate axe violations", async ({
+    page,
+    context,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await restoreSession(context, ACCOUNTS.architect.email);
+
+    const { port, server } = await startMockAskStream();
+    try {
+      await page.route("**/api/v1/ask", async (route) => {
+        await route.continue({ url: `http://127.0.0.1:${String(port)}/api/v1/ask` });
+      });
+
+      await page.goto("/ask");
+      await expect(page.getByRole("main")).toBeVisible();
+      await page
+        .getByLabel("Ask a question in plain language")
+        .fill("which components have no owner?");
+      await page
+        .getByRole("main")
+        .getByRole("button", { name: "Ask", exact: true })
+        .click();
+
+      // Real state, not a fixed wait: `askActivityLabel` renders "Thinking…"
+      // only once the mocked `phase`/`token` events above were actually
+      // received and processed by the running app. Scoped to the
+      // `role="status"` region (AskActivityView) — the Ask button also reads
+      // "Thinking…" while asking, so an unscoped lookup is ambiguous.
+      await expect(page.getByRole("status").getByText("Thinking…")).toBeVisible();
+
+      const violations = await gatedViolations(page);
+      expect(violations.map(describe_), "axe violations on /ask mid-stream").toEqual([]);
+    } finally {
+      server.close();
+    }
   });
 });
