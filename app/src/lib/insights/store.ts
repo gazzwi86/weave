@@ -32,11 +32,16 @@ export async function startRun(
  * run. The activity is what makes a card traceable to a `prov:SoftwareAgent` acting
  * for the person who asked: the cards themselves are advice, so nothing else about
  * them reaches the graph.
+ *
+ * `reason` is `null` for a 'done' run and the failure reason (already sanitized by
+ * runFailureReason) for a 'degraded' one — the UI's fallback for an older run that
+ * predates this column.
  */
 export async function finishRun(
   runId: string,
   status: Extract<InsightRunStatus, "done" | "degraded">,
   cards: readonly DraftCard[],
+  reason: string | null,
   x: Executor = getPool(),
 ): Promise<void> {
   for (const card of cards) {
@@ -55,9 +60,9 @@ export async function finishRun(
     );
   }
   const { rows } = await x.query<{ requested_by: string }>(
-    `UPDATE insight_run SET status = $2, finished_at = now() WHERE id = $1
-     RETURNING requested_by`,
-    [runId, status],
+    `UPDATE insight_run SET status = $2, finished_at = now(), failure_reason = $3
+     WHERE id = $1 RETURNING requested_by`,
+    [runId, status, reason],
   );
   const requestedBy = rows.at(0)?.requested_by;
   if (requestedBy === undefined) return;
@@ -72,7 +77,7 @@ export async function finishRun(
 
 const RUN_ROW = `
   SELECT r.id, r.requested_by AS "requestedBy", r.started_at AS "startedAt",
-         r.finished_at AS "finishedAt", r.status,
+         r.finished_at AS "finishedAt", r.status, r.failure_reason AS "failureReason",
          COALESCE(c.cards, '[]'::jsonb) AS cards
   FROM insight_run r
   LEFT JOIN LATERAL (

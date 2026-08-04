@@ -76,6 +76,9 @@ export interface OverviewTemplateProps {
   onOpenKind: (kindId: string) => void;
   gates?: Gates;
   driftRunState: DriftRunState;
+  /** The caught error's message for a 'degraded' drift run; `null` otherwise, and
+   * for a run recorded before this was captured. */
+  driftFailureReason: string | null;
   driftFindings: readonly OverviewDriftFinding[];
   onCheckModelHealth: () => void;
 }
@@ -125,12 +128,22 @@ function KindTile({
   );
 }
 
-const DRIFT_STATUS_LABEL: Record<DriftRunState, string> = {
+/** 'degraded' has no static line: driftStatusLabel reads the run's own reason. */
+const DRIFT_STATUS_LABEL: Record<Exclude<DriftRunState, "degraded">, string> = {
   idle: "Not yet run",
   running: "Checking…",
   done: "Checked",
-  degraded: "Checked (contradiction check skipped — no model key)",
 };
+
+/** A run from before failureReason was captured has nothing better to show. */
+const DRIFT_DEGRADED_FALLBACK =
+  "Checked (contradiction check skipped, and no reason was recorded)";
+
+function driftStatusLabel(state: DriftRunState, reason: string | null): string {
+  if (state === "degraded")
+    return reason === null ? DRIFT_DEGRADED_FALLBACK : `Checked (${reason})`;
+  return DRIFT_STATUS_LABEL[state];
+}
 
 export function OverviewTemplate({
   workspaceName,
@@ -143,6 +156,7 @@ export function OverviewTemplate({
   onOpenKind,
   gates = {},
   driftRunState,
+  driftFailureReason,
   driftFindings,
   onCheckModelHealth,
 }: Readonly<OverviewTemplateProps>) {
@@ -248,7 +262,7 @@ export function OverviewTemplate({
               <div className="pt-2.5 mt-1 border-t border-border-soft">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-text-subtle">
-                    Drift check: {DRIFT_STATUS_LABEL[driftRunState]}
+                    Drift check: {driftStatusLabel(driftRunState, driftFailureReason)}
                   </span>
                   <Button
                     size="sm"

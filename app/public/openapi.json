@@ -7938,6 +7938,16 @@
                               "degraded"
                             ]
                           },
+                          "failureReason": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "findings": {
                             "type": "array",
                             "items": {
@@ -8026,6 +8036,7 @@
                           "startedAt",
                           "finishedAt",
                           "status",
+                          "failureReason",
                           "findings"
                         ],
                         "additionalProperties": false
@@ -8345,6 +8356,16 @@
                                 "degraded"
                               ]
                             },
+                            "failureReason": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "cards": {
                               "type": "array",
                               "items": {
@@ -8543,6 +8564,7 @@
                             "startedAt",
                             "finishedAt",
                             "status",
+                            "failureReason",
                             "cards"
                           ],
                           "additionalProperties": false
@@ -8582,7 +8604,7 @@
             }
           }
         },
-        "description": "`run` is null before the first run. `status: \"degraded\"` means the run gathered evidence but no model key was connected, so it produced no cards."
+        "description": "`run` is null before the first run. `status: \"degraded\"` means the model layer could not answer — no key connected, wrong tier, a timeout, empty output or a budget hard stop — so the run gathered evidence and produced no cards. `failureReason` carries the actual reason."
       }
     },
     "/api/v1/interviews/sessions": {

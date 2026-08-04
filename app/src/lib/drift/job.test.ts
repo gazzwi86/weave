@@ -30,33 +30,53 @@ describe("runDrift", () => {
   it("finishes 'done' with the mechanical findings plus contradictions", async () => {
     checkContradictions.mockResolvedValueOnce([{ kind: "contradiction", detail: "d" }]);
     await runDrift("run-1");
-    expect(finishRun).toHaveBeenCalledWith("run-1", "done", [
-      { kind: "contradiction", detail: "d" },
-    ]);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-1",
+      "done",
+      [{ kind: "contradiction", detail: "d" }],
+      null,
+    );
   });
 
-  it("finishes 'degraded' with just the mechanical findings when there is no model key", async () => {
-    checkContradictions.mockResolvedValueOnce(null);
+  it("finishes 'degraded' with just the mechanical findings and the reason checkContradictions gave", async () => {
+    checkContradictions.mockResolvedValueOnce({ reason: "No model key is connected." });
     await runDrift("run-2");
-    expect(finishRun).toHaveBeenCalledWith("run-2", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-2",
+      "degraded",
+      [],
+      "No model key is connected.",
+    );
   });
 
-  it("marks the run degraded (never leaves it 'running' forever) and rethrows for pg-boss", async () => {
-    const boom = new Error("ModelUnavailableError: did not answer within 120000ms");
+  it("marks the run degraded with a generic reason (never leaves it 'running' forever) and rethrows for pg-boss", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const boom = new Error('relation "drift_run" does not exist');
     checkContradictions.mockRejectedValueOnce(boom);
     await expect(runDrift("run-3")).rejects.toThrow(boom);
-    expect(finishRun).toHaveBeenCalledWith("run-3", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-3",
+      "degraded",
+      [],
+      "The run failed unexpectedly. Check the server logs.",
+    );
+    spy.mockRestore();
   });
 });
 
 describe("the registered job handler", () => {
   it("registers under the drift.detect queue and runs the job's runId", async () => {
     expect(registerJobHandler).toHaveBeenCalledWith("drift.detect", expect.any(Function));
-    checkContradictions.mockResolvedValueOnce(null);
+    checkContradictions.mockResolvedValueOnce({ reason: "No model key is connected." });
     const handler = registerJobHandler.mock.calls[0][1] as (
       data: unknown,
     ) => Promise<void>;
     await handler({ runId: "run-4" });
-    expect(finishRun).toHaveBeenCalledWith("run-4", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-4",
+      "degraded",
+      [],
+      "No model key is connected.",
+    );
   });
 });

@@ -229,6 +229,7 @@ export default function OverviewPage() {
       }}
       gates={gates}
       driftRunState={driftRunState}
+      driftFailureReason={latestRun?.failureReason ?? null}
       driftFindings={driftFindings}
       onCheckModelHealth={() => void checkModelHealth.mutateAsync()}
     />

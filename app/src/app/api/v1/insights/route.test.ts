@@ -42,6 +42,7 @@ describe("GET /api/v1/insights", () => {
       startedAt: "2026-07-31T00:00:00Z",
       finishedAt: "2026-07-31T00:01:00Z",
       status: "done",
+      failureReason: null,
       cards: [],
     };
     latestRun.mockResolvedValueOnce(run);
