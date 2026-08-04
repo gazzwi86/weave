@@ -61,9 +61,10 @@ from its section 19 guide and track those instead.
 | T3B.3 | 3b | Vocabulary panel: sentences, CRUD, live enforceability verdict | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1725 tests. `pnpm test`: exit 0, branches 81.46% against an 81% floor. `pnpm crap`: worst 30.0, 0 over. Commits `26050d3`, `2733242` |
 | T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1754 tests. `pnpm test`: 2162 passed, branches 81.21%. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 74 passed. `pnpm e2e:visual`: 4/4. Migration `0027`. Commits `ddcfec2`, `6b2df99` |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `running` | sonnet agent, claimed 2026-08-04 | |
-| T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
-| T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
-| T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T4 | `todo` | | |
+| T5A | 5 | `axiom.propose`, `ontologySlice` with datatype properties, evals | T3B | `running` | sonnet agent, claimed 2026-08-04 | |
+| T5B | 5 | Code binding: three `artefact` properties plus `bind_code` | T3B | `running` | sonnet agent, claimed 2026-08-04 | |
+| T6 | 6 | Bidirectional interviews | T5A | `todo` | | Genuinely blocked: the probe turn needs `axiom.propose` |
+| T6B | 6b | `compile_policy` to Cedar, one axiom shape only | T3B | `running` | sonnet agent, claimed 2026-08-04 | |
 | T8 | 8 | Turtle and OWL import, doc sweep, `.SPEC.md` section 6 rewrite | T1 | `done` | sonnet agent, harvested 2026-08-04 | `pnpm gate: PASS`, 1537 tests. `pnpm crap`: worst 30.0, 0 over threshold, on FRESH coverage. `pnpm e2e` api suite serially: 30 passed, only the 4 environment-dependent `ai-degraded` tests failing. Commits `fa6c040`, `5460d6f` |
 
 ## Cut from this epic
@@ -95,6 +96,17 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: four agents now run in parallel, and three of them were supposed to
+  wait on T4. Re-reading the guides showed the dependency was weaker than the
+  ledger claimed. T6B compiles an existing axiom to Cedar and needs nothing from
+  the review loop. T5 splits cleanly in two: `axiom.propose` drafting, and code
+  binding, which is three graph properties plus a read tool and has the same
+  shape as the merged Phase 2b work. Only T6 is genuinely blocked, because its
+  probe turn needs the drafting prompt. Four running, two slots spare, and the
+  ceiling of six is a limit rather than a target.
+  Before launching, the hardcoded MCP tool count in the HTTP surface test was
+  replaced with an assertion derived from `GRAPH_TOOLS`. Three phases had already
+  collided on that one line, and three more were about to.
 - 2026-08-04: **Phase 3b is complete: every Rules tab is a real panel.** Two
   operational findings from harvesting the last one.
   1. **The projection stalls after e2e runs and only a restart clears it.** Every
