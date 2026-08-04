@@ -67,6 +67,29 @@ const line = ({ iri, label, note, domain, range }) => {
   const tail = note == null ? "" : ` — ${note}`;
   return head + dr + tail;
 };
+// Datatype properties — the third block ontology.ts's renderSummary adds
+// (§9 of the epic plan, task 1/2): one line per kind.properties entry,
+// domain-labelled, options joined the same way propertyLine does.
+const propertyLine = ({ iri, label, domain, options }) => {
+  const head = `- <${iri}> "${label ?? iri}"`;
+  const on = domain == null ? "" : ` on ${domain}`;
+  const opts = options == null ? "" : `: one of ${options}`;
+  return `${head}${on}${opts}`;
+};
+const properties = Object.entries(graph.kinds)
+  .flatMap(([, kind]) =>
+    (kind.properties ?? []).map((prop) => ({
+      iri: `${BELLBIRD}${prop.key}`,
+      label: prop.label,
+      domain: kind.label,
+      options:
+        prop.options === undefined || prop.options.length === 0
+          ? null
+          : [...prop.options].sort().join(" | "),
+    })),
+  )
+  .sort((a, b) => a.iri.localeCompare(b.iri));
+
 const summary = [
   "Classes (kinds):",
   ...Object.entries(graph.kinds)
@@ -87,6 +110,9 @@ const summary = [
         range: labelOf.get(`${WEAVE}${c.range}`) ?? null,
       }),
     ),
+  "",
+  "Datatype properties (literal values on instances) [on kind]:",
+  ...properties.map(propertyLine),
 ].join("\n");
 await writeFile(path.join(here, "ontology-summary.txt"), summary + "\n");
 

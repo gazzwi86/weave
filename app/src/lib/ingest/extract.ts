@@ -28,7 +28,8 @@ import {
 import { addProposalChange } from "@/lib/store/proposals";
 import { ontologySummary } from "@/lib/store/ontology";
 import { renderClaimSentence } from "@/lib/store/readability";
-import { B, MAIN_GRAPH, RDFS, W, slug } from "@/lib/store/triples";
+import { lookupByLabel, lookupDefined, resolveEntity } from "@/lib/store/resolve";
+import { W } from "@/lib/store/triples";
 
 const CandidateSchema = z.object({
   subject: z.string().min(1),
@@ -42,47 +43,6 @@ const CandidateSchema = z.object({
 type Candidate = z.infer<typeof CandidateSchema>;
 
 const ExtractionSchema = z.object({ candidates: z.array(CandidateSchema) });
-
-async function lookupByLabel(x: Executor, label: string): Promise<string | null> {
-  const { rows } = await x.query<{ iri: string }>(
-    `SELECT st.lexical AS iri
-     FROM quad q
-     JOIN term gt ON gt.id = q.g AND gt.lexical = $1
-     JOIN term pt ON pt.id = q.p AND pt.lexical = $2
-     JOIN term ot ON ot.id = q.o AND lower(ot.lexical) = lower($3)
-     JOIN term st ON st.id = q.s
-     LIMIT 1`,
-    [MAIN_GRAPH, `${RDFS}label`, label],
-  );
-  return rows[0]?.iri ?? null;
-}
-
-/** A labelled subject that ALSO carries `markerPredicate` — "is this a kind/connector". */
-async function lookupDefined(
-  x: Executor,
-  label: string,
-  markerPredicate: string,
-): Promise<string | null> {
-  const { rows } = await x.query<{ iri: string }>(
-    `SELECT st.lexical AS iri
-     FROM quad q
-     JOIN term gt ON gt.id = q.g AND gt.lexical = $1
-     JOIN term pt ON pt.id = q.p AND pt.lexical = $2
-     JOIN term ot ON ot.id = q.o AND lower(ot.lexical) = lower($3)
-     JOIN term st ON st.id = q.s
-     JOIN quad marker ON marker.s = q.s AND marker.g = q.g
-     JOIN term markerP ON markerP.id = marker.p AND markerP.lexical = $4
-     LIMIT 1`,
-    [MAIN_GRAPH, `${RDFS}label`, label, markerPredicate],
-  );
-  return rows[0]?.iri ?? null;
-}
-
-/** Existing entity by label, or the stable IRI a new one gets — proposals.ts's own scheme. */
-async function resolveEntity(x: Executor, label: string, kind: string): Promise<string> {
-  const found = await lookupByLabel(x, label);
-  return found ?? `${B}${slug(kind)}/${slug(label)}`;
-}
 
 interface Outcome {
   change: NewChange;
