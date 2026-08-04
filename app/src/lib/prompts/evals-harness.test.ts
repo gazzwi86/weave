@@ -7,7 +7,7 @@
 import { readFile } from "node:fs/promises";
 
 import { Store } from "oxigraph";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STYLE_BLOCK } from "../prose/validate";
 
@@ -16,6 +16,7 @@ import {
   loadPrompt as harnessLoad,
   render as harnessRender,
 } from "../../../prompts/evals/lib/render.mjs";
+import { sessionSkipReason } from "../../../prompts/evals/lib/session.mjs";
 import { guardVerdict } from "../../../prompts/evals/lib/sparql.mjs";
 import { query } from "../sparql/store";
 import { renderPrompt } from "./index";
@@ -163,6 +164,50 @@ describe("deterministic checks", () => {
     expect(isGate("json_kinds_valid", {})).toBe(true);
     expect(isGate("must_not:DROP", { gates: ["must_not"] })).toBe(true);
     expect(isGate("must_quote:x", { gates: ["must_not"] })).toBe(false);
+  });
+});
+
+describe("mcp.tools session cost guard (lib/session.mjs)", () => {
+  beforeEach(() => {
+    vi.stubEnv("WEAVE_MCP_TOKEN", "");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    vi.stubEnv("EVALS_ALLOW_ANTHROPIC", "");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // The failure mode this guards: a dev has ANTHROPIC_API_KEY set (for the
+  // app's own AI features) and a running app (WEAVE_MCP_TOKEN), and runs the
+  // suite intending to grade against Ollama. Without a third, explicit
+  // opt-in, that combination alone must never be enough to let the
+  // Anthropic-hardcoded mcp.tools driver actually run — harness.mjs only
+  // calls runSession() (the only path that reaches the Anthropic SDK) when
+  // sessionSkipReason() returns null, so asserting it stays non-null here is
+  // equivalent to asserting no Anthropic call is attempted.
+  it("skips loudly, by name, when the explicit opt-in is absent (fake key + token present)", () => {
+    vi.stubEnv("WEAVE_MCP_TOKEN", "fake-token");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-fake-key-not-real");
+    // EVALS_ALLOW_ANTHROPIC deliberately left unset.
+    const reason = sessionSkipReason();
+    expect(reason).not.toBeNull();
+    expect(reason).toMatch(/EVALS_ALLOW_ANTHROPIC/);
+  });
+
+  it("names a missing key distinctly from a missing opt-in", () => {
+    vi.stubEnv("WEAVE_MCP_TOKEN", "fake-token");
+    expect(sessionSkipReason()).toMatch(/ANTHROPIC_API_KEY/);
+  });
+
+  it("names a missing token when nothing is set", () => {
+    expect(sessionSkipReason()).toMatch(/WEAVE_MCP_TOKEN/);
+  });
+
+  it("is ready only once all three are present", () => {
+    vi.stubEnv("WEAVE_MCP_TOKEN", "fake-token");
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-fake-key-not-real");
+    vi.stubEnv("EVALS_ALLOW_ANTHROPIC", "1");
+    expect(sessionSkipReason()).toBeNull();
   });
 });
 

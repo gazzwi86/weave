@@ -84,11 +84,13 @@ const MAX_TOKENS = 8000;
 // Ollama loading a model at its full configured context (e.g. 131072) can run
 // at a fraction of a token/sec. Left uncapped, that reads as a hung request
 // until undici's headersTimeout fires ~5 minutes in with an unrecognised
-// error. This gives it a name and a shorter, configurable ceiling. Read at
-// call time (like the ANTHROPIC_API_KEY override below), not at module load,
-// so it stays configurable without a restart-order dependency.
+// error. This gives it a name and a configurable ceiling. 300s (not the old
+// 120s) because local 14B reasoning models legitimately spend that long
+// thinking — a false timeout on a slow-but-working model is worse than the
+// wait. Read at call time (like the ANTHROPIC_API_KEY override below), not at
+// module load, so it stays configurable without a restart-order dependency.
 function aiTimeoutMs(): number {
-  return Number(process.env.AI_TIMEOUT_MS ?? 120_000);
+  return Number(process.env.AI_TIMEOUT_MS ?? 300_000);
 }
 
 // One row per tier always exists (0003); the provider join is LEFT so that
@@ -207,9 +209,10 @@ async function completeOpenAiCompatible(
       const elapsedSecs = ((Date.now() - startedAt) / 1000).toFixed(1);
       throw new ModelUnavailableError(
         `${route.provider} did not answer for '${route.model}' within ${String(timeoutMs)}ms ` +
-          `(waited ${elapsedSecs}s). A likely cause on Ollama is the model loading at a large ` +
-          `configured context (OLLAMA_CONTEXT_LENGTH) — that can spend tens of GB of RAM and drop ` +
-          `throughput to a fraction of a token/sec. Lower OLLAMA_CONTEXT_LENGTH, or raise AI_TIMEOUT_MS.`,
+          `(waited ${elapsedSecs}s) — that's a generous default, so this model is genuinely stuck, ` +
+          `not just thinking. A likely cause on Ollama is the model loading at a large configured ` +
+          `context (OLLAMA_CONTEXT_LENGTH) — that can spend tens of GB of RAM and drop throughput ` +
+          `to a fraction of a token/sec. Lower OLLAMA_CONTEXT_LENGTH, or raise AI_TIMEOUT_MS.`,
       );
     }
     throw e;

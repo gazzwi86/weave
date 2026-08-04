@@ -36,6 +36,13 @@ jobs:
     continue-on-error: true
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # mcp.tools' driver (lib/session.mjs) is hardcoded to Anthropic and needs
+      # its own opt-in, separate from the key, so a dev running locally against
+      # Ollama never spends by accident (prompts/evals/README.md). CI is the
+      # one place that opt-in should default on; it still only fires when a
+      # session case also finds WEAVE_MCP_TOKEN, which CI has no running app to
+      # set, so mcp.tools stays skipped here regardless.
+      EVALS_ALLOW_ANTHROPIC: "1"
       # PR = smoke tier; push to main = everything; dispatch = the named suite.
       SUITE: ${{ github.event_name == 'pull_request' && 'smoke' || inputs.suite }}
     defaults:
