@@ -61,7 +61,10 @@ export function toDbTerm(t: {
 }
 
 /** One shape's current validation report, keyed by shape id. */
-export type ShaclResults = ReadonlyMap<string, Pick<Rule, "targets" | "fails">>;
+export type ShaclResults = ReadonlyMap<
+  string,
+  Pick<Rule, "targets" | "fails" | "applicable">
+>;
 
 /**
  * How this slice asks for validation: results for one named graph, from the ~1h
@@ -117,8 +120,14 @@ async function shaclResults(x: Executor, graph: string): Promise<ShaclResults> {
     nodeIdsByIri(x, graph),
   ]);
   const { report } = await getReport(x, getStore(), graph);
-  const results = new Map<string, { targets: number; fails: Rule["fails"] }>(
-    report.shapes.map((s) => [s.id, { targets: s.targets, fails: [] }]),
+  const results = new Map<
+    string,
+    { targets: number; fails: Rule["fails"]; applicable: boolean | null }
+  >(
+    report.shapes.map((s) => [
+      s.id,
+      { targets: s.targets, fails: [], applicable: s.applicable },
+    ]),
   );
   for (const r of report.results) {
     results.get(r.sourceShape)?.fails.push({
@@ -233,6 +242,7 @@ export async function governanceSlice(
     ...r,
     targets: results.get(shapeIri(r.id))?.targets ?? 0,
     fails: results.get(shapeIri(r.id))?.fails ?? [],
+    applicable: results.get(shapeIri(r.id))?.applicable ?? null,
   }));
   const statements = rows[0].slice.statements.map((s) => ({
     ...s,

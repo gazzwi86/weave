@@ -1,7 +1,7 @@
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 
 import type { AxTab } from "./axiomsDerive";
-import { RulesPanel, type RulesPanelProps } from "./RulesPanel";
+import { ChecksPanel, type ChecksPanelProps } from "./ChecksPanel";
 import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
 
 /**
@@ -19,7 +19,7 @@ import { StatementsPanel, type StatementsPanelProps } from "./StatementsPanel";
 export interface AxiomsTabPanelsProps {
   tab: AxTab;
   statements: StatementsPanelProps;
-  checks: RulesPanelProps;
+  checks: ChecksPanelProps;
 }
 
 export function AxiomsTabPanels({
@@ -28,7 +28,7 @@ export function AxiomsTabPanels({
   checks,
 }: Readonly<AxiomsTabPanelsProps>) {
   if (tab === "statements") return <StatementsPanel {...statements} />;
-  if (tab === "checks") return <RulesPanel {...checks} />;
+  if (tab === "checks") return <ChecksPanel {...checks} />;
   if (tab === "derivations")
     return (
       <EmptyState icon="zap" title="Derivations — coming in Phase 4">

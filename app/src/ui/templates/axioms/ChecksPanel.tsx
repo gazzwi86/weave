@@ -10,15 +10,19 @@ import type { RuleFail } from "@ui/molecules/rule-row/RuleRow";
 import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
 
 import { ruleHealth } from "./axiomsDerive";
+import { deriveCheckRows, groupChecks } from "./checksDerive";
 
 /**
- * RulesPanel — the Governance Rules tab (Q5=C severity split): derived KPI
- * tiles, the per-shape health strip, and the RuleRow table with each
- * sh:ValidationResult behind its expander. Violation blocks a merge that
- * introduces a new violation on a touched node (.SPEC.md §6/§7 — not an
+ * ChecksPanel — the Rules → Checks tab (Phase 3b task 1, reshaped off the
+ * panel Phase 3a moved here, .claude/plans/axioms-and-reasoner.md §19.6): derived KPI
+ * tiles, the per-shape health strip, then every `sh:ValidationReport` shape
+ * grouped by the policy document it came from, each row carrying its
+ * `applicable` badge (`shacl/applicability.ts` via `checksDerive.ts`) and
+ * failures/targets fraction ahead of its expander. Violation blocks a merge
+ * that introduces a new violation on a touched node (.SPEC.md §6/§7 — not an
  * immediate save-time gate); Warning / Info only report here.
  */
-export interface RulesPanelProps {
+export interface ChecksPanelProps {
   rules: readonly Rule[];
   stats: GovernanceResponse["stats"];
   kindColors: Readonly<Partial<Record<string, string>>>;
@@ -38,7 +42,7 @@ const HEALTH_TONE = {
   bad: "text-danger",
 } as const;
 
-export function RulesPanel({
+export function ChecksPanel({
   rules,
   stats,
   kindColors,
@@ -49,7 +53,9 @@ export function RulesPanel({
   onEditRule,
   onRetireRule,
   editGate,
-}: Readonly<RulesPanelProps>) {
+}: Readonly<ChecksPanelProps>) {
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  const groups = groupChecks(deriveCheckRows(rules));
   return (
     <div>
       <KpiRow>
@@ -98,37 +104,58 @@ export function RulesPanel({
           </div>
         ))}
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-surface">
-        {rules.map((rule) => (
-          <RuleRow
-            key={rule.id}
-            id={rule.id}
-            message={rule.message}
-            constraint={rule.constraint}
-            target={rule.targetLabel}
-            targetColor={kindColors[rule.targetKind]}
-            severity={rule.severity}
-            targets={rule.targets}
-            fails={rule.fails}
-            note={rule.note}
-            expanded={expandedRule === rule.id}
-            onToggle={() => {
-              onToggleRule(rule.id);
-            }}
-            onFixWithAI={(fail) => {
-              onFixWithAI(rule, fail);
-            }}
-            onOpenInstance={onOpenInstance}
-            onEdit={() => {
-              onEditRule(rule);
-            }}
-            onDelete={() => {
-              onRetireRule(rule);
-            }}
-            editGate={editGate}
-          />
-        ))}
-      </div>
+      {groups.map((group) => (
+        <div key={group.document} className="mb-4">
+          <h2 className="m-0 mb-2 flex items-baseline gap-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+            {group.document}
+            <span className="font-mono text-2xs font-normal normal-case tracking-normal text-text-subtle">
+              {group.failures}/{group.targets} failing
+            </span>
+          </h2>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            {group.rows.map((row) => {
+              const rule = byId.get(row.axiomIri);
+              if (rule === undefined) return null;
+              return (
+                <div key={row.axiomIri}>
+                  <div className="flex items-center justify-between border-b border-border-soft bg-overlay px-3 py-1 text-2xs text-text-muted">
+                    <span>{row.badge ?? ""}</span>
+                    <span className="font-mono">
+                      {row.failures}/{row.targets} failing
+                    </span>
+                  </div>
+                  <RuleRow
+                    id={rule.id}
+                    message={rule.message}
+                    constraint={rule.constraint}
+                    target={rule.targetLabel}
+                    targetColor={kindColors[rule.targetKind]}
+                    severity={rule.severity}
+                    targets={rule.targets}
+                    fails={rule.fails}
+                    note={rule.note}
+                    expanded={expandedRule === rule.id}
+                    onToggle={() => {
+                      onToggleRule(rule.id);
+                    }}
+                    onFixWithAI={(fail) => {
+                      onFixWithAI(rule, fail);
+                    }}
+                    onOpenInstance={onOpenInstance}
+                    onEdit={() => {
+                      onEditRule(rule);
+                    }}
+                    onDelete={() => {
+                      onRetireRule(rule);
+                    }}
+                    editGate={editGate}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
       <p className="mb-0 mt-2.5 text-xs leading-relaxed text-text-subtle">
         Severity is the gate/monitor split:{" "}
         <b className="font-semibold text-danger">Violation</b> blocks the merge if it
@@ -136,7 +163,8 @@ export function RulesPanel({
         <b className="font-semibold text-warn">Warning</b> and Info only report here.
         Every result row is a{" "}
         <span className="font-mono text-2xs">sh:ValidationResult</span> — focus node,
-        path, value, message.
+        path, value, message. Rows are grouped by the policy document that shape enforces;
+        a badge names a shape that cannot yet check anything.
       </p>
     </div>
   );

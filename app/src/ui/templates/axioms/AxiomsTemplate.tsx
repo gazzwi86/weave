@@ -32,7 +32,7 @@ import {
   type KindOptionGroup,
   type RuleForm,
 } from "./axiomsDerive";
-import { RuleDrawer } from "./RuleDrawer";
+import { CheckDrawer, type CheckDrawerSeed } from "./CheckDrawer";
 import { StatementDrawer } from "./StatementDrawer";
 import type { StatusFilter } from "./StatementsPanel";
 import { useAxiomsDrawers } from "./useAxiomsDrawers";
@@ -53,8 +53,9 @@ export { aiConfigured } from "@ui/molecules/connect-key/ConnectKeyNotice";
  *
  * Five tabs walking the pipeline Statements → Checks → Derivations →
  * Vocabulary → Questions. Statements and Checks are the two panels moved
- * verbatim off the deleted Governance page (Checks was "Rules" there — not
- * renamed to "Checks" yet, that's Phase 3b). The other three are Phase 3b/4
+ * off the deleted Governance page (Checks was "Rules" there; Phase 3b
+ * renamed the panel/drawer and grouped rows by source document). The other
+ * three are Phase 3b/4
  * placeholders (AxiomsTabPanels.tsx). Governance's Documents tab moved to
  * Import instead (`ui/templates/ingest/`) — a document now enters the system
  * in exactly one place.
@@ -110,6 +111,18 @@ export interface AxiomsTemplateProps {
 /** Literal id — this template renders once per page, so it cannot collide. */
 const SHAPE_NOTE = "gate-axioms-shape";
 
+/** A rule's fields, in the check drawer's edit-seed shape (also used by the
+ *  `?axiom=` deep link — same edit form either way). */
+function seedFromRule(rule: Rule): CheckDrawerSeed {
+  return {
+    name: rule.id,
+    targetKindId: rule.targetKind,
+    path: rule.path,
+    severity: rule.severity === "violation" ? "Violation" : "Warning",
+    message: rule.message,
+  };
+}
+
 const NEW_LABEL: Partial<Record<AxTab, string>> = {
   statements: "New statement",
   checks: "New rule",
@@ -147,11 +160,19 @@ export function AxiomsTemplate({
   const [tab, setTab] = useState<AxTab>(initialTab);
   const [docFilter, setDocFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [expandedRule, setExpandedRule] = useState<string | null>(initialRule ?? null);
+  const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const drawers = useAxiomsDrawers();
   useOpenOnToken(openNewRuleToken, () => {
     setTab("checks");
-    drawers.openRuleDrawer(null);
+    drawers.openCheck(null);
+  });
+  // `?axiom=<shapeId>` (rules/page.tsx's `initialRule`) opens the check
+  // drawer directly, same token convention as `openNewRuleToken` above —
+  // distinct from `jumpToShape`, which only expands the row inline.
+  useOpenOnToken(initialRule, (ruleId) => {
+    setTab("checks");
+    const rule = rules.find((r) => r.id === ruleId);
+    if (rule !== undefined) drawers.openCheck(seedFromRule(rule));
   });
   // Only the Checks tab's "New rule" writes a SHACL shape (Steward+). "New
   // statement" writes gov_statement (Contributor+, the same graph:stage tier
@@ -166,12 +187,12 @@ export function AxiomsTemplate({
   };
 
   const onNew = () => {
-    if (tab === "checks") drawers.openRuleDrawer(null);
+    if (tab === "checks") drawers.openCheck(null);
     else if (tab === "statements") drawers.openStatementDrawer(null);
   };
 
   const compileStatement = (statement: Statement) => {
-    drawers.openRuleDrawer({
+    drawers.openCheck({
       name: `${statement.name.replace(/[^A-Za-z]/g, "")}Shape`,
       path: "",
       severity: statement.rfc === "MUST" ? "Violation" : "Warning",
@@ -267,13 +288,7 @@ export function AxiomsTemplate({
               router.push(`/entities?selected=${encodeURIComponent(node)}`);
             },
             onEditRule: (rule) => {
-              drawers.openRuleDrawer({
-                name: rule.id,
-                targetKindId: rule.targetKind,
-                path: rule.path,
-                severity: rule.severity === "violation" ? "Violation" : "Warning",
-                message: rule.message,
-              });
+              drawers.openCheck(seedFromRule(rule));
             },
             onRetireRule: drawers.setRetiring,
             editGate: gated(gates.shape, SHAPE_NOTE),
@@ -281,18 +296,18 @@ export function AxiomsTemplate({
         />
       </div>
 
-      <RuleDrawer
-        open={drawers.ruleDrawer.open}
-        seed={drawers.ruleDrawer.seed}
+      <CheckDrawer
+        open={drawers.check.open}
+        seed={drawers.check.seed}
         kindGroups={kindGroups}
         onDraft={onDraftRule}
         aiDisabled={aiDisabled}
         onConnectKey={onConnectKey}
-        onClose={drawers.closeRuleDrawer}
+        onClose={drawers.closeCheck}
         onCommit={(form) => {
           void commitAndToast(
             () => onCommitRule(form),
-            drawers.closeRuleDrawer,
+            drawers.closeCheck,
             toast,
             `${form.name} committed — it now checks every merge at ${form.severity} severity.`,
           );

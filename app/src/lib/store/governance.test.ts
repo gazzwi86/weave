@@ -66,12 +66,16 @@ describe("governanceSlice", () => {
     const slice = await governanceSlice(
       x,
       () =>
-        Promise.resolve(new Map([[shapeIri("shape-1"), { targets: 3, fails: [fail] }]])),
+        Promise.resolve(
+          new Map([
+            [shapeIri("shape-1"), { targets: 3, fails: [fail], applicable: true }],
+          ]),
+        ),
       loadRules([rule({ id: "shape-1" }), rule({ id: "shape-2" })]),
     );
     expect(slice.rules).toEqual([
-      { ...rule({ id: "shape-1" }), targets: 3, fails: [fail] },
-      { ...rule({ id: "shape-2" }), targets: 0, fails: [] },
+      { ...rule({ id: "shape-1" }), targets: 3, fails: [fail], applicable: true },
+      { ...rule({ id: "shape-2" }), targets: 0, fails: [], applicable: null },
     ]);
   });
 
@@ -99,6 +103,7 @@ describe("governanceSlice", () => {
                 fails: [
                   { node: "n", focus: "urn:n", path: "p", value: "", message: "m" },
                 ],
+                applicable: true,
               },
             ],
           ]),
