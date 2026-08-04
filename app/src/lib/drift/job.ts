@@ -8,6 +8,7 @@
  * job-queue pattern (ingest, interviews) already solves that.
  */
 import { registerJobHandler } from "../jobs/boss";
+import { runFailureReason } from "../jobs/reason";
 
 import { checkNoDescription, checkOrphanedTerms, checkStale } from "./checks";
 import { checkContradictions } from "./contradictions";
@@ -21,16 +22,17 @@ export async function runDrift(runId: string): Promise<void> {
       ...(await checkNoDescription()),
     ];
     const contradictions = await checkContradictions();
-    await finishRun(runId, contradictions === null ? "degraded" : "done", [
-      ...mechanical,
-      ...(contradictions ?? []),
-    ]);
+    if (Array.isArray(contradictions)) {
+      await finishRun(runId, "done", [...mechanical, ...contradictions], null);
+    } else {
+      await finishRun(runId, "degraded", mechanical, contradictions.reason);
+    }
   } catch (e) {
     // Same hole as insights/job.ts: anything that throws before the write
     // above orphans the run at 'running' forever. Mark it degraded so the UI
     // stops spinning, then rethrow so pg-boss still records the failure and
     // retries.
-    await finishRun(runId, "degraded", []);
+    await finishRun(runId, "degraded", [], runFailureReason(e));
     throw e;
   }
 }

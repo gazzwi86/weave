@@ -125,6 +125,7 @@ const meta = {
     ],
     onOpenKind: fn(),
     driftRunState: "done",
+    driftFailureReason: null,
     driftFindings: [
       {
         id: "f1",
@@ -153,5 +154,18 @@ export const NoRecentActivity: Story = {
   args: { recentChanges: [] },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("No recent activity.")).toBeInTheDocument();
+  },
+};
+
+export const DriftDegraded: Story = {
+  args: {
+    driftRunState: "degraded",
+    driftFailureReason:
+      "Ollama did not answer for 'qwen3.5' within 120000ms (waited 120.0s). A likely cause on Ollama is the model loading at a large configured context (OLLAMA_CONTEXT_LENGTH).",
+  },
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText(/Drift check: Checked \(Ollama did not answer/),
+    ).toBeInTheDocument();
   },
 };

@@ -136,11 +136,24 @@ const vocabulary = (pack: EvidencePack): string => {
 };
 
 /**
- * Gathers the evidence and asks the model for cards. Returns `null` (not an empty
- * array) when no model key is connected, the way `checkContradictions` does: the
- * caller records that run as "degraded", which is not the same as finding nothing.
+ * `{ reason }` instead of a card array: the model layer refused or failed in a
+ * way a person can act on (no key, wrong tier, timeout, empty output, budget
+ * hard stop — see isAiConfigError). `reason` is that error's own message,
+ * already written for a person to read.
  */
-export async function suggestCards(x: Executor = getPool()): Promise<DraftCard[] | null> {
+export interface SuggestDegraded {
+  reason: string;
+}
+
+/**
+ * Gathers the evidence and asks the model for cards. Returns `{ reason }` (not an
+ * empty array) when the model layer could not answer, the way `checkContradictions`
+ * does: the caller records that run as "degraded" with the reason attached, which
+ * is not the same as finding nothing.
+ */
+export async function suggestCards(
+  x: Executor = getPool(),
+): Promise<DraftCard[] | SuggestDegraded> {
   const pack = await gatherEvidence(x);
   const { meta, text } = await renderPrompt("insights.suggest", {
     vocabulary: vocabulary(pack),
@@ -153,7 +166,7 @@ export async function suggestCards(x: Executor = getPool()): Promise<DraftCard[]
   try {
     answer = (await complete(meta.tier, text)).text;
   } catch (e) {
-    if (isAiConfigError(e)) return null;
+    if (isAiConfigError(e)) return { reason: e.message };
     throw e;
   }
   return cardsFromAnswer(pack, answer);

@@ -23,24 +23,39 @@ describe("runInsights", () => {
   it("finishes 'done' with the cards the model produced", async () => {
     suggestCards.mockResolvedValueOnce([{ kind: "structure", title: "t" }]);
     await runInsights("run-1");
-    expect(finishRun).toHaveBeenCalledWith("run-1", "done", [
-      { kind: "structure", title: "t" },
-    ]);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-1",
+      "done",
+      [{ kind: "structure", title: "t" }],
+      null,
+    );
   });
 
-  it("finishes 'degraded' with an empty list when there is no model key", async () => {
-    suggestCards.mockResolvedValueOnce(null);
+  it("finishes 'degraded' with an empty list and the reason suggestCards gave", async () => {
+    suggestCards.mockResolvedValueOnce({ reason: "No model key is connected." });
     await runInsights("run-2");
-    expect(finishRun).toHaveBeenCalledWith("run-2", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-2",
+      "degraded",
+      [],
+      "No model key is connected.",
+    );
   });
 });
 
 describe("an unexpected failure", () => {
-  it("marks the run degraded (never leaves it 'running' forever) and rethrows for pg-boss", async () => {
-    const boom = new Error("ModelUnavailableError: did not answer within 120000ms");
+  it("marks the run degraded with a generic reason (never leaves it 'running' forever) and rethrows for pg-boss", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const boom = new Error('relation "insight_run" does not exist');
     suggestCards.mockRejectedValueOnce(boom);
     await expect(runInsights("run-4")).rejects.toThrow(boom);
-    expect(finishRun).toHaveBeenCalledWith("run-4", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-4",
+      "degraded",
+      [],
+      "The run failed unexpectedly. Check the server logs.",
+    );
+    spy.mockRestore();
   });
 });
 
@@ -50,11 +65,16 @@ describe("the registered job handler", () => {
       "insights.suggest",
       expect.any(Function),
     );
-    suggestCards.mockResolvedValueOnce(null);
+    suggestCards.mockResolvedValueOnce({ reason: "No model key is connected." });
     const handler = registerJobHandler.mock.calls[0][1] as (
       data: unknown,
     ) => Promise<void>;
     await handler({ runId: "run-3" });
-    expect(finishRun).toHaveBeenCalledWith("run-3", "degraded", []);
+    expect(finishRun).toHaveBeenCalledWith(
+      "run-3",
+      "degraded",
+      [],
+      "No model key is connected.",
+    );
   });
 });

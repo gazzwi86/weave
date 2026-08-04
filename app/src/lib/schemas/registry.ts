@@ -908,8 +908,10 @@ const ROUTES_RAW: RouteDef[] = [
     tag: "Insights",
     summary: "The cached latest insights run with its advisory cards",
     description:
-      '`run` is null before the first run. `status: "degraded"` means the run ' +
-      "gathered evidence but no model key was connected, so it produced no cards.",
+      '`run` is null before the first run. `status: "degraded"` means the model ' +
+      "layer could not answer — no key connected, wrong tier, a timeout, empty " +
+      "output or a budget hard stop — so the run gathered evidence and produced " +
+      "no cards. `failureReason` carries the actual reason.",
     responses: [
       { status: 200, description: "Latest run", schema: InsightsResponseSchema },
     ],

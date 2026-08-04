@@ -72,10 +72,12 @@ describe("checkContradictions (DB-free)", () => {
     expect(complete).not.toHaveBeenCalled();
   });
 
-  it("returns null (degraded) when there is no model key, without touching the wiki", async () => {
+  it("returns the error's reason (degraded) when there is no model key, without touching the wiki", async () => {
     complete.mockRejectedValueOnce(new NoModelKeyError());
     const x = fakeExecutor({ edgeRows: [edgeRow("e1")] });
-    expect(await checkContradictions(x)).toBeNull();
+    expect(await checkContradictions(x)).toEqual({
+      reason: "No model key is connected — AI surfaces are paused (connect a key).",
+    });
   });
 
   it("resolves labels and nodeIds, falling back to the IRI when neither is set", async () => {
@@ -182,10 +184,13 @@ describe.skipIf(!process.env.DATABASE_URL)("checkContradictions (Postgres)", () 
     await getPool().end();
   });
 
-  it("returns null (degraded), not an empty array, when there is no model key", async () => {
+  it("returns the error's reason (degraded), not an empty array, when there is no model key", async () => {
     complete.mockRejectedValueOnce(new NoModelKeyError());
     const result = await checkContradictions(tx);
-    expect(result).toBeNull();
+    expect(Array.isArray(result)).toBe(false);
+    expect(result).toEqual({
+      reason: "No model key is connected — AI surfaces are paused (connect a key).",
+    });
   });
 
   it("parses genuine contradictions out of the model's JSON reply", async () => {
@@ -208,10 +213,10 @@ describe.skipIf(!process.env.DATABASE_URL)("checkContradictions (Postgres)", () 
       );
     });
     const result = await checkContradictions(tx);
-    expect(result).not.toBeNull();
+    expect(Array.isArray(result)).toBe(true);
     // Real seed data: either no rationale-carrying edges exist (empty array,
     // short-circuited before the model call) or the mocked reply round-trips.
-    if (result !== null && result.length > 0) {
+    if (Array.isArray(result) && result.length > 0) {
       expect(result[0].kind).toBe("contradiction");
       expect(result[0].quote).toBe("recorded rationale");
     }

@@ -49,7 +49,7 @@ describe.skipIf(!process.env.DATABASE_URL)("drift mechanical checks (Postgres)",
   it("writes a run and its findings, then lists and dismisses them", async () => {
     const runId = await startRun("Test Steward", tx);
     const findings = await checkNoDescription(tx);
-    await finishRun(runId, "done", findings.slice(0, 2), tx);
+    await finishRun(runId, "done", findings.slice(0, 2), null, tx);
 
     const runs = await listRuns(5, tx);
     const run = runs.find((r) => r.id === runId);

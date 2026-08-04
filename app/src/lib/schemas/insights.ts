@@ -48,7 +48,11 @@ export const InsightCardSchema = z.object({
 });
 export type InsightCard = z.infer<typeof InsightCardSchema>;
 
-/** 'degraded' means the run gathered evidence but no model key was connected. */
+/**
+ * 'degraded' means the run gathered evidence but the model layer could not
+ * answer — no key, wrong tier, timeout, empty output or a budget hard stop.
+ * Which one is `failureReason`, not the status.
+ */
 export const InsightRunStatusSchema = z.enum(["running", "done", "degraded"]);
 export type InsightRunStatus = z.infer<typeof InsightRunStatusSchema>;
 
@@ -58,6 +62,9 @@ export const InsightRunSchema = z.object({
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
   status: InsightRunStatusSchema,
+  /** The caught error's message for a 'degraded' run; `null` otherwise, and for
+   * any run recorded before this column existed. */
+  failureReason: z.string().nullable(),
   cards: z.array(InsightCardSchema),
 });
 export type InsightRun = z.infer<typeof InsightRunSchema>;

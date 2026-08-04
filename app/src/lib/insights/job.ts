@@ -3,24 +3,31 @@
  * never on a cron, and off the request thread because the model call is slow enough
  * that a synchronous POST would be a bad HTTP citizen.
  *
- * No model key means no cards, and the run says so: 'degraded', not 'done' with an
- * empty list. Insights without a model is an empty screen, not a clean bill of health.
+ * A model layer failure means no cards, and the run says so: 'degraded', not 'done'
+ * with an empty list, with the reason (runFailureReason) attached so the UI can say
+ * what actually happened instead of assuming "no model key".
  */
 import { registerJobHandler } from "../jobs/boss";
+
+import { runFailureReason } from "../jobs/reason";
 
 import { finishRun } from "./store";
 import { suggestCards } from "./suggest";
 
 export async function runInsights(runId: string): Promise<void> {
   try {
-    const cards = await suggestCards();
-    await finishRun(runId, cards === null ? "degraded" : "done", cards ?? []);
+    const result = await suggestCards();
+    if (Array.isArray(result)) {
+      await finishRun(runId, "done", result, null);
+    } else {
+      await finishRun(runId, "degraded", [], result.reason);
+    }
   } catch (e) {
     // Anything that throws before the write above orphans the run at
     // 'running' forever — pg-boss's own retry/failure bookkeeping is
     // invisible to insight_run. Mark it degraded so the UI stops spinning,
     // then rethrow so pg-boss still records the failure and retries.
-    await finishRun(runId, "degraded", []);
+    await finishRun(runId, "degraded", [], runFailureReason(e));
     throw e;
   }
 }

@@ -142,13 +142,24 @@ const ContradictionsSchema = z.object({
 });
 
 /**
- * Runs the LLM contradiction check. Returns `null` (not an empty array) when
- * there is no model key connected — the caller records the run as "degraded",
- * distinct from a genuine zero-findings result.
+ * `{ reason }` instead of a findings array: the model layer refused or failed
+ * in a way a person can act on (no key, wrong tier, timeout, empty output,
+ * budget hard stop — see isAiConfigError). `reason` is that error's own
+ * message, already written for a person to read.
+ */
+export interface ContradictionsDegraded {
+  reason: string;
+}
+
+/**
+ * Runs the LLM contradiction check. Returns `{ reason }` (not an empty array)
+ * when the model layer could not answer — the caller records the run as
+ * "degraded" with the reason attached, distinct from a genuine zero-findings
+ * result.
  */
 export async function checkContradictions(
   x: Executor = getPool(),
-): Promise<ContradictionFinding[] | null> {
+): Promise<ContradictionFinding[] | ContradictionsDegraded> {
   const edges = await edgesWithRationale(x);
   if (edges.length === 0) return [];
 
@@ -174,7 +185,7 @@ export async function checkContradictions(
   try {
     raw = (await complete(meta.tier, text)).text;
   } catch (e) {
-    if (isAiConfigError(e)) return null;
+    if (isAiConfigError(e)) return { reason: e.message };
     throw e;
   }
 

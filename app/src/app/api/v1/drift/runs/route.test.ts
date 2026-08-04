@@ -61,6 +61,7 @@ describe("GET /api/v1/drift/runs", () => {
         startedAt: "2026-07-30T00:00:00Z",
         finishedAt: "2026-07-30T00:01:00Z",
         status: "done",
+        failureReason: null,
         findings: [],
       },
     ];

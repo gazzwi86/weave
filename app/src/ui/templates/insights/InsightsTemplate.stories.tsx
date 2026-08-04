@@ -70,6 +70,7 @@ const meta = {
       status: "done",
       startedAt: "2026-07-31T09:00:00Z",
       requestedBy: "Jordan Ellis",
+      failureReason: null,
       cards: CARDS,
     },
     busy: false,
@@ -120,17 +121,19 @@ export const NeverRun: Story = {
   },
 };
 
-export const NoModelKey: Story = {
+export const Degraded: Story = {
   args: {
     run: {
       status: "degraded",
       startedAt: "2026-07-31T10:55:00Z",
       requestedBy: "Jordan Ellis",
+      failureReason:
+        "Ollama did not answer for 'qwen3.5' within 120000ms (waited 120.0s). A likely cause on Ollama is the model loading at a large configured context (OLLAMA_CONTEXT_LENGTH).",
       cards: [],
     },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/No model key is connected/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Ollama did not answer/)).toBeInTheDocument();
   },
 };
 

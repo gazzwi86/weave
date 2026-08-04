@@ -38,6 +38,9 @@ export interface InsightsRunView {
   /** ISO start time — the staleness indicator reads this, so the clock is one clock. */
   startedAt: string;
   requestedBy: string;
+  /** The caught error's message for a 'degraded' run; `null` for any other status,
+   * and for a run recorded before this was captured. */
+  failureReason: string | null;
   cards: readonly InsightCard[];
 }
 
@@ -87,12 +90,20 @@ export function sinceLabel(iso: string, now: Date): string {
 const CHIP =
   "inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-raised px-2 py-0.5 font-mono text-xs text-text-muted";
 
-const STATUS_NOTE: Record<InsightRunStatus, string> = {
+/** 'degraded' has no static line: statusNote reads the run's own failureReason. */
+const STATUS_NOTE: Record<Exclude<InsightRunStatus, "degraded">, string> = {
   running: "Reading the model, the wiki, the documents and the interviews.",
   done: "Advice only. Nothing here has been applied.",
-  degraded:
-    "No model key is connected, so this run gathered evidence and produced no advice.",
 };
+
+/** A run from before failureReason was captured has nothing better to show. */
+const DEGRADED_FALLBACK =
+  "This run gathered evidence but produced no advice, and no reason was recorded.";
+
+function statusNote(run: InsightsRunView): string {
+  if (run.status === "degraded") return run.failureReason ?? DEGRADED_FALLBACK;
+  return STATUS_NOTE[run.status];
+}
 
 function CardView({
   card,
@@ -180,7 +191,7 @@ export function InsightsTemplate({
       </div>
       <PermissionNote id={runNoteId} reason={gates.stage} />
       {run !== null && (
-        <p className="mb-5 mt-0 text-md text-text-muted">{STATUS_NOTE[run.status]}</p>
+        <p className="mb-5 mt-0 text-md text-text-muted">{statusNote(run)}</p>
       )}
       <h2 className="mb-2.5 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
         Suggestions — advice, not changes

@@ -52,7 +52,7 @@ describe("finishRun", () => {
       citations: [],
       change: null,
     };
-    await finishRun("run-1", "done", [card], x);
+    await finishRun("run-1", "done", [card], null, x);
 
     const calls = (x.query as ReturnType<typeof vi.fn>).mock.calls as [
       string,
@@ -77,16 +77,21 @@ describe("finishRun", () => {
     const x = fakeExecutor([
       ["UPDATE insight_run", () => ({ rows: [{ requested_by: "Rod Sampera" }] })],
     ]);
-    await finishRun("run-2", "degraded", [], x);
-    const calls = (x.query as ReturnType<typeof vi.fn>).mock.calls as [string][];
+    await finishRun("run-2", "degraded", [], "No model key is connected.", x);
+    const calls = (x.query as ReturnType<typeof vi.fn>).mock.calls as [
+      string,
+      unknown[],
+    ][];
     expect(calls.some(([sql]) => sql.includes("INSERT INTO insight_card"))).toBe(false);
+    const update = calls.find(([sql]) => sql.includes("UPDATE insight_run"));
+    expect(update?.[1]).toEqual(["run-2", "degraded", "No model key is connected."]);
     expect(recordActivity).toHaveBeenCalled();
   });
 
   it("skips recording an activity when the run row has vanished", async () => {
     recordActivity.mockClear();
     const x = fakeExecutor([["UPDATE insight_run", () => ({ rows: [] })]]);
-    await finishRun("run-gone", "done", [], x);
+    await finishRun("run-gone", "done", [], null, x);
     expect(recordActivity).not.toHaveBeenCalled();
   });
 });

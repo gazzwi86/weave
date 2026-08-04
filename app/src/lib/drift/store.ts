@@ -24,11 +24,17 @@ export async function startRun(
   return id;
 }
 
-/** Writes findings and marks the run finished. `status` is 'done' or 'degraded'. */
+/**
+ * Writes findings and marks the run finished. `status` is 'done' or 'degraded'.
+ * `reason` is `null` for a 'done' run and the failure reason (already sanitized
+ * by runFailureReason) for a 'degraded' one — the UI's fallback for an older run
+ * that predates this column.
+ */
 export async function finishRun(
   runId: string,
   status: Extract<DriftRunStatus, "done" | "degraded">,
   findings: readonly (MechanicalFinding | ContradictionFinding)[],
+  reason: string | null,
   x: Executor = getPool(),
 ): Promise<void> {
   for (const f of findings) {
@@ -47,15 +53,16 @@ export async function finishRun(
       ],
     );
   }
-  await x.query(`UPDATE drift_run SET status = $2, finished_at = now() WHERE id = $1`, [
-    runId,
-    status,
-  ]);
+  await x.query(
+    `UPDATE drift_run SET status = $2, finished_at = now(), failure_reason = $3
+     WHERE id = $1`,
+    [runId, status, reason],
+  );
 }
 
 const RUN_ROW = `
   SELECT r.id, r.requested_by AS "requestedBy", r.started_at AS "startedAt",
-         r.finished_at AS "finishedAt", r.status,
+         r.finished_at AS "finishedAt", r.status, r.failure_reason AS "failureReason",
          COALESCE(f.findings, '[]'::jsonb) AS findings
   FROM drift_run r
   LEFT JOIN LATERAL (
