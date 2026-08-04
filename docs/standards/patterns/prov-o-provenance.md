@@ -17,7 +17,7 @@ verification: "rdflib Turtle parse OK (syntax + xsd:dateTime literals well-forme
 Every write to the graph produces a PROV-O record: a `prov:Activity` (the edit),
 `prov:wasAssociatedWith` the acting `prov:Agent`, `prov:used` on the inputs, and
 `prov:wasGeneratedBy` linking the resulting `prov:Entity` back to the activity. The ontology
-store emits exactly one activity per applied operation, into the dedicated `weave:graph/prov`
+store emits exactly one activity per applied operation, into the dedicated `urn:weave:graph:prov`
 named graph (never mixed into the data graph), and this feeds the single append-only,
 hash-chained provenance table described in [`audit-immutability.md`](../audit-immutability.md).
 
@@ -63,8 +63,8 @@ relational audit chain reconcile.
 
 **Security.** Provenance is append-only: the ontology store writes each record once and never
 updates or deletes it. A code path that mutates or removes a PROV triple is a violation. Keep
-PROV in `weave:graph/prov`, isolated from the data graph, so a read of the model never silently
-includes audit metadata and data-graph triples cannot spoof an audit read.
+PROV in `urn:weave:graph:prov`, isolated from the data graph, so a read of the model never
+silently includes audit metadata and data-graph triples cannot spoof an audit read.
 
 Reference the
 agent by its principal IRI. Never embed secrets, tokens, or PII in labels or comments. Attribute
@@ -72,7 +72,7 @@ machine agents by their service-principal IRI, not by any stored credential.
 
 **Anti-patterns.**
 
-- Writing PROV triples into the data graph instead of `weave:graph/prov`.
+- Writing PROV triples into the data graph instead of `urn:weave:graph:prov`.
 - Updating or deleting an existing provenance record (breaks append-only + the hash chain).
 - Writing graph edits directly to the store, bypassing the ontology store, so no activity
   record exists. Every write must produce a provenance record.

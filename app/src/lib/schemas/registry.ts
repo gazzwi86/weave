@@ -29,7 +29,11 @@ import {
   EntityListSchema,
   ExploreGraphResponseSchema,
 } from "./graph.ts";
-import { ImportResponseSchema } from "./import.ts";
+import {
+  ImportResponseSchema,
+  RdfImportRequestSchema,
+  RdfImportResultSchema,
+} from "./import.ts";
 import { IntegrationsResponseSchema } from "./integrations.ts";
 import {
   ClaimActionSchema,
@@ -669,6 +673,24 @@ const ROUTES_RAW: RouteDef[] = [
       "the existing PATCH /api/v1/proposals/{id}/changes/{seq}.",
     responses: [
       { status: 200, description: "Review queue", schema: ImportResponseSchema },
+    ],
+  },
+  {
+    method: "post",
+    path: "/api/v1/import/rdf",
+    tag: "Import",
+    summary: "Import a Turtle/N-Triples/RDF-XML/OWL file",
+    description:
+      "Parses the file through oxigraph and stages EVERY triple as proposal_change " +
+      "rows on ONE new branch (axioms-and-reasoner.md §19.11) — blank nodes " +
+      "skolemised deterministically, chunked at 200 triples per change. Never " +
+      "writes urn:weave:graph:main or a urn:weave:policy:* graph directly; a human " +
+      "merges like any other proposal.",
+    body: RdfImportRequestSchema,
+    responses: [
+      { status: 201, description: "Staged", schema: RdfImportResultSchema },
+      PROBLEM_400,
+      PROBLEM_403,
     ],
   },
   {

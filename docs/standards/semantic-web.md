@@ -339,7 +339,7 @@ ex:entity/billing-process
     prov:wasGeneratedBy ex:activity/a1b2c3 .
 ```
 
-Provenance triples live in a dedicated named graph (`weave:graph/prov`), never
+Provenance triples live in a dedicated named graph (`urn:weave:graph:prov`), never
 mixed into the primary data graph. See [`audit-immutability.md`](audit-immutability.md) for
 how this feeds the append-only provenance table.
 
@@ -357,10 +357,10 @@ query. Reading "the graph as it stood at v14" is not possible today, and no code
 resolves a version to a graph.
 
 **Backlog, deliberately not built.** Nobody implemented the design below, so treat it
-as intent rather than contract: a mutable `weave:graph/draft`,
-immutable `weave:graph/<semver>` snapshots at publish, a per-version
-`weave:graph/<semver>/inferred`, and `?version=<iri|semver|latest>` resolution with a
-404 for an unknown version. None of it exists.
+as intent rather than contract: a mutable draft graph distinct from main, immutable
+per-version snapshots minted at publish, a per-version graph of inferred facts, and
+`?version=<iri|semver|latest>` resolution with a 404 for an unknown version. None of it
+exists, and nobody has chosen an IRI scheme for it yet. Do not invent one.
 
 The inference half of that design is further away than the rest. There is **no OWL or
 RDFS reasoner anywhere in this codebase**, so nothing materialises entailments, nothing
@@ -372,6 +372,8 @@ reasoner half. Do not plan them as one piece of work.
 
 ODRL policy enforcement is **not** in scope. Instead, **SHACL constraints plus
 data-classification properties** on data assets express PII and sensitive-data handling.
+The planned `may_i` merge-gate tool (axioms-and-reasoner.md) is SHACL-based for exactly
+this reason: no `odrl:` triples anywhere in the model.
 
 - Classify data assets with a `weave:dataClassification` property whose object is one of a
   closed `skos:Concept` set (e.g. `Public`, `Internal`, `Restricted`, `SensitivePersonalData`).
