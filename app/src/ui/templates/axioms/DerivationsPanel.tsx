@@ -1,18 +1,22 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
+import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import { api, toProblem } from "@/lib/api/client";
 import type {
+  ApplyRunResponse,
   DerivationRunDetailView,
   DerivationRunsResponse,
+  ExcludeFactsResponse,
+  ProofResponse,
 } from "@/lib/schemas/reason";
 
 import {
@@ -23,30 +27,58 @@ import {
   resolveActiveId,
   ticksFor,
 } from "./derivationsDerive";
+import { useAxiomsDrawers, type WhyDrawerSeed } from "./useAxiomsDrawers";
+import { flattenProof } from "./whyDerive";
+import { WhyDrawer } from "./WhyDrawer";
 
 /**
- * DerivationsPanel — the Rules → Derivations tab (Phase 3b task 2,
- * .claude/plans/axioms-and-reasoner.md §19.6). Review is BY RULE, not by
- * fact (Part I §3 decision 3): one card per axiom, its plain-English facts
- * underneath with per-fact tick boxes, an Apply button whose count updates
- * live and stays disabled — apply lands with the review loop in Phase 4.
+ * DerivationsPanel — the Rules → Derivations tab (Phase 3b task 2, wired
+ * live in Phase 4 task 6, .claude/plans/axioms-and-reasoner.md §19.7).
+ * Review is BY RULE, not by fact (Part I §3 decision 3): one card per axiom,
+ * its plain-English facts underneath with per-fact tick boxes.
+ *
+ * Excluding is one-way: `POST .../exclusions` persists an `axiom_exception`
+ * keyed by the fact's full conclusion identity (warning 4), and there is no
+ * un-exclude route — ticking a box off fires the mutation immediately and
+ * the box then disables itself once the refetch shows `status: "excluded"`.
+ * `ticked` therefore only covers the gap between click and refetch (an
+ * in-flight/optimistic overlay), not a staged multi-fact batch.
+ *
+ * Apply is ONE button at the PANEL level, not one per card: `apply.ts`
+ * (task 3, frozen) stages the run's entire pending set as a single
+ * proposal, one ADD change per axiom. A per-card Apply would need to
+ * permanently exclude every other card's facts just to scope the call,
+ * which is the wrong tool — ticks already persist their own exclusions via
+ * direct `POST /exclusions` calls, so panel Apply sends `{}` and gets
+ * whatever survived. (The Phase 3b guide's per-card disabled button is
+ * superseded by this — THE LAW: deleted in this same change.)
  *
  * Self-contained rather than props-driven like its sibling panels: the
  * template that hosts it (AxiomsTemplate.tsx) and its route container
  * (rules/page.tsx) are shared files this worktree does not touch, and this
  * tab needs its own data (the run picker, the selected run's facts) that no
  * other tab reads. "Edit rule and re-preview" reuses the existing `?axiom=`
- * deep link (rules/page.tsx already opens the check drawer from it) instead
- * of wiring a new callback through those shared files.
+ * deep link plus a `&repreview=1` flag rules/page.tsx reads to start a new
+ * run and land back here on it once the rule is saved.
  */
 export function DerivationsPanel() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { why, openWhy, closeWhy } = useAxiomsDrawers();
+
   const runsQuery = useQuery({
     queryKey: ["derivation-runs"],
     queryFn: () => api<DerivationRunsResponse>("/api/v1/derivations/runs"),
   });
   const runs = runsQuery.data?.data.runs ?? [];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // "Edit rule and re-preview" (rules/page.tsx) lands back here on the run it
+  // just started via `?run=<id>`; a plain tab switch has no `run` param and
+  // falls through to `resolveActiveId`'s latest-done default, unchanged.
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    searchParams.get("run"),
+  );
   const activeId = resolveActiveId(selectedId, runs);
 
   const detailQuery = useQuery({
@@ -58,6 +90,44 @@ export function DerivationsPanel() {
 
   const [ticked, setTicked] = useState<Readonly<Record<string, ReadonlySet<number>>>>({});
   const [expanded, setExpanded] = useState<Readonly<Record<string, boolean>>>({});
+
+  const exclude = useMutation({
+    mutationFn: (seq: number) =>
+      api<ExcludeFactsResponse>(`/api/v1/derivations/runs/${activeId ?? ""}/exclusions`, {
+        method: "POST",
+        body: JSON.stringify({ seqs: [seq] }),
+      }),
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ["derivation-run", activeId] }),
+  });
+
+  const apply = useMutation({
+    mutationFn: () =>
+      api<ApplyRunResponse>(`/api/v1/derivations/runs/${activeId ?? ""}/apply`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      }),
+    onSuccess: (result) => {
+      toast("success", `Applied ${String(result.data.applied)} facts as one proposal.`, {
+        actionLabel: "View on Versions",
+        onAction: () => {
+          router.push("/versions");
+        },
+      });
+    },
+    onError: (error: unknown) => {
+      toast("error", toProblem(error).detail ?? "Apply failed.");
+    },
+  });
+
+  const proofQuery = useQuery({
+    queryKey: ["derivation-proof", why.seed?.runId, why.seed?.seq],
+    queryFn: () =>
+      api<ProofResponse>(
+        `/api/v1/derivations/runs/${why.seed?.runId ?? ""}/facts/${String(why.seed?.seq ?? 0)}/proof`,
+      ),
+    enabled: why.open && why.seed !== null,
+  });
 
   if (runsQuery.isPending) {
     return <RunsLoading />;
@@ -76,6 +146,12 @@ export function DerivationsPanel() {
 
   const detail = detailQuery.data?.data;
   const cards = detail === undefined ? [] : deriveCards(detail);
+  const totalPending = cards.reduce(
+    (sum, card) => sum + pendingAfterTicks(card, ticksFor(ticked, card.axiomIri)).length,
+    0,
+  );
+  const showApply = detail !== undefined && cards.length > 0;
+  const cardsEmpty = detail !== undefined && cards.length === 0;
 
   return (
     <div>
@@ -101,37 +177,125 @@ export function DerivationsPanel() {
             </option>
           ))}
         </select>
+        <ApplyButton
+          visible={showApply}
+          pending={totalPending}
+          busy={apply.isPending}
+          onApply={() => void apply.mutateAsync()}
+        />
       </div>
-      {detailQuery.isPending && <RunsLoading label="Loading run" />}
-      {detailQuery.isError && <RunsError detail={toProblem(detailQuery.error).detail} />}
-      {detail !== undefined && cards.length === 0 && (
-        <EmptyState icon="zap" title="This run derived nothing">
-          No rule fired on this graph.
-        </EmptyState>
-      )}
+      <RunDetailStatus query={detailQuery} cardsEmpty={cardsEmpty} />
       {cards.map((card) => (
         <DerivationCardView
           key={card.axiomIri}
+          runId={activeId ?? ""}
           card={card}
           ticked={ticksFor(ticked, card.axiomIri)}
           expanded={isExpanded(expanded, card.axiomIri)}
           onToggleExpanded={(open) => {
             setExpanded((cur) => ({ ...cur, [card.axiomIri]: open }));
           }}
-          onToggleFact={(seq, keep) => {
+          onExcludeFact={(seq) => {
             setTicked((cur) => {
               const next = new Set(cur[card.axiomIri] ?? []);
-              if (keep) next.delete(seq);
-              else next.add(seq);
+              next.add(seq);
               return { ...cur, [card.axiomIri]: next };
             });
+            exclude.mutate(seq);
+          }}
+          onWhy={(seed) => {
+            openWhy(seed);
           }}
           onEditRule={() => {
-            router.push(`/rules?tab=checks&axiom=${encodeURIComponent(card.axiomIri)}`);
+            router.push(
+              `/rules?tab=checks&axiom=${encodeURIComponent(card.axiomIri)}&repreview=1`,
+            );
           }}
         />
       ))}
+      <WhyDrawerContainer
+        why={why}
+        proofQuery={proofQuery}
+        onClose={closeWhy}
+        onEditRule={(axiomIri) => {
+          closeWhy();
+          router.push(`/rules?tab=checks&axiom=${encodeURIComponent(axiomIri)}`);
+        }}
+      />
     </div>
+  );
+}
+
+function ApplyButton({
+  visible,
+  pending,
+  busy,
+  onApply,
+}: Readonly<{
+  visible: boolean;
+  pending: number;
+  busy: boolean;
+  onApply: () => void;
+}>) {
+  if (!visible) return null;
+  return (
+    <Button
+      variant="gradient"
+      className="ml-auto"
+      disabled={busy || pending === 0}
+      onClick={onApply}
+    >
+      Apply {String(pending)} facts as one proposal
+    </Button>
+  );
+}
+
+function RunDetailStatus({
+  query,
+  cardsEmpty,
+}: Readonly<{
+  query: { isPending: boolean; isError: boolean; error: unknown };
+  cardsEmpty: boolean;
+}>) {
+  if (query.isPending) return <RunsLoading label="Loading run" />;
+  if (query.isError) return <RunsError detail={toProblem(query.error).detail} />;
+  if (cardsEmpty) {
+    return (
+      <EmptyState icon="zap" title="This run derived nothing">
+        No rule fired on this graph.
+      </EmptyState>
+    );
+  }
+  return null;
+}
+
+function WhyDrawerContainer({
+  why,
+  proofQuery,
+  onClose,
+  onEditRule,
+}: Readonly<{
+  why: ReturnType<typeof useAxiomsDrawers>["why"];
+  proofQuery: {
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+    data: { data: ProofResponse } | undefined;
+  };
+  onClose: () => void;
+  onEditRule: (axiomIri: string) => void;
+}>) {
+  const seed = why.seed;
+  return (
+    <WhyDrawer
+      open={why.open}
+      factSentence={seed?.sentence ?? ""}
+      loading={proofQuery.isPending}
+      error={proofQuery.isError ? toProblem(proofQuery.error).detail : undefined}
+      rows={proofQuery.data === undefined ? [] : flattenProof(proofQuery.data.data.proof)}
+      onClose={onClose}
+      onEditRule={seed === null ? undefined : () => onEditRule(seed.axiomIri)}
+    />
   );
 }
 
@@ -155,20 +319,24 @@ function RunsError({ detail }: Readonly<{ detail?: string }>) {
 }
 
 interface DerivationCardViewProps {
+  runId: string;
   card: ReturnType<typeof deriveCards>[number];
   ticked: ReadonlySet<number>;
   expanded: boolean;
   onToggleExpanded: (open: boolean) => void;
-  onToggleFact: (seq: number, keep: boolean) => void;
+  onExcludeFact: (seq: number) => void;
+  onWhy: (seed: WhyDrawerSeed) => void;
   onEditRule: () => void;
 }
 
 function DerivationCardView({
+  runId,
   card,
   ticked,
   expanded,
   onToggleExpanded,
-  onToggleFact,
+  onExcludeFact,
+  onWhy,
   onEditRule,
 }: Readonly<DerivationCardViewProps>) {
   const pending = pendingAfterTicks(card, ticked);
@@ -201,7 +369,7 @@ function DerivationCardView({
         }}
       >
         <summary className="cursor-pointer text-sm text-accent">
-          Preview the {card.facts.length} facts
+          Preview the {card.facts.length} facts — keeping {pending.length}
         </summary>
         <div className="mt-2 flex flex-col gap-1">
           {card.facts.map((fact) => {
@@ -215,10 +383,10 @@ function DerivationCardView({
                 <input
                   type="checkbox"
                   checked={!excluded}
-                  disabled={persisted}
+                  disabled={excluded}
                   aria-label={`Keep "${fact.sentence}"`}
                   onChange={(event) => {
-                    onToggleFact(fact.seq, event.target.checked);
+                    if (!event.target.checked) onExcludeFact(fact.seq);
                   }}
                 />
                 <span
@@ -226,11 +394,22 @@ function DerivationCardView({
                 >
                   {fact.sentence}
                 </span>
-                {persisted && (
-                  <span className="ml-auto font-mono text-2xs text-text-subtle">
-                    excluded — kept as an exception, never re-proposed
-                  </span>
-                )}
+                <button
+                  type="button"
+                  className="ml-auto font-mono text-2xs text-accent underline-offset-2 hover:underline"
+                  onClick={() => {
+                    onWhy({
+                      runId,
+                      seq: fact.seq,
+                      sentence: fact.sentence,
+                      axiomIri: card.axiomIri,
+                    });
+                  }}
+                >
+                  {persisted
+                    ? "excluded — kept as an exception, never re-proposed"
+                    : "Why?"}
+                </button>
               </label>
             );
           })}
@@ -239,13 +418,6 @@ function DerivationCardView({
       <div className="mt-3 flex gap-2">
         <Button variant="ghost" onClick={onEditRule}>
           Edit rule and re-preview
-        </Button>
-        <Button
-          variant="gradient"
-          disabled
-          title="Apply lands with the review loop (Phase 4)."
-        >
-          Apply {pending.length} facts as one proposal
         </Button>
       </div>
     </div>

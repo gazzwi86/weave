@@ -6,7 +6,6 @@ import type { QueryResponse } from "@/lib/schemas/query";
 
 import {
   askAnswerFromResult,
-  inferredEdgesFrom,
   termTipsFrom,
   wikiIndexFrom,
   withStratumColors,
@@ -14,10 +13,12 @@ import {
 import type { ExploreGraphData, ExploreNode } from "./types";
 
 /**
- * Explore's pure derivation helpers — the KPI strip, ask-answer sentence, and
- * inferred-edge x-ray all trace back to these. Covers every branch: the
- * unconfirmed-term suffix, first-wiki-page-wins, the reasoner's two chain
- * rules minus already-asserted edges, and the ASK/SELECT/CONSTRUCT/no-result
+ * Explore's pure derivation helpers — the KPI strip and ask-answer sentence
+ * trace back to these. The inferred-edge x-ray (Phase 4 task 6) now reads
+ * real derived quads server-side (`store/graph.ts`'s `loadDerivedEdges`)
+ * instead of a client-side mock, so its coverage moved with it. Covers every
+ * branch: the unconfirmed-term suffix, first-wiki-page-wins, and the
+ * ASK/SELECT/CONSTRUCT/no-result
  * sentence fork with singular/plural + zero-result wording.
  */
 
@@ -62,39 +63,6 @@ describe("wikiIndexFrom", () => {
 
   it("treats a page with no entities field as linking nothing", () => {
     expect(wikiIndexFrom([{ id: "p1", title: "First" }])).toEqual({});
-  });
-});
-
-describe("inferredEdgesFrom", () => {
-  it("infers A influences C from A influences B + B manages/composed C", () => {
-    const edges = inferredEdgesFrom([
-      { source: "a", target: "b", connector: "influences" },
-      { source: "b", target: "c", connector: "manages" },
-    ]);
-    expect(edges).toEqual([{ source: "a", target: "c", connector: "influences" }]);
-  });
-
-  it("infers A owns C from A owns B + B composed C", () => {
-    const edges = inferredEdgesFrom([
-      { source: "a", target: "b", connector: "owns" },
-      { source: "b", target: "c", connector: "composed" },
-    ]);
-    expect(edges).toEqual([{ source: "a", target: "c", connector: "owns" }]);
-  });
-
-  it("omits an inferred edge that is already asserted", () => {
-    const edges = inferredEdgesFrom([
-      { source: "a", target: "b", connector: "influences" },
-      { source: "b", target: "c", connector: "manages" },
-      { source: "a", target: "c", connector: "influences" },
-    ]);
-    expect(edges).toEqual([]);
-  });
-
-  it("infers nothing when no chain matches", () => {
-    expect(
-      inferredEdgesFrom([{ source: "a", target: "b", connector: "informs" }]),
-    ).toEqual([]);
   });
 });
 

@@ -2,10 +2,15 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
+
 import { MAIN_GRAPH } from "@/lib/store/triples";
 import type {
+  ApplyRunResponse,
   DerivationRunDetailView,
   DerivationRunsResponse,
+  ExcludeFactsResponse,
+  ProofResponse,
 } from "@/lib/schemas/reason";
 
 import { DerivationsPanel } from "./DerivationsPanel";
@@ -95,9 +100,49 @@ function urlOf(input: RequestInfo | URL): string {
   return input.url;
 }
 
+const PROOF: ProofResponse = {
+  proof: {
+    sentence: "Payments API is governed",
+    axiomIri: "urn:weave:policy:axiom:owned-governed",
+    axiomLabel: "Owned components are governed",
+    children: [
+      {
+        sentence: "Payments API is owned by Platform Team",
+        axiomIri: null,
+        axiomLabel: null,
+        children: [],
+      },
+      {
+        sentence: "Platform Team governs Gateway",
+        axiomIri: "urn:weave:policy:axiom:transitive-governance",
+        axiomLabel: "Governance is transitive",
+        children: [
+          {
+            sentence: "Platform Team governs Payments API",
+            axiomIri: null,
+            axiomLabel: null,
+            children: [],
+          },
+        ],
+      },
+    ],
+  },
+};
+
 function fetchStub(): typeof fetch {
   return (input) => {
     const url = urlOf(input);
+    if (url.includes("/proof")) {
+      return Promise.resolve(jsonResponse(PROOF));
+    }
+    if (url.includes("/exclusions")) {
+      const body: ExcludeFactsResponse = { excluded: 1 };
+      return Promise.resolve(jsonResponse(body));
+    }
+    if (url.includes("/apply")) {
+      const body: ApplyRunResponse = { proposalId: "prop-1", applied: 1, excluded: 1 };
+      return Promise.resolve(jsonResponse(body));
+    }
     if (url.includes("/api/v1/derivations/runs/run-1")) {
       return Promise.resolve(jsonResponse(RUN));
     }
@@ -120,7 +165,9 @@ const meta = {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       return (
         <QueryClientProvider client={client}>
-          <Story />
+          <ToastProvider>
+            <Story />
+          </ToastProvider>
         </QueryClientProvider>
       );
     },
@@ -148,5 +195,34 @@ export const CardExpandedWithTicks: Story = {
       canvas.getByRole("button", { name: /Apply 1 facts as one proposal/ }),
     ).toBeInTheDocument();
     await expect(canvas.getByText("Till Sync is governed")).toHaveClass("line-through");
+  },
+};
+
+/** Why? drawer over a branching proof (§19.7 task 6's "Done when"): opens
+ *  from a fact row, shows the fixed `because the rule "..." fired on:`
+ *  sentence at every derived node, and the asserted leaves underneath them
+ *  with no further "because" clause. */
+export const WhyDrawerOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => {
+      expect(canvas.getByText(/fires on 2 facts across 2 entities/)).toBeInTheDocument();
+    });
+    await userEvent.click(canvas.getByText(/Preview the 2 facts/));
+    // Fact order mirrors RUN.facts: seq 0 (Payments API) renders first.
+    await userEvent.click(canvas.getAllByRole("button", { name: "Why?" })[0]);
+    await waitFor(() => {
+      expect(
+        canvas.getByText(
+          'Payments API is governed because the rule "Owned components are governed" fired on: Payments API is owned by Platform Team; Platform Team governs Gateway',
+        ),
+      ).toBeInTheDocument();
+    });
+    await expect(
+      canvas.getByText(
+        'Platform Team governs Gateway because the rule "Governance is transitive" fired on: Platform Team governs Payments API',
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.getAllByText("asserted").length).toBeGreaterThan(0);
   },
 };

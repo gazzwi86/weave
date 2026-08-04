@@ -7,6 +7,7 @@ import { queryPage, type Page } from "../db/page";
 import { getPool, type Executor } from "../db/pool";
 import type { FilterClause } from "../api/filter";
 import { shapeId, type ValidationResult } from "../shacl";
+import { DERIVED_GRAPH } from "../reason/store";
 import {
   ConnectorIdSchema,
   KindIdSchema,
@@ -15,6 +16,7 @@ import {
   type EntityViolation,
   type ExploreGraphResponse,
   type Graph,
+  type GraphEdge,
   type GraphNode,
   type ViolationCounts,
 } from "../schemas/graph";
@@ -85,6 +87,46 @@ export async function loadGraph(
 }
 
 /**
+ * The reasoner's own x-ray (Phase 4 task 6, axioms-and-reasoner.md §19.7):
+ * quads real derivation runs land in `urn:weave:graph:derived` (`run.ts`),
+ * rendered as edges for the Explore canvas's dashed toggle. Node/connector
+ * identity still comes from the MAIN graph's own `nodes`/`conns` (the
+ * derived graph carries bare triples, not type-definition metadata) — only
+ * the edge triples themselves are read from `graph`. `urn:weave:graph:derived`
+ * stays invisible to `unionQuads`/branch reads/the merge gate (§7.5); this is
+ * a second, independent read of the same graph for display only.
+ */
+const DERIVED_EDGES_SQL = `
+  WITH ${GRAPH_PIVOT}, ${CONNECTORS},
+  dq AS (
+    SELECT st.lexical AS s, pt.lexical AS p, ot.lexical AS o
+    FROM quad qd
+    JOIN term gt ON gt.id = qd.g AND gt.lexical = $2
+    JOIN term st ON st.id = qd.s
+    JOIN term pt ON pt.id = qd.p
+    JOIN term ot ON ot.id = qd.o
+  )
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object('source', ns.id, 'target', nt.id, 'connector', c.id)
+    ORDER BY ns.id, c.id, nt.id
+  ), '[]'::jsonb) AS edges
+  FROM dq e
+  JOIN conns c ON c.iri = e.p
+  JOIN nodes ns ON ns.iri = e.s
+  JOIN nodes nt ON nt.iri = e.o`;
+
+export async function loadDerivedEdges(
+  x: Executor = getPool(),
+  graph: string = MAIN_GRAPH,
+): Promise<GraphEdge[]> {
+  const { rows } = await x.query<{ edges: GraphEdge[] }>(DERIVED_EDGES_SQL, [
+    graph,
+    DERIVED_GRAPH,
+  ]);
+  return rows[0].edges;
+}
+
+/**
  * Explore canvas: the graph plus its KPI strip.
  *
  * Every number is counted over rows in this same response — entities and relations
@@ -95,12 +137,14 @@ export async function exploreSlice(
   x: Executor = getPool(),
   validate?: ShaclValidator,
 ): Promise<ExploreGraphResponse> {
-  const [graph, governance] = await Promise.all([
+  const [graph, governance, derivedEdges] = await Promise.all([
     loadGraph(x),
     governanceSlice(x, validate),
+    loadDerivedEdges(x),
   ]);
   return {
     ...graph,
+    derivedEdges,
     stats: {
       entities: graph.nodes.length,
       relations: graph.edges.length,

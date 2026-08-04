@@ -1,4 +1,4 @@
-import type { CanvasEdge, StratumMeta } from "@ui/organisms/graph-canvas/model";
+import type { StratumMeta } from "@ui/organisms/graph-canvas/model";
 
 import { expandCurie } from "@/lib/iri";
 import type { AskResponse } from "@/lib/schemas/ask";
@@ -60,33 +60,6 @@ export function wikiIndexFrom(pages: readonly WikiPageSlice[]): Record<string, W
     }
   }
   return Object.fromEntries(index);
-}
-
-const edgeKey = (e: CanvasEdge): string => `${e.source}|${e.connector}|${e.target}`;
-
-/**
- * Reasoner x-ray, mock-style: two shallow inference rules over the asserted
- * edges. A influences B ∘ B (manages|composed) C ⇒ A influences C, and
- * A owns B ∘ B composed C ⇒ A owns C — minus anything already asserted.
- * ponytail: a real reasoner replaces this; the toggle only needs a flagged set.
- */
-export function inferredEdgesFrom(edges: readonly CanvasEdge[]): CanvasEdge[] {
-  const asserted = new Set(edges.map(edgeKey));
-  const out = new Map<string, CanvasEdge>();
-  const chain = (first: string, second: readonly string[], via: string) => {
-    for (const a of edges.filter((e) => e.connector === first)) {
-      for (const b of edges.filter(
-        (e) => e.source === a.target && second.includes(e.connector),
-      )) {
-        const edge: CanvasEdge = { source: a.source, target: b.target, connector: via };
-        const key = edgeKey(edge);
-        if (!asserted.has(key)) out.set(key, edge);
-      }
-    }
-  };
-  chain("influences", ["manages", "composed"], "influences");
-  chain("owns", ["composed"], "owns");
-  return [...out.values()];
 }
 
 /** Plural without a helper library and without "1 bindings". */

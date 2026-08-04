@@ -11,7 +11,6 @@ import { GATE_REASONS, NO_KEY_REASON } from "@ui/templates/permissions";
 
 import {
   askAnswerFromResult,
-  inferredEdgesFrom,
   termTipsFrom,
   wikiIndexFrom,
   withStratumColors,
@@ -51,7 +50,11 @@ const meta = {
     currentVersion: graph.currentVersion,
     termTips: termTipsFrom(terms),
     wikiPages: wikiIndexFrom(wiki.pages),
-    inferredEdges: inferredEdgesFrom(graph.edges),
+    // A stand-in for the reasoner's own edges (Phase 4 task 6 now reads
+    // these from `urn:weave:graph:derived` server-side, so there is nothing
+    // left to derive client-side here) — one plausible transitive fact over
+    // real seeded node ids, dashed on the canvas same as a live run's.
+    inferredEdges: [{ source: "dom-admin", target: "task-drink", connector: "owns" }],
     ready: true,
     onAsk: fn(),
     onCreateEntity: fn(),
