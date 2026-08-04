@@ -48,6 +48,10 @@ export const RuleSchema = z.object({
   source: z.string().optional(),
   note: z.string().optional(),
   fails: z.array(RuleFailSchema),
+  /** `shacl/applicability.ts`'s `applicable` — optional so a caller that has
+   *  not (yet) run validation is not forced to fake a value; the Checks tab
+   *  reads a missing field as "unknown" (`checksDerive.ts`). */
+  applicable: z.boolean().nullable().optional(),
 });
 export type Rule = z.infer<typeof RuleSchema>;
 

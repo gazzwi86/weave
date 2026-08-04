@@ -4740,6 +4740,16 @@
                               ],
                               "additionalProperties": false
                             }
+                          },
+                          "applicable": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [

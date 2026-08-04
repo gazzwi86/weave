@@ -167,6 +167,24 @@ export const Checks: Story = {
   },
 };
 
+/** `?axiom=<shapeId>` (rules/page.tsx's `initialRule`) opens the check
+ * drawer directly on the Checks tab, prefilled to edit that shape — the
+ * deep link a Statement's "Enforced by" chip does NOT use (that's
+ * JumpToShape, which only expands the row inline). */
+export const OpenCheckFromDeepLink: Story = {
+  args: { initialRule: "CardDataShape" },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole("tab", { name: "Checks" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const body = within(canvasElement.ownerDocument.body);
+    await untilVisible(() => body.getByRole("dialog"));
+    const drawer = within(body.getByRole("dialog"));
+    await expect(drawer.getByLabelText("Shape name")).toHaveValue("CardDataShape");
+  },
+};
+
 /** Retire routes through the shared confirm modal (destructive pattern). */
 export const RetireRule: Story = {
   args: { initialTab: "checks" },
@@ -229,7 +247,7 @@ export const AuthorRule: Story = {
  * No model key: drafting pauses and says so, and the form still authors a rule
  * by hand (.SPEC.md §7 degraded state, manual scenario 3).
  */
-export const RuleDrawerNoModelKey: Story = {
+export const CheckDrawerNoModelKey: Story = {
   args: { initialTab: "checks", aiDisabled: true },
   play: async ({ canvas, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
@@ -248,7 +266,7 @@ export const RuleDrawerNoModelKey: Story = {
  * the reason and the form stays exactly as the steward left it (form-first —
  * it was already open and hand-editable before the draft was attempted).
  */
-export const RuleDrawerDraftRefused: Story = {
+export const CheckDrawerDraftRefused: Story = {
   args: {
     initialTab: "checks",
     onDraftRule: () =>
@@ -292,7 +310,7 @@ export const CompileStatement: Story = {
 };
 
 /**
- * Hand-authoring a statement (form-first, same convention as RuleDrawer):
+ * Hand-authoring a statement (form-first, same convention as CheckDrawer):
  * name then quote are required in that order, and a successful submit closes
  * the drawer and toasts.
  */

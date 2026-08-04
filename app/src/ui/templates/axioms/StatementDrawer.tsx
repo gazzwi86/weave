@@ -13,7 +13,7 @@ import type { NewStatement, StatementPatch } from "@/lib/schemas/governance";
 
 /**
  * StatementDrawer — hand-authoring a governing sentence (form-first, mirrors
- * RuleDrawer's convention: no AI required to create one). `seed` carries the
+ * CheckDrawer's convention: no AI required to create one). `seed` carries the
  * statement name when editing — the name is the store key, so it's read-only
  * once set. Source document and dictates link are optional.
  */

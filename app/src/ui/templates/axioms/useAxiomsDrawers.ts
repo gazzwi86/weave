@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { Rule, Statement } from "@/lib/schemas/governance";
 
-import type { RuleDrawerSeed } from "./RuleDrawer";
+import type { CheckDrawerSeed } from "./CheckDrawer";
 import type { StatementDrawerSeed } from "./StatementDrawer";
 
 /**
@@ -13,9 +13,9 @@ import type { StatementDrawerSeed } from "./StatementDrawer";
  * Import's Documents tab with the panel they belong to.
  */
 export function useAxiomsDrawers() {
-  const [ruleDrawer, setRuleDrawer] = useState<{
+  const [check, setCheck] = useState<{
     open: boolean;
-    seed: RuleDrawerSeed | null;
+    seed: CheckDrawerSeed | null;
   }>({ open: false, seed: null });
   const [retiring, setRetiring] = useState<Rule | null>(null);
   const [statementDrawer, setStatementDrawer] = useState<{
@@ -25,12 +25,12 @@ export function useAxiomsDrawers() {
   const [deletingStatement, setDeletingStatement] = useState<Statement | null>(null);
 
   return {
-    ruleDrawer,
-    openRuleDrawer: (seed: RuleDrawerSeed | null) => {
-      setRuleDrawer({ open: true, seed });
+    check,
+    openCheck: (seed: CheckDrawerSeed | null) => {
+      setCheck({ open: true, seed });
     },
-    closeRuleDrawer: () => {
-      setRuleDrawer({ open: false, seed: null });
+    closeCheck: () => {
+      setCheck({ open: false, seed: null });
     },
     retiring,
     setRetiring,

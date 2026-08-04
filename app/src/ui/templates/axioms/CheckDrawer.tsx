@@ -21,7 +21,7 @@ import {
 } from "./axiomsDerive";
 
 /**
- * RuleDrawer — SHACL rule authoring, form-first: the structured form (shape
+ * CheckDrawer — SHACL rule authoring, form-first: the structured form (shape
  * name, target, path, constraint, severity, message, live SHACL preview) is
  * open from the moment the drawer opens, so a rule can always be hand-built —
  * no model key required. "Draft with AI" is an optional assist that fills the same
@@ -34,7 +34,7 @@ import {
  * assist bar shows the connect-key state — the form itself stays usable, the
  * same pause every other AI surface takes (.SPEC.md §7).
  */
-export interface RuleDrawerSeed {
+export interface CheckDrawerSeed {
   name: string;
   targetKindId?: string;
   path: string;
@@ -42,10 +42,10 @@ export interface RuleDrawerSeed {
   message: string;
 }
 
-export interface RuleDrawerProps {
+export interface CheckDrawerProps {
   open: boolean;
   /** Editing/compiling seed — null = blank "New rule". */
-  seed: RuleDrawerSeed | null;
+  seed: CheckDrawerSeed | null;
   kindGroups: readonly KindOptionGroup[];
   /** Plain language in, one drafted shape out. Rejects with the reason to show. */
   onDraft: (description: string) => Promise<RuleDraftResponse>;
@@ -80,7 +80,7 @@ interface SeedState {
 
 /** Initial field state for a drawer seed — form-first: it's always visible,
  * blank for a fresh rule, filled for edit/compile-from-statement. */
-function seedState(seed: RuleDrawerSeed | null, firstKind: string): SeedState {
+function seedState(seed: CheckDrawerSeed | null, firstKind: string): SeedState {
   if (seed === null)
     return {
       name: "",
@@ -145,7 +145,7 @@ function DraftNotices({
   );
 }
 
-export function RuleDrawer({
+export function CheckDrawer({
   open,
   seed,
   kindGroups,
@@ -154,7 +154,7 @@ export function RuleDrawer({
   onConnectKey,
   onClose,
   onCommit,
-}: Readonly<RuleDrawerProps>) {
+}: Readonly<CheckDrawerProps>) {
   const firstKind = kindGroups[0]?.kinds[0]?.id ?? "dataset";
   const [nl, setNl] = useState(
     "Every dataset and field must carry a data classification.",
@@ -172,7 +172,7 @@ export function RuleDrawer({
 
   // Seed changes (edit / compile-from-statement) reset the form —
   // adjust-state-during-render, keyed on the seed's identity.
-  const [prevSeed, setPrevSeed] = useState<RuleDrawerSeed | null>(null);
+  const [prevSeed, setPrevSeed] = useState<CheckDrawerSeed | null>(null);
   if (prevSeed !== seed) {
     setPrevSeed(seed);
     const next = seedState(seed, firstKind);
