@@ -24,6 +24,7 @@ import { InterviewsTemplate } from "@ui/templates/interviews/InterviewsTemplate"
 import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
+import { postSse } from "@/lib/api/sse-client";
 import type {
   InterviewClaim,
   SessionCreated,
@@ -47,14 +48,6 @@ interface ClaimActionResult {
   status: InterviewClaim["status"];
   sentence: string;
   note?: string;
-}
-
-/** One `event: X\ndata: Y\n\n` block → `{event, data}`, or null for a keep-alive ping. */
-function parseSseBlock(block: string): { event: string; data: unknown } | null {
-  const eventLine = /^event: (.+)$/m.exec(block);
-  const dataLine = /^data: (.+)$/m.exec(block);
-  if (eventLine === null || dataLine === null) return null;
-  return { event: eventLine[1], data: JSON.parse(dataLine[1]) as unknown };
 }
 
 function mergeClaims(
@@ -94,45 +87,18 @@ function applySseEvent(
   }
 }
 
-/**
- * Streams `POST .../utterances`: the route returns `text/event-stream` on
- * success, RFC 9457 problem+json on a validation/auth/not-found failure — so
- * the content-type decides which reader runs, not just `res.ok`.
- */
-async function postUtterance(
+/** Streams `POST .../utterances` — the reader itself lives in `@/lib/api/sse-client`. */
+const postUtterance = (
   sessionId: string,
   text: string,
   onEvent: (event: string, data: unknown) => void,
-): Promise<void> {
-  const res = await fetch(`/api/v1/interviews/sessions/${sessionId}/utterances`, {
-    method: "POST",
-    headers: { accept: "text/event-stream", "content-type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
-  if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
-    const body: unknown = await res.json().catch(() => null);
-    const detail =
-      body !== null && typeof body === "object" && "detail" in body
-        ? String((body as { detail?: unknown }).detail)
-        : undefined;
-    throw new Error(detail ?? "The interviewer didn't reply.");
-  }
-  const reader = res.body?.getReader();
-  if (reader === undefined) return;
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() ?? "";
-    for (const block of blocks) {
-      const parsed = parseSseBlock(block);
-      if (parsed !== null) onEvent(parsed.event, parsed.data);
-    }
-  }
-}
+): Promise<void> =>
+  postSse(
+    `/api/v1/interviews/sessions/${sessionId}/utterances`,
+    { text },
+    onEvent,
+    "The interviewer didn't reply.",
+  );
 
 export default function InterviewsPage() {
   const router = useRouter();

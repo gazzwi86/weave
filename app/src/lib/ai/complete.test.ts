@@ -5,6 +5,8 @@
  * OpenAI-compatible path is asserted through a stubbed `fetch`, the Anthropic
  * path through a mocked SDK.
  */
+import { readFileSync } from "node:fs";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "../db/pool";
@@ -16,15 +18,19 @@ import {
   isAiConfigError,
   ModelUnavailableError,
   NoModelKeyError,
+  type OnChunk,
+  streamComplete,
+  type StreamChunk,
   unfence,
   unfenceJson,
 } from "./complete";
 import { encryptKey } from "./keys";
 
 const create = vi.hoisted(() => vi.fn());
+const stream = vi.hoisted(() => vi.fn());
 vi.mock("@anthropic-ai/sdk", () => ({
   default: class {
-    messages = { create };
+    messages = { create, stream };
   },
 }));
 
@@ -277,6 +283,235 @@ describe("complete", () => {
     await expect(complete("fast", "p", route({}))).rejects.toThrow(
       /qwen2\.5-coder:14b.*within 10ms.*OLLAMA_CONTEXT_LENGTH/s,
     );
+  });
+});
+
+/**
+ * The fixture is a real capture from Ollama 0.x `/v1` on deepseek-r1:14b
+ * (`__fixtures__/ollama-r1-stream.txt`), trimmed to its shape-carrying lines:
+ * thinking in `delta.reasoning` with `delta.content` empty, then the answer in
+ * `delta.content`, then a `choices: []` chunk carrying usage, then `[DONE]`.
+ * Nothing here touches a live endpoint.
+ */
+const FIXTURE = readFileSync(
+  new URL("./__fixtures__/ollama-r1-stream.txt", import.meta.url),
+  "utf8",
+);
+
+/** A fetch stub whose body streams `text` in the byte slices `splits` describes —
+ * the point being that SSE frames do not arrive on chunk boundaries. */
+const streamingReply = (text: string, splits: readonly string[] = [text]) =>
+  vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        for (const part of splits) controller.enqueue(encoder.encode(part));
+        controller.close();
+      },
+    }),
+  });
+
+const chunksOf = (): { seen: StreamChunk[]; onChunk: OnChunk } => {
+  const seen: StreamChunk[] = [];
+  return { seen, onChunk: (c) => seen.push(c) };
+};
+
+describe("streamComplete", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it("asks the endpoint to stream, with usage — Ollama sends none without it", async () => {
+    const fetchMock = streamingReply(FIXTURE);
+    vi.stubGlobal("fetch", fetchMock);
+    await streamComplete("fast", "say hi", () => undefined, route({}));
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      stream: true,
+      stream_options: { include_usage: true },
+      max_tokens: 8000,
+    });
+  });
+
+  it("keeps Ollama's delta.reasoning OUT of the answer and emits it separately", async () => {
+    vi.stubGlobal("fetch", streamingReply(FIXTURE));
+    const { seen, onChunk } = chunksOf();
+
+    const out = await streamComplete("fast", "say hi", onChunk, route({}));
+
+    // The whole thinking phase carries content:"" — the answer is content only.
+    expect(out.text).toBe("\n\nHello");
+    expect(seen.filter((c) => c.kind === "reasoning").map((c) => c.text)).toEqual([
+      "\nOkay",
+      ",",
+      " so",
+    ]);
+    expect(seen.filter((c) => c.kind === "text").map((c) => c.text)).toEqual([
+      "\n\n",
+      "Hello",
+    ]);
+  });
+
+  it("takes token counts from the final choices-less chunk for the ledger", async () => {
+    vi.stubGlobal("fetch", streamingReply(FIXTURE));
+    const base = route({});
+    const query = vi.fn((sql: string, params?: unknown[]) => base.query(sql, params));
+
+    const out = await streamComplete("fast", "say hi", () => undefined, {
+      query,
+    } as unknown as Executor);
+
+    expect(out.inputTokens).toBe(10);
+    expect(out.outputTokens).toBe(213);
+    const insert = query.mock.calls.find(([sql]) => sql.includes("INSERT INTO ai_call"));
+    expect(insert?.[1]).toEqual(["Ollama", "qwen2.5-coder:14b", "fast", 10, 213]);
+  });
+
+  it("reassembles frames split across byte chunks", async () => {
+    // A real socket splits mid-JSON; a naive per-read JSON.parse loses tokens.
+    const half = Math.floor(FIXTURE.length / 2);
+    vi.stubGlobal(
+      "fetch",
+      streamingReply(FIXTURE, [FIXTURE.slice(0, half), FIXTURE.slice(half)]),
+    );
+    const out = await streamComplete("fast", "p", () => undefined, route({}));
+    expect(out.text).toBe("\n\nHello");
+  });
+
+  it("checks the budget before streaming and refuses without a request", async () => {
+    const fetchMock = streamingReply(FIXTURE);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      streamComplete("fast", "p", () => undefined, budgeted({ over_cap: true })),
+    ).rejects.toThrow(BudgetExceededError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the same routing refusals as the buffered path", async () => {
+    await expect(
+      streamComplete("fast", "p", () => undefined, route({ connected: 0 })),
+    ).rejects.toThrow(NoModelKeyError);
+    await expect(streamComplete("none", "p", () => undefined, route({}))).rejects.toThrow(
+      ModelUnavailableError,
+    );
+    await expect(
+      streamComplete("fast", "p", () => undefined, route({ provider: null })),
+    ).rejects.toThrow(/No connected provider offers/);
+  });
+
+  it("reports the provider's own error rather than a bare failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        text: () => Promise.resolve("model not found"),
+      }),
+    );
+    await expect(streamComplete("fast", "p", () => undefined, route({}))).rejects.toThrow(
+      /Ollama answered 404 .*model not found/,
+    );
+  });
+
+  it("throws EmptyModelOutputError when the model only ever thinks", async () => {
+    // deepseek-r1 hitting max_tokens mid-thought: reasoning deltas, no content.
+    const thinkingOnly =
+      'data: {"choices":[{"delta":{"content":"","reasoning":"hmm"}}]}\n\ndata: [DONE]\n\n';
+    vi.stubGlobal("fetch", streamingReply(thinkingOnly));
+    await expect(streamComplete("fast", "p", () => undefined, route({}))).rejects.toThrow(
+      EmptyModelOutputError,
+    );
+  });
+
+  it("times out on SILENCE, not on a long answer", async () => {
+    vi.stubEnv("AI_TIMEOUT_MS", "60");
+    // Two frames 40ms apart with a 60ms idle budget: total 80ms > 60ms, so a
+    // total deadline would (wrongly) kill this. The idle clock must not.
+    const frame = (t: string) => `data: {"choices":[{"delta":{"content":"${t}"}}]}\n\n`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream<Uint8Array>({
+          async start(controller) {
+            const encoder = new TextEncoder();
+            for (const t of ["a", "b", "c"]) {
+              await new Promise((r) => setTimeout(r, 40));
+              controller.enqueue(encoder.encode(frame(t)));
+            }
+            controller.close();
+          },
+        }),
+      }),
+    );
+    const out = await streamComplete("fast", "p", () => undefined, route({}));
+    expect(out.text).toBe("abc");
+  });
+
+  it("raises ModelUnavailableError when the stream goes silent mid-answer", async () => {
+    vi.stubEnv("AI_TIMEOUT_MS", "30");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                'data: {"choices":[{"delta":{"content":"a"}}]}\n\n',
+              ),
+            );
+            await new Promise((r) => setTimeout(r, 300)); // then nothing, ever
+            controller.close();
+          },
+        }),
+      }),
+    );
+    await expect(streamComplete("fast", "p", () => undefined, route({}))).rejects.toThrow(
+      /sent nothing for 'qwen2\.5-coder:14b' for 30ms.*IDLE budget/s,
+    );
+  });
+
+  it("streams Anthropic through its SDK, splitting thinking from text", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-env");
+    const events = [
+      { type: "content_block_delta", delta: { type: "thinking_delta", thinking: "hmm" } },
+      { type: "content_block_delta", delta: { type: "text_delta", text: "hi" } },
+    ];
+    stream.mockReturnValue({
+      [Symbol.asyncIterator]: () => events[Symbol.iterator](),
+      finalMessage: () =>
+        Promise.resolve({
+          content: [{ type: "text", text: "hi" }],
+          usage: { input_tokens: 3, output_tokens: 4 },
+        }),
+    });
+    const { seen, onChunk } = chunksOf();
+
+    const out = await streamComplete(
+      "high",
+      "p",
+      onChunk,
+      route({ provider: "Anthropic", model: "claude-opus-5", base_url: null }),
+    );
+
+    expect(out).toEqual({
+      text: "hi",
+      model: "claude-opus-5",
+      provider: "Anthropic",
+      inputTokens: 3,
+      outputTokens: 4,
+    });
+    expect(seen).toEqual([
+      { kind: "reasoning", text: "hmm" },
+      { kind: "text", text: "hi" },
+    ]);
   });
 });
 

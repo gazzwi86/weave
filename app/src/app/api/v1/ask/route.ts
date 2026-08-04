@@ -1,8 +1,13 @@
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
-import { complete, isAiConfigError, unfence } from "@/lib/ai/complete";
+import { isAiConfigError, streamComplete, unfence } from "@/lib/ai/complete";
+import { sseResponse, type SseSender } from "@/lib/api/sse";
 import { withChaos } from "@/lib/chaos";
 import { renderPrompt } from "@/lib/prompts";
-import { AskRequestSchema, type AskResponse } from "@/lib/schemas/ask";
+import {
+  AskRequestSchema,
+  type AskPhaseEvent,
+  type AskResponse,
+} from "@/lib/schemas/ask";
 import { QueryFormSchema } from "@/lib/schemas/query";
 import { checkQuery, guardedQuery, QueryTimeoutError } from "@/lib/sparql/guarded";
 import { unknownVocabulary, unknownVocabularyError } from "@/lib/sparql/vocabulary";
@@ -23,6 +28,15 @@ import {
  * not define (a 14B model inventing a plausible class name) — both get the one
  * repair attempt, never more. Empty results are a data-coverage statement, never
  * a retry, unless the vocabulary check names the real culprit instead.
+ *
+ * The loop is unchanged; what changed is that it REPORTS. Generation on a local
+ * 14B model takes 10–120s, and a static "Asking…" button makes a hung model
+ * indistinguishable from a slow one, so this answers `text/event-stream`: the
+ * query streams as it is written, and each step of the loop announces itself.
+ * The event contract lives with the payload schemas in `@/lib/schemas/ask`.
+ * Only request validation still answers problem+json — it happens before the
+ * stream opens. Everything after it, including the "connect a key" degraded
+ * state, arrives as a terminal `error` event with `recoverable: true`.
  */
 
 interface RunOutcome {
@@ -100,7 +114,20 @@ async function runChecked(
   return { outcome, unknown };
 }
 
-async function answer(question: string): Promise<AskResponse> {
+/** One model call, with its tokens forwarded and its phase announced first. */
+async function generateStreamed(
+  sse: SseSender,
+  phase: AskPhaseEvent,
+  prompt: { meta: { tier: "high" | "fast" | "none" }; text: string },
+): Promise<string> {
+  sse.send("phase", phase);
+  const { text } = await streamComplete(prompt.meta.tier, prompt.text, (chunk) => {
+    sse.send("token", chunk);
+  });
+  return text;
+}
+
+async function answer(question: string, sse: SseSender): Promise<AskResponse> {
   // ponytail: two separate reads over the same kind/connector rows
   // (ontologySummary formats them for the prompt, ontologyVocabulary sets
   // them up for the post-run check) rather than plumbing one shared fetch
@@ -116,10 +143,11 @@ async function answer(question: string): Promise<AskResponse> {
     prefixes: PROMPT_PREFIXES,
   });
   let sparql = withPrefixes(
-    unfence((await complete(generate.meta.tier, generate.text)).text),
+    unfence(await generateStreamed(sse, { phase: "generating", attempt: 1 }, generate)),
   );
   let repaired = false;
 
+  sse.send("phase", { phase: "running", attempt: 1 } satisfies AskPhaseEvent);
   let { outcome, unknown } = await runChecked(sparql, vocabulary);
 
   if ((!outcome.ok && outcome.error !== undefined) || unknown.length > 0) {
@@ -130,10 +158,13 @@ async function answer(question: string): Promise<AskResponse> {
       error,
       prefixes: PROMPT_PREFIXES,
     });
-    const fixed = unfence((await complete(repair.meta.tier, repair.text)).text);
+    const fixed = unfence(
+      await generateStreamed(sse, { phase: "repairing", attempt: 2 }, repair),
+    );
     repaired = true;
     if (fixed !== "CANNOT_REPAIR") {
       sparql = withPrefixes(fixed);
+      sse.send("phase", { phase: "running", attempt: 2 } satisfies AskPhaseEvent);
       ({ outcome, unknown } = await runChecked(sparql, vocabulary));
     }
   }
@@ -162,12 +193,16 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
     });
   }
 
-  try {
-    return Response.json(await answer(parsed.data.question));
-  } catch (e) {
-    if (isAiConfigError(e)) {
-      return problem("validationFailed", { detail: e.message, instance });
+  return sseResponse(async (sse) => {
+    try {
+      sse.send("result", await answer(parsed.data.question, sse));
+    } catch (e) {
+      // The §7 degraded state and its siblings used to be a 400 here. A stream
+      // is already open by the time they surface, so they become a terminal
+      // event instead — `recoverable` keeps the "change a setting" family
+      // distinguishable from a server fault, which sseResponse reports bare.
+      if (!isAiConfigError(e)) throw e;
+      sse.send("error", { message: e.message, recoverable: true });
     }
-    throw e;
-  }
+  });
 });

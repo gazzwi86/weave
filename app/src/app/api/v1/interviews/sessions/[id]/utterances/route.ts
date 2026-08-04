@@ -18,10 +18,14 @@ type Ctx = { params: Promise<{ id: string }> };
  * (CHECKPOINT_EVERY in engine.ts), then the AI's reply — over SSE, per .SPEC.md's
  * P5 decision ("Progress via SSE … for both ingest and interview jobs").
  *
- * ponytail: one "claims" event (if any) then one "reply" event, not token-level
- * streaming — `complete()` is a single-shot call (see engine.ts's Agent SDK
- * finding), so there is nothing to stream mid-generation yet. Upgrade path:
- * a streaming `complete()` variant would turn "reply" into incremental chunks.
+ * Event order: an optional "claims" event, then zero or more "token" events as
+ * the reply is written, then exactly one terminal "reply" carrying the whole
+ * stored turn. "reply" is not redundant with the tokens — it is the utterance
+ * as persisted (trimmed), and it is what a client that ignores tokens still
+ * gets, so the existing consumer keeps working unchanged. A "token" with
+ * `kind: "reasoning"` is the model thinking and is NOT part of the reply text;
+ * it is sent because on a reasoning model it is the only sign of life for the
+ * first ten-odd seconds.
  *
  * NOT run through `withChaos`: same reason as the ingest events route — an SSE
  * stream has no single JSON body for a chaos fault to replace, so the session/
@@ -65,7 +69,9 @@ export async function POST(req: Request, ctx: Ctx): Promise<Response> {
       const ids = new Set(distilled.map((d) => d.id));
       sse.send("claims", rows.filter((r) => ids.has(r.id)).map(toInterviewClaim));
     }
-    const reply = await replyTurn(pool, id);
+    const reply = await replyTurn(pool, id, (chunk) => {
+      sse.send("token", chunk);
+    });
     sse.send("reply", { who: reply.speaker, text: reply.text });
   });
 }

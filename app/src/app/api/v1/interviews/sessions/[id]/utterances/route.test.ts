@@ -6,7 +6,14 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { anonReq, asRole, ctx, expectProblem, jsonReq } from "@/lib/api/test-utils";
+import {
+  anonReq,
+  asRole,
+  ctx,
+  expectProblem,
+  jsonReq,
+  sseEvents,
+} from "@/lib/api/test-utils";
 
 // See src/app/api/v1/proposals/[id]/changes/[seq]/route.test.ts's own doc: this
 // route is not yet in src/lib/auth/access.ts's ROUTE_PERMISSIONS table (outside this
@@ -49,20 +56,6 @@ const AS_CONTRIBUTOR = asRole("contributor");
 const post = (body: unknown, path = "/api/v1/interviews/sessions/s1/utterances") =>
   POST(jsonReq(path, "POST", body, AS_CONTRIBUTOR), ctx({ id: "s1" }));
 
-/** Reads an SSE Response body to `{event, data}[]`, same shape every test needs. */
-async function readSse(res: Response): Promise<{ event: string; data: unknown }[]> {
-  const text = await res.text();
-  const out: { event: string; data: unknown }[] = [];
-  for (const block of text.split("\n\n")) {
-    const eventLine = /^event: (.+)$/m.exec(block);
-    const dataLine = /^data: (.+)$/m.exec(block);
-    if (eventLine && dataLine) {
-      out.push({ event: eventLine[1], data: JSON.parse(dataLine[1]) as unknown });
-    }
-  }
-  return out;
-}
-
 describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
   it("stores the SME turn, then streams the AI's reply", async () => {
     getSessionMeta.mockResolvedValueOnce({ id: "s1" });
@@ -82,7 +75,7 @@ describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
 
     const res = await post({ text: "hi" });
     expect(res.headers.get("content-type")).toContain("text/event-stream");
-    const events = await readSse(res);
+    const events = await sseEvents(res);
     expect(events).toEqual([{ event: "reply", data: { who: "ai", text: "Go on." } }]);
     expect(appendUtterance).toHaveBeenCalledWith({}, "s1", "sme", "hi");
   });
@@ -104,9 +97,38 @@ describe("POST /api/v1/interviews/sessions/{id}/utterances", () => {
       text: "Go on.",
     });
 
-    const events = await readSse(await post({ text: "hi" }));
+    const events = await sseEvents(await post({ text: "hi" }));
     expect(events[0]).toEqual({ event: "claims", data: [{ id: "c1" }] });
     expect(events[1].event).toBe("reply");
+  });
+
+  it("streams the reply token by token, thinking kept out of the text", async () => {
+    getSessionMeta.mockResolvedValueOnce({ id: "s1" });
+    appendUtterance.mockResolvedValueOnce({
+      id: "u2",
+      ref: "b2",
+      speaker: "sme",
+      text: "hi",
+    });
+    checkpointIfDue.mockResolvedValueOnce([]);
+    // The engine hands the route an onChunk; a real streamComplete drives it.
+    replyTurn.mockImplementationOnce(
+      (_x: unknown, _id: string, onChunk: (c: unknown) => void) => {
+        onChunk({ kind: "reasoning", text: "let me think" });
+        onChunk({ kind: "text", text: "Go " });
+        onChunk({ kind: "text", text: "on." });
+        return Promise.resolve({ id: "u3", ref: "b3", speaker: "ai", text: "Go on." });
+      },
+    );
+
+    const events = await sseEvents(await post({ text: "hi" }));
+
+    expect(events).toEqual([
+      { event: "token", data: { kind: "reasoning", text: "let me think" } },
+      { event: "token", data: { kind: "text", text: "Go " } },
+      { event: "token", data: { kind: "text", text: "on." } },
+      { event: "reply", data: { who: "ai", text: "Go on." } },
+    ]);
   });
 
   it("404 problem+json for an unknown session", async () => {

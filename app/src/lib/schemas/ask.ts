@@ -28,6 +28,51 @@ export const AskResponseSchema = z.object({
 });
 export type AskResponse = z.infer<typeof AskResponseSchema>;
 
+/**
+ * `/ask` answers `text/event-stream`, not JSON: on a local model the generation
+ * alone takes 10–120s, so the query has to appear as it is written rather than
+ * after. `AskResponse` above is unchanged — it is now the payload of the
+ * terminal `result` event instead of the whole body.
+ *
+ * The events, in order:
+ *
+ * - `phase` — where the shallow generate → run → one-repair loop has got to.
+ *   `attempt` is 1 for the first pass and 2 for the repair, so a client can
+ *   tell a re-generation from a continuation and reset its buffer.
+ * - `token` — one increment of the model's reply. `kind: "reasoning"` is
+ *   thinking, never part of the query; `kind: "text"` concatenated across an
+ *   attempt is the raw generation, fences and all (the server unfences it
+ *   itself for the `result` event, so a client showing tokens is showing
+ *   progress, not the final query).
+ * - `result` — terminal on success: the full `AskResponse`.
+ * - `error` — terminal on failure. `recoverable: true` marks the workspace
+ *   configuration family (no key connected, budget spent, no model serving the
+ *   tier, an empty reply) — the same set that used to answer 400 problem+json;
+ *   anything else is a server fault.
+ *
+ * Exactly one of `result` or `error` arrives, and the stream closes after it.
+ */
+export const AskPhaseEventSchema = z.object({
+  phase: z.enum(["generating", "running", "repairing"]),
+  attempt: z.union([z.literal(1), z.literal(2)]),
+});
+export type AskPhaseEvent = z.infer<typeof AskPhaseEventSchema>;
+
+export const AskTokenEventSchema = z.object({
+  kind: z.enum(["text", "reasoning"]),
+  text: z.string(),
+});
+export type AskTokenEvent = z.infer<typeof AskTokenEventSchema>;
+
+export const AskErrorEventSchema = z.object({
+  message: z.string(),
+  recoverable: z
+    .boolean()
+    .optional()
+    .describe("True when a workspace setting fixes it, rather than a server fault"),
+});
+export type AskErrorEvent = z.infer<typeof AskErrorEventSchema>;
+
 /** POST /api/v1/models-config/key — Owner-only BYO-key management (§10 P5).
  * `apiKey` omitted connects WITHOUT a key — allowed only for base-URL providers
  * (Ollama, gateways), where the endpoint itself is the credential boundary. */

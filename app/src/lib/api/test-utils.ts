@@ -61,6 +61,29 @@ export const ctx = <P extends object>(params: P): { params: Promise<P> } => ({
   params: Promise.resolve(params),
 });
 
+export interface SseEvent {
+  event: string;
+  data: unknown;
+}
+
+/**
+ * Drains an SSE `Response` body to `{event, data}[]`. Keep-alive pings (`: ping`)
+ * carry neither line and are dropped, which is what every caller wants — no
+ * suite should have to know the ping interval.
+ */
+export const sseEvents = async (res: Response): Promise<SseEvent[]> => {
+  const text = await res.text();
+  const out: SseEvent[] = [];
+  for (const block of text.split("\n\n")) {
+    const eventLine = /^event: (.+)$/m.exec(block);
+    const dataLine = /^data: (.+)$/m.exec(block);
+    if (eventLine !== null && dataLine !== null) {
+      out.push({ event: eventLine[1], data: JSON.parse(dataLine[1]) as unknown });
+    }
+  }
+  return out;
+};
+
 export interface ProblemBody {
   type: string;
   title: string;
