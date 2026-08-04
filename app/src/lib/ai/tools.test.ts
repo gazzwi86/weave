@@ -38,6 +38,7 @@ describe("the model's tool surface", () => {
         "neighborhood",
         "operation_policy",
         "glossary_lookup",
+        "bind_code",
         "sparql",
         "validate",
         "list_axioms",

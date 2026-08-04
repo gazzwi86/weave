@@ -16,6 +16,7 @@
  * covered by `pnpm e2e` against the live stack.
  */
 export { activityPage, type ActivityFilter } from "./activity";
+export { bindCode } from "./bindCode";
 export {
   confirmTerm,
   createTerm,
