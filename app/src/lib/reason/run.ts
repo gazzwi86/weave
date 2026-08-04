@@ -37,7 +37,46 @@ import {
 
 const REASON_AGENT = "Weave agent";
 
-function toDbTriple(f: FiredFact): { s: DbTerm; p: DbTerm; o: DbTerm } {
+/** What a finished run is called, and what it says about itself. A run that
+ *  skipped a rule is degraded, never done: the difference is the whole point of
+ *  the monotonicity gate, and it has to reach the person who reads the run. */
+export function runOutcome(skipped: readonly { iri: string; reason: string }[]): {
+  status: Exclude<DerivationRunStatus, "running">;
+  detail: string | null;
+} {
+  if (skipped.length === 0) return { status: "done", detail: null };
+  const list = skipped.map((s) => `${s.iri} (${s.reason})`).join("; ");
+  return { status: "degraded", detail: `skipped rule(s): ${list}` };
+}
+
+/** Drops every fact a person has already excluded. Pure, and the part of a run
+ *  worth testing on its own: an exception that stops matching silently
+ *  re-proposes a fact somebody rejected. */
+export function withoutExceptions(
+  fired: readonly FiredFact[],
+  exceptions: ReadonlySet<string>,
+): FiredFact[] {
+  return fired.filter((f) => {
+    const q = f.quad;
+    const o = q.object;
+    return !exceptions.has(
+      factKey(
+        f.axiomIri,
+        q.subject.value,
+        q.predicate.value,
+        q.object.value,
+        o.termType,
+        o.termType === "Literal" ? o.datatype.value : "",
+        o.termType === "Literal" ? o.language : "",
+      ),
+    );
+  });
+}
+
+/** Pure, and exported so it can be tested without a database: unit tests run with
+ *  DATABASE_URL unset (vitest.config.ts), so anything only reachable through
+ *  `executeRun` is uncovered by construction. */
+export function toDbTriple(f: FiredFact): { s: DbTerm; p: DbTerm; o: DbTerm } {
   const q = f.quad;
   const s: DbTerm =
     q.subject.termType === "BlankNode"
@@ -111,27 +150,9 @@ export async function executeRun(
     }
 
     const exceptions = await listExceptions(getPool());
-    const kept = result.fired.filter((f) => {
-      const q = f.quad;
-      const o = q.object;
-      const oKind = o.termType;
-      const oDatatype = o.termType === "Literal" ? o.datatype.value : "";
-      const oLang = o.termType === "Literal" ? o.language : "";
-      const key = factKey(
-        f.axiomIri,
-        q.subject.value,
-        q.predicate.value,
-        q.object.value,
-        oKind,
-        oDatatype,
-        oLang,
-      );
-      return !exceptions.has(key);
-    });
+    const kept = withoutExceptions(result.fired, exceptions);
 
-    const status: DerivationRunStatus = skipped.length > 0 ? "degraded" : "done";
-    const skippedList = skipped.map((s) => `${s.iri} (${s.reason})`).join("; ");
-    const detail = skipped.length > 0 ? `skipped rule(s): ${skippedList}` : null;
+    const { status, detail } = runOutcome(skipped);
 
     await withTransaction(async (tx) => {
       await insertFacts(tx, runId, kept);
