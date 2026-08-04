@@ -56,7 +56,10 @@ from its section 19 guide and track those instead.
 | T2 | 2 | Reasoner, headless. `lib/reason/**`, monotonicity gate, OWL RL table, EYE differential, W3C cases | T1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1667 tests. `pnpm test`: 2062 passed. `pnpm crap`: worst 30.0, 0 over, after lifting three pure functions out of `executeRun`. `pnpm e2e`: 70 passed. Migration `0026`. Commits `bc9820a`, `55c3d9d`, `b506088` |
 | T2B | 2b | Operation policy properties, Agent permissions matrix **in Settings**, `operation_policy` and `glossary_lookup` tools | T1 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1566 tests. `pnpm test`: 1972 passed. `pnpm crap`: worst 30.0, 0 over. `pnpm e2e`: 71 passed. `pnpm e2e:visual`: 4/4. Commits `c95f5d0`, `7332059` |
 | T3A | 3a | Nav and prototype sync, alone. `/rules`, `/governance` deleted, redirects, palette | T1 | `done` | sonnet agent, harvested 2026-08-04 | Same merged-tree run as T2B. Visual baselines for glossary and entities regenerated on purpose: the diff is only the sidebar. Commits `f38b213`, `9c0b974` |
-| T3B | 3b | Checks reshaping first, then three tab panels fan out. Vocabulary and Questions are editable, with live enforceability verdicts | T3A, T2 | `ready` | | |
+| T3B.1 | 3b | Checks panel: axiom-keyed rows, applicability badge, document grouping | T3A, T2 | `done` | sonnet agent, harvested 2026-08-04 | Merged tree: `pnpm gate: PASS`, 1690 tests. `pnpm test`: exit 0. `pnpm crap`: worst 30.0, 0 over. Agent ran e2e in its own isolated stack, 78 passed, and tore it down. Commits `c4e038d`, `e67c016` |
+| T3B.2 | 3b | Derivations panel: review by rule, exclusions, apply as one proposal | T3B.1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T3B.3 | 3b | Vocabulary panel: sentences, CRUD, live enforceability verdict | T3B.1 | `running` | sonnet agent, claimed 2026-08-04 | |
+| T3B.4 | 3b | Questions panel: score, gap to fix link, inert state, CRUD | T3B.1 | `running` | sonnet agent, claimed 2026-08-04 | |
 | T4 | 4 | Review loop: preview, exclude, apply as one proposal. Why panel. `impact_of` | T2, T3B | `todo` | | |
 | T5 | 5 | `axiom.propose`, `ontologySlice`, property visibility fix, shared resolver seam, evals, code binding | T4 | `todo` | | |
 | T6 | 6 | Bidirectional interviews | T5 | `todo` | | |
@@ -92,6 +95,11 @@ All eleven execution guides are merged into `axioms-and-reasoner.md` as section
 
 Newest first. One line per state change. Keep it short.
 
+- 2026-08-04: Checks landed, and the three panels fanned out. The Checks agent is
+  the first this epic to do everything right unprompted: isolated e2e stack on
+  its own port, red-to-green evidence by breaking its own guard and watching the
+  test fail, and it tore its stack down afterwards. The prompt now carries all
+  five traps this epic has hit, which is why.
 - 2026-08-04: T2 harvested. Three defects the agent's own green did not catch.
   The NUL byte again, in two key-joining functions, which is the third time this
   epic; `branch.ts` already spelled the same separator as an escape and they now
