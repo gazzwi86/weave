@@ -365,10 +365,7 @@ export const GatedForContributor: Story = {
   args: { initialTab: "checks", gates: { shape: GATE_REASONS.shape } },
 };
 
-/** The three placeholder tabs name the phase that builds them. */
-export const DerivationsPlaceholder: Story = {
-  args: { initialTab: "derivations" },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Derivations — coming in Phase 4")).toBeVisible();
-  },
-};
+/* Derivations is a real, self-fetching panel now (Phase 3b task 2) — no
+ * QueryClientProvider lives in this file's decorator, and none should be
+ * added here just for one tab. Its story lives standalone next to it:
+ * DerivationsPanel.stories.tsx. The other two tabs are still placeholders. */

@@ -92,6 +92,30 @@ export const DerivationRunDetailSchema = DerivationRunRowSchema.extend({
 });
 export type DerivationRunDetail = z.infer<typeof DerivationRunDetailSchema>;
 
+/**
+ * GET /api/v1/derivations/runs/\{id\} view the route actually returns, on
+ * top of the raw `DerivedFactRow`/`DerivationRunDetail` DB shapes above:
+ * axioms-and-reasoner.md §19.6 task 2. `sentence` is `renderClaimSentence`
+ * (readability.ts) rendered per fact; `monotonic`/`monotonicDetail` is
+ * `assertMonotonic` (monotonic.ts) re-run over the fact's rule body, once
+ * per distinct axiom in the run — decision 3's card "also carries the
+ * monotonicity verdict". A sibling of the raw schemas, not a replacement:
+ * nothing else reads `DerivationRunDetailSchema` yet, but Phase 4's Why
+ * panel (justify.ts) is documented to want the raw premises shape, so it
+ * stays untouched.
+ */
+export const DerivationRunFactViewSchema = DerivedFactRowSchema.extend({
+  sentence: z.string(),
+  monotonic: z.boolean(),
+  monotonicDetail: z.string().nullable(),
+});
+export type DerivationRunFactView = z.infer<typeof DerivationRunFactViewSchema>;
+
+export const DerivationRunDetailViewSchema = DerivationRunRowSchema.extend({
+  facts: z.array(DerivationRunFactViewSchema),
+});
+export type DerivationRunDetailView = z.infer<typeof DerivationRunDetailViewSchema>;
+
 /** POST /api/v1/derivations/runs request body — `graph` defaults to the main
  *  graph server-side (see the route), so it is optional here. */
 export const StartDerivationRunSchema = z.object({

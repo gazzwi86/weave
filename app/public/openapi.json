@@ -9031,6 +9031,22 @@
                               "excluded",
                               "applied"
                             ]
+                          },
+                          "sentence": {
+                            "type": "string"
+                          },
+                          "monotonic": {
+                            "type": "boolean"
+                          },
+                          "monotonicDetail": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -9045,7 +9061,10 @@
                           "oDatatype",
                           "oLang",
                           "premises",
-                          "status"
+                          "status",
+                          "sentence",
+                          "monotonic",
+                          "monotonicDetail"
                         ],
                         "additionalProperties": false
                       }
