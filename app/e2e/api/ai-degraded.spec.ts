@@ -6,14 +6,15 @@ import { ACCOUNTS, sessionCookies } from "../personas";
  * The §7 BYO-key degraded state, live: this stack has no model key connected
  * (no ANTHROPIC_API_KEY in compose, no api_key_enc in the seed), so every
  * model-backed surface must refuse HONESTLY — a 400 problem the UI renders as
- * ConnectKeyNotice, or a stored "failed" status — never a hang or a bare 500.
+ * ConnectKeyNotice, a terminal `error` event on the streaming routes, or a
+ * stored "failed" status — never a hang or a bare 500.
  * The happy paths of these same surfaces are model-dependent and therefore live
  * in prompts/evals (run by a human with a key), not here: e2e asserts only what
  * is deterministic without a model.
  *
- * If a key ever IS connected in the e2e environment, the 400 assertions below
- * fail — which is correct: they exist to pin the degraded state, and a seeded
- * key would mean the suite is no longer testing it.
+ * If a key ever IS connected in the e2e environment, the assertions below fail —
+ * which is correct: they exist to pin the degraded state, and a seeded key
+ * would mean the suite is no longer testing it.
  */
 test.use({
   storageState: { cookies: [...sessionCookies(ACCOUNTS.architect.email)], origins: [] },
@@ -21,13 +22,27 @@ test.use({
 
 const CONNECT = /connect a key/;
 
-test("Ask without a key answers 400 with the connect-key detail", async ({ request }) => {
+test("Ask without a key ends its stream on a recoverable connect-key error", async ({
+  request,
+}) => {
+  // /ask streams (text/event-stream), so the degraded state can no longer be a
+  // 400 — the stream is already open when the routing failure surfaces. It is
+  // the TERMINAL event instead, flagged recoverable so the UI still renders
+  // ConnectKeyNotice rather than a crash.
   const res = await request.post("/api/v1/ask", {
     data: { question: "Which systems have no owner?" },
   });
-  expect(res.status()).toBe(400);
-  const body = (await res.json()) as { detail?: string };
-  expect(body.detail).toMatch(CONNECT);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("text/event-stream");
+  const body = await res.text();
+  const last = body
+    .split("\n\n")
+    .filter((block) => block.includes("event: "))
+    .at(-1);
+  expect(last).toContain("event: error");
+  expect(last).toMatch(CONNECT);
+  expect(last).toContain('"recoverable":true');
+  expect(body).not.toContain("event: result");
 });
 
 test("an interview session without a key answers 400, never a 500", async ({

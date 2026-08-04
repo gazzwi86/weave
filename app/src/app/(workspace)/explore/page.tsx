@@ -35,6 +35,7 @@ import { withKeyGate } from "@ui/templates/permissions";
 import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
+import { ask as askStream } from "@/lib/api/sse-client";
 import type { AskResponse } from "@/lib/schemas/ask";
 import type { ExploreGraphResponse, GraphNode } from "@/lib/schemas/graph";
 import type { GlossaryResponse, NewTerm, Term, UpdateTerm } from "@/lib/schemas/terms";
@@ -79,7 +80,7 @@ function connectorLabel(
  */
 function askProps(
   ask: {
-    data?: { data: AskResponse };
+    data?: AskResponse;
     isPending: boolean;
     isError: boolean;
     error: unknown;
@@ -87,10 +88,9 @@ function askProps(
   graph: ExploreGraphData,
 ) {
   return {
-    askAnswer:
-      ask.data === undefined ? undefined : askAnswerFromResult(ask.data.data, graph),
+    askAnswer: ask.data === undefined ? undefined : askAnswerFromResult(ask.data, graph),
     asking: ask.isPending,
-    askNote: ask.data?.data.note,
+    askNote: ask.data?.note,
     askError: ask.isError ? toProblem(ask.error) : undefined,
   };
 }
@@ -203,13 +203,7 @@ function ExploreContainer() {
     graphQuery.data?.data.nodes,
   );
   // NL→SPARQL for the canvas ask pill — the same route /ask uses.
-  const ask = useMutation({
-    mutationFn: (question: string) =>
-      api<AskResponse>("/api/v1/ask", {
-        method: "POST",
-        body: JSON.stringify({ question }),
-      }),
-  });
+  const ask = useMutation({ mutationFn: (question: string) => askStream(question) });
   const [draftedTermIds, setDraftedTermIds] = useState<readonly string[]>([]);
   // "Draft term" on the canvas stages an unconfirmed glossary term via the BFF.
   const draftTerm = useMutation({

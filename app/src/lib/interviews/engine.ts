@@ -18,7 +18,7 @@
  * graph mid-conversation rather than being handed a pre-computed graph_context) —
  * until then it is a bigger dependency for the same one-shot completion.
  */
-import { complete, unfenceJson } from "@/lib/ai/complete";
+import { complete, type OnChunk, streamComplete, unfenceJson } from "@/lib/ai/complete";
 import type { Executor } from "@/lib/db/pool";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
@@ -93,8 +93,17 @@ async function techniqueSkeleton(
   return rendered.text;
 }
 
-/** One AI turn: probe prompt in, model reply out, stored as the next utterance. */
-async function nextAiTurn(x: Executor, session: SessionMeta): Promise<UtteranceRow> {
+/**
+ * One AI turn: probe prompt in, model reply out, stored as the next utterance.
+ * With `onChunk` the reply is streamed as it is written — the SME is sitting in
+ * front of it, and on a local model the turn takes 10–120s. Without it the
+ * buffered call runs, because the opening turn has nobody watching yet.
+ */
+async function nextAiTurn(
+  x: Executor,
+  session: SessionMeta,
+  onChunk?: OnChunk,
+): Promise<UtteranceRow> {
   const [utterances, graphContext] = await Promise.all([
     listUtterances(x, session.id),
     ontologySummary(x),
@@ -109,22 +118,31 @@ async function nextAiTurn(x: Executor, session: SessionMeta): Promise<UtteranceR
     // ("threads opened but not yet followed" is empty rather than untracked).
     open_threads: "(not tracked yet)",
   });
-  const { text: reply } = await complete(probe.meta.tier, probe.text);
+  const { text: reply } =
+    onChunk === undefined
+      ? await complete(probe.meta.tier, probe.text)
+      : await streamComplete(probe.meta.tier, probe.text, onChunk);
   return appendUtterance(x, session.id, "ai", reply.trim());
 }
 
-/** Starts a session: creates its first (AI) turn so there is something to answer. */
-export async function openingTurn(x: Executor, sessionId: string): Promise<UtteranceRow> {
+/**
+ * Starts a session: creates its first (AI) turn so there is something to answer.
+ * Also the AI's reply to whatever was just said — it re-reads the transcript
+ * fresh each time, so there is no separate "resume" path — which is why
+ * `replyTurn` below is the same function under the name the utterances route
+ * reads. `onChunk` is what the two uses actually differ in: the reply has an
+ * SSE stream to feed, the opening turn is answering a plain JSON POST.
+ */
+export async function openingTurn(
+  x: Executor,
+  sessionId: string,
+  onChunk?: OnChunk,
+): Promise<UtteranceRow> {
   const session = await getSessionMeta(x, sessionId);
   if (session === null) throw new Error(`No interview session '${sessionId}'`);
-  return nextAiTurn(x, session);
+  return nextAiTurn(x, session, onChunk);
 }
 
-/**
- * The AI's reply to whatever was just said. Identical to `openingTurn` — it
- * re-reads the transcript fresh each time, so there is no separate "resume" path —
- * exported under its own name for the utterances route to read.
- */
 export const replyTurn = openingTurn;
 
 const CandidateClaimSchema = z.object({

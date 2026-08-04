@@ -305,25 +305,33 @@ const ROUTES_RAW: RouteDef[] = [
     method: "post",
     path: "/api/v1/ask",
     tag: "Query",
-    summary: "Ask in plain language (NL→SPARQL)",
+    summary: "Ask in plain language (NL→SPARQL, Server-Sent Events)",
     description:
-      "Generates a SPARQL query from a plain-language question, runs it on the same " +
-      "guarded read-only path as POST /query (one automatic repair on an engine " +
-      "error), and returns the query inspectably beside the result. An empty result " +
-      "carries a `note` naming it a data-coverage gap. Requires a connected model " +
-      "key — without one this responds 400 with the connect-a-key detail (§7 " +
-      "degraded state).",
+      "`text/event-stream`, not JSON — generation on a local model takes 10–120s, so " +
+      "the query streams as it is written. Generates a SPARQL query from a " +
+      "plain-language question, runs it on the same guarded read-only path as POST " +
+      "/query (one automatic repair on an engine error), and returns the query " +
+      "inspectably beside the result. An empty result carries a `note` naming it a " +
+      "data-coverage gap.\n\n" +
+      "Events, in order: `phase` (`{phase: generating|running|repairing, attempt: 1|2}`), " +
+      "`token` (`{kind: text|reasoning, text}` — `reasoning` is the model thinking and " +
+      "is never part of the query), then exactly one terminal event: `result` " +
+      "(the AskResponse shape) on success, or `error` (`{message, recoverable?}`) on " +
+      "failure. `recoverable: true` marks the workspace-configuration family — no " +
+      "model key connected (§7 degraded state), budget spent, no provider serving the " +
+      "tier, an empty model reply. Only a malformed REQUEST still answers 400 " +
+      "problem+json, because it is rejected before the stream opens.",
     body: AskRequestSchema,
     responses: [
       {
         status: 200,
-        description: "Generated query and result",
+        description:
+          "SSE stream; the terminal `result` event carries this AskResponse shape",
         schema: AskResponseSchema,
       },
       {
         status: 400,
-        description:
-          "Bad question, no model key connected, or the generated query could not be checked (application/problem+json)",
+        description: "The question did not validate (application/problem+json)",
         problem: true,
       },
     ],
@@ -947,7 +955,10 @@ const ROUTES_RAW: RouteDef[] = [
     description:
       "`text/event-stream`, not JSON: the assistant's turn streams as it is " +
       "generated, with keep-alive pings; claim cards appear at technique-defined " +
-      "checkpoints.",
+      "checkpoints. Events, in order: an optional `claims` (InterviewClaim[]), then " +
+      "zero or more `token` (`{kind: text|reasoning, text}` — `reasoning` is the " +
+      "model thinking and is not part of the reply), then exactly one terminal " +
+      "`reply` (`{who, text}`) carrying the turn as stored.",
     params: [{ name: "id", description: "Session id" }],
     body: NewUtteranceSchema,
     responses: [

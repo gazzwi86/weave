@@ -22,7 +22,7 @@ import { AskTemplate } from "@ui/templates/ask/AskTemplate";
 import { withKeyGate } from "@ui/templates/permissions";
 
 import { api, toProblem } from "@/lib/api/client";
-import type { AskResponse } from "@/lib/schemas/ask";
+import { ask as askStream } from "@/lib/api/sse-client";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { QueryResponse } from "@/lib/schemas/query";
 
@@ -78,13 +78,11 @@ export default function AskPage() {
 
   // NL→SPARQL: the generated query replaces the editor's text, so what the
   // result answers is always visible and re-runnable (§5 "inspectable").
+  // mock-ahead for the UI pass: `askStream` also reports `onPhase`/`onToken`,
+  // which is the whole point of the route streaming — nothing renders them yet.
   const ask = useMutation({
-    mutationFn: (q: string) =>
-      api<AskResponse>("/api/v1/ask", {
-        method: "POST",
-        body: JSON.stringify({ question: q }),
-      }),
-    onSuccess: ({ data }) => {
+    mutationFn: (q: string) => askStream(q),
+    onSuccess: (data) => {
       setSparql(data.sparql);
       setAskNote(data.note);
     },
@@ -115,7 +113,7 @@ export default function AskPage() {
   const askIsLatest =
     ask.data !== undefined &&
     (run.submittedAt === 0 || ask.submittedAt > run.submittedAt);
-  const result = askIsLatest ? ask.data.data.result : run.data?.data;
+  const result = askIsLatest ? ask.data.result : run.data?.data;
   const runProblem = run.isError ? toProblem(run.error) : undefined;
   const problem = ask.isError ? toProblem(ask.error) : runProblem;
 

@@ -75,6 +75,20 @@ export interface Completion {
   outputTokens: number;
 }
 
+/**
+ * One increment of a streamed reply. `reasoning` is a thinking token and is
+ * NEVER concatenated into `Completion.text` — it is emitted separately because
+ * on a reasoning model it is the only progress signal for the first ten-odd
+ * seconds, and dropping it puts the user back in front of a static button with
+ * a hung model indistinguishable from a slow one.
+ */
+export interface StreamChunk {
+  kind: "text" | "reasoning";
+  text: string;
+}
+
+export type OnChunk = (chunk: StreamChunk) => void;
+
 // Reasoning models (qwen3.5, deepseek-r1...) spend thousands of tokens
 // thinking before they write the answer — 2000 was a Claude-era number that
 // starved them mid-thought (finish_reason: "length", zero content). Local
@@ -89,6 +103,16 @@ const MAX_TOKENS = 8000;
 // thinking — a false timeout on a slow-but-working model is worse than the
 // wait. Read at call time (like the ANTHROPIC_API_KEY override below), not at
 // module load, so it stays configurable without a restart-order dependency.
+//
+// It means two different things, deliberately. On the BUFFERED path it is a
+// total deadline — there is one response and nothing to observe until it
+// lands, so total duration is the only measure available. On the STREAMING
+// path it is an IDLE deadline: time-to-first-chunk, then the gap between
+// chunks. A total deadline would be a lie when streaming, because a long
+// answer is not a hang — a 90s reply that arrives token by token is working,
+// while thirty seconds of silence is not, whether it happens at second 2 or
+// second 200. The idle clock catches the real failure (the model stopped) and
+// stops punishing the real success (the model is verbose).
 function aiTimeoutMs(): number {
   return Number(process.env.AI_TIMEOUT_MS ?? 300_000);
 }
@@ -240,15 +264,229 @@ async function completeOpenAiCompatible(
 }
 
 /**
- * One prompt in, text plus usage out. Throws NoModelKeyError in the degraded
- * state (no provider connected), ModelUnavailableError when a connected
- * provider cannot serve the tier, and BudgetExceededError when the workspace
- * has spent its capped budget with the hard stop on.
+ * Anthropic's SDK streaming API. Text deltas and thinking deltas arrive as
+ * distinct event types, so the separation `StreamChunk` promises is the
+ * transport's own, not something reconstructed here.
  */
-export async function complete(
-  tier: Tier,
+async function streamAnthropic(
+  route: Route,
   prompt: string,
-  x: Executor = getPool(),
+  onChunk: OnChunk,
+): Promise<Completion> {
+  const env = process.env.ANTHROPIC_API_KEY;
+  const apiKey = env !== undefined && env !== "" ? env : route.apiKey;
+  if (apiKey === undefined) throw new NoModelKeyError();
+  // ponytail: the SDK's own request timeout, not the per-chunk idle clock the
+  // OpenAI-compatible path runs. It is a socket-inactivity timeout underneath,
+  // which is the same guarantee for a stream; swap in a manual watchdog only if
+  // a hosted model is ever seen dribbling keep-alive bytes without content.
+  const stream = new Anthropic({ apiKey }).messages.stream(
+    {
+      model: route.model,
+      max_tokens: MAX_TOKENS,
+      messages: [{ role: "user", content: prompt }],
+    },
+    { timeout: aiTimeoutMs() },
+  );
+  for await (const event of stream) {
+    if (event.type !== "content_block_delta") continue;
+    if (event.delta.type === "text_delta") {
+      onChunk({ kind: "text", text: event.delta.text });
+    } else if (event.delta.type === "thinking_delta") {
+      onChunk({ kind: "reasoning", text: event.delta.thinking });
+    }
+  }
+  const msg = await stream.finalMessage();
+  const text = msg.content
+    .filter((block): block is Anthropic.TextBlock => block.type === "text")
+    .map((block) => block.text)
+    .join("");
+  if (text === "") throw new EmptyModelOutputError();
+  return {
+    text,
+    model: route.model,
+    provider: route.provider,
+    inputTokens: msg.usage.input_tokens,
+    outputTokens: msg.usage.output_tokens,
+  };
+}
+
+interface StreamDelta {
+  choices?: {
+    delta?: { content?: unknown; reasoning?: unknown; reasoning_content?: unknown };
+  }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+/** One raw SSE line → its payload object; null for pings, blanks and `[DONE]`. */
+function parseDataLine(line: string): StreamDelta | null {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) return null;
+  const payload = trimmed.slice("data:".length).trim();
+  if (payload === "" || payload === "[DONE]") return null;
+  try {
+    return JSON.parse(payload) as StreamDelta;
+  } catch {
+    // A half-written line is a framing bug, not a model failure — the next
+    // read will carry a whole one.
+    return null;
+  }
+}
+
+interface Accumulated {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/**
+ * Applies one parsed chunk. Verified live against Ollama 0.x `/v1` on
+ * deepseek-r1:14b: thinking arrives as `delta.reasoning` with `delta.content`
+ * an empty string for the whole thinking phase, so concatenating `content`
+ * alone yields the answer and nothing else. DeepSeek's own API spells the same
+ * field `reasoning_content`; both are read, because no provider is privileged.
+ */
+function applyDelta(chunk: StreamDelta, acc: Accumulated, onChunk: OnChunk): void {
+  const delta = chunk.choices?.[0]?.delta;
+  const reasoning = delta?.reasoning ?? delta?.reasoning_content;
+  if (typeof reasoning === "string" && reasoning !== "") {
+    onChunk({ kind: "reasoning", text: reasoning });
+  }
+  const content = delta?.content;
+  if (typeof content === "string" && content !== "") {
+    acc.text += content;
+    onChunk({ kind: "text", text: content });
+  }
+  // Ollama sends usage ONLY when `stream_options.include_usage` is set, in a
+  // final chunk whose `choices` is empty — verified live. Without it the ledger
+  // would silently record zeros for every streamed call.
+  if (chunk.usage !== undefined) {
+    acc.inputTokens = chunk.usage.prompt_tokens ?? 0;
+    acc.outputTokens = chunk.usage.completion_tokens ?? 0;
+  }
+}
+
+async function readStream(
+  body: ReadableStream<Uint8Array>,
+  acc: Accumulated,
+  onChunk: OnChunk,
+  bump: () => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const reader = body.getReader();
+  // Cancelling the reader is what actually unblocks a pending `read()`. The
+  // fetch signal alone is not enough: a proxy (or a gateway sending its own
+  // keep-alives) can hold the socket open while the model behind it has
+  // stopped, and then the request never aborts even though the answer has.
+  signal.addEventListener("abort", () => void reader.cancel(), { once: true });
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bump(); // a chunk arrived: the idle clock restarts
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const parsed = parseDataLine(line);
+      if (parsed !== null) applyDelta(parsed, acc, onChunk);
+    }
+  }
+}
+
+/** `POST {baseUrl}/chat/completions` with `stream: true` — Ollama, the gateways
+ * and OpenAI itself all answer the same `data: ` line framing. */
+async function streamOpenAiCompatible(
+  route: Route,
+  baseUrl: string,
+  prompt: string,
+  onChunk: OnChunk,
+): Promise<Completion> {
+  const url = `${baseUrl.replace(/\/$/, "")}/chat/completions`;
+  const timeoutMs = aiTimeoutMs();
+  // The idle timer is the ONLY thing that aborts this controller, so
+  // `signal.aborted` is exactly "the model went quiet" — no second flag to keep
+  // in step with it.
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bump = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      controller.abort();
+    }, timeoutMs);
+  };
+  bump(); // the clock starts at the request, so it covers time-to-first-chunk
+  const acc: Accumulated = { text: "", inputTokens: 0, outputTokens: 0 };
+  const stalled = (): ModelUnavailableError =>
+    new ModelUnavailableError(
+      `${route.provider} sent nothing for '${route.model}' for ${String(timeoutMs)}ms. ` +
+        `While streaming, AI_TIMEOUT_MS is an IDLE budget, not a total one — a long ` +
+        `answer is fine, silence is not. A likely cause on Ollama is the model loading ` +
+        `at a large configured context (OLLAMA_CONTEXT_LENGTH). Lower it, or raise ` +
+        `AI_TIMEOUT_MS.`,
+    );
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(route.apiKey === undefined
+          ? {}
+          : { authorization: `Bearer ${route.apiKey}` }),
+      },
+      body: JSON.stringify({
+        model: route.model,
+        max_tokens: MAX_TOKENS,
+        messages: [{ role: "user", content: prompt }],
+        stream: true,
+        stream_options: { include_usage: true },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new ModelUnavailableError(
+        `${route.provider} answered ${String(res.status)} for '${route.model}' at ${url}: ${detail}`,
+      );
+    }
+    if (res.body === null) {
+      throw new ModelUnavailableError(
+        `${route.provider} answered without a body for '${route.model}'.`,
+      );
+    }
+    await readStream(res.body, acc, onChunk, bump, controller.signal);
+  } catch (e) {
+    if (controller.signal.aborted) throw stalled();
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+  // Cancelling the reader ends the loop cleanly rather than throwing, so the
+  // stall has to be re-checked here too — a half-written answer is a failure,
+  // not a short one.
+  if (controller.signal.aborted) throw stalled();
+  // Reasoning-only output (a model that spent its whole ceiling thinking) lands
+  // here, which is exactly what EmptyModelOutputError describes.
+  if (acc.text === "") throw new EmptyModelOutputError();
+  return {
+    text: acc.text,
+    model: route.model,
+    provider: route.provider,
+    inputTokens: acc.inputTokens,
+    outputTokens: acc.outputTokens,
+  };
+}
+
+/**
+ * Everything both paths owe the workspace regardless of transport: the tier
+ * check, the route, the budget pre-check (before the call, never after —
+ * refusing a call that already cost money would be theatre) and the ledger row.
+ */
+async function routed(
+  tier: Tier,
+  x: Executor,
+  call: (route: Route) => Promise<Completion>,
 ): Promise<Completion> {
   if (tier === "none") {
     throw new ModelUnavailableError(
@@ -256,13 +494,8 @@ export async function complete(
     );
   }
   const route = await resolveRoute(tier, x);
-  // Before the call, never after: refusing a call that already cost money
-  // would be theatre.
   const budget = await checkBudget(x);
-  const done =
-    route.provider === "Anthropic"
-      ? await completeAnthropic(route, prompt)
-      : await completeOpenAiCompatible(route, requireBaseUrl(route), prompt);
+  const done = await call(route);
   await recordCall(
     budget,
     {
@@ -275,6 +508,51 @@ export async function complete(
     x,
   );
   return done;
+}
+
+/**
+ * One prompt in, text plus usage out. Throws NoModelKeyError in the degraded
+ * state (no provider connected), ModelUnavailableError when a connected
+ * provider cannot serve the tier, and BudgetExceededError when the workspace
+ * has spent its capped budget with the hard stop on.
+ */
+export async function complete(
+  tier: Tier,
+  prompt: string,
+  x: Executor = getPool(),
+): Promise<Completion> {
+  return routed(tier, x, (route) =>
+    route.provider === "Anthropic"
+      ? completeAnthropic(route, prompt)
+      : completeOpenAiCompatible(route, requireBaseUrl(route), prompt),
+  );
+}
+
+/**
+ * `complete()` with the reply handed over as it arrives. Same routing, same
+ * budget pre-check, same ledger row, same error family — the only differences
+ * are that `onChunk` fires per increment and that AI_TIMEOUT_MS becomes an idle
+ * budget (see `aiTimeoutMs`).
+ *
+ * The resolved `Completion.text` is the answer ONLY: reasoning never enters it,
+ * on either provider. Callers that need the whole reply to work on (`unfence`
+ * a query, store an utterance) keep using the return value exactly as before.
+ *
+ * Reserved for surfaces with a human watching the stream — extraction, drift,
+ * insights and rule-drafting have no watcher and stay on `complete()`, where a
+ * total deadline is the honest measure.
+ */
+export async function streamComplete(
+  tier: Tier,
+  prompt: string,
+  onChunk: OnChunk,
+  x: Executor = getPool(),
+): Promise<Completion> {
+  return routed(tier, x, (route) =>
+    route.provider === "Anthropic"
+      ? streamAnthropic(route, prompt, onChunk)
+      : streamOpenAiCompatible(route, requireBaseUrl(route), prompt, onChunk),
+  );
 }
 
 function requireBaseUrl(route: Route): string {
