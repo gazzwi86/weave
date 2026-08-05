@@ -6,7 +6,9 @@
 import { z } from "zod";
 
 import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
+import { modelTools } from "../ai/tools";
 import { getPool, type Executor } from "../db/pool";
+import { jobPrincipal } from "../jobs/principal";
 import { renderPrompt } from "../prompts";
 
 import { B, MAIN_GRAPH, RDF, RDFS, W } from "../store/triples";
@@ -156,9 +158,28 @@ export interface ContradictionsDegraded {
  * when the model layer could not answer — the caller records the run as
  * "degraded" with the reason attached, distinct from a genuine zero-findings
  * result.
+ *
+ * BOTH INPUTS STAY PRECOMPUTED, for two different reasons.
+ *
+ * `edges_with_rationale` is the work list: no read tool enumerates "every edge that
+ * records a rationale", and this job is defined as checking all of them. Handing the
+ * model a tool and hoping it discovers the same set would be a worse job, not a
+ * fresher one.
+ *
+ * `wiki_excerpts` is the second operand of a pairwise comparison, not a snapshot of
+ * something the model would otherwise look up: the whole task is "does THIS text
+ * disagree with THAT text". Fetching it per edge would also cost two steps an edge
+ * against MAX_STEPS = 6, so the check would silently stop after the third edge.
+ *
+ * The tools cover what the precomputation cannot reach. `get_wiki_page` returns the
+ * whole page, because the excerpts are shredded on blank lines and a paragraph read
+ * alone can invert its own meaning. `search` finds pages that discuss an entity in
+ * prose without naming it in `frontmatter.resource`, which is the join WIKI_SQL uses
+ * and therefore the set of pages it can never return.
  */
 export async function checkContradictions(
   x: Executor = getPool(),
+  requestedBy: string | null = null,
 ): Promise<ContradictionFinding[] | ContradictionsDegraded> {
   const edges = await edgesWithRationale(x);
   if (edges.length === 0) return [];
@@ -181,9 +202,14 @@ export async function checkContradictions(
     wiki_excerpts: wikiText || "(no wiki pages reference these entities)",
   });
 
+  const principal = await jobPrincipal(requestedBy, x);
   let raw: string;
   try {
-    raw = (await complete(meta.tier, text)).text;
+    raw = (
+      await complete(meta.tier, text, x, {
+        tools: modelTools({ principal, x }, meta.tools),
+      })
+    ).text;
   } catch (e) {
     if (isAiConfigError(e)) return { reason: e.message };
     throw e;

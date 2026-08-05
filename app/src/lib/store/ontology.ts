@@ -219,10 +219,13 @@ export async function ontologySlice(
  * cannot write a query that filters on it — the index is the one place a name has
  * to appear before a lookup can start.
  *
- * `ontologySummary` is still the right shape for the surfaces with no tools:
- * extraction and claim distillation both classify against a fixed vocabulary in one
- * shot, and both keep it. So is `ontologySlice`, for the same reason at a smaller
- * scale: `axiom.propose` runs buffered, with nobody watching a lookup.
+ * `ontologySummary` is still the right shape for the surfaces that CLASSIFY rather
+ * than look up. Extraction has tools now (`search`, `get_entity`, to check whether a
+ * candidate entity already exists) and still keeps the summary, because the two
+ * answer different questions: the tools say what instances the graph holds, the
+ * summary is the fixed vocabulary a candidate must be classified into, and no tool
+ * returns it. Claim distillation keeps it for the same reason. So does
+ * `ontologySlice`, at a smaller scale, for `axiom.propose`.
  */
 export async function ontologyIndex(x: Executor = getPool()): Promise<string> {
   const { kinds, connectors, properties } = await fetchOntologyRows(x);

@@ -31,20 +31,32 @@ interface FakeRows {
   edgeRows?: { stmt: string; v: Partial<Record<string, string>> }[];
   propRows?: { iri: string; p: string; o: string }[];
   wikiRows?: { path: string; body: string }[];
+  /** What `get_wiki_page` sees when the model calls the tool (store/wiki.ts's PAGE_SQL). */
+  pageRows?: { page: unknown }[];
 }
 
 const fakeExecutor = ({
   edgeRows = [],
   propRows = [],
   wikiRows = [],
+  pageRows = [],
 }: FakeRows): Executor =>
   ({
     query: (sql: string) => {
       if (sql.includes("AS stmt")) return Promise.resolve({ rows: edgeRows });
+      if (sql.includes("AS page")) return Promise.resolve({ rows: pageRows });
       if (sql.includes("wiki_page")) return Promise.resolve({ rows: wikiRows });
       return Promise.resolve({ rows: propRows });
     },
   }) as unknown as Executor;
+
+/** The `tools` record `checkContradictions` handed the model on its last call. */
+const toolsPassed = (): Record<string, { execute: (a: never) => Promise<string> }> =>
+  (
+    complete.mock.calls[0]?.[3] as {
+      tools: Record<string, { execute: (a: never) => Promise<string> }>;
+    }
+  ).tools;
 
 const edgeRow = (id: string, overrides: Partial<Record<string, string>> = {}) => ({
   stmt: `${B}edge/${id}`,
@@ -128,6 +140,51 @@ describe("checkContradictions (DB-free)", () => {
           "POS → Order: the recorded rationale may no longer match the wiki. the wiki now says otherwise",
       },
     ]);
+  });
+
+  it("hands the model exactly the tools prompts/drift.detect.md declares", async () => {
+    complete.mockResolvedValueOnce(JSON.stringify({ contradictions: [] }));
+    await checkContradictions(fakeExecutor({ edgeRows: [edgeRow("e1")] }));
+    expect(Object.keys(toolsPassed())).toEqual(["search", "get_wiki_page"]);
+  });
+
+  it("runs a tool the model actually calls, as a principal runTool accepts", async () => {
+    // Local 14B models make ~zero tool calls through this path (see the note in
+    // ai/complete.ts), so the only way to prove the wiring is to be the model.
+    // The assertion that matters is what is NOT here: no "this tool needs a
+    // caller identity" refusal, which is what a null principal would return.
+    let observed = "";
+    complete.mockImplementationOnce(
+      async (_tier: string, _prompt: string, _x: unknown, opts: unknown) => {
+        const { tools } = opts as {
+          tools: Record<string, { execute: (a: unknown) => Promise<string> }>;
+        };
+        observed = await tools.get_wiki_page.execute({ path: "systems/pos.md" });
+        return JSON.stringify({ contradictions: [] });
+      },
+    );
+    const x = fakeExecutor({
+      edgeRows: [edgeRow("e1")],
+      pageRows: [{ page: { path: "systems/pos.md", body: ["the POS was retired"] } }],
+    });
+    expect(await checkContradictions(x, "Rod Sampera")).toEqual([]);
+    expect(observed).toContain("the POS was retired");
+  });
+
+  it("tells the model a page is missing rather than refusing it for having no identity", async () => {
+    let observed = "";
+    complete.mockImplementationOnce(
+      async (_tier: string, _prompt: string, _x: unknown, opts: unknown) => {
+        const { tools } = opts as {
+          tools: Record<string, { execute: (a: unknown) => Promise<string> }>;
+        };
+        observed = await tools.get_wiki_page.execute({ path: "gone.md" });
+        return JSON.stringify({ contradictions: [] });
+      },
+    );
+    // No `requestedBy`: the run's queuer is gone, so this is SYSTEM_PRINCIPAL.
+    await checkContradictions(fakeExecutor({ edgeRows: [edgeRow("e1")] }));
+    expect(observed).toBe("No wiki page at 'gone.md'.");
   });
 
   it("drops a contradiction whose edge_id does not match any known edge", async () => {

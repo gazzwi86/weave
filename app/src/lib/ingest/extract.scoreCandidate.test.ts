@@ -56,9 +56,15 @@ vi.mock("@/lib/sparql/sync", () => ({ projectWrite }));
 const withTransaction = vi.hoisted(() =>
   vi.fn((fn: (tx: unknown) => Promise<unknown>) => fn({})),
 );
+// `getPool` is the executor the model's graph tools (and the principal lookup that
+// precedes them) run on. Faked to answer no rows, so a job with no DATABASE_URL
+// still reaches the model call: the tool then reports "not found", which is a real
+// answer, not a refusal — see the tool-wiring cases at the bottom of this file.
+const poolQuery = vi.hoisted(() => vi.fn(() => Promise.resolve({ rows: [] })));
 vi.mock("@/lib/db/pool", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/db/pool")>()),
   withTransaction,
+  getPool: () => ({ query: poolQuery }),
 }));
 
 const { runIngestExtraction } = await import("./extract");
@@ -302,5 +308,53 @@ describe("runIngestExtraction", () => {
       tx,
     );
     expect(setIngestStatus).toHaveBeenCalledWith("d1", "done", null);
+  });
+
+  /** Reaches the model call with nothing else to do: no candidates to score. */
+  const runToTheModelCall = async (): Promise<void> => {
+    findIngestDocument.mockResolvedValueOnce({
+      ...BASE_DOC,
+      doc_text: "Ana leads the morning shift.",
+    });
+    ontologySummary.mockResolvedValueOnce("(summary)");
+    rejectedClaimsForDocument.mockResolvedValueOnce([]);
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // The real loader validates these names against the registry; here they only
+      // have to reach modelTools, which is what this asserts.
+      meta: { tier: "fast", tools: ["search", "get_entity"] },
+    });
+    await runIngestExtraction("d1");
+  };
+
+  it("hands the model the tools its own prompt asset declares", async () => {
+    complete.mockResolvedValueOnce(JSON.stringify({ candidates: [] }));
+    await runToTheModelCall();
+    const opts = complete.mock.calls[0]?.[3] as { tools: Record<string, unknown> };
+    expect(Object.keys(opts.tools)).toEqual(["search", "get_entity"]);
+  });
+
+  it("runs a lookup the model actually makes, rather than refusing it for lack of identity", async () => {
+    // Local 14B models make ~zero tool calls through this path (ai/complete.ts's
+    // own note), so being the model is the only way to prove the wiring. The
+    // assertion is what is NOT returned: a null principal would have answered
+    // "this tool needs a caller identity" instead of a real not-found.
+    const search = vi
+      .spyOn(await import("@/lib/mcp/store"), "search")
+      .mockResolvedValue([]);
+    let observed = "";
+    complete.mockImplementationOnce(
+      async (_tier: string, _prompt: string, _x: unknown, opts: unknown) => {
+        const { tools } = opts as {
+          tools: Record<string, { execute: (a: unknown) => Promise<string> }>;
+        };
+        observed = await tools.search.execute({ query: "Ana" });
+        return JSON.stringify({ candidates: [] });
+      },
+    );
+    await runToTheModelCall();
+    expect(search).toHaveBeenCalledWith("Ana", expect.anything());
+    expect(observed).toBe("[]");
+    search.mockRestore();
   });
 });

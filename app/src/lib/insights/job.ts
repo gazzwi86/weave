@@ -11,12 +11,16 @@ import { registerJobHandler } from "../jobs/boss";
 
 import { runFailureReason } from "../jobs/reason";
 
-import { finishRun } from "./store";
+import { finishRun, runRequestedBy } from "./store";
 import { suggestCards } from "./suggest";
 
 export async function runInsights(runId: string): Promise<void> {
   try {
-    const result = await suggestCards();
+    // The model's graph lookups run as whoever asked for the run (jobPrincipal
+    // falls back to the read-only system principal if they have since left).
+    // `undefined` executor: suggestCards reaches for the pool itself, so this
+    // handler never touches one and stays testable without a database.
+    const result = await suggestCards(undefined, await runRequestedBy(runId));
     if (Array.isArray(result)) {
       await finishRun(runId, "done", result, null);
     } else {

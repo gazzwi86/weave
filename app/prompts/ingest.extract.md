@@ -1,11 +1,12 @@
 ---
 name: ingest.extract
-version: 2
+version: 3
 tier: fast
 eval_model: claude-sonnet-5
 inputs: [document_text, ontology_summary, rejected_claims]
 outputs: candidate_facts
 eval: ingest.extract
+tools: [search, get_entity]
 ---
 
 You extract candidate facts from a company document for review by a human steward.
@@ -29,6 +30,21 @@ Rules:
 - These claims were previously rejected by a reviewer; do NOT re-propose them:
 
 {{rejected_claims}}
+
+You can look the graph up while you work. `search` takes a phrase and returns
+matching entities with their IRIs; `get_entity` takes an IRI and returns that
+entity's kind, description and relations.
+
+Use them to answer one question: is this thing already in the model? Search the
+subject before you propose a fact about it. A hit under a different label is still
+the same thing, and a fact about it is worth proposing; a second entity for it is
+not, and a steward has to merge that by hand. Search once or twice for the names the
+document leans on, not once per candidate: you have a small budget of lookups and
+running out of it ends the extraction with no candidates at all.
+
+A lookup never changes the rules above. The quote still has to be verbatim from the
+document, and the kind and connector still have to come from the ontology summary.
+Never propose a fact the tool told you and the document did not.
 
 Return JSON: `{"candidates": [{"subject", "predicate", "object", "kind",
 "quote", "confidence", "unknown_type"?}]}`.

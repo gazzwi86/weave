@@ -14,8 +14,10 @@ import { z } from "zod";
 
 import { captureAnchor } from "@/lib/annotation/anchor";
 import { complete, unfenceJson } from "@/lib/ai/complete";
-import { withTransaction, type Executor } from "@/lib/db/pool";
+import { modelTools } from "@/lib/ai/tools";
+import { getPool, withTransaction, type Executor } from "@/lib/db/pool";
 import { registerJobHandler } from "@/lib/jobs/boss";
+import { jobPrincipal } from "@/lib/jobs/principal";
 import { renderPrompt } from "@/lib/prompts";
 import type { NewChange, StagedTerm } from "@/lib/schemas/proposals";
 import {
@@ -143,7 +145,14 @@ export async function runIngestExtraction(documentId: string): Promise<void> {
       ontology_summary: summary,
       rejected_claims: JSON.stringify(rejected),
     });
-    const { text: raw } = await complete(rendered.meta.tier, rendered.text);
+    // The uploader is who the lookups run as. `search`/`get_entity` let the model
+    // check whether a candidate entity is already in the graph before proposing it,
+    // which is the duplicate a steward would otherwise merge by hand.
+    const pool = getPool();
+    const principal = await jobPrincipal(doc.created_by, pool);
+    const { text: raw } = await complete(rendered.meta.tier, rendered.text, pool, {
+      tools: modelTools({ principal, x: pool }, rendered.meta.tools),
+    });
     const parsed = ExtractionSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 
     await withTransaction(async (tx) => {

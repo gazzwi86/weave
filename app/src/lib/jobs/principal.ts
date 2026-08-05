@@ -6,9 +6,8 @@
  * so a job-time caller and a request-time caller are the same notion of identity,
  * not a parallel one.
  *
- * NOT WIRED HERE. No job handler calls this yet — that is later work, once the
- * prompts that will use the tools exist. This module only proves a job CAN build a
- * valid `ToolContext`.
+ * WIRED: `ingest/extract.ts`, `insights/suggest.ts` and `drift/contradictions.ts`
+ * all build their `ToolContext` from `jobPrincipal` below.
  */
 import { getPool, type Executor } from "../db/pool";
 import type { AgentPrincipal } from "../mcp/tokens";
@@ -74,4 +73,32 @@ export async function resolvePrincipalForUser(
   const row = rows.at(0);
   if (row === undefined) return null;
   return { userId: row.id, role: row.role, tokenId: "job", label: "job" };
+}
+
+/**
+ * The principal a background job actually runs its tools as: the queuer when they
+ * are still a member, `SYSTEM_PRINCIPAL` when they are not.
+ *
+ * THE FALLBACK IS NOT A PRIVILEGE WORKAROUND, and that is why it is the choice.
+ * Every tool these three surfaces declare is a READ tool with `permission: null`
+ * (`tools/registry.ts`), and `runTool` only checks a permission when one is
+ * declared — so "reader" and "steward" reach exactly the same tools here. The
+ * fallback therefore grants nothing the resolved principal would not have granted,
+ * for this tool set, by construction. If a job ever declares a tool that costs a
+ * permission, `SYSTEM_PRINCIPAL`'s reader floor refuses that call and says so, which
+ * is the correct outcome rather than a silent escalation.
+ *
+ * The alternative — fail the run with `failure_reason` — was rejected because it
+ * pays a real cost for no security gain: a document queued last week stops being
+ * extractable the day HR removes the person who uploaded it, and a steward's only
+ * fix is to re-upload it under their own name. The run still records honestly what
+ * happened: provenance shows `weave-system`, a software agent, not the departed
+ * person, so nothing here claims a human did work they did not do.
+ */
+export async function jobPrincipal(
+  name: string | null,
+  x: Executor = getPool(),
+): Promise<AgentPrincipal> {
+  if (name === null) return SYSTEM_PRINCIPAL;
+  return (await resolvePrincipalForUser(name, x)) ?? SYSTEM_PRINCIPAL;
 }

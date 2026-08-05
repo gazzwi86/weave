@@ -4,10 +4,27 @@
  * refusal path: a fabricated citation loses its card, and an unresolvable `change`
  * loses the change without losing the advice.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Executor } from "../db/pool";
 
 import type { EvidenceLine, EvidencePack } from "./evidence";
-import { cardsFromAnswer, resolveChange } from "./suggest";
+
+const complete = vi.hoisted(() => vi.fn());
+vi.mock("../ai/complete", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ai/complete")>()),
+  // The stub answers with the model TEXT; the router wraps that in usage,
+  // which is pinned in ai/complete.test.ts rather than in every caller suite.
+  complete: async (...args: unknown[]) => ({
+    text: (await complete(...args)) as string,
+    model: "test-model",
+    provider: "Test",
+    inputTokens: 0,
+    outputTokens: 0,
+  }),
+}));
+
+import { cardsFromAnswer, resolveChange, suggestCards } from "./suggest";
 
 const TASK = "https://ont.bellbird.coffee/task/make-drink";
 const GOAL = "https://ont.bellbird.coffee/goal/loyalty";
@@ -144,5 +161,42 @@ describe("resolveChange", () => {
     );
     expect(cards).toHaveLength(1);
     expect(cards[0].change).toBeNull();
+  });
+});
+
+describe("suggestCards tool wiring", () => {
+  // Nothing in the pack, everything in the wiring: the default oxigraph store is
+  // empty here and a fake executor answers every SQL half with no rows, which is
+  // enough to reach the model call that is actually under test.
+  const empty = { query: () => Promise.resolve({ rows: [] }) } as unknown as Executor;
+
+  it("hands the model exactly the tools prompts/insights.suggest.md declares", async () => {
+    complete.mockResolvedValueOnce(JSON.stringify({ cards: [] }));
+    expect(await suggestCards(empty)).toEqual([]);
+    const opts = complete.mock.calls[0]?.[3] as { tools: Record<string, unknown> };
+    expect(Object.keys(opts.tools)).toEqual([
+      "search",
+      "get_entity",
+      "get_wiki_page",
+      "glossary_lookup",
+    ]);
+  });
+
+  it("runs a lookup the model actually makes, rather than refusing it for lack of identity", async () => {
+    let observed = "";
+    complete.mockImplementationOnce(
+      async (_tier: string, _prompt: string, _x: unknown, opts: unknown) => {
+        const { tools } = opts as {
+          tools: Record<string, { execute: (a: unknown) => Promise<string> }>;
+        };
+        observed = await tools.get_wiki_page.execute({ path: "ops/nope.md" });
+        return JSON.stringify({ cards: [] });
+      },
+    );
+    // No `requestedBy`: whoever queued the run is gone, so this runs as
+    // SYSTEM_PRINCIPAL, which `runTool` accepts for a read tool. A null principal
+    // would have answered "this tool needs a caller identity" instead.
+    await suggestCards(empty);
+    expect(observed).toBe("No wiki page at 'ops/nope.md'.");
   });
 });

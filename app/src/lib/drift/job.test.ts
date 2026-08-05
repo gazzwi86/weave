@@ -19,7 +19,10 @@ const checkContradictions = vi.hoisted(() => vi.fn());
 vi.mock("./contradictions", () => ({ checkContradictions }));
 
 const finishRun = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("./store", () => ({ finishRun }));
+// `runRequestedBy` is the run's queuer, which the job turns into the principal the
+// model's graph tools run as. Mocked for the same reason as the rest of this suite.
+const runRequestedBy = vi.hoisted(() => vi.fn(() => Promise.resolve("Ilse Beek")));
+vi.mock("./store", () => ({ finishRun, runRequestedBy }));
 
 const registerJobHandler = vi.hoisted(() => vi.fn());
 vi.mock("../jobs/boss", () => ({ registerJobHandler }));
