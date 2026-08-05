@@ -196,6 +196,28 @@ function connectorTriples(graph) {
     // never an LLM paraphrase (src/lib/store/readability.ts).
     add(s, iri(`${WEAVE}sentenceTemplate`), lit(connector.template));
   }
+  // Properties the REASONER mints rather than a person asserting them. They
+  // still need a label and a sentence template, or every derived fact reads as
+  // "{A} —accountableFor→ {B}" instead of a sentence, and the Why panel's whole
+  // claim to be readable falls over on its own output.
+  for (const p of graph.derivedProperties ?? []) {
+    const s = iri(BELLBIRD + p.id);
+    add(s, iri(`${RDF}type`), iri(`${OWL}ObjectProperty`));
+    add(s, iri(`${RDFS}label`), lit(p.label));
+    add(s, iri(`${RDFS}comment`), lit(p.description));
+    add(s, iri(`${WEAVE}sentenceTemplate`), lit(p.template));
+  }
+  // Disjointness, the one OWL axiom kind the Vocabulary tab could not show:
+  // every seeded axiom was a subClassOf, which says what something IS and never
+  // what it cannot be.
+  //
+  // One direction only. owl:disjointWith is symmetric in meaning, but cax-dw
+  // matches a single stored triple against both type assertions, so the second
+  // direction adds nothing to the reasoner and shows the reader the same
+  // sentence twice.
+  for (const pair of graph.disjoint ?? []) {
+    add(iri(WEAVE + pair.a), iri(`${OWL}disjointWith`), iri(WEAVE + pair.b));
+  }
   for (const [name, inverse] of Object.entries(graph.inverses)) {
     const s = iri(WEAVE + name);
     property(s, inverse);

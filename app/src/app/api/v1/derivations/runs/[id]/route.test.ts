@@ -29,7 +29,10 @@ const detail: DerivationRunDetail = {
     {
       runId: "run-1",
       seq: 0,
-      axiomIri: "owlrl:cax-sco",
+      // An AUTHORED axiom, not a builtin: these two cases are about a stored
+      // sh:construct body being present or missing, which is a question that
+      // only applies to a rule somebody wrote. Builtins have their own case.
+      axiomIri: "https://ont.bellbird.coffee/AccountableForShape",
       iteration: 1,
       s: "urn:weave:e:1",
       p: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
@@ -49,7 +52,7 @@ describe("GET /api/v1/derivations/runs/{id}", () => {
     ruleBodies.mockResolvedValueOnce(
       new Map([
         [
-          "owlrl:cax-sco",
+          "https://ont.bellbird.coffee/AccountableForShape",
           "CONSTRUCT { ?s a ?c } WHERE { ?s a ?d . ?d rdfs:subClassOf ?c }",
         ],
       ]),
@@ -106,6 +109,17 @@ describe("ruleVerdict", () => {
     );
     expect(verdict.monotonic).toBe(false);
     expect(verdict.monotonicDetail).toContain("EXISTS");
+  });
+
+  // A builtin OWL 2 RL rule has no stored body by design: the table is
+  // hand-written in lib/reason/owlrl.ts and every entry is monotone by
+  // construction. Reporting "no body, therefore not monotone" told the reader
+  // the safest rules in the system were the unsafe ones — and every seeded
+  // graph derives most of its facts from exactly these.
+  it("treats a builtin OWL RL rule as monotone, not as a missing body", () => {
+    const v = ruleVerdict(undefined, "owlrl:cax-sco");
+    expect(v.monotonic).toBe(true);
+    expect(v.monotonicDetail).toMatch(/built in/i);
   });
 
   it("refuses with no body at all", () => {

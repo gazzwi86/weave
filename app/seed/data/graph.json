@@ -568,7 +568,10 @@
       "updated": "2d ago",
       "updatedBy": "Liam Chapman",
       "domain": "Front of House",
-      "operationPolicy": { "agentExecutable": true, "humanOnly": false }
+      "operationPolicy": {
+        "agentExecutable": true,
+        "humanOnly": false
+      }
     },
     {
       "id": "task-food",
@@ -1303,5 +1306,27 @@
       "current": false
     }
   ],
-  "currentVersion": "v14"
+  "currentVersion": "v14",
+  "disjoint": [
+    {
+      "a": "Task",
+      "b": "Gateway",
+      "why": "A task is work that happens; a gateway is a decision about which work happens next."
+    },
+    {
+      "a": "Actor",
+      "b": "Component",
+      "why": "A person or team is not a piece of software, however tempting an org chart makes it look."
+    }
+  ],
+  "derivedProperties": [
+    {
+      "id": "accountableFor",
+      "label": "Accountable for",
+      "description": "Worked out by the reasoner, never asserted: someone who owns a domain is accountable for everything that domain owns. Phrased distinctly from `owns`, which the seed already renders as \"is accountable for\" — a proof whose premise and conclusion read identically explains nothing.",
+      "domain": "Actor",
+      "range": "Thing",
+      "template": "{A} is accountable for {B} through a domain they own"
+    }
+  ]
 }

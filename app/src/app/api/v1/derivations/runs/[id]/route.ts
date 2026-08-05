@@ -1,6 +1,7 @@
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { MonotonicityError, assertMonotonic } from "@/lib/reason/monotonic";
+import { OWL_RL_RULES } from "@/lib/reason/owlrl";
 import { getRunWithFacts, ruleBodies } from "@/lib/reason/store";
 import { renderClaimSentence } from "@/lib/store/readability";
 
@@ -10,10 +11,24 @@ type Ctx = { params: Promise<{ id: string }> };
  *  stored body for display, not enforcement — §7.2's "why it terminates":
  *  a derivation rule may only add facts. Pure, so it is unit-tested
  *  directly rather than only through the route. */
-export function ruleVerdict(sparql: string | undefined): {
+/** The builtin rule table, by IRI. Membership, not a string prefix: the table is
+ *  the source of truth for what ships built in. */
+const BUILTIN_IRIS = new Set(OWL_RL_RULES.map((r) => r.iri));
+
+export function ruleVerdict(
+  sparql: string | undefined,
+  axiomIri?: string,
+): {
   monotonic: boolean;
   monotonicDetail: string | null;
 } {
+  // A builtin has no stored body ON PURPOSE: the OWL 2 RL table is hand-written
+  // in lib/reason/owlrl.ts and every entry is monotone by construction. Falling
+  // through to the missing-body branch told the reader that the safest rules in
+  // the system were the unsafe ones, on the facts most seeded graphs derive.
+  if (axiomIri !== undefined && BUILTIN_IRIS.has(axiomIri)) {
+    return { monotonic: true, monotonicDetail: "built in — OWL 2 RL" };
+  }
   if (sparql === undefined) {
     return {
       monotonic: false,
@@ -50,7 +65,7 @@ export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> =
   const verdicts = new Map(
     [...new Set(detail.facts.map((f) => f.axiomIri))].map((axiomIri) => [
       axiomIri,
-      ruleVerdict(bodies.get(axiomIri)),
+      ruleVerdict(bodies.get(axiomIri), axiomIri),
     ]),
   );
   const facts = await Promise.all(
