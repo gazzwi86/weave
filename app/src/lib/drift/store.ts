@@ -24,6 +24,18 @@ export async function startRun(
   return id;
 }
 
+/** Who asked for this run, for `jobPrincipal`. `null` when the row is gone. */
+export async function runRequestedBy(
+  runId: string,
+  x: Executor = getPool(),
+): Promise<string | null> {
+  const { rows } = await x.query<{ requested_by: string }>(
+    `SELECT requested_by FROM drift_run WHERE id = $1`,
+    [runId],
+  );
+  return rows.at(0)?.requested_by ?? null;
+}
+
 /**
  * Writes findings and marks the run finished. `status` is 'done' or 'degraded'.
  * `reason` is `null` for a 'done' run and the failure reason (already sanitized

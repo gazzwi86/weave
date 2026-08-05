@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Executor } from "../db/pool";
 import { GRAPH_TOOLS, runTool } from "../tools/registry";
 
-import { resolvePrincipalForUser, SYSTEM_PRINCIPAL } from "./principal";
+import { jobPrincipal, resolvePrincipalForUser, SYSTEM_PRINCIPAL } from "./principal";
 
 function fakeExecutor(
   handler: (sql: string, params?: unknown[]) => { rows: unknown[] },
@@ -36,6 +36,30 @@ describe("resolvePrincipalForUser", () => {
   it("returns null for a name with no live membership (removed since enqueue)", async () => {
     const x = fakeExecutor(() => ({ rows: [] }));
     expect(await resolvePrincipalForUser("Nobody", x)).toBeNull();
+  });
+});
+
+describe("jobPrincipal", () => {
+  it("runs as the queuer while they are still a member", async () => {
+    const x = fakeExecutor(() => ({ rows: [{ id: "u-1", role: "steward" }] }));
+    expect(await jobPrincipal("Rod Sampera", x)).toEqual({
+      userId: "u-1",
+      role: "steward",
+      tokenId: "job",
+      label: "job",
+    });
+  });
+
+  it("falls back to the read-only system principal when the queuer has been removed", async () => {
+    const x = fakeExecutor(() => ({ rows: [] }));
+    expect(await jobPrincipal("Departed Person", x)).toEqual(SYSTEM_PRINCIPAL);
+  });
+
+  it("does not query at all for a run whose row is gone", async () => {
+    const query = vi.fn();
+    const x = { query } as unknown as Executor;
+    expect(await jobPrincipal(null, x)).toEqual(SYSTEM_PRINCIPAL);
+    expect(query).not.toHaveBeenCalled();
   });
 });
 

@@ -27,6 +27,18 @@ export async function startRun(
   return id;
 }
 
+/** Who asked for this run, for `jobPrincipal`. `null` when the row is gone. */
+export async function runRequestedBy(
+  runId: string,
+  x: Executor = getPool(),
+): Promise<string | null> {
+  const { rows } = await x.query<{ requested_by: string }>(
+    `SELECT requested_by FROM insight_run WHERE id = $1`,
+    [runId],
+  );
+  return rows.at(0)?.requested_by ?? null;
+}
+
 /**
  * Writes the cards, marks the run finished and appends one PROV-O activity for the
  * run. The activity is what makes a card traceable to a `prov:SoftwareAgent` acting

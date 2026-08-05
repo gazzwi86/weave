@@ -12,7 +12,11 @@ const suggestCards = vi.hoisted(() => vi.fn());
 vi.mock("./suggest", () => ({ suggestCards }));
 
 const finishRun = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("./store", () => ({ finishRun }));
+// `runRequestedBy` is the run's queuer, which the job turns into the principal the
+// model's graph tools run as. Mocked here for the same reason as the rest: this
+// suite is about the done/degraded branch, not about reading a row.
+const runRequestedBy = vi.hoisted(() => vi.fn(() => Promise.resolve("Ilse Beek")));
+vi.mock("./store", () => ({ finishRun, runRequestedBy }));
 
 const registerJobHandler = vi.hoisted(() => vi.fn());
 vi.mock("../jobs/boss", () => ({ registerJobHandler }));

@@ -11,7 +11,9 @@
 import { z } from "zod";
 
 import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
+import { modelTools } from "../ai/tools";
 import { getPool, type Executor } from "../db/pool";
+import { jobPrincipal } from "../jobs/principal";
 import { renderPrompt } from "../prompts";
 import type { InsightCard, InsightCitation } from "../schemas/insights";
 import { InsightCardKindSchema } from "../schemas/insights";
@@ -150,9 +152,26 @@ export interface SuggestDegraded {
  * empty array) when the model layer could not answer, the way `checkContradictions`
  * does: the caller records that run as "degraded" with the reason attached, which
  * is not the same as finding nothing.
+ *
+ * ALL FOUR SIGNAL BUNDLES STAY PRECOMPUTED, and none of them is a stale snapshot of
+ * something the model could fetch instead. Each one is a DERIVED signal — an entity
+ * no wiki page is about, a near-duplicate label pair, a declared kind with no
+ * instances, a document change nobody accepted, an interview claim nobody confirmed
+ * — and no read tool computes any of those. `get_entity` returns one entity, not
+ * "the entities nothing links to". The pack is also the closed citation set
+ * `cardsFromAnswer` checks against, so a bundle dropped in favour of a tool call
+ * would not just be missing, it would make every card that cited it unciteable and
+ * silently thrown away.
+ *
+ * The tools cover the opposite gap: the pack is one LINE per finding (a label and
+ * why it surfaced). Depth — the description, the actual relations, the page body,
+ * what a glossary term means — is exactly what the model needs before it can obey
+ * rule 4 ("suggest nothing you cannot support"), and exactly what a lookup answers
+ * better than a wider precomputed dump would.
  */
 export async function suggestCards(
   x: Executor = getPool(),
+  requestedBy: string | null = null,
 ): Promise<DraftCard[] | SuggestDegraded> {
   const pack = await gatherEvidence(x);
   const { meta, text } = await renderPrompt("insights.suggest", {
@@ -162,9 +181,14 @@ export async function suggestCards(
     document_signals: renderEvidence(pack.documents),
     interview_signals: renderEvidence(pack.claims),
   });
+  const principal = await jobPrincipal(requestedBy, x);
   let answer: string;
   try {
-    answer = (await complete(meta.tier, text)).text;
+    answer = (
+      await complete(meta.tier, text, x, {
+        tools: modelTools({ principal, x }, meta.tools),
+      })
+    ).text;
   } catch (e) {
     if (isAiConfigError(e)) return { reason: e.message };
     throw e;

@@ -12,7 +12,7 @@ import { runFailureReason } from "../jobs/reason";
 
 import { checkNoDescription, checkOrphanedTerms, checkStale } from "./checks";
 import { checkContradictions } from "./contradictions";
-import { finishRun } from "./store";
+import { finishRun, runRequestedBy } from "./store";
 
 export async function runDrift(runId: string): Promise<void> {
   try {
@@ -21,7 +21,14 @@ export async function runDrift(runId: string): Promise<void> {
       ...(await checkOrphanedTerms()),
       ...(await checkNoDescription()),
     ];
-    const contradictions = await checkContradictions();
+    // The model's graph lookups run as whoever asked for the run (jobPrincipal
+    // falls back to the read-only system principal if they have since left).
+    // `undefined` executor: checkContradictions reaches for the pool itself, so
+    // this handler never touches one and stays testable without a database.
+    const contradictions = await checkContradictions(
+      undefined,
+      await runRequestedBy(runId),
+    );
     if (Array.isArray(contradictions)) {
       await finishRun(runId, "done", [...mechanical, ...contradictions], null);
     } else {
