@@ -799,6 +799,55 @@ async function seedGovernance(x, gov) {
       ["iri"],
     );
   }
+  // Derivation axioms. A check says what data must look like; a derivation works
+  // out new facts from the ones already there, and it is the half of the Rules
+  // screen that has nothing to show without seeded data — the OWL 2 RL builtins
+  // fire, but nobody authored them, so the review-by-rule card the design is
+  // built around never appears.
+  //
+  // The body lives in the policy graph as `sh:rule` / `sh:construct`, which is
+  // exactly what `ruleBodies()` reads back (lib/reason/store.ts). The
+  // intermediate node is a minted path IRI rather than a blank node, following
+  // skolem.ts's convention, so the pair round-trips through the quad store.
+  for (const rule of gov.derivations ?? []) {
+    const graph = `urn:weave:policy:${encodeURIComponent(rule.document)}`;
+    const iri = shapeIri(rule.id);
+    const ruleNode = `${iri}/rule`;
+    const SH = "http://www.w3.org/ns/shacl#";
+    await addQuads(x, graph, [
+      {
+        s: { kind: "iri", value: iri },
+        p: { kind: "iri", value: `${SH}rule` },
+        o: { kind: "iri", value: ruleNode },
+      },
+      {
+        s: { kind: "iri", value: ruleNode },
+        p: { kind: "iri", value: `${SH}construct` },
+        o: { kind: "literal", value: rule.construct },
+      },
+      {
+        s: { kind: "iri", value: iri },
+        p: { kind: "iri", value: "http://www.w3.org/2000/01/rdf-schema#label" },
+        o: { kind: "literal", value: rule.label },
+      },
+    ]);
+    await upsert(
+      x,
+      "axiom",
+      [
+        {
+          iri,
+          kind: "derivation",
+          label: rule.label,
+          graph,
+          severity: null,
+          source: rule.source ?? null,
+          created_by: "seed",
+        },
+      ],
+      ["iri"],
+    );
+  }
   await upsert(
     x,
     "gov_statement",

@@ -246,5 +246,15 @@
       "note": "The on-call owner is a free-text property on the Service kind, not a link to an actor — so this checks that something is recorded, not who.",
       "fails": []
     }
+  ],
+  "derivations": [
+    {
+      "id": "AccountableForShape",
+      "label": "Owners of a domain are accountable for its work",
+      "sentence": "If someone owns a domain, they are accountable for everything that domain owns.",
+      "document": "Data Governance Policy v2",
+      "source": "Data Governance Policy v2 §2",
+      "construct": "CONSTRUCT { ?actor <https://ont.bellbird.coffee/accountableFor> ?work }\nWHERE {\n  ?actor a <https://weave.io/ontology/Actor> .\n  ?actor <https://ont.bellbird.coffee/owns> ?domain .\n  ?domain a <https://weave.io/ontology/Domain> .\n  ?domain <https://ont.bellbird.coffee/owns> ?work .\n}"
+    }
   ]
 }

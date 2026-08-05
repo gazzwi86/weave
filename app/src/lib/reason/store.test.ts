@@ -19,6 +19,41 @@ import {
   termToPremise,
 } from "./store";
 
+describe("ruleBodiesFrom", () => {
+  // The bug this pins: `loadPolicyStore` materialises every policy document
+  // under ONE named graph, never the default graph, so a pattern without a
+  // GRAPH wrapper matches nothing. `parse.ts` documents exactly this and wraps
+  // every one of its queries; RULE_SPARQL did not, so every authored derivation
+  // axiom was silently skipped as "no sh:rule/sh:construct body" and only the
+  // OWL 2 RL builtins ever ran. No unit test caught it because they all build a
+  // store in the default graph, and no seed carried a derivation axiom.
+  it("finds a rule body in a named graph, the way loadPolicyStore stores it", async () => {
+    const { ruleBodiesFrom } = await import("./store");
+    const { Store, namedNode, literal, quad } = await import("oxigraph");
+    const store = new Store();
+    const SH = "http://www.w3.org/ns/shacl#";
+    store.add(
+      quad(
+        namedNode("urn:weave:axiom:Accountable"),
+        namedNode(`${SH}rule`),
+        namedNode("urn:weave:axiom:Accountable/rule"),
+        namedNode("urn:weave:policy"),
+      ),
+    );
+    store.add(
+      quad(
+        namedNode("urn:weave:axiom:Accountable/rule"),
+        namedNode(`${SH}construct`),
+        literal("CONSTRUCT { ?a ?b ?c } WHERE { ?a ?b ?c }"),
+        namedNode("urn:weave:policy"),
+      ),
+    );
+    expect(ruleBodiesFrom(store).get("urn:weave:axiom:Accountable")).toBe(
+      "CONSTRUCT { ?a ?b ?c } WHERE { ?a ?b ?c }",
+    );
+  });
+});
+
 describe("termToPremise", () => {
   it("serialises premises as StagedTerm-shaped JSON keyed by variable", () => {
     const row = new Map([

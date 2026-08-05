@@ -11,9 +11,10 @@
  * `derived_fact`/`axiom_exception`'s `o_kind` column yet (0024/0026 are
  * unread until this file), so there is no existing convention to match.
  */
-import type { Quad, Term } from "oxigraph";
+import type { Quad, Store, Term } from "oxigraph";
 
 import type { Executor } from "../db/pool";
+import { query } from "../sparql/store";
 import { getPool } from "../db/pool";
 
 import type { FiredFact } from "./fixpoint";
@@ -139,9 +140,18 @@ export async function getAxiom(
   return rows.length === 0 ? null : (rows[0] as AxiomRow);
 }
 
+// GRAPH ?g, unbound, for the same reason parse.ts wraps every one of its
+// queries: `loadPolicyStore` materialises every policy document under ONE named
+// graph IRI, never the default graph, so a pattern without a GRAPH wrapper
+// matches the empty default graph. Without it this query returns nothing, every
+// authored derivation axiom is skipped as "no sh:rule/sh:construct body", and
+// only the OWL 2 RL builtins ever fire. That shipped, and stayed invisible until
+// the seed grew its first derivation axiom.
 const RULE_SPARQL = `
   PREFIX sh: <http://www.w3.org/ns/shacl#>
-  SELECT ?shape ?construct WHERE { ?shape sh:rule ?rule . ?rule sh:construct ?construct }`;
+  SELECT ?shape ?construct WHERE {
+    GRAPH ?g { ?shape sh:rule ?rule . ?rule sh:construct ?construct }
+  }`;
 
 /** `axiom.iri` → its `sh:construct` body text, for every derivation axiom the
  *  policy store carries a `sh:rule`/`sh:construct` pair for — enabled or not.
@@ -152,9 +162,14 @@ export async function ruleBodies(x: Executor = getPool()): Promise<Map<string, s
   // this module must not import at module scope (it would make every
   // fixpoint-only caller pull in the branch/union machinery it doesn't use).
   const { loadPolicyStore } = await import("../sparql/branch");
-  const { query } = await import("../sparql/store");
-
   const store = await loadPolicyStore(x);
+  return ruleBodiesFrom(store);
+}
+
+/** The pure half of `ruleBodies`: the store is already loaded. Split out so the
+ *  named-graph requirement above can be tested without a database, which is the
+ *  only reason the missing GRAPH wrapper went unnoticed for a whole phase. */
+export function ruleBodiesFrom(store: Store): Map<string, string> {
   const bodyRows = query(RULE_SPARQL, store);
   const bodies = new Map<string, string>();
   if (Array.isArray(bodyRows)) {
