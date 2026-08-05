@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@ui/atoms/Button";
+import { pluralWord } from "../versions/versionsDerive";
 import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
@@ -369,7 +370,7 @@ function DerivationCardView({
         }}
       >
         <summary className="cursor-pointer text-sm text-accent">
-          Preview the {card.facts.length} facts — keeping {pending.length}
+          Preview {pluralWord(card.facts.length, "fact")} — keeping {pending.length}
         </summary>
         <div className="mt-2 flex flex-col gap-1">
           {card.facts.map((fact) => {

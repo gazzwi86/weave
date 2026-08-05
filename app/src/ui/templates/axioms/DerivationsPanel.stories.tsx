@@ -184,7 +184,7 @@ export const CardExpandedWithTicks: Story = {
     await waitFor(() => {
       expect(canvas.getByText(/fires on 2 facts across 2 entities/)).toBeInTheDocument();
     });
-    await userEvent.click(canvas.getByText(/Preview the 2 facts/));
+    await userEvent.click(canvas.getByText(/Preview 2 facts/));
     await expect(canvas.getByText("Payments API is governed")).toBeInTheDocument();
     await expect(canvas.getByText("safe · only adds facts")).toBeInTheDocument();
     await expect(
@@ -208,7 +208,7 @@ export const WhyDrawerOpen: Story = {
     await waitFor(() => {
       expect(canvas.getByText(/fires on 2 facts across 2 entities/)).toBeInTheDocument();
     });
-    await userEvent.click(canvas.getByText(/Preview the 2 facts/));
+    await userEvent.click(canvas.getByText(/Preview 2 facts/));
     // Fact order mirrors RUN.facts: seq 0 (Payments API) renders first.
     await userEvent.click(canvas.getAllByRole("button", { name: "Why?" })[0]);
     await waitFor(() => {
