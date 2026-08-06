@@ -4419,8 +4419,10 @@
       stroke-dasharray: 3 5;
       opacity: 0.85;
     }
-    /* mock-ahead: derived-fact rendering; extends the wave2b inferred x-ray overlay
-       (drawInferred). A derived NODE gets the same dashed treatment as a derived edge. */
+    /* impl-sync 2026-08-06: derived-fact rendering, extending the wave2b inferred
+       x-ray overlay (drawInferred). A derived NODE gets the same dashed treatment
+       as a derived edge — app/src/ui/organisms/graph-canvas/ (shapes.tsx, model.ts,
+       LegendPanel.tsx), shipped 7e9ca70. */
     .node.derived .ninner circle,
     .node.derived .ninner rect,
     .node.derived .ninner path,
@@ -4471,9 +4473,13 @@
       font-family: var(--font-mono);
       font-weight: 600;
     }
-    /* ============ mock-ahead: axioms — derivation cards, Why panel, permissions matrix ============
-       Lands with AxiomsTemplate and WhyPanel (plan §19.6, §19.7). Every class here
-       hangs off .doc-card / .data-table conventions above on purpose. */
+    /* ============ styles: axioms — derivation cards, Why panel, permissions matrix ============
+       impl-sync 2026-08-06: derivation cards and Why panel mirror AxiomsTemplate.tsx
+       (app/src/ui/templates/axioms/, shipped f38b213) and WhyDrawer.tsx (shipped
+       7e9ca70). mock-ahead: the permissions-matrix classes below style
+       AgentPermissionsCard.tsx, which exists but no settings page renders yet (see
+       card-agent-perms comment further down). Every class here hangs off
+       .doc-card / .data-table conventions above on purpose. */
     .deriv-card + .deriv-card {
       margin-top: 12px;
     }
@@ -11052,8 +11058,9 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
           </aside>
 
-          <!-- impl-sync 2026-08-06: WhyDrawer.tsx (app/src/ui/templates/axioms/)
-           over justify.ts proof trees; sentence template fixed, no free prose -->
+          <!-- impl-sync 2026-08-06: WhyDrawer over justify.ts proof trees, sentence
+               template fixed, no free prose — app/src/ui/templates/axioms/WhyDrawer.tsx,
+               whyDerive.ts (shipped 7e9ca70) -->
           <div
             class="drawer-backdrop"
             id="why-backdrop"
@@ -11234,7 +11241,7 @@ Every dataset and field must carry a data classification — pick public, intern
           <!-- mock-ahead: hand-authored derivation SPARQL editor. The app shows
            per-rule monotonicity verdicts (derivationsDerive.ts over monotonic.ts:
            banned tokens NOT EXISTS, MINUS, BNODE(), BIND(IRI()), aggregates) but
-           has no drawer to author a derivation body — RuleDrawer.tsx authors
+           has no drawer to author a derivation body — CheckDrawer.tsx authors
            checks only. -->
           <div
             class="drawer-backdrop"
@@ -14296,8 +14303,10 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                 </div>
                 <!-- mock-ahead: Agent permissions moved OFF the Constitution nav and INTO
                  Settings → Models & AI, beside the providers and tiers it constrains.
-                 Lands as a section of SettingsModelsTemplate, backed by the operation
-                 policy properties of plan §19.4. Bulk edit is the point. -->
+                 AgentPermissionsCard.tsx exists (app/src/ui/templates/settings/) with
+                 this bulk-edit matrix, but no settings page renders it yet — checked
+                 SettingsModelsTemplate.tsx and every settings/*/page.tsx. Bulk edit is
+                 the point. -->
                 <div class="side-card" id="card-agent-perms">
                   <h6>
                     <svg
@@ -17468,9 +17477,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
           `<svg class="conn-sample" width="26" height="9" viewBox="0 0 26 9"><text x="13" y="7.5" text-anchor="middle" style="font-size:var(--text-2xs); fill:#7E8CA8; font-family:var(--font-mono);">abc</text></svg>` +
           `<span class="nm">Connector labels</span><span class="ct">${showEdgeLabels ? "on" : "off"}</span></button>`;
         /* wave2b: reasoner x-ray — derived-fact row (default off).
-       mock-ahead: derived-fact rendering; extends the wave2b inferred x-ray overlay
-       (drawInferred). Copy says "derived" now; the reasoner of plan §7 is what
-       produces these. */
+       impl-sync 2026-08-06: derived-fact rendering, extending the wave2b inferred
+       x-ray overlay (drawInferred). Copy says "derived" now; app/src/lib/reason/
+       (the OWL 2 RL reasoner) is what produces these, server-side, shipped 7e9ca70. */
         if (window.INFERRED_EDGES)
           html +=
             `<button class="lg-row${window.showInferred ? "" : " off"}" onclick="toggleInferredEdges()" title="Toggle — dashed edges and nodes the reasoner worked out (not asserted)">` +
@@ -19344,10 +19353,12 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         }
         axTab(tab);
       }
-      /* ---------- mock-ahead: axioms — Derivations, Vocabulary, Questions ----------
-     Seeded inline like SRC_DOCS and STATEMENTS. Nothing here talks to a backend.
-     Derivations land as DerivationReviewCard; review is BY RULE, never by fact
-     (plan §3 decision 3), and Apply stages ONE proposal for the whole rule. */
+      /* ---------- impl-sync 2026-08-06: axioms — Derivations, Vocabulary, Questions ----------
+     Seeded inline like SRC_DOCS and STATEMENTS; the prototype still never talks to a
+     backend, but the real screen it mirrors has shipped: app/src/ui/templates/axioms/
+     DerivationsPanel.tsx, VocabularyPanel.tsx, QuestionsPanel.tsx (AxiomsTemplate.tsx,
+     shipped f38b213). Review is BY RULE, never by fact, and Apply stages ONE proposal
+     for the whole rule. */
       const DERIVATIONS = [
         {
           id: "owned-governed",
@@ -19418,7 +19429,8 @@ WHERE {
         },
       ];
       /* Proof trees. A premise with `derived` opens its own proof; a premise with
-     `prov` is a leaf a human asserted. Sentence template is fixed (plan §7.4). */
+     `prov` is a leaf a human asserted. Sentence template is fixed
+     (justify.ts, whyDerive.ts). */
       const WHY = {
         "payments-api-governed": {
           fact: "Payments API is governed",
@@ -19637,8 +19649,11 @@ WHERE {
           fix: { label: "Add the property", go: "types" },
         },
       ];
-      /* mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point.
-     Backed by the operation policy properties of plan §19.4 (Phase 2b). */
+      /* mock-ahead: MODEL → Agent permissions matrix; bulk edit is the point. Backed
+     by `weave:*` operation policy properties. app/src/ui/templates/settings/
+     AgentPermissionsCard.tsx exists with this exact bulk-edit matrix, but no
+     settings page renders it yet (checked: not in SettingsModelsTemplate.tsx or
+     any settings/*/page.tsx) — a built, unwired component, not a shipped screen. */
       const AGENT_TASKS = [
         {
           id: "answer-question",
@@ -20073,7 +20088,8 @@ WHERE {
         );
       }
 
-      /* mock-ahead: WhyPanel over justify.ts proof trees (plan §7.4) */
+      /* impl-sync 2026-08-06: WhyDrawer over justify.ts proof trees —
+         app/src/ui/templates/axioms/WhyDrawer.tsx, whyDerive.ts (shipped 7e9ca70) */
       function openWhy(factId) {
         const w = WHY[factId] || {
           fact: factId,
@@ -20110,8 +20126,11 @@ WHERE {
         document.getElementById("why-drawer").classList.remove("show");
       }
 
-      /* mock-ahead: live verdict from monotonic.ts (plan §7.3). One banned token per
-     check; a derivation rule that can test for absence has no least fixed point. */
+      /* impl-sync 2026-08-06: live verdict from monotonic.ts, rendered as the
+         `monotonic`/`monotonicDetail` badge — app/src/ui/templates/axioms/
+         DerivationsPanel.tsx, derivationsDerive.ts (shipped f38b213). One banned
+         token per check; a derivation rule that can test for absence has no least
+         fixed point. */
       const MONOTONICITY_BANS = [
         { re: /NOT\s+EXISTS/i, name: "NOT EXISTS" },
         { re: /\bMINUS\b/i, name: "MINUS" },
@@ -24495,9 +24514,9 @@ WHERE {
           );
         return { nodes, links };
       }
-      /* mock-ahead: no ask-spotlight wiring found in Graph3D.tsx
-     (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — asking a question there doesn't
-     highlight matching nodes on the 3D canvas. */
+      /* impl-sync 2026-08-06: ask-spotlight wiring is real — ExploreTemplate.tsx
+     passes askAnswer.spotlightIds through to Graph3D.tsx's spotlightIds prop
+     (shipped 4bb9026); asking a question dims every node not in the answer set. */
       const w4cFocusDim = (id) =>
         !!window.focusSet && !window.focusSet.includes(id);
       const w4cNodeDim = (n) =>
