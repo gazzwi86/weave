@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { namedNode, parse, Store } from "oxigraph";
 import { describe, expect, it } from "vitest";
 
-import { runFixpoint } from "./fixpoint";
+import { quadKey, runFixpoint } from "./fixpoint";
 import { OWL_RL_RULES } from "./owlrl";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -48,15 +48,19 @@ describe.each(CASES)("W3C OWL 2 RL case %s", (name) => {
 
     const store = new Store();
     store.load(premise, { format: "text/turtle", to_graph_name: namedNode(GRAPH) });
-    runFixpoint(store, GRAPH, OWL_RL_RULES);
+    const result = runFixpoint(store, GRAPH, OWL_RL_RULES);
 
-    const expected = parse(conclusion, { format: "text/turtle" });
-    for (const q of expected) {
-      const hits = store.match(q.subject, q.predicate, q.object, namedNode(GRAPH));
-      expect(
-        hits.length,
-        `expected ${q.subject.value} ${q.predicate.value} ${q.object.value}`,
-      ).toBeGreaterThan(0);
-    }
+    // Exact-set assertion: every case's fixture is minimal by design (one
+    // axiom, just enough data to trigger it) so exactly the listed
+    // conclusion(s) should fire and NOTHING else. A "present" check (the old
+    // form of this test) cannot tell a correct rule from one that over-fires
+    // — e.g. a body missing a join constraint that also derives unrelated
+    // triples would still pass. quadKey ignores the graph component, so
+    // expected quads need not carry GRAPH themselves.
+    const expected = new Set(
+      Array.from(parse(conclusion, { format: "text/turtle" })).map(quadKey),
+    );
+    const actual = new Set(result.fired.map((f) => quadKey(f.quad)));
+    expect(actual).toEqual(expected);
   });
 });
