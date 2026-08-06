@@ -12,6 +12,40 @@
  * `toN3Rule` returns null for those and EYE simply never runs them. The
  * fixture (see its own header) deliberately carries no data that would
  * trigger them, so both engines' output sets should still match exactly.
+ *
+ * WHAT THIS CAN AND CANNOT CATCH (read before trusting a green run here):
+ *
+ * CAN catch: a rule whose W3C RL semantics we got wrong for the 12
+ * non-FILTER rules, PROVIDED the bug also survives `toN3Rule`'s mechanical
+ * BGP translation — e.g. transitivity applied over the wrong property,
+ * a swapped subject/object in a template, a missing join variable that
+ * makes a rule over- or under-fire. EYE is a genuinely independent
+ * implementation, so agreement on those rules over `differential.ttl` is
+ * real evidence.
+ *
+ * CANNOT catch:
+ *  - `prp-fp` and `prp-ifp`: never run through EYE at all (see above),
+ *    are ENTIRELY exempt from this differential, and are additionally
+ *    exercised only over a fixture engineered to avoid triggering them.
+ *    Their only test coverage against a real conclusion is `w3c-rl.test.ts`.
+ *  - A bug shared by both engines' inputs, because both start from the same
+ *    `OWL_RL_RULES` bodies: an error in `owlrl.ts` itself (wrong predicate,
+ *    wrong direction) is baked into what gets translated, so EYE faithfully
+ *    reproduces our own mistake and the two sides still agree.
+ *  - A bug in `toN3Rule`/`convertPrologue` that changes a rule's meaning in
+ *    translation (not just fails to translate it) — that would make EYE
+ *    "confirm" a DIFFERENT rule than the one we actually run in production.
+ *  - Anything about `fixpoint.ts`'s own execution semantics: iteration
+ *    order, the `maxIterations`/`maxDerived` caps, or how derived facts are
+ *    persisted back into the store. This file runs `runFixpoint` to
+ *    completion on a small fixture and only ever inspects the final set.
+ *  - Anything about the fixed 14-rule table's fitness for OUR domain data
+ *    (the seed graph) — `differential.ttl` is a synthetic fixture, not
+ *    real graph content.
+ *
+ * In short: this is a translation-correctness check for 12 of 14 rules
+ * against one hand-built fixture, not a soundness proof and not a
+ * substitute for `w3c-rl.test.ts`'s exact-set assertions.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

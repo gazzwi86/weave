@@ -146,6 +146,96 @@ describe("runFixpoint", () => {
     const store = new Store();
     expect(() => runFixpoint(store, "http://evil.example/x", [subClassRule()])).toThrow();
   });
+
+  // Every other test here exercises ONE self-referential rule (a straight
+  // chain feeding itself). Nothing in the suite had two DIFFERENT rules each
+  // feeding the other's premise from the other's own prior-iteration output
+  // — the classic isEven/isOdd mutual-recursion shape. That matters because
+  // the loop in fixpoint.ts re-evaluates ALL rules every iteration against
+  // the whole store; a bug that, say, applied a rule's own output within the
+  // SAME iteration (instead of waiting for the next one) would only show up
+  // with two co-dependent rules, never with one rule closing over itself.
+  it("terminates cleanly when two rules are mutually recursive (isEven/isOdd over a chain)", () => {
+    const g = "urn:weave:graph:test";
+    const evenToOdd = compileRule(
+      "urn:weave:axiom:evenToOdd",
+      "evenToOdd",
+      `PREFIX ex: <${EX}>
+       CONSTRUCT { ?y a ex:Odd } WHERE { ?x a ex:Even . ?x ex:next ?y . }`,
+    );
+    const oddToEven = compileRule(
+      "urn:weave:axiom:oddToEven",
+      "oddToEven",
+      `PREFIX ex: <${EX}>
+       CONSTRUCT { ?y a ex:Even } WHERE { ?x a ex:Odd . ?x ex:next ?y . }`,
+    );
+    // n0 -> n1 -> n2 -> n3 -> n4, n0 seeded Even. Each hop needs the OTHER
+    // rule's previous-iteration conclusion, so a natural fixpoint here can
+    // only be reached by bouncing between the two rules four times.
+    const RDF_TYPE = namedNode("http://www.w3.org/1999/02/22-rdf-syntax-ns#type");
+    const store = new Store([
+      quad(iri("n0"), iri("next"), iri("n1"), namedNode(g)),
+      quad(iri("n1"), iri("next"), iri("n2"), namedNode(g)),
+      quad(iri("n2"), iri("next"), iri("n3"), namedNode(g)),
+      quad(iri("n3"), iri("next"), iri("n4"), namedNode(g)),
+      quad(iri("n0"), RDF_TYPE, iri("Even"), namedNode(g)),
+    ]);
+    const result = runFixpoint(store, g, [evenToOdd, oddToEven]);
+    expect(result.status).toBe("done");
+    // Bounced through both rules more than once — proof this is genuine
+    // ping-pong, not one rule firing once and the other never triggering.
+    expect(result.iterations).toBeGreaterThan(2);
+    const classOf = (node: string) =>
+      result.fired.find((f) => f.quad.subject.value === iri(node).value)?.quad.object
+        .value;
+    expect(classOf("n1")).toBe(iri("Odd").value);
+    expect(classOf("n2")).toBe(iri("Even").value);
+    expect(classOf("n3")).toBe(iri("Odd").value);
+    expect(classOf("n4")).toBe(iri("Even").value);
+  });
+
+  // fixpoint.ts:218's maxIterations exhaustion branch had no test at all —
+  // only maxDerived (the OTHER cap) was covered above. A chain long enough
+  // that its transitive closure needs more rounds than maxIterations allows,
+  // but few enough derived facts that maxDerived never trips, isolates it.
+  it("caps on maxIterations, distinct from maxDerived, when a chain needs more rounds than allowed", () => {
+    const g = "urn:weave:graph:test";
+    const n = 20; // 19 hops: naive doubling closure needs several rounds to fully close
+    const triples = Array.from({ length: n - 1 }, (_, i) =>
+      quad(iri(`n${String(i)}`), iri("sub"), iri(`n${String(i + 1)}`), namedNode(g)),
+    );
+
+    const capped = runFixpoint(new Store(triples), g, [subClassRule()], {
+      maxIterations: 2,
+      maxDerived: 20_000,
+    });
+    expect(capped.status).toBe("capped");
+    expect(capped.iterations).toBe(2);
+    // The full-span pair cannot have closed in only 2 rounds.
+    expect(
+      capped.fired.some(
+        (f) =>
+          f.quad.subject.value === iri("n0").value &&
+          f.quad.object.value === iri(`n${String(n - 1)}`).value,
+      ),
+    ).toBe(false);
+
+    // Same data, same maxDerived, but enough rounds to actually finish —
+    // proves the capped run above was capped BY maxIterations specifically,
+    // not by running out of derived-fact budget or some other path.
+    const finished = runFixpoint(new Store(triples), g, [subClassRule()], {
+      maxIterations: 20,
+      maxDerived: 20_000,
+    });
+    expect(finished.status).toBe("done");
+    expect(
+      finished.fired.some(
+        (f) =>
+          f.quad.subject.value === iri("n0").value &&
+          f.quad.object.value === iri(`n${String(n - 1)}`).value,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("step", () => {
