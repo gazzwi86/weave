@@ -50,8 +50,8 @@ export function ruleVerdict(
  * GET /api/v1/derivations/runs/\{id\} — one run's status plus every
  * `derived_fact` row it produced, each carrying a rendered plain-English
  * `sentence` (readability.ts's `renderClaimSentence`) and — once per
- * distinct axiom in the run — a monotonicity verdict (axioms-and-reasoner.md
- * §19.6, decision 3's "the card also carries the monotonicity verdict").
+ * distinct axiom in the run — a monotonicity verdict (§19.6, decision 3's
+ * "the card also carries the monotonicity verdict").
  * Ungated, same as GET .../runs.
  */
 export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> => {

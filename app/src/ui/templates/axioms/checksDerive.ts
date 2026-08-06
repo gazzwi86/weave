@@ -1,8 +1,8 @@
 import type { Rule } from "@/lib/schemas/governance";
 
 /**
- * checksDerive — pure derivations for the Checks tab (Phase 3b task 1,
- * .claude/plans/axioms-and-reasoner.md §19.6). Reshapes the ChecksPanel
+ * checksDerive — pure derivations for the Checks tab (Phase 3b task 1
+ * ). Reshapes the ChecksPanel
  * table with the applicability badge Phase 1 added (`shacl/applicability.ts`)
  * and grouping by source document.
  *
@@ -42,7 +42,7 @@ export interface CheckRow {
 }
 
 /**
- * The verdict strings are fixed verbatim (axioms-and-reasoner.md §8.4) —
+ * The verdict strings are fixed verbatim —
  * do not paraphrase them.
  */
 export function applicabilityBadge(

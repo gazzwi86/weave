@@ -367,9 +367,9 @@ export async function listExceptions(x: Executor = getPool()): Promise<Set<strin
 }
 
 /** Distinct axiom IRIs that derived a fact about `subjectIri` in the most recent
- *  EXPLAINABLE run — the `constraints_for` MCP tool's `derivations` field
- *  (axioms-and-reasoner.md §19.3 task 12). 'done' and 'degraded' both qualify
- *  (see `EXPLAINABLE_RUN_STATUSES`); 'capped'/'failed'/'running' are skipped. */
+ *  EXPLAINABLE run — the `constraints_for` MCP tool's `derivations` field.
+ *  'done' and 'degraded' both qualify (see `EXPLAINABLE_RUN_STATUSES`);
+ *  'capped'/'failed'/'running' are skipped. */
 export async function latestDerivations(
   subjectIri: string,
   x: Executor = getPool(),

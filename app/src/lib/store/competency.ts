@@ -1,6 +1,6 @@
 /**
- * Competency questions (migrations/0027_competency_question.sql,
- * axioms-and-reasoner.md §16.2, §19.6 task 4): a stored SPARQL ASK/SELECT plus an
+ * Competency questions (migrations/0027_competency_question.sql
+ * ): a stored SPARQL ASK/SELECT plus an
  * expected shape, run on demand. "Your model answers 41 of 47 questions" is the
  * one number on the Questions tab that answers "is this model finished?".
  *

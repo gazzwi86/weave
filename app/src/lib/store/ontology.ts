@@ -263,7 +263,7 @@ export async function ontologyVocabulary(
   };
 }
 
-// ── vocabulary axioms (Phase 3b task 3, axioms-and-reasoner.md §19.6) ──────
+// ── vocabulary axioms (Phase 3b task 3) ──────
 //
 // OWL axioms from the main graph, rendered as sentences a person can read
 // (ui/templates/axioms/vocabularyDerive.ts owns the sentence text). Reads

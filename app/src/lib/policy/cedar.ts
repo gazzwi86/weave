@@ -1,5 +1,5 @@
 /**
- * `compile_policy` → Cedar (axioms-and-reasoner.md §19.10, the §18 thin-slice
+ * `compile_policy` → Cedar (the §18 thin-slice
  * ruling on decision 10, §16.1's "Cedar and Rego are compile targets, not
  * competitors"). ONE axiom shape compiles: a `sh:hasValue` or `sh:minCount 1`
  * check with exactly one constraint component on its shape, as one

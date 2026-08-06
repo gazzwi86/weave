@@ -169,7 +169,7 @@ async function nextAiTurn(
     // transcript instead, which is the fallback the prompt itself allows
     // ("threads opened but not yet followed" is empty rather than untracked).
     open_threads: "(not tracked yet)",
-    // Bidirectional interviews (axioms-and-reasoner.md Part I §9, §19.9): a
+    // Bidirectional interviews (Part I §9, §19.9): a
     // rule drafted at the last checkpoint feeds the next question, so the
     // interview can confirm or refute it instead of only extracting.
     draft_axioms: renderDraftAxioms(drafts),

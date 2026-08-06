@@ -1,5 +1,5 @@
 /**
- * Turtle/OWL import (axioms-and-reasoner.md §19.11, Phase 8 task 1).
+ * Turtle/OWL import.
  *
  * Weave reads its own export: a `.ttl`/`.nt`/`.rdf`/`.owl` file parses through
  * oxigraph and stages through the ordinary proposal grammar — one new branch, every

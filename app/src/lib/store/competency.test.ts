@@ -19,8 +19,8 @@ import {
 } from "./competency";
 
 /**
- * competency.test.ts — Phase 3b task 4 (.claude/plans/axioms-and-reasoner.md §16.2,
- * §19.6, §8.6). Pure-logic tests run with no DATABASE_URL, same convention as
+ * competency.test.ts — Phase 3b task 4 (§19.6, §8.6). Pure-logic tests run
+ * with no DATABASE_URL, same convention as
  * reason/monotonic.test.ts; the DB-contract block below is the reason/store.test.ts
  * transaction-per-test pattern.
  */

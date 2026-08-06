@@ -39,7 +39,7 @@ export interface NeighborhoodHit {
   kind: string;
   hops: number;
   /** Connector of the edge that first reached this node — `impact_of`'s
-   *  `{iri, kind, via}` (axioms-and-reasoner.md §19.7 task 7). */
+   *  `{iri, kind, via}`. */
   via: string;
 }
 

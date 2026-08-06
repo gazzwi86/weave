@@ -1,5 +1,5 @@
 /**
- * The `axiom.propose` pre-scoring gate (axioms-and-reasoner.md §9, §19.8 task 4).
+ * The `axiom.propose` pre-scoring gate.
  *
  * Mirrors `ingest/extract.ts`'s `scoreCandidate`: nothing drafted here is ever
  * applied to the graph directly, and a candidate this module cannot trust never

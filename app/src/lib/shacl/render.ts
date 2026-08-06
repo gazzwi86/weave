@@ -1,7 +1,6 @@
 /**
  * `ShapeRow` (the seed/backfill row shape — `constraint_`'s human-readable
- * mini-language, unchanged from `shapes.ts`) → SHACL Turtle (axioms-and-reasoner.md
- * §6.3, §6.4, Phase 1 task 4).
+ * mini-language, unchanged from `shapes.ts`) → SHACL Turtle.
  *
  * This is the ONE code path `seed.mjs` and `scripts/backfill-shapes.mjs` share
  * (task 6), so seed and backfill can never disagree about what a shape means.
@@ -219,7 +218,7 @@ const SEVERITY_TERM: Record<ShapeRow["severity"], string> = {
   warning: `${SH}Warning`,
 }; // no `info` here: `shacl_shape.severity` (and `axiom.severity`) never carries it.
 
-/** `bellbird:{id}` (axioms-and-reasoner.md §6.4's own example): the base every
+/** `bellbird:{id}` ('s own example): the base every
  *  blank node in a rendered shape skolemises underneath. */
 export function shapeIri(id: string): string {
   return `https://ont.bellbird.coffee/${id}`;

@@ -11,7 +11,7 @@ import type { ProofRow } from "./whyDerive";
 
 /**
  * WhyDrawer — the Why? panel over a derived fact's proof tree (Phase 4
- * task 6, .claude/plans/axioms-and-reasoner.md §19.7, §7.4). Pure template:
+ * task 6). Pure template:
  * the container (DerivationsPanel) owns the fetch and passes flattened rows.
  *
  * Every row is a sentence `flattenProof` (whyDerive.ts) already composed

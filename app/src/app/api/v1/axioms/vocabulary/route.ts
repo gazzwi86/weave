@@ -4,7 +4,7 @@ import { vocabResolution, vocabularyAxioms } from "@/lib/store/ontology";
 
 /**
  * GET /api/v1/axioms/vocabulary — OWL vocabulary axioms rendered as
- * sentences (Phase 3b task 3, axioms-and-reasoner.md §19.6), plus the
+ * sentences (Phase 3b task 3), plus the
  * `resolution` block the Vocabulary panel's live enforceability check
  * (§8.6's type → property → entity order) runs against. Ungated, same as
  * GET /api/v1/axioms: every role reads everything.

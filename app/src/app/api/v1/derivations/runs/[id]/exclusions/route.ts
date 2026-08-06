@@ -11,7 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/v1/derivations/runs/\{id\}/exclusions — carve individual
- * conclusions out of a review batch (axioms-and-reasoner.md decision 3,
+ * conclusions out of a review batch (decision 3,
  * §19.7 task 2). Persisted as `axiom_exception` rows keyed by the
  * conclusion's full term identity, never by the run (warning 4): a later
  * run must not re-propose the same fact. Gated `governance:shape`, same

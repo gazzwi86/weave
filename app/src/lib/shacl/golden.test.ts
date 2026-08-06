@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * The golden report fixture (Phase 1 task 1, axioms-and-reasoner.md §19.2).
+ * The golden report fixture (Phase 1 task 1).
  *
  * Pins the FULL `ValidationReport` the engine produces over the real seeded main
  * graph, captured BEFORE any behaviour change in this phase. Every later task in

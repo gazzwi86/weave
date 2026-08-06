@@ -1,8 +1,8 @@
 import type { NewChange, StagedTriple } from "@/lib/schemas/proposals";
 
 /**
- * Pure derivations for the Vocabulary tab (Phase 3b task 3,
- * .claude/plans/axioms-and-reasoner.md §19.6 + Part I §8.6). OWL axioms
+ * Pure derivations for the Vocabulary tab (Phase 3b task 3, Part I §8.6).
+ * OWL axioms
  * rendered as sentences a person can read, grouped by axiom type with a
  * count per group — ordinary main-graph facts, edited through the same
  * proposal grammar as everything else (`useCanvasDrafts().stageChange`).

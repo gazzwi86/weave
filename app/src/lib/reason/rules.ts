@@ -2,7 +2,6 @@
  * A derivation axiom is a SHACL-AF `sh:SPARQLRule` whose `sh:construct` holds a
  * `CONSTRUCT { template } WHERE { body }` query. This module splits that text
  * into its three parts and parses the template into triple patterns —
- * axioms-and-reasoner.md §7.1.
  *
  * Not a SPARQL parser and it does not pretend to be: it is a bracket matcher
  * over a form we REQUIRE (no nested CONSTRUCT, one WHERE block, a flat

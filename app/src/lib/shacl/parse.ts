@@ -1,6 +1,5 @@
 /**
- * SHACL RDF (a policy `Store`) → `CompiledShape[]`, the reverse of `render.ts`
- * (axioms-and-reasoner.md §6.3, §8.2, Phase 1 task 7).
+ * SHACL RDF (a policy `Store`) → `CompiledShape[]`, the reverse of `render.ts`.
  *
  * Same closed list as `constraints.ts`'s `Constraint`, same loud failure as
  * `shapes.ts` used to be: a `sh:NodeShape` this module cannot fully read

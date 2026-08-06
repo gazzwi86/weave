@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Competency question wire schemas (axioms-and-reasoner.md §16.2, §19.6 task 4).
+ * Competency question wire schemas.
  * A competency question is a saved SPARQL ASK/SELECT plus an expected shape — the
  * capability test SHACL and the eval suite don't cover: "is this model finished?"
  */

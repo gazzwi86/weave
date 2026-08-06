@@ -8,7 +8,7 @@ import type { ExploreGraphResponse, KindId } from "@/lib/schemas/graph";
  * container, the template and its stories.
  *
  * Moved from governance/governanceDerive.ts when Governance was deleted
- * (Phase 3a, .claude/plans/axioms-and-reasoner.md §19.5). `docStats` and
+ * (Phase 3a). `docStats` and
  * `wikiPathForDoc` went to ui/templates/ingest/documentsDerive.ts instead —
  * they describe the Documents tab, which landed on Import, not here.
  */

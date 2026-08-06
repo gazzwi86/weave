@@ -1,7 +1,7 @@
 /**
  * The seven constraint components the rule drawer offers, as SPARQL over oxigraph
- * (axioms-and-reasoner.md §8.2, Phase 1 task 2 — replaces the dependency audit that
- * G1 made moot on 2026-08-04: no SHACL engine ships, so this IS the engine).
+ * (replaces the dependency audit that G1 made moot on 2026-08-04: no SHACL
+ * engine ships, so this IS the engine).
  *
  * `validateShape` (validate.ts) used to hand-write this SPARQL for two components.
  * This generalises it to the seven and stops there: `sh:or`/`sh:and`/`sh:not`,

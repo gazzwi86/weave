@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Phase 2 of the axioms epic (axioms-and-reasoner.md §19.3 task 11). Mirrors
+ * Phase 2 of the axioms epic. Mirrors
  * `lib/reason/store.ts`'s TypeScript interfaces field-for-field — those are
  * the actual DB row shapes these routes return, this file is only the wire
  * contract on top of them.
@@ -96,8 +96,8 @@ export type DerivationRunDetail = z.infer<typeof DerivationRunDetailSchema>;
 
 /**
  * GET /api/v1/derivations/runs/\{id\} view the route actually returns, on
- * top of the raw `DerivedFactRow`/`DerivationRunDetail` DB shapes above:
- * axioms-and-reasoner.md §19.6 task 2. `sentence` is `renderClaimSentence`
+ * top of the raw `DerivedFactRow`/`DerivationRunDetail` DB shapes above.
+ * `sentence` is `renderClaimSentence`
  * (readability.ts) rendered per fact; `monotonic`/`monotonicDetail` is
  * `assertMonotonic` (monotonic.ts) re-run over the fact's rule body, once
  * per distinct axiom in the run — decision 3's card "also carries the
@@ -132,8 +132,8 @@ export const DerivationRunEnqueuedSchema = z.object({
 });
 export type DerivationRunEnqueued = z.infer<typeof DerivationRunEnqueuedSchema>;
 
-/** POST /api/v1/derivations/runs/\{id\}/exclusions request body
- *  (axioms-and-reasoner.md §19.7 task 2). Excluding is a per-conclusion
+/** POST /api/v1/derivations/runs/\{id\}/exclusions request body.
+ *  Excluding is a per-conclusion
  *  decision, never re-proposed once excluded — decision 3, "review by rule,
  *  not by fact". */
 export const ExcludeFactsRequestSchema = z.object({

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * POST /api/v1/import/rdf (axioms-and-reasoner.md §19.11, Phase 8 task 2 named
+ * POST /api/v1/import/rdf (named
  * tests). `@/lib/import/rdf` is mocked — its own logic is covered DB-free in
  * `src/lib/import/rdf.test.ts`; this route test only owns request validation,
  * the permission gate and error-to-problem mapping.

@@ -90,6 +90,16 @@ Never abbreviate IRIs with `[]` blank nodes for an entity referenced more
 than once. Use blank nodes only for structurally anonymous
 shapes (e.g. SHACL constraints that are never reused).
 
+Store absolute IRIs, not curies, in triples. The store keeps no record of which
+prefix a term used at write time, so a reader cannot expand a curie back
+(`app/src/lib/shacl/render.ts`).
+
+## Canvas and legend presentation are not graph content
+
+Colour, shape, and canvas position count as UI presentation. The store keeps them as
+a SHACL row, not graph triples (`app/src/lib/store/types.ts`, `putPresentation`). Do
+not treat them as ontology facts when you query or reason over the graph.
+
 ## OWL 2 DL
 
 The ontology targets **OWL 2 DL**, the profile that supports complete reasoning with

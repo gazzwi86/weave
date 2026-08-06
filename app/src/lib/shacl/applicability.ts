@@ -1,6 +1,5 @@
 /**
- * Replaces `assertPathOccurs`'s throw with a report FIELD that never throws
- * (axioms-and-reasoner.md §8.4, Phase 1 task 7).
+ * Replaces `assertPathOccurs`'s throw with a report FIELD that never throws.
  *
  * `assertPathOccurs` (validate.ts, deleted this task) turned "the shape and
  * the model do not share a vocabulary" into a thrown 500 — correct for a

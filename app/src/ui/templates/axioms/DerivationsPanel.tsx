@@ -35,7 +35,7 @@ import { WhyDrawer } from "./WhyDrawer";
 
 /**
  * DerivationsPanel — the Rules → Derivations tab (Phase 3b task 2, wired
- * live in Phase 4 task 6, .claude/plans/axioms-and-reasoner.md §19.7).
+ * live in Phase 4 task 6).
  * Review is BY RULE, not by fact (Part I §3 decision 3): one card per axiom,
  * its plain-English facts underneath with per-fact tick boxes.
  *

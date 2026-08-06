@@ -41,9 +41,8 @@ tool ever changes the published graph.
 - **list_axioms**: The stored axiom registry (checks, derivations, vocabulary),
   optionally filtered by kind/enabled. Each derivation axiom carries its
   rule body text.
-- **competency_check**: Runs every enabled competency question
-  (axioms-and-reasoner.md §16.2, §19.6) against the main graph and reports
-  which ones the model cannot yet answer. A question naming a
+- **competency_check**: Runs every enabled competency question against the
+  main graph and reports which ones the model cannot yet answer. A question naming a
   type/property/entity IRI the model has no word for is reported inert, not
   failing, a different gap from one that ran and found nothing. Pass `id` to
   check a single question instead of the whole set.

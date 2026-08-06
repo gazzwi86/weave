@@ -1,4 +1,4 @@
--- Phase 2 of the axioms epic (axioms-and-reasoner.md §6.2, §19.3 task 8). DDL
+-- Phase 2 of the axioms epic. DDL
 -- only. `derivation_run`/`derived_fact` were deferred from 0024_axioms.sql on
 -- purpose (that migration's header says so): Phase 1 shipped the axiom
 -- registry, Phase 2 is what actually runs a derivation and needs somewhere to

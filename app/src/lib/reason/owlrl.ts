@@ -1,5 +1,5 @@
 /**
- * The fixed OWL 2 RL rule table (axioms-and-reasoner.md §7.1). 13 named
+ * The fixed OWL 2 RL rule table. 13 named
  * CONSTRUCT constants: always loaded, never parsed from user data, never
  * user-editable, monotone by construction, unit-tested against W3C cases
  * (`w3c-rl.test.ts`) and cross-checked against a real reasoner

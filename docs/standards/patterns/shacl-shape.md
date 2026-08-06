@@ -19,7 +19,7 @@ One `sh:NodeShape` per BPMO kind, expressing cardinality and data constraints as
 the authoring form**. Every `sh:property` becomes a form field, so the shape is the single
 source of truth for "what a valid Process looks like".
 
-This document uses `weave:Process` only as an example kind. A `GET /api/ontology/types`
+This document uses `weave:Process` only as an example kind. A `GET /api/v1/types`
 route handler serves the authoritative BPMO kind set. Never hard-code the kind list into
 generated code or shapes.
 
@@ -121,5 +121,5 @@ commit and return HTTP 422 on violation without mutating the store (never mutate
   proving nothing. Always give focus and value nodes explicit types.
 - Scattering one class's constraints across several shapes, or duplicating OWL domain/range as
   SHACL: pick one home per fact.
-- Hard-coding the BPMO kind set instead of reading it from the `GET /api/ontology/types` route
+- Hard-coding the BPMO kind set instead of reading it from the `GET /api/v1/types` route
   handler.

@@ -2,7 +2,6 @@
  * The save-time gate: a derivation axiom's SPARQL must be MONOTONE — adding a
  * conclusion can never make an earlier conclusion untrue — because the
  * fixed-point loop (`fixpoint.ts`) never retracts anything it derives.
- * axioms-and-reasoner.md §7.3.
  *
  * Enforced before save by `lib/axioms/propose.ts scoreAxiomCandidate` (the
  * gate every AI-drafted derivation candidate passes, hit by the interview
@@ -25,7 +24,7 @@ export class MonotonicityError extends Error {
 
 /** Token-boundary regexes over the BLINDED body. `UNION` and `FILTER` are
  *  deliberately absent: both are monotone and allowed. `GRAPH` and `FROM` are
- *  present: the runner owns graph choice (axioms-and-reasoner.md finding (f)),
+ *  present: the runner owns graph choice (finding (f)),
  *  a rule body never names one. */
 export const DENYLIST: readonly string[] = [
   "MINUS",

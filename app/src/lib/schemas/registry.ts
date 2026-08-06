@@ -721,7 +721,7 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "Import a Turtle/N-Triples/RDF-XML/OWL file",
     description:
       "Parses the file through oxigraph and stages EVERY triple as proposal_change " +
-      "rows on ONE new branch (axioms-and-reasoner.md §19.11) — blank nodes " +
+      "rows on ONE new branch — blank nodes " +
       "skolemised deterministically, chunked at 200 triples per change. Never " +
       "writes urn:weave:graph:main or a urn:weave:policy:* graph directly; a human " +
       "merges like any other proposal.",
@@ -960,7 +960,7 @@ const ROUTES_RAW: RouteDef[] = [
     tag: "Reasoner",
     summary: "List the stored axiom registry",
     description:
-      "Checks, derivations and vocabulary axioms (axioms-and-reasoner.md §5), " +
+      "Checks, derivations and vocabulary axioms, " +
       "optionally filtered by kind/enabled.",
     query: [
       { name: "kind", description: "check | derivation | vocabulary" },
@@ -975,9 +975,9 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "OWL vocabulary axioms, rendered as sentences",
     description:
       "Disjoint classes, inverse/functional properties, subclasses and equivalent " +
-      "classes on the main graph, one sentence per axiom (axioms-and-reasoner.md " +
-      "§19.6), plus the `resolution` type/property/entity IRI sets the Vocabulary " +
-      "panel's live enforceability check runs against (§8.6).",
+      "classes on the main graph, one sentence per axiom, plus the `resolution` " +
+      "type/property/entity IRI sets the Vocabulary panel's live enforceability " +
+      "check runs against (§8.6).",
     responses: [
       { status: 200, description: "Vocabulary axioms", schema: VocabularyResponseSchema },
     ],
@@ -1082,7 +1082,7 @@ const ROUTES_RAW: RouteDef[] = [
     tag: "Reasoner",
     summary: "List competency questions with their enforceability verdict",
     description:
-      "Every saved question (axioms-and-reasoner.md §16.2, §19.6 task 4) plus " +
+      "Every saved question plus " +
       "whether it can run at all right now — a question naming a type/property/" +
       "entity IRI the model has no word for is `enforceable: false` " +
       "(`inertReason` names the missing IRI), never blocked from saving.",

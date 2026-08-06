@@ -1,8 +1,8 @@
 import { z } from "zod";
 
 /**
- * Wire contract for GET /api/v1/axioms/vocabulary (Phase 3b task 3,
- * axioms-and-reasoner.md §19.6). Mirrors `lib/store/ontology.ts`'s
+ * Wire contract for GET /api/v1/axioms/vocabulary (Phase 3b task 3
+ * ). Mirrors `lib/store/ontology.ts`'s
  * `VocabularyAxiom`/`VocabResolution` TypeScript interfaces field-for-field,
  * same convention as `reason.ts`.
  */

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * VocabularyPanel — the Vocabulary tab (Phase 3b task 3,
- * axioms-and-reasoner.md §19.6). OWL axioms rendered as sentences, grouped
+ * VocabularyPanel — the Vocabulary tab (Phase 3b task 3
+ * ). OWL axioms rendered as sentences, grouped
  * by type with a count per group. Self-fetching (like AgentPermissionsCard):
  * AxiomsTemplate/AxiomsTabPanels only thread `statements`/`checks` down, so
  * this owns its own fetch + stage round-trip, same as every sibling panel
