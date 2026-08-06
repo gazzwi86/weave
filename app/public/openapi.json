@@ -6620,6 +6620,12 @@
                               },
                               "description": "The union of connected providers' model catalogues (0021)"
                             },
+                            "belowFloorOptions": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "hint": {
                               "type": "string"
                             }
@@ -6627,6 +6633,7 @@
                           "required": [
                             "selected",
                             "options",
+                            "belowFloorOptions",
                             "hint"
                           ],
                           "additionalProperties": false
@@ -6652,6 +6659,12 @@
                               },
                               "description": "The union of connected providers' model catalogues (0021)"
                             },
+                            "belowFloorOptions": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
                             "hint": {
                               "type": "string"
                             }
@@ -6659,6 +6672,7 @@
                           "required": [
                             "selected",
                             "options",
+                            "belowFloorOptions",
                             "hint"
                           ],
                           "additionalProperties": false

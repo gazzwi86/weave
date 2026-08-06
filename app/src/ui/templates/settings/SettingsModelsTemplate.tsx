@@ -50,6 +50,9 @@ export interface TierConfig {
   selected: string | null;
   /** The union of connected providers' model catalogues. */
   options: readonly string[];
+  /** Options measured below the recommended ~35B-parameter model floor
+   * (0033) — undefined/missing is treated as "none measured", never a guess. */
+  belowFloorOptions?: readonly string[];
   hint: string;
 }
 
@@ -169,6 +172,20 @@ function ProviderLine({
 
 const TIERS_NOTE = "gate-tiers-card";
 
+/**
+ * Soft, non-blocking copy for a tier's Select when the picked model is one
+ * `belowFloorOptions` measured under the recommended floor (catalog.ts,
+ * FLOOR_PARAMS_B). Named local options so this doesn't read as "buy an API
+ * key" — capable local models on capable hardware clear the floor too; the
+ * evidence that prompted this was this deployment's hardware, not local
+ * inference generally.
+ */
+const FLOOR_NOTE =
+  "Likely below Weave's recommended ~35B-parameter floor — smaller models " +
+  "tend to silently skip tool calls instead of erroring, which quietly " +
+  "breaks grounding. A larger local model (e.g. Llama 3.3 70B, Qwen2.5 " +
+  "32B+) or a larger hosted model clears it.";
+
 function TiersCard({
   tiers,
   reason,
@@ -207,23 +224,26 @@ function TiersCard({
   return (
     <SideCard title="Model tiers" icon="sparkles">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {pickers.map(([label, value, tier, set]) => (
-          <Select
-            key={label}
-            label={label}
-            value={value}
-            helperText={tier.hint}
-            onChange={(e) => {
-              set(e.target.value);
-              setDirty(true);
-            }}
-          >
-            {value === "" && <option value="">Connect a provider…</option>}
-            {tier.options.map((o) => (
-              <option key={o}>{o}</option>
-            ))}
-          </Select>
-        ))}
+        {pickers.map(([label, value, tier, set]) => {
+          const belowFloor = tier.belowFloorOptions?.includes(value) ?? false;
+          return (
+            <Select
+              key={label}
+              label={label}
+              value={value}
+              helperText={belowFloor ? FLOOR_NOTE : tier.hint}
+              onChange={(e) => {
+                set(e.target.value);
+                setDirty(true);
+              }}
+            >
+              {value === "" && <option value="">Connect a provider…</option>}
+              {tier.options.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </Select>
+          );
+        })}
       </div>
       <p className="mt-2.5 text-xs text-text-subtle">
         Choices are the models your connected providers offer — an unknown model halts the

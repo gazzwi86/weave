@@ -123,12 +123,21 @@ const MODELS_SQL = `
       -- Options are the union of connected providers' catalogues (0021): the
       -- same list serves both tiers, and an empty union is '[]', the honest
       -- "nothing connected offers a model yet" state.
+      -- belowFloorOptions (0033) is the subset of options a model-floor note
+      -- should quietly flag: measured (parameter_size_b IS NOT NULL, so an
+      -- unmeasured model never gets flagged) below the ~30B threshold
+      -- src/lib/ai/catalog.ts sets as a margin under the recommended ~35B
+      -- floor. Kept in sync with FLOOR_PARAMS_B there, same call, two files.
       SELECT jsonb_object_agg(t.tier, jsonb_build_object(
         'selected', t.selected,
         'options', COALESCE((
           SELECT jsonb_agg(DISTINCT m.model)
           FROM provider_model m JOIN ai_provider p ON p.name = m.provider
           WHERE p.status = 'connected'), '[]'::jsonb),
+        'belowFloorOptions', COALESCE((
+          SELECT jsonb_agg(DISTINCT m.model)
+          FROM provider_model m JOIN ai_provider p ON p.name = m.provider
+          WHERE p.status = 'connected' AND m.parameter_size_b < 30), '[]'::jsonb),
         'hint', t.hint
       )) FROM model_tier t),
     'prices', COALESCE((

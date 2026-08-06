@@ -57,7 +57,9 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   if (!found) {
     return problem("notFound", { detail: `No provider named '${provider}'.`, instance });
   }
-  if (probe.status === "connected") await replaceProviderModels(provider, probe.models);
+  if (probe.status === "connected") {
+    await replaceProviderModels(provider, probe.models, undefined, probe.parameterSizesB);
+  }
   const body: SetKeyResponse = {
     provider,
     status: "connected",
