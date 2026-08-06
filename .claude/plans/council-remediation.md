@@ -182,7 +182,7 @@ Close the last gap between the UI and the engine.
 | T2 | Builtin proofs | 1 | done | | gate PASS, test 2286 passed, crap 0 over |
 | T3 | Test oracle | 1 | done | | gate PASS, test 2282 passed, crap 0 over |
 | T4 | Provenance IRIs, stamp, transaction | 1 | done | | gate PASS, test 2286 passed, crap 0 over |
-| T5 | Axiom body versioning | 2 | running | worktree | |
+| T5 | Axiom body versioning | 2 | done | | gate PASS |
 | T6 | Seed depth | 2 | done | | gate PASS |
 | T7 | Documents | 2 | done | | gate PASS |
 | T8 | Agent surface | 2 | done | | gate PASS |
