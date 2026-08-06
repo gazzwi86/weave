@@ -189,6 +189,26 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(search).toHaveBeenCalledWith("espresso", fakeExecutor);
   });
 
+  it("truncates an oversized result and says so, same marker the internal model path uses", async () => {
+    search.mockResolvedValueOnce(
+      Array.from({ length: 500 }, (_, i) => ({
+        kind: "entity",
+        iri: `bellbird:system/${String(i)}`,
+        text: "x".repeat(100),
+        rank: 0.5,
+      })),
+    );
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "search",
+      arguments: { query: "espresso" },
+    });
+    expect(result.isError).not.toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(first.text).toContain("truncated");
+    expect(first.text).not.toContain("bellbird:system/499");
+  });
+
   it("happy path: a write tool (open_proposal) as a contributor", async () => {
     openProposal.mockResolvedValueOnce({ id: "p1", name: "Title", status: "open" });
     const client = await connectedClient(CONTRIBUTOR);
@@ -645,7 +665,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(result.isError).not.toBe(true);
     expect(addProposalChange).toHaveBeenCalledTimes(2);
     const first = (result.content as { type: string; text: string }[])[0];
-    expect(first.text).toContain('"proposalId": "p1"');
+    expect(first.text).toContain('"proposalId":"p1"');
   });
 
   it("lists axioms with their rule bodies", async () => {
@@ -926,7 +946,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     });
     expect(result.isError).not.toBe(true);
     const text = (result.content as { type: string; text: string }[])[0].text;
-    expect(text).toContain('"allowed": true');
+    expect(text).toContain('"allowed":true');
     expect(text).toContain("owlrl:cax-sco");
   });
 
@@ -980,8 +1000,8 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     });
     expect(result.isError).not.toBe(true);
     const first = (result.content as { type: string; text: string }[])[0];
-    expect(first.text).toContain('"asserted": true');
-    expect(first.text).toContain('"proof": null');
+    expect(first.text).toContain('"asserted":true');
+    expect(first.text).toContain('"proof":null');
     expect(getRunWithFacts).not.toHaveBeenCalled();
   });
 
@@ -1040,7 +1060,7 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     });
     expect(result.isError).not.toBe(true);
     const first = (result.content as { type: string; text: string }[])[0];
-    expect(first.text).toContain('"asserted": false');
+    expect(first.text).toContain('"asserted":false');
     expect(first.text).toContain("x is a Base");
     expect(first.text).toContain("owlrl:cax-sco");
   });

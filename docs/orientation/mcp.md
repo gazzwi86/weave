@@ -95,11 +95,17 @@ snapshotted role before doing anything:
 |---|---|---|
 | `open_proposal` | `graph:stage` (Contributor+) | Opens a proposal branch. Returns its id. |
 | `propose_mutations` | `graph:stage` | Stages explicit triples (adds/retractions) on a proposal. A human reviews every change before merge. |
-| `write_wiki_page` | `wiki:edit` (Contributor+) | Stages a wiki page create/update on a proposal. Same review rule. |
+| `write_wiki_page` | `graph:stage` (Contributor+) | Stages a wiki page create/update on a proposal. Same review rule. |
 
 An agent stops at `propose_mutations`/`write_wiki_page`: there is no merge tool.
 Staging is cheap and reversible; merging is a person's own act, done in the app
-(`src/lib/store/merge.ts`).
+(`src/lib/store/merge.ts`). Every write tool declares its permission in the shared
+registry (`src/lib/tools/registry.ts`) and is refused if it names none. There is no
+way to add a write tool here without naming one.
+
+A large result is truncated to fit a model's context, the same budget and
+`[truncated: …]` marker the app's own AI calls get: a clipped answer always says
+so, never reads as a complete one.
 
 ## 5. What's NOT here yet
 
