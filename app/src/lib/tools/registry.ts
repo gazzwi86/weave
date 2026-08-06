@@ -102,25 +102,46 @@ const no = (detail: string): ToolResult => ({ ok: false, detail });
  * `run` takes `never` so that a body typed against its OWN argument shape is still
  * assignable here (a parameter is contravariant, and `never` is assignable to every
  * shape). `runTool` casts once, after the caller has parsed against `inputSchema`.
+ *
+ * DISCRIMINATED ON `access` (council remediation T8, defect 1): a "read" tool may
+ * cost `null` (any authenticated caller), but a "write" tool MUST name a
+ * `Permission` — a write tool with no permission would be reachable, over MCP, by
+ * any caller with a valid token at all, which is the "write reachable over the
+ * wire with no stronger check" gap the council found. Before this, only
+ * `ai/tools.ts`'s `assertModelTool` ever looked at `access`; `mcp/tools.ts`
+ * registered every entry blind and trusted `runTool`'s permission check alone —
+ * fine as long as every write tool happened to declare one, enforced nowhere. The
+ * union makes "happened to" a compile error, and `runTool` (below) re-checks it at
+ * runtime for the one caller that can still construct a bad `AnyTool` around the
+ * type system.
  */
-export interface AnyTool {
-  description: string;
-  access: ToolAccess;
-  /** `null` means "any authenticated caller", which is what the read tools cost. */
-  permission: Permission | null;
-  /** A raw shape, which is what `McpServer.registerTool` takes. */
-  inputSchema: z.ZodRawShape;
-  run: (args: never, ctx: AuthedContext) => Promise<ToolResult>;
-}
+export type AnyTool =
+  | {
+      description: string;
+      access: "read";
+      permission: Permission | null;
+      inputSchema: z.ZodRawShape;
+      run: (args: never, ctx: AuthedContext) => Promise<ToolResult>;
+    }
+  | {
+      description: string;
+      access: "write";
+      permission: Permission;
+      inputSchema: z.ZodRawShape;
+      run: (args: never, ctx: AuthedContext) => Promise<ToolResult>;
+    };
 
 /** Identity function: it exists only to infer `run`'s argument type from `inputSchema`. */
-function tool<S extends z.ZodRawShape>(def: {
-  description: string;
-  access: ToolAccess;
-  permission: Permission | null;
-  inputSchema: S;
-  run: (args: z.infer<z.ZodObject<S>>, ctx: AuthedContext) => Promise<ToolResult>;
-}): typeof def {
+function tool<S extends z.ZodRawShape>(
+  def: (
+    | { access: "read"; permission: Permission | null }
+    | { access: "write"; permission: Permission }
+  ) & {
+    description: string;
+    inputSchema: S;
+    run: (args: z.infer<z.ZodObject<S>>, ctx: AuthedContext) => Promise<ToolResult>;
+  },
+): typeof def {
   return def;
 }
 
@@ -689,6 +710,17 @@ export async function runTool(
 ): Promise<ToolResult> {
   if (ctx.principal === null) {
     return no("Refused: this tool needs a caller identity and this call has none.");
+  }
+  // Belt under the `AnyTool` union above. That union makes a write tool with a
+  // null permission a compile error, so the check below is unreachable to the
+  // type checker, and the local widening keeps it from being typed away. It
+  // exists for a value built past the union: a cast, or a future adapter that
+  // stops using `tool()`. Without it such a value falls through to the `null`
+  // branch and runs for any authenticated caller. Refused here, once, so no
+  // adapter has to remember to check it.
+  const declaredPermission: Permission | null = def.permission;
+  if (def.access === "write" && declaredPermission === null) {
+    return no("Refused: a write tool must declare a permission.");
   }
   if (def.permission !== null && !can(ctx.principal.role, def.permission)) {
     return no(`Refused: role '${ctx.principal.role}' does not hold '${def.permission}'.`);

@@ -7,6 +7,7 @@ import { getPool } from "../db/pool";
 
 import type { FiredFact } from "./fixpoint";
 import {
+  EXPLAINABLE_RUN_STATUSES,
   excludeFacts,
   factKey,
   finishRun,
@@ -19,6 +20,27 @@ import {
   loadRulesFrom,
   termToPremise,
 } from "./store";
+
+// T8 defect 3 (council remediation): a degraded run's fired facts land in
+// derived_fact and, for a main-graph run, urn:weave:graph:derived
+// (reason/run.ts's `executeRun` inserts them before checking `status`) — only
+// 'capped' and 'failed' persist nothing. `latestDerivations` and
+// `findLatestDerivedFact` used to read `status = 'done'` only, so a degraded
+// run's facts were on the graph with no path back to a proof: the exact "the
+// UI shows facts no agent can explain" bug. Pure, so it's covered without a
+// database — the two SQL call sites below just bind this array.
+describe("EXPLAINABLE_RUN_STATUSES", () => {
+  it("includes 'degraded': its fired facts are exactly as trustworthy as a 'done' run's, only possibly incomplete", () => {
+    expect(EXPLAINABLE_RUN_STATUSES).toContain("done");
+    expect(EXPLAINABLE_RUN_STATUSES).toContain("degraded");
+  });
+
+  it("excludes 'capped', 'failed' and 'running': executeRun persists no facts for those, and reading one back would be reading nothing or reading mid-run state", () => {
+    expect(EXPLAINABLE_RUN_STATUSES).not.toContain("capped");
+    expect(EXPLAINABLE_RUN_STATUSES).not.toContain("failed");
+    expect(EXPLAINABLE_RUN_STATUSES).not.toContain("running");
+  });
+});
 
 describe("loadRulesFrom", () => {
   const axiom = (iri: string): Parameters<typeof loadRulesFrom>[0][number] => ({

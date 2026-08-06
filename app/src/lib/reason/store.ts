@@ -247,6 +247,27 @@ export async function insertRun(
 
 export type DerivationRunStatus = "running" | "done" | "capped" | "degraded" | "failed";
 
+/**
+ * Statuses whose `derived_fact` rows are trustworthy enough to read a proof back
+ * from (council remediation T8, defect 3). `executeRun` (reason/run.ts) inserts
+ * facts and, for a main-graph run, writes them into `urn:weave:graph:derived`
+ * for BOTH 'done' and 'degraded' — a degraded run only means some OTHER rule was
+ * skipped (failed `assertMonotonic` or missing a body); the facts it DID fire are
+ * exactly as trustworthy as a 'done' run's, just possibly incomplete. 'capped'
+ * and 'failed' persist nothing at all (`executeRun` returns/throws before
+ * `insertFacts`), so they never have rows to find; named here anyway so the
+ * intent — not just the current absence of rows — is what the query encodes.
+ *
+ * DECISION: allow the lookup for a degraded run, rather than stop persisting its
+ * facts. The alternative (never write a degraded run's facts) would silently
+ * drop real, correctly-derived conclusions just because a different rule on the
+ * same run couldn't compile — worse than showing them with a full, honest proof.
+ */
+export const EXPLAINABLE_RUN_STATUSES: readonly DerivationRunStatus[] = [
+  "done",
+  "degraded",
+];
+
 export async function finishRun(
   x: Executor,
   runId: string,
@@ -317,22 +338,22 @@ export async function listExceptions(x: Executor = getPool()): Promise<Set<strin
   );
 }
 
-/** Distinct axiom IRIs that derived a fact about `subjectIri` in the most
- *  recent 'done' run — the `constraints_for` MCP tool's `derivations` field
- *  (axioms-and-reasoner.md §19.3 task 12). A 'capped'/'degraded'/'failed' run
- *  is not "done": its facts are partial or untrustworthy, so it is skipped
- *  rather than answered from. */
+/** Distinct axiom IRIs that derived a fact about `subjectIri` in the most recent
+ *  EXPLAINABLE run — the `constraints_for` MCP tool's `derivations` field
+ *  (axioms-and-reasoner.md §19.3 task 12). 'done' and 'degraded' both qualify
+ *  (see `EXPLAINABLE_RUN_STATUSES`); 'capped'/'failed'/'running' are skipped. */
 export async function latestDerivations(
   subjectIri: string,
   x: Executor = getPool(),
 ): Promise<string[]> {
   const { rows } = await x.query<{ axiomIri: string }>(
     `WITH latest AS (
-       SELECT id FROM derivation_run WHERE status = 'done' ORDER BY started_at DESC LIMIT 1
+       SELECT id FROM derivation_run
+       WHERE status = ANY($2::text[]) ORDER BY started_at DESC LIMIT 1
      )
      SELECT DISTINCT axiom_iri AS "axiomIri" FROM derived_fact
      WHERE s = $1 AND run_id IN (SELECT id FROM latest)`,
-    [subjectIri],
+    [subjectIri, EXPLAINABLE_RUN_STATUSES],
   );
   return rows.map((r) => r.axiomIri);
 }
@@ -377,11 +398,10 @@ export interface DerivedFactRow {
   status: "pending" | "excluded" | "applied";
 }
 
-/** The most recent 'done' run's `derived_fact` row matching a conclusion's
- *  full term identity — `explain_fact`'s proof lookup (§19.7 task 7). A
- *  'capped'/'degraded'/'failed' run is skipped, same reasoning as
- *  `latestDerivations`: its facts are not something to explain a fact from
- *  when the run that produced them is untrustworthy. */
+/** The most recent EXPLAINABLE run's `derived_fact` row matching a conclusion's
+ *  full term identity — `explain_fact`'s proof lookup (§19.7 task 7). 'done' and
+ *  'degraded' both qualify (see `EXPLAINABLE_RUN_STATUSES`); 'capped'/'failed'/
+ *  'running' are skipped, same reasoning as `latestDerivations`. */
 export async function findLatestDerivedFact(
   s: string,
   p: string,
@@ -393,7 +413,8 @@ export async function findLatestDerivedFact(
 ): Promise<DerivedFactRow | null> {
   const { rows } = await x.query<DerivedFactRow>(
     `WITH latest AS (
-       SELECT id FROM derivation_run WHERE status = 'done' ORDER BY started_at DESC LIMIT 1
+       SELECT id FROM derivation_run
+       WHERE status = ANY($7::text[]) ORDER BY started_at DESC LIMIT 1
      )
      SELECT run_id AS "runId", seq, axiom_iri AS "axiomIri", iteration, s, p, o,
             o_kind AS "oKind", o_datatype AS "oDatatype", o_lang AS "oLang",
@@ -403,7 +424,7 @@ export async function findLatestDerivedFact(
        AND s = $1 AND p = $2 AND o = $3 AND o_kind = $4
        AND o_datatype = $5 AND o_lang = $6
      LIMIT 1`,
-    [s, p, o, oKind, oDatatype, oLang],
+    [s, p, o, oKind, oDatatype, oLang, EXPLAINABLE_RUN_STATUSES],
   );
   return rows.at(0) ?? null;
 }

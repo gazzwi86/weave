@@ -12,15 +12,21 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
+import { forModel } from "../ai/tools";
 import { getPool, type Executor } from "../db/pool";
 import { GRAPH_TOOLS, runTool, type ToolResult } from "../tools/registry";
 
 import type { AgentPrincipal } from "./tokens";
 
-/** `ok` becomes the pretty-printed value; a refusal becomes an `isError` result. */
+/**
+ * `ok` becomes the value, run through the SAME budget/truncation `forModel` gives
+ * the internal model path (ai/tools.ts) — an external agent's context is exactly as
+ * finite, and before this fix nothing here said so: a caller got a clipped result
+ * indistinguishable from a complete one. A refusal becomes an `isError` result.
+ */
 const toCallToolResult = (result: ToolResult): CallToolResult =>
   result.ok
-    ? { content: [{ type: "text", text: JSON.stringify(result.value, null, 2) }] }
+    ? { content: [{ type: "text", text: forModel(result.value) }] }
     : { content: [{ type: "text", text: result.detail }], isError: true };
 
 /**
