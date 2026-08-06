@@ -14,12 +14,18 @@ const NO_BNODES = new Map<string, string>();
 describe("renderIri", () => {
   it("compresses a known namespace to a prefixed name", () => {
     expect(renderIri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type")).toBe("rdf:type");
-    expect(renderIri("https://weave.dev/ns#Espresso")).toBe("weave:Espresso");
+    // weave: binds https://weave.io/ontology/ — the namespace every producer
+    // and reader uses (lib/iri.ts W). https://weave.dev/ns# was a second
+    // spelling nothing else in the repo used (.TASKS.md finding, resolved).
+    expect(renderIri("https://weave.io/ontology/Espresso")).toBe("weave:Espresso");
+    expect(renderIri("https://weave.dev/ns#Espresso")).toBe(
+      "<https://weave.dev/ns#Espresso>",
+    );
   });
 
   it("falls back to a full IRI when the local part is not a safe name", () => {
-    expect(renderIri("https://weave.dev/ns#9lives")).toBe(
-      "<https://weave.dev/ns#9lives>",
+    expect(renderIri("https://weave.io/ontology/9lives")).toBe(
+      "<https://weave.io/ontology/9lives>",
     );
     expect(renderIri("urn:weave:graph:main")).toBe("<urn:weave:graph:main>");
   });
@@ -72,14 +78,14 @@ describe("canonicalBnodes", () => {
 
 describe("serializeTurtle", () => {
   const triples: Triple[] = [
-    t(iri("https://weave.dev/ns#b"), iri("http://purl.org/dc/terms/title"), {
+    t(iri("https://weave.io/ontology/b"), iri("http://purl.org/dc/terms/title"), {
       kind: "literal",
       value: "Bee",
     }),
     t(
-      iri("https://weave.dev/ns#a"),
+      iri("https://weave.io/ontology/a"),
       iri("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"),
-      iri("https://weave.dev/ns#Thing"),
+      iri("https://weave.io/ontology/Thing"),
     ),
   ];
 
@@ -98,13 +104,26 @@ describe("serializeTurtle", () => {
       [
         "@prefix dcterms: <http://purl.org/dc/terms/> .",
         "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .",
-        "@prefix weave: <https://weave.dev/ns#> .",
+        "@prefix weave: <https://weave.io/ontology/> .",
         "",
         "weave:a rdf:type weave:Thing .",
         'weave:b dcterms:title "Bee" .',
         "",
       ].join("\n"),
     );
+  });
+
+  it("does not declare a prefix for a full IRI that merely contains 'prefix:'", () => {
+    // <urn:weave:graph:main> contains the substring "weave:" but uses no
+    // weave: prefixed name, so no @prefix weave: line may appear.
+    const out = serializeTurtle([
+      t(iri("urn:weave:graph:main"), iri("http://purl.org/dc/terms/title"), {
+        kind: "literal",
+        value: "Main",
+      }),
+    ]);
+    expect(out).not.toContain("@prefix weave:");
+    expect(out).toContain("@prefix dcterms:");
   });
 
   it("collapses duplicate statements", () => {
@@ -127,20 +146,20 @@ describe("serializeTurtle", () => {
 // same parser the SPARQL store uses.
 describe("serializeTurtle round trip", () => {
   const nasty: Triple[] = [
-    t(iri("https://weave.dev/ns#a"), iri("http://purl.org/dc/terms/title"), {
+    t(iri("https://weave.io/ontology/a"), iri("http://purl.org/dc/terms/title"), {
       kind: "literal",
       value: 'say "hi"\nover a caffè — \\ backslash\ttab',
     }),
-    t(iri("urn:weave:graph:main"), iri("https://weave.dev/ns#odd local"), {
+    t(iri("urn:weave:graph:main"), iri("https://weave.io/ontology/odd local"), {
       kind: "literal",
       value: "3",
       datatype: "http://www.w3.org/2001/XMLSchema#integer",
     }),
-    t({ kind: "bnode", value: "zz" }, iri("https://weave.dev/ns#p"), {
+    t({ kind: "bnode", value: "zz" }, iri("https://weave.io/ontology/p"), {
       kind: "bnode",
       value: "aa",
     }),
-    t(iri("https://weave.dev/ns#a"), iri("https://weave.dev/ns#note"), {
+    t(iri("https://weave.io/ontology/a"), iri("https://weave.io/ontology/note"), {
       kind: "literal",
       value: "en tag",
       lang: "en-GB",

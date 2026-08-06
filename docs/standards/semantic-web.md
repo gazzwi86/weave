@@ -9,7 +9,7 @@ resource: docs/standards/semantic-web.md
 
 # Semantic Web Standards
 
-**ADVISORY**: whole document. Semantic-web modelling guidance. No reasoner or ontology check runs in CI today. The CI-reasoning steps described below are design intent, not wired gates.
+**ADVISORY**: whole document. Semantic-web modelling guidance. The product ships an on-demand derivation reasoner (`app/src/lib/reason/`, `.SPEC.md` section 10). No reasoner or ontology check runs in CI. The CI-reasoning steps described below are design intent, not wired gates.
 
 The ontology layer builds on the full W3C semantic web stack: RDF/OWL 2 DL,
 SHACL, SPARQL 1.1, SKOS, and PROV-O, held as quads in Postgres and queried through the
@@ -115,7 +115,7 @@ weave:assignedTo
 | Role-chain axioms combined with universal restrictions on the same property      | Can breach DL decidability                                            |
 
 The ontology stays DL-shaped as authoring discipline. No CI reasoner enforces
-it. The reasoner Weave builds (axioms-and-reasoner.md) implements OWL 2 RL
+it. The reasoner Weave ships (`app/src/lib/reason/`) implements OWL 2 RL
 entailment over the ontology, not DL classification: sound but incomplete for
 DL. Nothing runs HermiT or any other DL reasoner in CI.
 
@@ -362,17 +362,20 @@ per-version snapshots minted at publish, a per-version graph of inferred facts, 
 `?version=<iri|semver|latest>` resolution with a 404 for an unknown version. None of it
 exists, and nobody has chosen an IRI scheme for it yet. Do not invent one.
 
-The inference half of that design is further away than the rest. There is **no OWL or
-RDFS reasoner anywhere in this codebase**, so nothing materialises entailments, nothing
-enforces a reasoner budget, and no surface may claim a consistency check ran
-(`.SPEC.md` §10, P6 decisions). Building the snapshot half does not require the
-reasoner half. Do not plan them as one piece of work.
+A derivation reasoner exists (`app/src/lib/reason/`, `.SPEC.md` section 10). It
+forward-chains monotone CONSTRUCT rules and OWL 2 RL builtins to a naive
+fixpoint, capped at 12 iterations and 20,000 derived facts. Each run loads the
+whole graph into an in-process oxigraph WASM store and writes to one graph,
+`urn:weave:graph:derived`, never to a per-version inferred graph. No surface
+may claim a consistency check ran, because none runs (P6 decisions). Building
+the snapshot half does not require per-version inference. Do not plan them as
+one piece of work.
 
 ## Data classification & sensitive-data handling
 
 ODRL policy enforcement is **not** in scope. Instead, **SHACL constraints plus
 data-classification properties** on data assets express PII and sensitive-data handling.
-The planned `may_i` merge-gate tool (axioms-and-reasoner.md) is SHACL-based for exactly
+The `may_i` merge-gate tool (`app/src/lib/tools/registry.ts`) is SHACL-based for exactly
 this reason: no `odrl:` triples anywhere in the model.
 
 - Classify data assets with a `weave:dataClassification` property whose object is one of a

@@ -52,12 +52,12 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
     await tx.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
     await addQuads(tx, PUBLISHED_GRAPH, [
       {
-        s: { kind: "iri", value: "https://weave.dev/ns#Espresso" },
+        s: { kind: "iri", value: "https://weave.io/ontology/Espresso" },
         p: { kind: "iri", value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" },
-        o: { kind: "iri", value: "https://weave.dev/ns#Product" },
+        o: { kind: "iri", value: "https://weave.io/ontology/Product" },
       },
       {
-        s: { kind: "iri", value: "https://weave.dev/ns#Espresso" },
+        s: { kind: "iri", value: "https://weave.io/ontology/Espresso" },
         p: { kind: "iri", value: "http://purl.org/dc/terms/title" },
         o: { kind: "literal", value: "Espresso", lang: "en" },
       },

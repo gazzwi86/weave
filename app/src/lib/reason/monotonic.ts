@@ -4,9 +4,12 @@
  * fixed-point loop (`fixpoint.ts`) never retracts anything it derives.
  * axioms-and-reasoner.md §7.3.
  *
- * Enforced at save (`reason/store.ts stageAxiom`, hit by the API route, the
- * AI-draft gate and the MCP tool) and re-checked at load: a rule failing here
- * at load time is skipped, never silently dropped (the `shapes.ts` lesson).
+ * Enforced before save by `lib/axioms/propose.ts scoreAxiomCandidate` (the
+ * gate every AI-drafted derivation candidate passes, hit by the interview
+ * engine) and re-checked at load by `reason/store.ts loadRulesFrom`: a rule
+ * failing at load lands in `skipped` with its message, never silently
+ * dropped. `derivationsDerive.ts` and the run route re-run it for the
+ * per-axiom verdict a steward sees.
  */
 import { assertWithinLimits, queryForm, stripLiteralsAndIris } from "../sparql/store";
 import { parseTemplate, splitConstruct, type RuleParts } from "./rules";

@@ -34,7 +34,10 @@ const PREFIXES: Readonly<Record<string, string>> = {
   schema: "https://schema.org/",
   sh: "http://www.w3.org/ns/shacl#",
   skos: "http://www.w3.org/2004/02/skos/core#",
-  weave: "https://weave.dev/ns#",
+  // The one weave: namespace, same binding as lib/iri.ts `W` and every other
+  // producer/reader. A second spelling (https://weave.dev/ns#) lived only here
+  // until 2026-08-06; nothing ever minted an IRI under it.
+  weave: "https://weave.io/ontology/",
   xsd: "http://www.w3.org/2001/XMLSchema#",
 };
 
@@ -98,10 +101,18 @@ export function canonicalBnodes(triples: readonly Triple[]): Map<string, string>
   return new Map(sorted.map((label, i) => [label, `b${String(i)}`]));
 }
 
+/**
+ * A prefixed name is a whole token: line start, after a space, or after `^^`
+ * (a literal's datatype). A bare substring match also fires on `weave:` inside
+ * `<urn:weave:graph:main>`, declaring a prefix no statement uses — which is
+ * wrong Turtle hygiene and, before 2026-08-06, advertised a namespace no data
+ * was under.
+ */
 function usedPrefixes(body: readonly string[]): string[] {
-  return PREFIX_ENTRIES.filter(([prefix]) =>
-    body.some((line) => line.includes(`${prefix}:`)),
-  ).map(([prefix, ns]) => `@prefix ${prefix}: <${ns}> .`);
+  return PREFIX_ENTRIES.filter(([prefix]) => {
+    const token = new RegExp(`(?:^|[\\s^])${prefix}:`);
+    return body.some((line) => token.test(line));
+  }).map(([prefix, ns]) => `@prefix ${prefix}: <${ns}> .`);
 }
 
 /**

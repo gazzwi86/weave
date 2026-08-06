@@ -57,7 +57,7 @@ async function runImport(filename: string, text: string, id = "p1") {
 describe("importRdf", () => {
   it("stages every parsed triple through one proposal and writes no graph", async () => {
     const ttl = `
-      @prefix weave: <https://weave.dev/ns#> .
+      @prefix weave: <https://weave.io/ontology/> .
       <urn:x:a> weave:label "Alpha" .
       <urn:x:a> weave:label "Beta" .
       <urn:x:b> weave:label "Gamma" .
@@ -73,7 +73,7 @@ describe("importRdf", () => {
 
   it("skolemises blank nodes deterministically across two imports", async () => {
     const ttl = `
-      @prefix weave: <https://weave.dev/ns#> .
+      @prefix weave: <https://weave.io/ontology/> .
       <urn:x:shape> weave:property [ weave:path <urn:x:knows> ] .
     `;
     const irisOf = (): string[] =>
@@ -125,12 +125,12 @@ describe("importRdf", () => {
     const lit = (v: string): Term => ({ kind: "literal", value: v });
     const fixture: Triple[] = [
       {
-        s: iri("https://weave.dev/ns#Espresso"),
-        p: iri("https://weave.dev/ns#hasComponent"),
-        o: iri("https://weave.dev/ns#Boiler"),
+        s: iri("https://weave.io/ontology/Espresso"),
+        p: iri("https://weave.io/ontology/hasComponent"),
+        o: iri("https://weave.io/ontology/Boiler"),
       },
       {
-        s: iri("https://weave.dev/ns#Espresso"),
+        s: iri("https://weave.io/ontology/Espresso"),
         p: iri("http://www.w3.org/2000/01/rdf-schema#label"),
         o: lit("Espresso machine"),
       },
