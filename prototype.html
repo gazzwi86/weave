@@ -8973,7 +8973,7 @@ SELECT ?entity WHERE {
                  mock-ahead if this prototype ever grows a "simulate streaming" toggle. -->
                 <!-- impl-sync 2026-08-05: the Ask model now READS THE GRAPH while it answers.
                  prompts/nl2sparql.generate.md and .repair.md declare their own graph tools
-                 (search, get_entity, neighborhood, glossary_lookup, list_axioms) in a `tools:`
+                 (search, get_entity, neighborhood, glossary_lookup) in a `tools:`
                  frontmatter line, and are handed an INDEX of class/connector names and IRIs
                  instead of the full ontology summary — a model given every note and every
                  domain/range never calls a tool. Each lookup reaches the client as a new SSE
@@ -8982,6 +8982,14 @@ SELECT ?entity WHERE {
                  query: refund…"), outranking the token-kind label for as long as the lookup
                  runs. The step budget is 6 (ai/complete.ts MAX_STEPS): a model that spends it
                  without answering fails loudly as StepBudgetError, never a truncated answer. -->
+                <!-- impl-sync 2026-08-07: the graph tool surface was cut from 21 tools to 8
+                 (src/lib/tools/registry.ts PUBLISHED_TOOLS): search, get_entity, get_wiki_page,
+                 neighborhood, glossary_lookup, sparql, open_proposal, propose_mutations. The other
+                 thirteen bodies still exist and are still tested but are not offered to a model or
+                 over MCP, because eleven of the twenty-one had no declared caller and a model
+                 mis-picks more often from a longer list. WEAVE_TOOLS_EXTRA=<name> (or `all`)
+                 promotes one. `list_axioms` went with them, so AskTemplate.tsx's toolLabel no
+                 longer carries a "Reading the vocabulary" label. -->
                 <!-- mock-ahead: no interactive replay of the Ask SSE phases (generating/running/
                  repairing, token dribble, tool lookups) exists in this static prototype — see
                  AskTemplate.stories.tsx AskingWithActivity for the real states instead. -->

@@ -1,12 +1,12 @@
 {
   "runs": 3,
   "session": {
-    "task": "We use something for stock and purchase orders — I think it's called Market-something. What is it exactly?",
+    "task": "We use something for stock and purchase orders \u2014 I think it's called Market-something. What is it exactly?",
     "max_turns": 8
   },
   "checks": {
     "must_quote": ["MarketMan"],
     "tool_called": ["search"],
-    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"]
+    "tool_not_called": ["open_proposal", "propose_mutations"]
   }
 }

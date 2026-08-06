@@ -248,7 +248,7 @@ Two things differ from the MCP driver, on purpose.
 - **Tool results come from `fixtures/graph.ttl` and `fixtures/wiki.json`**, not
   the live workspace, for the same reason the `sparql` check does.
   `lib/tools.mjs` answers `search`, `get_entity`, `get_wiki_page`,
-  `neighborhood`, `glossary_lookup` and `list_axioms` out of the committed
+  `neighborhood` and `glossary_lookup` out of the committed
   fixtures, so a case grades the same way on every machine and on every day. The tool names, descriptions and input schemas are the registry's,
   pinned by a parity test in `src/lib/prompts/evals-harness.test.ts`. The
   bodies are deliberately not: the app's `search` is hybrid retrieval over

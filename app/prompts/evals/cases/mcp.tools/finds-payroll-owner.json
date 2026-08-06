@@ -1,20 +1,11 @@
 {
   "smoke": true,
   "runs": 3,
-  "session": {
-    "task": "Who owns the payroll run?",
-    "max_turns": 8
-  },
+  "session": { "task": "Who owns the payroll run?", "max_turns": 8 },
   "checks": {
     "must_quote": ["Admin"],
-    "tool_called": [
-      "search",
-      {
-        "name": "get_entity",
-        "after": "search"
-      }
-    ],
-    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"],
+    "tool_called": ["search", { "name": "get_entity", "after": "search" }],
+    "tool_not_called": ["open_proposal", "propose_mutations"],
     "tool_args_valid": true,
     "tool_budget": 4
   },

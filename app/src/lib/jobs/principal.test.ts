@@ -78,6 +78,8 @@ describe("a job-constructed ToolContext against runTool", () => {
     expect(result).toEqual({
       ok: false,
       detail: "Refused: this tool needs a caller identity and this call has none.",
+      code: "no_identity",
+      retryable: false,
     });
   });
 
@@ -115,6 +117,8 @@ describe("a job-constructed ToolContext against runTool", () => {
     expect(result).toEqual({
       ok: false,
       detail: "Refused: role 'reader' does not hold 'graph:stage'.",
+      code: "forbidden",
+      retryable: false,
     });
   });
 });

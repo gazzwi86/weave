@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { GRAPH_TOOLS } from "@/lib/tools/registry";
+import { PUBLISHED_TOOLS } from "@/lib/tools/registry";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -64,12 +64,13 @@ describe("POST /api/mcp — auth", () => {
     });
     const client = await connect("wvat_valid");
     const { tools } = await client.listTools();
-    // Derived from the registry, not hardcoded. A bare count here made every
+    // Derived from `PUBLISHED_TOOLS`, not hardcoded. A bare count here made every
     // phase that adds a tool edit the same line, and three of them collided on
     // it in one day. What this test is actually for is that the HTTP surface
-    // serves the registry whole, so that is what it asserts.
+    // serves the published set, so that is what it asserts — the SET's contents
+    // are pinned by name in src/lib/mcp/tools.test.ts, which is the contract.
     expect(tools.map((t) => t.name).toSorted((a, b) => a.localeCompare(b))).toEqual(
-      Object.keys(GRAPH_TOOLS).toSorted((a, b) => a.localeCompare(b)),
+      [...PUBLISHED_TOOLS].toSorted((a, b) => a.localeCompare(b)),
     );
   });
 });

@@ -251,24 +251,6 @@ export const FIXTURE_TOOLS = {
       return found ?? `No glossary term '${term}'.`;
     },
   },
-
-  list_axioms: {
-    description:
-      "The stored axiom registry (checks, derivations, vocabulary),\n" +
-      "optionally filtered by kind/enabled. Each derivation axiom carries its\n" +
-      "rule body text.",
-    schema: z.object({
-      kind: z.enum(["check", "derivation", "vocabulary"]).optional(),
-      enabled: z.boolean().optional(),
-    }),
-    // The axiom registry lives in Postgres, not in the graph, so the fixture
-    // holds none. Saying so is the honest answer for this graph; inventing
-    // axioms would grade the model against rules the app never stored.
-    run: async () => ({
-      axioms: [],
-      note: "This graph has no stored axioms.",
-    }),
-  },
 };
 
 /**

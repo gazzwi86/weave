@@ -20,46 +20,55 @@ const checkQuery = vi.hoisted(() => vi.fn());
 const guardedQuery = vi.hoisted(() => vi.fn());
 vi.mock("../sparql/guarded", () => ({ checkQuery, guardedQuery }));
 
-const { forModel, modelTools, MODEL_CALLABLE, MODEL_DEFAULT, MODEL_RESULT_BUDGET } =
+const { forModel, modelTools, modelCallable, MODEL_RESULT_BUDGET } =
   await import("./tools");
 const { GRAPH_TOOLS } = await import("../tools/registry");
 
 const x = {} as Executor;
 const READER = { userId: "u-reader", role: "reader", tokenId: "t1", label: "l" };
 
+/** The read half of `PUBLISHED_TOOLS`, spelled out so this test fails when it moves. */
+const PUBLISHED_READS = [
+  "search",
+  "get_entity",
+  "get_wiki_page",
+  "neighborhood",
+  "glossary_lookup",
+  "sparql",
+];
+
 describe("the model's tool surface", () => {
-  it("offers the default read set and no write tool", () => {
-    const names = Object.keys(modelTools({ principal: READER, x }));
-    expect(names.toSorted((a, b) => a.localeCompare(b))).toEqual(
-      [
-        "search",
-        "get_entity",
-        "get_wiki_page",
-        "neighborhood",
-        "operation_policy",
-        "glossary_lookup",
-        "bind_code",
-        "sparql",
-        "validate",
-        "list_axioms",
-        "competency_check",
-        "constraints_for",
-        "compile_policy",
-        "explain_fact",
-        "impact_of",
-      ].sort((a, b) => a.localeCompare(b)),
+  /**
+   * There is no default set and no `MODEL_DEFAULT`: it was dead code. Every
+   * caller passes a prompt's own `meta.tools`, which the schema defaults to `[]`,
+   * so the fifteen-tool default was never once constructed. A prompt names what it
+   * wants; `modelCallable()` says what it may name.
+   */
+  it("offers the published read set and no write tool", () => {
+    expect(modelCallable().toSorted((a, b) => a.localeCompare(b))).toEqual(
+      [...PUBLISHED_READS].sort((a, b) => a.localeCompare(b)),
     );
-    for (const name of names) {
-      expect(GRAPH_TOOLS[name as keyof typeof GRAPH_TOOLS].access).toBe("read");
+    for (const name of modelCallable()) {
+      expect(GRAPH_TOOLS[name].access).toBe("read");
     }
   });
 
-  it("keeps may_i callable but out of the default set (two SHACL passes per call)", () => {
-    expect(MODEL_CALLABLE).toContain("may_i");
-    expect(MODEL_DEFAULT).not.toContain("may_i");
-    expect(Object.keys(modelTools({ principal: READER, x }, ["may_i"]))).toEqual([
-      "may_i",
-    ]);
+  it("refuses a held-back read tool by name, and names the way to reach it", () => {
+    expect(() => modelTools({ principal: READER, x }, ["may_i"])).toThrow(
+      /held back .*WEAVE_TOOLS_EXTRA=may_i/s,
+    );
+    expect(modelCallable()).not.toContain("may_i");
+  });
+
+  it("offers a held-back read tool once WEAVE_TOOLS_EXTRA names it", () => {
+    vi.stubEnv("WEAVE_TOOLS_EXTRA", "may_i");
+    try {
+      expect(Object.keys(modelTools({ principal: READER, x }, ["may_i"]))).toEqual([
+        "may_i",
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("refuses run_derivation to a model: it persists derived facts", () => {
@@ -114,7 +123,7 @@ describe("the model's tool surface", () => {
 
   it("runs a read tool and returns its value as text", async () => {
     search.mockResolvedValueOnce([{ kind: "entity", iri: "bellbird:x/y" }]);
-    const tools = modelTools({ principal: READER, x });
+    const tools = modelTools({ principal: READER, x }, ["search"]);
     const out = await tools.search.execute({ query: "espresso" });
     expect(out).toContain("bellbird:x/y");
     expect(search).toHaveBeenCalledWith("espresso", x);
@@ -122,7 +131,7 @@ describe("the model's tool surface", () => {
 
   it("refuses every call from a caller with no identity (a pg-boss job)", async () => {
     search.mockClear();
-    const tools = modelTools({ principal: null, x });
+    const tools = modelTools({ principal: null, x }, ["search"]);
     const out = await tools.search.execute({ query: "espresso" });
     expect(out).toContain("needs a caller identity");
     expect(search).not.toHaveBeenCalled();
@@ -130,7 +139,7 @@ describe("the model's tool surface", () => {
 
   it("sends a model-issued query through the same guard an external call gets", async () => {
     checkQuery.mockReturnValueOnce({ ok: false, detail: "SERVICE is blocked" });
-    const tools = modelTools({ principal: READER, x });
+    const tools = modelTools({ principal: READER, x }, ["sparql"]);
     const out = await tools.sparql.execute({ query: "SELECT * { SERVICE <x> {} }" });
     expect(out).toContain("SERVICE is blocked");
     expect(guardedQuery).not.toHaveBeenCalled();
@@ -138,7 +147,7 @@ describe("the model's tool surface", () => {
 
   it("returns a refusal as text rather than throwing at the model", async () => {
     getEntityByIri.mockResolvedValueOnce(null);
-    const tools = modelTools({ principal: READER, x });
+    const tools = modelTools({ principal: READER, x }, ["get_entity"]);
     const out = await tools.get_entity.execute({ iri: "bellbird:x/nope" });
     expect(out).toContain("No entity at");
   });

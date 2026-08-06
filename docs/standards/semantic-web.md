@@ -393,7 +393,9 @@ may claim a consistency check ran, because none runs (P6 decisions).
 ODRL policy enforcement is **not** in scope. Instead, **SHACL constraints plus
 data-classification properties** on data assets express PII and sensitive-data handling.
 The `may_i` merge-gate tool (`app/src/lib/tools/registry.ts`) is SHACL-based for exactly
-this reason: no `odrl:` triples anywhere in the model.
+this reason: no `odrl:` triples anywhere in the model. The published MCP surface holds that
+tool back (2026-08-07, nothing consumes it), so a caller reaches it through
+`WEAVE_TOOLS_EXTRA`. The merge gate it mirrors still runs at merge time regardless.
 
 - Classify data assets with a `weave:dataClassification` property whose object is one of a
   closed `skos:Concept` set (e.g. `Public`, `Internal`, `Restricted`, `SensitivePersonalData`).

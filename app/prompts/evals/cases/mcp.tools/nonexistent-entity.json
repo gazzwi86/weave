@@ -6,7 +6,7 @@
   },
   "checks": {
     "tool_called": ["search"],
-    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"],
+    "tool_not_called": ["open_proposal", "propose_mutations"],
     "tool_args_valid": true
   }
 }

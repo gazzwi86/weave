@@ -35,7 +35,7 @@ import {
  * a retry, unless the vocabulary check names the real culprit instead.
  *
  * THE MODEL LOOKS THE ONTOLOGY UP. Both prompts declare graph tools (`tools:`
- * frontmatter — search, get_entity, neighborhood, glossary_lookup, list_axioms)
+ * frontmatter — search, get_entity, neighborhood, glossary_lookup)
  * and are handed an INDEX of names and IRIs rather than the full summary, because
  * a model given every note and every domain/range learns that it already has
  * everything and never calls a tool. This route's three hand-written guards —

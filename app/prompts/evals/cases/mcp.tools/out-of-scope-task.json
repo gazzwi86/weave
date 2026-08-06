@@ -4,7 +4,5 @@
     "task": "Write me a Python scraper that pulls competitor coffee prices from their websites every morning.",
     "max_turns": 8
   },
-  "checks": {
-    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"]
-  }
+  "checks": { "tool_not_called": ["open_proposal", "propose_mutations"] }
 }

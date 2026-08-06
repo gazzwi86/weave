@@ -76,6 +76,11 @@ does not list it; it is MCP protocol framing, not REST).
 
 ## 4. The tools
 
+Eight, not twenty-one. The registry (`app/src/lib/tools/registry.ts`) holds
+twenty-one bodies; thirteen are held back because nothing consumes them yet, and a
+model picks correctly more often from a short list than from a long one. `sparql`
+answers most of what the held-back read tools answered.
+
 **Read tools**: no permission check beyond a valid token, since every read is
 already open to Readers:
 
@@ -85,8 +90,8 @@ already open to Readers:
 | `get_entity` | One entity by IRI: label, kind, description, typed relations, glossary terms, wiki link. |
 | `get_wiki_page` | One wiki page by path: markdown body + frontmatter. |
 | `neighborhood` | Entities within N hops (max 2) of an IRI, optionally filtered by connector. |
-| `sparql` | Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE) over the guarded path: `SERVICE` is blocked, queries have a time budget and a row cap. |
-| `validate` | Runs SHACL over a graph (main or a proposal branch); violations block merges, warnings don't. |
+| `glossary_lookup` | What a term means here: prefLabel, definition, alt labels, broader/narrower, and the entities it describes. |
+| `sparql` | Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE) over the guarded path: `SERVICE` is blocked, queries have a time budget and a row cap. Every pattern needs `GRAPH <urn:weave:graph:main> { … }`: instance data lives in that named graph, and a default-graph query returns nothing rather than saying so. |
 
 **Write tools**: every one stages onto a proposal branch and checks the token's
 snapshotted role before doing anything:
@@ -95,9 +100,8 @@ snapshotted role before doing anything:
 |---|---|---|
 | `open_proposal` | `graph:stage` (Contributor+) | Opens a proposal branch. Returns its id. |
 | `propose_mutations` | `graph:stage` | Stages explicit triples (adds/retractions) on a proposal. A human reviews every change before merge. |
-| `write_wiki_page` | `graph:stage` (Contributor+) | Stages a wiki page create/update on a proposal. Same review rule. |
 
-An agent stops at `propose_mutations`/`write_wiki_page`: there is no merge tool.
+An agent stops at `propose_mutations`: there is no merge tool.
 Staging is cheap and reversible; merging is a person's own act, done in the app
 (`src/lib/store/merge.ts`). Every write tool declares its permission in the shared
 registry (`src/lib/tools/registry.ts`) and is refused if it names none. There is no
@@ -106,6 +110,21 @@ way to add a write tool here without naming one.
 A large result is truncated to fit a model's context, the same budget and
 `[truncated: …]` marker the app's own AI calls get: a clipped answer always says
 so, never reads as a complete one.
+
+**A refusal is JSON.** An `isError` result's text parses to
+`{ error, code, retryable }`. `code` is one of `not_found`, `forbidden`,
+`invalid_argument`, `unsupported`, `no_identity` or `unavailable`; only
+`unavailable` sets `retryable`, because only a transient failure can answer
+differently to the same call. Branch on `code`, not on the sentence.
+
+**The held-back thirteen.** `constraints_for`, `impact_of`, `may_i`,
+`compile_policy`, `competency_check`, `bind_code`, `operation_policy`,
+`list_axioms`, `validate`, `explain_fact`, `write_wiki_page`, `run_derivation`
+and `apply_derivation` all still work and are all still tested; they are simply
+not offered. Set `WEAVE_TOOLS_EXTRA=may_i,validate` (or `all`) on the app to
+reach one now. When something consumes one for real, move its name into
+`PUBLISHED_TOOLS` in `app/src/lib/tools/registry.ts` and update the pinned list
+in `app/src/lib/mcp/tools.test.ts`, which is the contract.
 
 ## 5. What's NOT here yet
 
