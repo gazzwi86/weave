@@ -17,7 +17,13 @@
  */
 import { z } from "zod";
 
-import { GRAPH_TOOLS, runTool, type ToolContext, type ToolName } from "../tools/registry";
+import {
+  enabledTools,
+  GRAPH_TOOLS,
+  runTool,
+  type ToolContext,
+  type ToolName,
+} from "../tools/registry";
 
 /**
  * How many characters of tool output go back into the model's context. A
@@ -93,31 +99,18 @@ export interface ToolCallRecord {
   value: unknown;
 }
 
-/** Every tool a model may call at all: the registry's read half. */
-export const MODEL_CALLABLE: ToolName[] = (Object.keys(GRAPH_TOOLS) as ToolName[]).filter(
-  (name) => GRAPH_TOOLS[name].access === "read",
-);
-
-/**
- * What a prompt gets when it names no subset. Every model-callable tool EXCEPT
- * `may_i`, which costs two SHACL passes plus a fixpoint run per call: a model that
- * can reach it on any turn will reach it on most of them. It stays callable, so a
- * prompt whose job is "would this change be legal" asks for it by name and pays
- * that cost on purpose. This is a budget decision, not an access decision: the
- * access boundary is read against write, and it lives in the registry.
- */
-export const MODEL_DEFAULT: ToolName[] = MODEL_CALLABLE.filter(
-  (name) => name !== "may_i",
-);
+/** Every tool a model may call at all: the PUBLISHED set's read half. */
+export const modelCallable = (): ToolName[] =>
+  enabledTools().filter((name) => GRAPH_TOOLS[name].access === "read");
 
 /**
  * The one name check, shared by `modelTools` and by the PROMPT LOADER
  * (src/lib/prompts/index.ts). A prompt declares its own `tools:` list, and the
- * loader runs this over it so a typo or a write tool dies when the asset is read
- * rather than when a model call is already in flight — the same stance the rest
- * of the frontmatter takes.
+ * loader runs this over it so a typo, a write tool or a held-back tool dies when
+ * the asset is read rather than when a model call is already in flight — the same
+ * stance the rest of the frontmatter takes.
  *
- * @throws when the name is unknown, or names a write tool.
+ * @throws when the name is unknown, held back, or names a write tool.
  */
 export function assertModelTool(name: string): ToolName {
   if (!(name in GRAPH_TOOLS)) throw new Error(`No such graph tool: '${name}'.`);
@@ -125,6 +118,11 @@ export function assertModelTool(name: string): ToolName {
   if (tool.access !== "read") {
     throw new Error(
       `'${name}' is a write tool and is not model-callable: AI-derived changes stage through the proposal path, not a tool call.`,
+    );
+  }
+  if (!enabledTools().includes(name as ToolName)) {
+    throw new Error(
+      `'${name}' is held back from the published tool surface (PUBLISHED_TOOLS in src/lib/tools/registry.ts). Promote it there, or set WEAVE_TOOLS_EXTRA=${name} to reach it now.`,
     );
   }
   return name as ToolName;
@@ -140,14 +138,17 @@ export function assertModelTool(name: string): ToolName {
  * readable sentence and the transcript records what was attempted.
  *
  * @param ctx - who is calling, and on what executor.
- * @param names - the subset a prompt declares. Defaults to `MODEL_DEFAULT`.
+ * @param names - the subset a prompt declares. REQUIRED: there is no default set.
+ * A prompt that wants a tool names it, and the prompt loader validates the name at
+ * load. (There used to be a `MODEL_DEFAULT` here, and no caller ever reached it:
+ * `PromptMeta.tools` defaults to `[]`, so every call site passed an array.)
  * @param onCall - optional sink for every SUCCESSFUL call, in call order. A caller
  * that needs to trust something beyond the precomputed pack it started with (see
  * `insights/suggest.ts`) reads this instead of re-parsing the model's own claims.
  */
 export function modelTools(
   ctx: ToolContext,
-  names: readonly string[] = MODEL_DEFAULT,
+  names: readonly string[],
   onCall?: (call: ToolCallRecord) => void,
 ): Record<string, ModelTool> {
   return Object.fromEntries(

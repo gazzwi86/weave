@@ -6,7 +6,7 @@ eval_model: claude-sonnet-5
 inputs: [question, ontology_index, prefixes]
 outputs: sparql
 eval: nl2sparql.generate
-tools: [search, get_entity, neighborhood, glossary_lookup, list_axioms]
+tools: [search, get_entity, neighborhood, glossary_lookup]
 ---
 
 Translate a plain-language question about the company model into ONE SPARQL 1.1
@@ -20,9 +20,9 @@ question you are answering usually turns on one of those. Look them up.
 
 `search` takes a plain word and returns typed hits with their real IRIs.
 `glossary_lookup` says what a term of art means here. `get_entity` and
-`neighborhood` show what one IRI is really connected to. `list_axioms` names the
-stored vocabulary. An IRI that is neither in the index nor in a tool result is an
-IRI you invented, and an invented IRI matches nothing.
+`neighborhood` show what one IRI is really connected to. An IRI that is neither
+in the index nor in a tool result is an IRI you invented, and an invented IRI
+matches nothing.
 
 Rules:
 

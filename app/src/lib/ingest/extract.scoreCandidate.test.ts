@@ -137,7 +137,12 @@ describe("runIngestExtraction", () => {
     });
     ontologySummary.mockResolvedValueOnce("(summary)");
     rejectedClaimsForDocument.mockResolvedValueOnce([]);
-    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // `tools: []` is what the real `PromptMeta` schema produces for a prompt that
+      // declares none — `modelTools` has no default set to fall back on.
+      meta: { model: "m", tools: [] },
+    });
     complete.mockResolvedValueOnce("not json at all");
 
     await runIngestExtraction("d1");
@@ -153,7 +158,12 @@ describe("runIngestExtraction", () => {
     });
     ontologySummary.mockResolvedValueOnce("(summary)");
     rejectedClaimsForDocument.mockResolvedValueOnce([]);
-    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // `tools: []` is what the real `PromptMeta` schema produces for a prompt that
+      // declares none — `modelTools` has no default set to fall back on.
+      meta: { model: "m", tools: [] },
+    });
     complete.mockResolvedValueOnce(
       JSON.stringify({
         candidates: [
@@ -197,7 +207,12 @@ describe("runIngestExtraction", () => {
     });
     ontologySummary.mockResolvedValueOnce("(summary)");
     rejectedClaimsForDocument.mockResolvedValueOnce([]);
-    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // `tools: []` is what the real `PromptMeta` schema produces for a prompt that
+      // declares none — `modelTools` has no default set to fall back on.
+      meta: { model: "m", tools: [] },
+    });
     complete.mockResolvedValueOnce(
       JSON.stringify({
         candidates: [
@@ -237,7 +252,12 @@ describe("runIngestExtraction", () => {
     });
     ontologySummary.mockResolvedValueOnce("(summary)");
     rejectedClaimsForDocument.mockResolvedValueOnce([]);
-    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // `tools: []` is what the real `PromptMeta` schema produces for a prompt that
+      // declares none — `modelTools` has no default set to fall back on.
+      meta: { model: "m", tools: [] },
+    });
     complete.mockResolvedValueOnce(
       JSON.stringify({
         candidates: [
@@ -278,7 +298,12 @@ describe("runIngestExtraction", () => {
     });
     ontologySummary.mockResolvedValueOnce("(summary)");
     rejectedClaimsForDocument.mockResolvedValueOnce([]);
-    renderPrompt.mockResolvedValueOnce({ text: "prompt", meta: { model: "m" } });
+    renderPrompt.mockResolvedValueOnce({
+      text: "prompt",
+      // `tools: []` is what the real `PromptMeta` schema produces for a prompt that
+      // declares none — `modelTools` has no default set to fall back on.
+      meta: { model: "m", tools: [] },
+    });
     complete.mockResolvedValueOnce(
       JSON.stringify({
         candidates: [

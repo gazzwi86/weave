@@ -103,7 +103,6 @@ describe("POST /api/v1/ask", () => {
       "get_entity",
       "neighborhood",
       "glossary_lookup",
-      "list_axioms",
     ]);
     // A lookup is not silence: it reaches the client as its own event, before
     // any token, so twenty seconds of searching cannot read as a hung model.

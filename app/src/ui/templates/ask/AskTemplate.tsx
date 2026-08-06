@@ -94,7 +94,6 @@ export function toolLabel(tool: AskToolEvent): string {
     get_entity: "Reading an entity",
     neighborhood: "Following its connections",
     glossary_lookup: "Checking the glossary",
-    list_axioms: "Reading the vocabulary",
   };
   const head = verb[tool.name] ?? `Calling ${tool.name}`;
   if (tool.phase === "error") return `${head} failed…`;

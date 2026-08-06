@@ -88,14 +88,48 @@ export interface AuthedContext extends ToolContext {
   principal: AgentPrincipal;
 }
 
-/** A tool body's answer: a value to serialise, or a refusal a caller can read. */
-export type ToolResult = { ok: true; value: unknown } | { ok: false; detail: string };
+/**
+ * Why a tool refused, in a word a caller can branch on, mapped to whether the
+ * SAME call could ever succeed later.
+ *
+ * A refusal used to be one prose sentence. An external agent could only regex it,
+ * so every refusal read alike: "you asked for something that isn't there", "you
+ * are not allowed", and "the engine fell over" all arrived as text in an `isError`
+ * block. `retryable` is the distinction that actually changes what a caller does
+ * next — retry the same call, or stop and ask for something else.
+ */
+export const REFUSAL_CODES = {
+  /** Nothing at that IRI/path/id. A different argument might work; this one won't. */
+  not_found: false,
+  /** The caller's role does not hold the permission. Waiting changes nothing. */
+  forbidden: false,
+  /** The arguments parsed but the request is malformed or out of policy. */
+  invalid_argument: false,
+  /** The call is well-formed but this build cannot answer it. */
+  unsupported: false,
+  /** No caller identity at all — the call must be remade under a principal. */
+  no_identity: false,
+  /** Transient: a timeout, a busy engine. The same call may succeed later. */
+  unavailable: true,
+} as const;
+
+export type RefusalCode = keyof typeof REFUSAL_CODES;
+
+/** A tool body's answer: a value to serialise, or a refusal a caller can read AND branch on. */
+export type ToolResult =
+  | { ok: true; value: unknown }
+  | { ok: false; detail: string; code: RefusalCode; retryable: boolean };
 
 /** May a model call this tool? Declared per tool, never defaulted. */
 export type ToolAccess = "read" | "write";
 
 const ok = (value: unknown): ToolResult => ({ ok: true, value });
-const no = (detail: string): ToolResult => ({ ok: false, detail });
+const no = (detail: string, code: RefusalCode): ToolResult => ({
+  ok: false,
+  detail,
+  code,
+  retryable: REFUSAL_CODES[code],
+});
 
 /**
  * Identity-erased view of a tool, for the two adapters that iterate the record.
@@ -193,7 +227,7 @@ export const GRAPH_TOOLS = {
     inputSchema: { iri: z.string().min(1) },
     run: async ({ iri }, { x }) => {
       const detail = await getEntityByIri(iri, x);
-      return detail === null ? no(`No entity at '${iri}'.`) : ok(detail);
+      return detail === null ? no(`No entity at '${iri}'.`, "not_found") : ok(detail);
     },
   }),
 
@@ -204,7 +238,7 @@ export const GRAPH_TOOLS = {
     inputSchema: { path: z.string().min(1) },
     run: async ({ path }, { x }) => {
       const page = await wikiPage(path, x);
-      return page === null ? no(`No wiki page at '${path}'.`) : ok(page);
+      return page === null ? no(`No wiki page at '${path}'.`, "not_found") : ok(page);
     },
   }),
 
@@ -220,7 +254,7 @@ export const GRAPH_TOOLS = {
     },
     run: async ({ iri, hops, connector }, { x }) => {
       const result = await neighborhood(iri, hops, connector, x);
-      return result === null ? no(`No entity at '${iri}'.`) : ok(result);
+      return result === null ? no(`No entity at '${iri}'.`, "not_found") : ok(result);
     },
   }),
 
@@ -234,7 +268,7 @@ export const GRAPH_TOOLS = {
     inputSchema: { iri: z.string().min(1) },
     run: async ({ iri }, { x }) => {
       const policy = await operationPolicy(iri, x);
-      if (policy === null) return no(`No task at '${iri}'.`);
+      if (policy === null) return no(`No task at '${iri}'.`, "not_found");
       const { agentExecutable, humanOnly, reason, escalatesTo, escalationWindow } =
         policy;
       return ok({ agentExecutable, humanOnly, reason, escalatesTo, escalationWindow });
@@ -250,7 +284,7 @@ export const GRAPH_TOOLS = {
     inputSchema: { term: z.string().min(1) },
     run: async ({ term }, { x }) => {
       const found = await findTerm(term, x);
-      if (found === null) return no(`No glossary term '${term}'.`);
+      if (found === null) return no(`No glossary term '${term}'.`, "not_found");
       const describes = await entityIrisFor(found.entities, x);
       return ok({
         prefLabel: found.term,
@@ -276,7 +310,11 @@ export const GRAPH_TOOLS = {
   sparql: tool({
     description:
       "Read-only SPARQL 1.1 (SELECT/ASK/CONSTRUCT/DESCRIBE). SERVICE is\n" +
-      "blocked; queries have a time budget and a row cap.",
+      "blocked; queries have a time budget and a row cap.\n" +
+      "ALL INSTANCE DATA LIVES IN A NAMED GRAPH: wrap every pattern in\n" +
+      "GRAPH <urn:weave:graph:main> { ... }. A query over the default graph\n" +
+      "parses, runs and returns nothing, which is not the same answer as\n" +
+      "'the business has no data'.",
     access: "read",
     permission: null,
     inputSchema: { query: z.string().min(1).max(4000) },
@@ -286,11 +324,11 @@ export const GRAPH_TOOLS = {
     // apply identically. Nothing here can reach the write path (.claude/rules/sparql.md).
     run: async ({ query }) => {
       const checked = checkQuery(query);
-      if (!checked.ok) return no(checked.detail);
+      if (!checked.ok) return no(checked.detail, "invalid_argument");
       try {
         return ok(await guardedQuery(query, checked.form));
       } catch (err) {
-        return no(err instanceof Error ? err.message : "query failed");
+        return no(err instanceof Error ? err.message : "query failed", "unavailable");
       }
     },
   }),
@@ -311,7 +349,10 @@ export const GRAPH_TOOLS = {
       try {
         return ok(await validateGraph(x, getStore(), target));
       } catch (err) {
-        return no(err instanceof Error ? err.message : `cannot validate '${target}'`);
+        return no(
+          err instanceof Error ? err.message : `cannot validate '${target}'`,
+          "unavailable",
+        );
       }
     },
   }),
@@ -340,7 +381,7 @@ export const GRAPH_TOOLS = {
     },
     run: async ({ proposalId, changes }, { x }) => {
       const proposal = await findProposal(proposalId, x);
-      if (proposal === null) return no(`No proposal '${proposalId}'.`);
+      if (proposal === null) return no(`No proposal '${proposalId}'.`, "not_found");
       const staged = [];
       for (const change of changes) {
         const newChange: NewChange = { ...change, tag: "ADD" };
@@ -363,7 +404,7 @@ export const GRAPH_TOOLS = {
     },
     run: async ({ proposalId, path, markdown, note }, { x }) => {
       const proposal = await findProposal(proposalId, x);
-      if (proposal === null) return no(`No proposal '${proposalId}'.`);
+      if (proposal === null) return no(`No proposal '${proposalId}'.`, "not_found");
       // ponytail: PAGE changes carry ONE text field (store/proposals.ts's `note`
       // column is the whole payload — see interviews/engine.ts's `finishSession`,
       // which stages markdown the same way). The tool's own review `note` rides
@@ -380,7 +421,7 @@ export const GRAPH_TOOLS = {
         },
         x,
       );
-      if (staged === null) return no(`No proposal '${proposalId}'.`);
+      if (staged === null) return no(`No proposal '${proposalId}'.`, "not_found");
       // Advisory, not a gate: the page is staged either way (humans review the
       // merge), but the caller gets the prose-style report so it can restage a
       // cleaner draft — docs/standards/prose-style.md.
@@ -450,12 +491,16 @@ export const GRAPH_TOOLS = {
         .match(namedNode(iri), namedNode(`${RDF}type`), null, namedNode(MAIN_GRAPH))
         .map((q) => q.object.value);
       const { report } = await getReport(x, getStore(), MAIN_GRAPH);
-      // ponytail: one entry per FAILING shape, `satisfied` always false. A true
-      // pass/fail per targeting shape needs each shape's own target query
-      // re-run for this one focus node — machinery `shacl/validate.ts` owns
-      // internally and does not expose at that grain. Ceiling: a caller cannot
-      // tell "not targeted" from "not yet checked" for a shape absent here.
-      // Upgrade path: export a per-node target check from shacl/applicability.ts.
+      // ponytail: one entry per FAILING shape. There is no `satisfied` field,
+      // deliberately: it was hardcoded `false` on every entry, so "checked and
+      // passed" could not be expressed at all and a caller reading the field
+      // learned nothing it did not already know from the entry existing. A true
+      // pass/fail per targeting shape needs each shape's own target query re-run
+      // for this one focus node — machinery `shacl/validate.ts` owns internally
+      // and does not expose at that grain. Ceiling: a caller still cannot tell
+      // "not targeted" from "not yet checked" for a shape absent here.
+      // Upgrade path: export a per-node target check from shacl/applicability.ts
+      // and bring the field back meaning something.
       const checks = report.results
         .filter((r) => r.focusNode === iri)
         .map((r) => ({
@@ -463,7 +508,6 @@ export const GRAPH_TOOLS = {
           severity: r.resultSeverity,
           path: r.resultPath,
           message: r.resultMessage,
-          satisfied: false,
         }));
       const derivations = await latestDerivations(iri, x);
       return ok({ classes, checks, derivations });
@@ -484,17 +528,18 @@ export const GRAPH_TOOLS = {
     inputSchema: { axiomIri: z.string().min(1), target: z.literal("cedar") },
     run: async ({ axiomIri }, { x }) => {
       const axiom = await getAxiom(axiomIri, x);
-      if (axiom === null) return no(`No axiom at '${axiomIri}'.`);
+      if (axiom === null) return no(`No axiom at '${axiomIri}'.`, "not_found");
       const provenance = await provenanceForAxiom(axiomIri, x);
       if (provenance === null) {
         return no(
           `Refused: no policy-document statement cites axiom '${axiomIri}' — ` +
             "nothing to trace the compiled policy back to.",
+          "unsupported",
         );
       }
       const shapes = parseShapes(await loadPolicyStore(x));
       const result = compileAxiom(axiom, provenance, shapes);
-      return result.ok ? ok(result.compiled) : no(result.refused);
+      return result.ok ? ok(result.compiled) : no(result.refused, "unsupported");
     },
   }),
 
@@ -632,7 +677,7 @@ export const GRAPH_TOOLS = {
     run: async ({ runId, exclude }, { principal, x }) => {
       const authorName = await getUserName(principal.userId, x);
       const result = await applyRun(runId, authorName, exclude, x);
-      if (result === null) return no(`No derivation run '${runId}'.`);
+      if (result === null) return no(`No derivation run '${runId}'.`, "not_found");
       return ok(result);
     },
   }),
@@ -652,7 +697,7 @@ export const GRAPH_TOOLS = {
     },
     run: async ({ iri, hops }, { x }) => {
       const result = await neighborhood(iri, hops ?? 2, undefined, x);
-      if (result === null) return no(`No entity at '${iri}'.`);
+      if (result === null) return no(`No entity at '${iri}'.`, "not_found");
       const affected = result.nodes.map((n) => ({
         iri: n.iri,
         kind: n.kind,
@@ -692,6 +737,76 @@ export const GRAPH_TOOLS = {
 export type ToolName = keyof typeof GRAPH_TOOLS;
 
 /**
+ * THE PUBLISHED SURFACE: the eight tools an external agent and our own prompts
+ * actually see. `GRAPH_TOOLS` still holds twenty-one bodies; thirteen of them are
+ * simply not offered.
+ *
+ * WHY EIGHT. Three independent reviews landed on the same finding: a model
+ * choosing among twenty-one descriptions over a forty-five-node graph mis-picks
+ * more often than it would over eight, and eleven of the twenty-one had no
+ * declared caller anywhere in the repo. Each of the eight below earns its place
+ * on evidence, not on taste:
+ *
+ * - `search`, `get_entity` — declared by five prompts each; the entry point and
+ *   the primary read.
+ * - `neighborhood`, `glossary_lookup` — three prompts each; the only walk over the
+ *   connector edges, and the only structured view of house vocabulary.
+ * - `get_wiki_page` — two prompts; `drift.detect` cannot do its job without it,
+ *   and page bodies live in SQL where no SPARQL query reaches them.
+ * - `sparql` — no declared caller, and kept anyway: it is what makes the cut safe.
+ *   Every read tool held back below is a canned query a caller can now write for
+ *   itself.
+ * - `open_proposal`, `propose_mutations` — the whole write story. Without the pair
+ *   the surface is read-only.
+ *
+ * The thirteen held back are NOT deleted and NOT untested: `constraints_for`,
+ * `impact_of`, `may_i`, `compile_policy`, `competency_check`, `bind_code`,
+ * `operation_policy`, `list_axioms`, `validate`, `explain_fact`,
+ * `write_wiki_page`, `run_derivation`, `apply_derivation`. Four of them
+ * (`compile_policy`, `may_i`, `impact_of`, `competency_check`) are surfaces for
+ * capabilities with no consuming system at all — `policy/cedar.ts` says the full
+ * mapping "waits for a real consuming PDP". Two more answer `ok` with nothing:
+ * `bind_code` matches the ONE `weave:path` triple in the whole graph, and
+ * `impact_of.owners` reads the ONE `owner` triple behind a plural promise
+ * (both counted against the live database, 2026-08-07).
+ */
+export const PUBLISHED_TOOLS = [
+  "search",
+  "get_entity",
+  "get_wiki_page",
+  "neighborhood",
+  "glossary_lookup",
+  "sparql",
+  "open_proposal",
+  "propose_mutations",
+] as const satisfies readonly ToolName[];
+
+/**
+ * Which tools are reachable in this process, for both adapters.
+ *
+ * THE FLAG. A held-back tool is off by default — not listed over MCP, not
+ * offerable to a model, and a prompt that declares one fails to load. It is one
+ * environment variable away for whoever wants it now:
+ * `WEAVE_TOOLS_EXTRA=impact_of,may_i`, or `all` for the lot. There is no settings
+ * surface and no migration, deliberately: this is a holding pen, not a feature.
+ *
+ * PROMOTING ONE COSTS ONE LINE. When something really consumes a held-back tool,
+ * move its name into `PUBLISHED_TOOLS` above and update the pinned list in
+ * `src/lib/mcp/tools.test.ts` — which is the contract statement — in the same diff.
+ * ponytail: read per call rather than cached, so a test can stub the env without
+ * a module reset. It is an array lookup over twenty-one names.
+ */
+export function enabledTools(): ToolName[] {
+  const extra = (process.env.WEAVE_TOOLS_EXTRA ?? "").trim();
+  if (extra === "all") return Object.keys(GRAPH_TOOLS) as ToolName[];
+  const promoted = extra
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name): name is ToolName => name in GRAPH_TOOLS);
+  return [...new Set<ToolName>([...PUBLISHED_TOOLS, ...promoted])];
+}
+
+/**
  * The one gate in front of every tool body, whichever adapter called it.
  *
  * NO ANONYMOUS CALLS. An MCP request always resolves a principal from its Bearer
@@ -710,7 +825,10 @@ export async function runTool(
   ctx: ToolContext,
 ): Promise<ToolResult> {
   if (ctx.principal === null) {
-    return no("Refused: this tool needs a caller identity and this call has none.");
+    return no(
+      "Refused: this tool needs a caller identity and this call has none.",
+      "no_identity",
+    );
   }
   // Belt under the `AnyTool` union above. That union makes a write tool with a
   // null permission a compile error, so the check below is unreachable to the
@@ -721,10 +839,13 @@ export async function runTool(
   // adapter has to remember to check it.
   const declaredPermission: Permission | null = def.permission;
   if (def.access === "write" && declaredPermission === null) {
-    return no("Refused: a write tool must declare a permission.");
+    return no("Refused: a write tool must declare a permission.", "unsupported");
   }
   if (def.permission !== null && !can(ctx.principal.role, def.permission)) {
-    return no(`Refused: role '${ctx.principal.role}' does not hold '${def.permission}'.`);
+    return no(
+      `Refused: role '${ctx.principal.role}' does not hold '${def.permission}'.`,
+      "forbidden",
+    );
   }
   return def.run(args as never, { ...ctx, principal: ctx.principal });
 }

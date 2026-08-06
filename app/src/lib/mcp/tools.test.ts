@@ -6,7 +6,7 @@
  * mock `@/lib/ai/keys` &c.; the `Executor` passed to `buildMcpServer` is never
  * actually queried because every mocked function ignores it.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
@@ -130,7 +130,15 @@ const CONTRIBUTOR = {
 };
 const STEWARD = { userId: "u-steward", role: "steward", tokenId: "t3", label: "l" };
 
-async function connectedClient(principal: typeof READER) {
+/**
+ * A client over a server with EVERY tool body reachable, held-back ones included
+ * (`extra: "all"`). This suite is the protocol test for the bodies, and the
+ * bodies did not move when the published surface shrank. Which of them an
+ * external agent actually sees is a separate question, pinned by the surface
+ * tests at the top, which build a server with no promotion at all.
+ */
+async function connectedClient(principal: typeof READER, extra = "all") {
+  vi.stubEnv("WEAVE_TOOLS_EXTRA", extra);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const server = buildMcpServer(principal, fakeExecutor);
   const client = new Client({ name: "test-client", version: "1.0.0" });
@@ -144,8 +152,20 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     getUserName.mockImplementation((id: string) => `Name for ${id}`);
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /**
+   * THE CONTRACT. Eight tools, not twenty-one — a model choosing among twenty-one
+   * descriptions over a forty-five-node graph mis-picks more often than it would
+   * over eight, and eleven of the twenty-one had no declared caller anywhere.
+   * The other thirteen bodies still live in `tools/registry.ts` and still have
+   * tests; they are held behind `WEAVE_TOOLS_EXTRA` until something consumes them.
+   * Change this list only by changing `PUBLISHED_TOOLS`, deliberately.
+   */
   it("initializes and lists exactly the published tool set", async () => {
-    const client = await connectedClient(READER);
+    const client = await connectedClient(READER, "");
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort((a, b) => a.localeCompare(b))).toEqual(
       [
@@ -153,25 +173,66 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
         "get_entity",
         "get_wiki_page",
         "neighborhood",
-        "operation_policy",
         "glossary_lookup",
-        "bind_code",
         "sparql",
-        "validate",
         "open_proposal",
         "propose_mutations",
-        "write_wiki_page",
-        "list_axioms",
-        "competency_check",
-        "constraints_for",
-        "compile_policy",
-        "may_i",
-        "run_derivation",
-        "explain_fact",
-        "apply_derivation",
-        "impact_of",
       ].sort((a, b) => a.localeCompare(b)),
     );
+  });
+
+  it("does not publish a held-back tool, and says so by name when one is called", async () => {
+    const client = await connectedClient(READER, "");
+    const { tools } = await client.listTools();
+    const names = tools.map((t) => t.name);
+    for (const held of ["may_i", "impact_of", "bind_code", "compile_policy"]) {
+      expect(names).not.toContain(held);
+    }
+    const called = await client.callTool({ name: "may_i", arguments: {} });
+    expect(called.isError).toBe(true);
+    expect((called.content as { text: string }[])[0].text).toContain("may_i");
+  });
+
+  it("publishes a held-back tool when WEAVE_TOOLS_EXTRA names it, and only that one", async () => {
+    const client = await connectedClient(READER, "impact_of");
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    expect(names).toContain("impact_of");
+    expect(names).not.toContain("may_i");
+  });
+
+  /**
+   * A REFUSAL IS DATA. It used to be one prose sentence in an `isError` text
+   * block, which an external agent can only regex. It now carries a `code` it
+   * can branch on and a `retryable` flag that says whether the SAME call could
+   * ever succeed — the difference between "ask for something else" and "wait".
+   */
+  it("a refusal carries a machine-readable code and a retryable flag", async () => {
+    wikiPage.mockResolvedValueOnce(null);
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "get_wiki_page",
+      arguments: { path: "nope" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    expect(JSON.parse(first.text)).toEqual({
+      error: "No wiki page at 'nope'.",
+      code: "not_found",
+      retryable: false,
+    });
+  });
+
+  it("a permission refusal codes as forbidden, not as a miss", async () => {
+    const client = await connectedClient(READER);
+    const result = await client.callTool({
+      name: "open_proposal",
+      arguments: { title: "T", intent: "I" },
+    });
+    expect(result.isError).toBe(true);
+    const first = (result.content as { type: string; text: string }[])[0];
+    const body = JSON.parse(first.text) as { code: string; retryable: boolean };
+    expect(body.code).toBe("forbidden");
+    expect(body.retryable).toBe(false);
   });
 
   it("happy path: a read tool (search)", async () => {
