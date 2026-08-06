@@ -20,7 +20,7 @@ import path from "node:path";
 import type { QueryForm, QueryResponse } from "@/lib/schemas/query";
 
 import { serializeResult } from "./serialize";
-import { isReadOnlyQuery, query, queryForm } from "./store";
+import { assertWithinLimits, isReadOnlyQuery, query, queryForm } from "./store";
 
 /** Read per call so tests (and operators) can change it without a reload. */
 export const timeBudgetMs = (): number =>
@@ -62,6 +62,20 @@ export function checkQuery(sparql: string): QueryCheck {
       ok: false,
       detail: "SERVICE (federated query) is not allowed on this path.",
     };
+  }
+  /*
+   * The structural cost cap has to run HERE, not only inside `query()`.
+   * `query()` applies it, but the production path never calls `query()`: with a
+   * DATABASE_URL set, `guardedQuery` forks the worker, and the worker calls
+   * oxigraph's `store.query` directly. So before 2026-08-05 the caps §11.2
+   * claims were enforced ran on the no-database path alone, which is to say in
+   * unit tests and nowhere else. The time budget still bounded the damage, but
+   * a control only the tests exercise is the exact shape §11 exists to catch.
+   */
+  try {
+    assertWithinLimits(sparql);
+  } catch (e) {
+    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
   }
   return { ok: true, form: queryForm(sparql) as QueryForm };
 }

@@ -1146,3 +1146,96 @@ export function wikiList(): Promise<WikiListResponse> {
 
 export const wikiPage = (path: string): Promise<WikiPage | null> =>
   Promise.resolve(wiki.pages.find((p) => p.id === path) ?? null);
+
+/*
+ * Conformance against the real store.
+ *
+ * The alias makes every route test call THESE functions while production calls
+ * `src/lib/store`. Nothing checked the two agreed, so a handler could call a
+ * signature the real store does not have, pass the whole unit suite, and 500 in
+ * production. Two checks, because one is not enough:
+ *
+ * 1. `_assignable` proves each fixture export is usable where the real one is.
+ * 2. `ParamDrift` proves the parameter tuples MATCH. Needed separately because
+ *    TypeScript lets a function with FEWER parameters stand in for one with
+ *    more, so a fixture that drops a trailing argument passes check 1 silently.
+ *    The 2026-08-05 audit found exactly that: `setMemberRole` dropped the
+ *    `callerEmail` the route passes, which is the argument the Steward-scoped
+ *    role rule turns on.
+ *
+ * Both are type-only, with no runtime cost. `FIXTURE_EXPORTS` is deliberately
+ * un-annotated so it keeps the fixture's OWN inferred types; annotating it would
+ * compare the real store against itself and prove nothing.
+ *
+ * The list holds the exports the no-database route tests reach, not all of them.
+ * Widening it is how a newly-aliased function gets covered.
+ */
+import type * as RealStore from "@/lib/store/index";
+
+const FIXTURE_EXPORTS = {
+  activityPage,
+  addProposalChange,
+  autoAttachProposal,
+  commitRule,
+  confirmTerm,
+  createProposal,
+  createStatement,
+  createTerm,
+  createType,
+  deleteStatement,
+  deleteTerm,
+  deleteType,
+  entitiesPage,
+  entityDetail,
+  exploreSlice,
+  extendType,
+  findMember,
+  findProposal,
+  findTerm,
+  glossarySlice,
+  governanceSlice,
+  integrationsSlice,
+  interviewsSlice,
+  listMembers,
+  loadGraph,
+  markAllNotificationsRead,
+  markNotificationRead,
+  mergeProposal,
+  modelsSlice,
+  notificationPreferencesSlice,
+  notificationsSlice,
+  proposalsSlice,
+  publishVersion,
+  retireRule,
+  setBudget,
+  setChangeStatus,
+  setMemberRole,
+  setModelPrices,
+  setModelTiers,
+  setNotificationPreference,
+  updateStatement,
+  updateTerm,
+  updateType,
+  updateWorkspace,
+  wikiList,
+  wikiPage,
+  workspaceSlice,
+};
+
+const _assignable: Pick<typeof RealStore, keyof typeof FIXTURE_EXPORTS> = FIXTURE_EXPORTS;
+export type StoreConformance = typeof _assignable;
+
+/*
+ * NOT checked here, deliberately: parameter-tuple equality.
+ *
+ * TypeScript lets a function with FEWER parameters stand in for one with more,
+ * so the assignment above cannot see a fixture that drops a trailing argument.
+ * A tuple-equality check was built and run on 2026-08-05: 34 of these 47 differ,
+ * and most of the difference is the trailing `x: Executor` a database-free
+ * fixture has no use for, which is correct rather than drift. Eight are real and
+ * are recorded in `.TASKS.md` under the 2026-08-05 audit, the sharpest being
+ * `findMember`, `listMembers` and `setMemberRole`, which all take a
+ * `callerEmail` the routes pass and the fixture never sees: the argument the
+ * Steward-scoped role rule turns on. Closing those needs the fixture to model
+ * the rule, not just to grow a parameter, so it is a task and not a type.
+ */

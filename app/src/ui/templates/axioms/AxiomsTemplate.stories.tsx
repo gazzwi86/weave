@@ -178,10 +178,10 @@ export const Checks: Story = {
       }),
     );
     await expect(canvas.getByText("bellbird:component/marketman")).toBeVisible();
-    // Fix with AI is the canned unavailable state with a retry action — one
-    // button per failing focus node, so take the first.
+    // Fix with AI states the feature is unbuilt and offers no action — one button
+    // per failing focus node, so take the first.
     await userEvent.click(canvas.getAllByRole("button", { name: "Fix with AI" })[0]);
-    await untilVisible(() => canvas.getByText(/AI assist is unavailable right now/));
+    await untilVisible(() => canvas.getByText(/not built yet/));
   },
 };
 

@@ -504,12 +504,16 @@ function PricesCard({
                 <b className="block truncate font-semibold">{p.model}</b>
                 <span className="text-xs text-text-subtle">{p.provider}</span>
               </span>
+              {/* readOnly, never `disabled`, for the reason stated on the tiers
+                  Save above: a native disable drops the box out of the tab order
+                  and takes the role explanation with it. */}
               <TextInput
                 aria-label={`Input price per million tokens for ${p.model}`}
                 value={i}
                 placeholder="free"
                 className="w-24"
-                disabled={reason !== undefined}
+                readOnly={reason !== undefined}
+                {...gated(reason, PRICES_NOTE)}
                 onChange={(e) => {
                   edit(p, 0, e.target.value);
                 }}
@@ -519,7 +523,8 @@ function PricesCard({
                 value={o}
                 placeholder="free"
                 className="w-24"
-                disabled={reason !== undefined}
+                readOnly={reason !== undefined}
+                {...gated(reason, PRICES_NOTE)}
                 onChange={(e) => {
                   edit(p, 1, e.target.value);
                 }}
