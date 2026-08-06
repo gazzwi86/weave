@@ -24,7 +24,9 @@ export async function startRun(
   return id;
 }
 
-/** Who asked for this run, for `jobPrincipal`. `null` when the row is gone. */
+/** The name that queued a run — job.ts resolves it back to a live principal
+ * at run time (`resolvePrincipalForUser`), never carrying a stale one in the
+ * job payload. */
 export async function runRequestedBy(
   runId: string,
   x: Executor = getPool(),
