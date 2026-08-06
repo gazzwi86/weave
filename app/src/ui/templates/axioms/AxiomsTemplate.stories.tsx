@@ -111,8 +111,9 @@ export const Statements: Story = {
 /** Statements tab: doc + enforced/recorded filters over the StatementCards. */
 export const StatementFilters: Story = {
   play: async ({ canvas, userEvent }) => {
-    // 13 statements in the slice (each card's q-src line carries the source).
-    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(13);
+    // 15 statements in the slice (each card's q-src line carries the source).
+    // Council T6 (2026-08-06) added "Domain ownership" and "Goal ownership".
+    expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(15);
     // Filter to the Payments doc: only PAN masking remains.
     await userEvent.click(canvas.getByRole("button", { name: "Payments" }));
     expect(canvas.getAllByText(/· dcterms:source/)).toHaveLength(1);
@@ -120,7 +121,7 @@ export const StatementFilters: Story = {
     // Enforced filter drops recorded-only statements entirely.
     await userEvent.click(canvas.getByRole("button", { name: "All documents" }));
     await userEvent.click(canvas.getByRole("button", { name: "Enforced" }));
-    expect(canvas.getAllByText(/Enforced by/)).toHaveLength(3);
+    expect(canvas.getAllByText(/Enforced by/)).toHaveLength(5);
     // Recorded + Payments = nothing → empty state.
     await userEvent.click(canvas.getByRole("button", { name: "Recorded only" }));
     await userEvent.click(canvas.getByRole("button", { name: "Payments" }));

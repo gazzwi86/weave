@@ -39,9 +39,9 @@ function seededRows(): ShapeRow[] {
 }
 
 describe("renderShape", () => {
-  it("renders all five seeded shapes to Turtle oxigraph can parse", () => {
+  it("renders all seven seeded shapes to Turtle oxigraph can parse", () => {
     const rows = seededRows();
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(7);
     for (const row of rows) {
       const turtle = renderShape(row);
       const store = new Store();

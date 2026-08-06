@@ -262,7 +262,8 @@
       "weight": "",
       "domain": "Actor",
       "range": "BehaviourElement",
-      "template": "{A} is assigned to carry out {B}"
+      "template": "{A} is assigned to carry out {B}",
+      "subPropertyOf": "relates"
     },
     "serving": {
       "label": "Serving",
@@ -284,7 +285,8 @@
       "weight": "w1",
       "domain": "Element",
       "range": "Element",
-      "template": "{A} is associated with {B}"
+      "template": "{A} is associated with {B}",
+      "symmetric": true
     },
     "manages": {
       "label": "Manages",
@@ -306,7 +308,8 @@
       "weight": "",
       "domain": "Element",
       "range": "Element",
-      "template": "{B} is a structural part of {A}"
+      "template": "{B} is a structural part of {A}",
+      "transitive": true
     },
     "influences": {
       "label": "Influences",
@@ -975,10 +978,28 @@
       "connector": "owns"
     },
     {
+      "source": "act-payroll",
+      "target": "dom-admin",
+      "connector": "owns",
+      "rationale": "Chris Halley already runs payroll, Xero and end-of-day reconciliation day to day, so she is accountable for the Admin domain as a whole, not just the payroll run inside it."
+    },
+    {
+      "source": "act-chef",
+      "target": "dom-kitchen",
+      "connector": "owns",
+      "rationale": "Rod Sampera is the chef who answers for food safety and prep, so he is accountable for the Kitchen domain, not only the prep-food task he is rostered onto."
+    },
+    {
       "source": "act-gm",
       "target": "con-loyalty",
       "connector": "owns",
       "rationale": "The Founder & GM sponsors the loyalty growth initiative and is accountable for its outcome."
+    },
+    {
+      "source": "act-gm",
+      "target": "goal-loyalty-5k",
+      "connector": "owns",
+      "rationale": "The GM set the 5,000-member target alongside the loyalty initiative it realizes, so he owns the goal as well as the driver behind it."
     },
     {
       "source": "act-barista",
@@ -1017,6 +1038,12 @@
       "source": "fact-sales",
       "target": "fld-pan",
       "connector": "composed"
+    },
+    {
+      "source": "svc-pay",
+      "target": "fld-pan",
+      "connector": "composed",
+      "rationale": "card_pan is the field the Payments API tokenises, so it sits inside the API's own structural boundary as well as the sales-transactions dataset — the composed-of chain from Square POS reaches it either way."
     },
     {
       "source": "cap-inventory",
@@ -1317,6 +1344,14 @@
       "a": "Actor",
       "b": "Component",
       "why": "A person or team is not a piece of software, however tempting an org chart makes it look."
+    }
+  ],
+  "equivalentClasses": [
+    {
+      "a": "Domain",
+      "b": "business-unit",
+      "label": "Business unit",
+      "comment": "Finance's own word for a Domain — the same grouping the P&L is cut by, named the way Xero's cost-centre report labels it."
     }
   ],
   "derivedProperties": [
