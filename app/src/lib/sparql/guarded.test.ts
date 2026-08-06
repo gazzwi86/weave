@@ -10,6 +10,27 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { checkQuery, guardedQuery, QueryTimeoutError, resetWorker } from "./guarded";
 
 describe("checkQuery", () => {
+  /*
+   * §11.2's structural cost cap. It used to live only inside `query()`, which
+   * the production path never calls: with DATABASE_URL set, `guardedQuery`
+   * forks the worker and the worker calls oxigraph directly. So the cap ran in
+   * unit tests and nowhere else. Delete the `assertWithinLimits` call in
+   * `checkQuery` and this fails.
+   */
+  it("refuses an over-budget query, the cap the worker path would otherwise skip", () => {
+    const tooLong = `SELECT * WHERE { ?s ?p ?o . # ${"x".repeat(9000)}\n }`;
+    const res = checkQuery(tooLong);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.detail).toMatch(/too long/i);
+  });
+
+  it("refuses a query stacked with OPTIONAL/UNION branches", () => {
+    const branchy = `SELECT * WHERE { ${"OPTIONAL { ?s ?p ?o } ".repeat(40)} }`;
+    const res = checkQuery(branchy);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.detail).toMatch(/OPTIONAL|UNION|too many/i);
+  });
+
   it("passes the four read forms through with their form", () => {
     expect(checkQuery("ASK { ?s ?p ?o }")).toEqual({ ok: true, form: "ASK" });
     expect(checkQuery("PREFIX x: <http://x#>\nSELECT * WHERE { ?s ?p ?o }")).toEqual({
