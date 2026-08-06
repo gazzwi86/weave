@@ -41,12 +41,27 @@ export function exportKey(version: string): string {
  *  on re-import. */
 export const NON_EXPORTED_GRAPHS: readonly string[] = [DERIVED_GRAPH];
 
-/** Every named graph that has at least one quad, sorted for a stable bundle. */
+/** `proposals.ts`/`apply.ts`/`ingest.ts` all mint a proposal branch as
+ *  `urn:weave:branch:{id}`. Every one of them is unpublished by definition —
+ *  open, staged or REJECTED — so none may ship in a customer export. */
+const BRANCH_GRAPH_PREFIX = "urn:weave:branch:";
+
+/**
+ * Every named graph that has at least one quad AND is published, sorted for a
+ * stable bundle. "Published" is data-driven, not a hand-maintained allowlist:
+ * exclude the reasoner cache by name and every proposal branch by prefix, keep
+ * everything else (main, `urn:weave:graph:prov`, every `urn:weave:policy:*`
+ * doc). That way a new policy document or a merged branch needs no edit here,
+ * and a still-open or rejected branch can never leak — the bug this scoping
+ * fixes (council remediation T9): the old export shipped one TTL per graph
+ * with no filter beyond `DERIVED_GRAPH`, so every proposal branch, live or
+ * dead, rode along and the tarball's bytes changed whenever anyone opened one.
+ */
 async function listGraphs(x: Executor): Promise<string[]> {
   const { rows } = await x.query<{ lexical: string }>(
     `SELECT DISTINCT t.lexical FROM quad q JOIN term t ON t.id = q.g
-     WHERE t.lexical <> ALL($1) ORDER BY 1`,
-    [NON_EXPORTED_GRAPHS],
+     WHERE t.lexical <> ALL($1) AND t.lexical NOT LIKE $2 ORDER BY 1`,
+    [NON_EXPORTED_GRAPHS, `${BRANCH_GRAPH_PREFIX}%`],
   );
   return rows.map((r) => r.lexical);
 }
@@ -91,19 +106,19 @@ function entry(name: string, text: string): TarEntry {
 }
 
 /**
- * Builds the tarball for a published version: one TTL per named graph plus the OKF
- * bundle of the published graph's wiki pages under `wiki/`.
+ * Builds the tarball for a published version: one TTL per PUBLISHED named graph
+ * plus the OKF bundle of the published graph's wiki pages under `wiki/`.
  *
  * Byte-identical across runs over unchanged data — that is the contract, and
  * `index.test.ts` asserts it against a real database and a real object store.
  *
- * ponytail: TTL covers EVERY named graph (the plain reading of .SPEC.md §7 "TTL per
- * named graph" — a proposal branch is a named graph and stays queryable after
- * merge), but the wiki bundle covers only the published graph, because an OKF bundle
- * with one root is what `generate_graph.py` parses. Ceiling: opening a proposal
- * branch changes the bytes of a re-export of an unchanged published version.
- * Upgrade path if a version must be reproducible independent of branch activity:
- * take the graph list as an argument and pass `[PUBLISHED_GRAPH]` at the publish site.
+ * `listGraphs` scopes to published graphs (chosen over one TriG file: this repo's
+ * consumer, `generate_graph.py`, and every existing reader already expect one TTL
+ * per graph, so scoping keeps that shape instead of forcing every reader to grow a
+ * TriG parser). A proposal branch — open or REJECTED — is never published, so it is
+ * excluded by IRI prefix, not by a hand-maintained list: council remediation T9,
+ * closing a disclosure hole where every branch shipped and the tarball's bytes
+ * changed whenever anyone opened one.
  */
 export async function buildExportTar(x: Executor): Promise<Buffer> {
   const graphs = await listGraphs(x);
