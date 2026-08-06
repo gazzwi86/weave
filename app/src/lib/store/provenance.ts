@@ -84,6 +84,20 @@ const dateTime = (value: string): Term => ({
  */
 const ABSOLUTE_IRI = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"{}|\\^`]+$/;
 
+// `prov:used`/`prov:generated` are `owl:ObjectProperty` with range `prov:Entity` — every
+// object under them must be an IRI, never a literal, or the same predicate on the same
+// activity carries two term kinds and the exported graph is OWL-inconsistent (council
+// finding, 2026-08-06: this used to emit a literal here while `target` below correctly
+// emitted an IRI, so the file contradicted itself). `payload.used`/`generated` are
+// shared with the activity-feed UI, which wants plain display strings ("Dataset",
+// "member: Liam Chapman (owner)") as much as it wants ids, so this cannot demand every
+// entry already be an IRI. It applies the SAME split as the `target` guard below: an
+// entry that IS an absolute IRI projects as one; an entry that is not is SKIPPED, the
+// way a schemeless `target` is skipped rather than replayed broken — never downgraded
+// to a literal, because a literal here is the defect, not a fallback for it.
+const provEntity = (value: string): Term | null =>
+  ABSOLUTE_IRI.test(value) ? iri(value) : null;
+
 export function provTriples(row: ProvRow): Triple[] {
   const s = iri(`urn:weave:activity:${row.externalId}`);
   const assoc = iri(`urn:weave:assoc:${row.externalId}`);
@@ -99,12 +113,14 @@ export function provTriples(row: ProvRow): Triple[] {
     { s: assoc, p: iri(`${PROV}agent`), o: agent },
     { s: agent, p: iri(`${RDF}type`), o: iri(`${PROV}Agent`) },
     { s: agent, p: iri(`${RDFS}label`), o: lit(row.actorId) },
-    ...row.payload.used.map((u) => ({ s, p: iri(`${PROV}used`), o: lit(u) })),
-    ...row.payload.generated.map((g) => ({
-      s,
-      p: iri(`${PROV}generated`),
-      o: lit(g),
-    })),
+    ...row.payload.used.flatMap((u) => {
+      const o = provEntity(u);
+      return o === null ? [] : [{ s, p: iri(`${PROV}used`), o }];
+    }),
+    ...row.payload.generated.flatMap((g) => {
+      const o = provEntity(g);
+      return o === null ? [] : [{ s, p: iri(`${PROV}generated`), o }];
+    }),
   ];
   if (row.agentType !== null) {
     triples.push({ s: agent, p: iri(`${RDF}type`), o: iri(`${PROV}${row.agentType}`) });

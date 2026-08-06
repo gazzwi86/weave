@@ -16,7 +16,13 @@ const addProposalChange = vi.hoisted(() => vi.fn());
 vi.mock("../store/proposals", () => ({ createProposal, addProposalChange }));
 
 const recordActivity = vi.hoisted(() => vi.fn());
-vi.mock("../store/provenance", () => ({ recordActivity }));
+vi.mock("../store/provenance", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../store/provenance")>()),
+  recordActivity,
+}));
+
+const withTransaction = vi.hoisted(() => vi.fn());
+vi.mock("../db/pool", () => ({ getPool: () => ({}), withTransaction }));
 
 import { applyRun, humanizeAxiomIri, toStagedTriple } from "./apply";
 
@@ -135,16 +141,85 @@ describe("applyRun", () => {
     for (const call of addProposalChange.mock.calls as [string, { tag: string }][]) {
       expect(call[1].tag).toBe("ADD");
     }
+    // `used`/`generated` are minted IRIs (urn:weave:derivation-run:…,
+    // urn:weave:branch:…), not bare ids — `recordActivity`'s projection drops
+    // anything that is not an absolute IRI (provenance.ts), so a bare id here would
+    // silently vanish from the exported prov graph instead of linking the run.
     expect(recordActivity).toHaveBeenCalledWith(
       x,
       expect.objectContaining({
         actorId: "actor",
         activity: "edit",
         target: "urn:weave:branch:prop-1",
-        used: ["run-1", "urn:weave:axiom:a", "urn:weave:axiom:b"],
-        generated: ["prop-1"],
+        used: [
+          "urn:weave:derivation-run:run-1",
+          "urn:weave:axiom:a",
+          "urn:weave:axiom:b",
+        ],
+        generated: ["urn:weave:branch:prop-1"],
       }),
     );
+  });
+
+  it("stamps every applied fact's subject with prov:wasDerivedFrom its axiom and its run", async () => {
+    const facts = [
+      fact(0, "urn:weave:axiom:a", "urn:weave:s1"),
+      fact(1, "urn:weave:axiom:a", "urn:weave:s1"), // same subject, same axiom — no duplicate stamp
+      fact(2, "urn:weave:axiom:b", "urn:weave:s2"),
+    ];
+    getRunWithFacts.mockResolvedValue(run(facts));
+    createProposal.mockResolvedValueOnce({ id: "prop-1" });
+
+    await applyRun("run-1", "actor", undefined, x);
+
+    const PROV = "http://www.w3.org/ns/prov#";
+    const calls = addProposalChange.mock.calls as [
+      string,
+      {
+        triples: {
+          op: string;
+          s: string;
+          p: string;
+          o: { type: string; value: string };
+        }[];
+      },
+    ][];
+    const axiomA = calls.find((c) =>
+      c[1].triples.some(
+        (t) => t.p === `${PROV}wasDerivedFrom` && t.o.value === "urn:weave:axiom:a",
+      ),
+    )?.[1].triples;
+    expect(axiomA).toBeDefined();
+    // Exactly one stamp pair for urn:weave:s1 (deduped across its two facts).
+    expect(
+      axiomA?.filter((t) => t.p === `${PROV}wasDerivedFrom` && t.s === "urn:weave:s1"),
+    ).toEqual([
+      {
+        op: "add",
+        s: "urn:weave:s1",
+        p: `${PROV}wasDerivedFrom`,
+        o: { type: "iri", value: "urn:weave:axiom:a" },
+      },
+      {
+        op: "add",
+        s: "urn:weave:s1",
+        p: `${PROV}wasDerivedFrom`,
+        o: { type: "iri", value: "urn:weave:derivation-run:run-1" },
+      },
+    ]);
+    const axiomB = calls.find((c) =>
+      c[1].triples.some(
+        (t) => t.p === `${PROV}wasDerivedFrom` && t.o.value === "urn:weave:axiom:b",
+      ),
+    )?.[1].triples;
+    expect(
+      axiomB?.some(
+        (t) =>
+          t.s === "urn:weave:s2" &&
+          t.p === `${PROV}wasDerivedFrom` &&
+          t.o.value === "urn:weave:axiom:b",
+      ),
+    ).toBe(true);
   });
 
   it("excludes the given seqs before staging, and they are not applied", async () => {
@@ -176,5 +251,54 @@ describe("applyRun", () => {
     getRunWithFacts.mockResolvedValue(run([bnodeFact]));
     createProposal.mockResolvedValueOnce({ id: "prop-2" });
     await expect(applyRun("run-1", "actor", undefined, x)).rejects.toThrow(/blank-node/);
+  });
+
+  // The proposal, its per-axiom changes, the derived_fact status update and the PROV
+  // row were four independent writes when the route called applyRun with no executor
+  // (it defaulted to `getPool()`, a plain connection, not a transaction). A caller
+  // that already has one (MCP's tool context) composes into it; a caller with none
+  // gets exactly one transaction wrapping the whole batch — same split as
+  // `setMemberRole`/`createProposal` already use elsewhere in this codebase.
+  describe("transaction ownership", () => {
+    it("uses the caller's executor directly when one is supplied, opening no transaction", async () => {
+      getRunWithFacts.mockResolvedValue(
+        run([fact(0, "urn:weave:axiom:a", "urn:weave:s1")]),
+      );
+      createProposal.mockResolvedValueOnce({ id: "prop-1" });
+
+      await applyRun("run-1", "actor", undefined, x);
+
+      expect(withTransaction).not.toHaveBeenCalled();
+      expect(recordActivity).toHaveBeenCalledWith(x, expect.anything());
+    });
+
+    it("opens exactly one transaction and runs every write against it when no executor is given", async () => {
+      getRunWithFacts.mockResolvedValue(
+        run([fact(0, "urn:weave:axiom:a", "urn:weave:s1")]),
+      );
+      createProposal.mockResolvedValueOnce({ id: "prop-1" });
+      const tx = { query: vi.fn().mockResolvedValue({ rows: [] }) };
+      withTransaction.mockImplementationOnce((fn: (tx: unknown) => Promise<unknown>) =>
+        fn(tx),
+      );
+
+      const result = await applyRun("run-1", "actor");
+
+      expect(withTransaction).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({ proposalId: "prop-1", applied: 1, excluded: 0 });
+      expect(createProposal).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        "actor",
+        tx,
+      );
+      expect(addProposalChange).toHaveBeenCalledWith("prop-1", expect.anything(), tx);
+      expect(recordActivity).toHaveBeenCalledWith(tx, expect.anything());
+      // The status update runs on the same tx, not on some other executor.
+      expect(tx.query).toHaveBeenCalledWith(
+        expect.stringContaining("UPDATE derived_fact"),
+        expect.anything(),
+      );
+    });
   });
 });

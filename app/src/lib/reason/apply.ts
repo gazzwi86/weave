@@ -12,10 +12,10 @@
  * `ADD` — the axiom is named in the change's `note`, not in a new tag.
  */
 import type { Executor } from "../db/pool";
-import { getPool } from "../db/pool";
+import { withTransaction } from "../db/pool";
 import type { StagedTriple } from "../schemas/proposals";
 import { createProposal, addProposalChange } from "../store/proposals";
-import { recordActivity } from "../store/provenance";
+import { PROV, recordActivity } from "../store/provenance";
 
 import { excludeFacts, getRunWithFacts, type DerivedFactRow } from "./store";
 
@@ -49,16 +49,30 @@ export function humanizeAxiomIri(iri: string): string {
   return cut === -1 ? iri : iri.slice(cut + 1);
 }
 
-/** Stages every still-pending fact from `runId` (after excluding `exclude`,
- *  if given) as one proposal, one change per axiom. Returns `null` if the
- *  run does not exist. Marks applied facts `derived_fact.status = 'applied'`
- *  and appends one PROV-O activity (`used`: the run and every axiom applied,
- *  `generated`: the proposal). */
-export async function applyRun(
+/** `<subject> prov:wasDerivedFrom <source>`, staged into the SAME change as the fact
+ *  it stamps — merges atomically with it, so a triple in main can never end up
+ *  provenanced without the fact it provenances, or vice versa. */
+function derivedFromTriple(subject: string, source: string): StagedTriple {
+  return {
+    op: "add",
+    s: subject,
+    p: `${PROV}wasDerivedFrom`,
+    o: { type: "iri", value: source },
+  };
+}
+
+/** `urn:weave:derivation-run:<id>` — the IRI a run is known by outside the ledger's
+ *  own bare-id column. Minted here rather than passed a bare `runId`: `recordActivity`
+ *  projects `used`/`generated` as PROV-O IRIs and silently drops anything that is not
+ *  an absolute IRI (provenance.ts), so a bare id would vanish from the exported graph
+ *  instead of linking the run. */
+const runIri = (runId: string): string => `urn:weave:derivation-run:${runId}`;
+
+async function runApply(
   runId: string,
   actor: string,
-  exclude?: readonly number[],
-  x: Executor = getPool(),
+  exclude: readonly number[] | undefined,
+  x: Executor,
 ): Promise<ApplyResult | null> {
   const run = await getRunWithFacts(runId, x);
   if (run === null) return null;
@@ -89,9 +103,19 @@ export async function applyRun(
     actor,
     x,
   );
+  const runUri = runIri(runId);
 
   for (const [axiomIri, axiomFacts] of byAxiom) {
     const label = humanizeAxiomIri(axiomIri);
+    // Every applied fact is stamped `prov:wasDerivedFrom` its axiom and its run, so a
+    // merged triple stays distinguishable from a hand-asserted one (council item 8) —
+    // the note said which rule fired it, but a note is prose, not a graph edge. One
+    // stamp pair per distinct subject: several facts under one axiom sharing a
+    // subject would otherwise restage the identical pair once per fact.
+    const stamps = [...new Set(axiomFacts.map((f) => f.s))].flatMap((s) => [
+      derivedFromTriple(s, axiomIri),
+      derivedFromTriple(s, runUri),
+    ]);
     await addProposalChange(
       proposal.id,
       {
@@ -99,7 +123,7 @@ export async function applyRun(
         kind: "Derivation",
         tag: "ADD",
         note: `Derived by ${label} (${axiomIri}).`,
-        triples: axiomFacts.map(toStagedTriple),
+        triples: [...axiomFacts.map(toStagedTriple), ...stamps],
       },
       x,
     );
@@ -116,9 +140,30 @@ export async function applyRun(
     activity: "edit",
     target: `urn:weave:branch:${proposal.id}`,
     label: `Applied ${String(facts.length)} derived fact(s) from run ${runId}`,
-    used: [runId, ...byAxiom.keys()],
-    generated: [proposal.id],
+    used: [runUri, ...byAxiom.keys()],
+    generated: [`urn:weave:branch:${proposal.id}`],
   });
 
   return { proposalId: proposal.id, applied: facts.length, excluded };
+}
+
+/** Stages every still-pending fact from `runId` (after excluding `exclude`,
+ *  if given) as one proposal, one change per axiom. Returns `null` if the
+ *  run does not exist. Marks applied facts `derived_fact.status = 'applied'`
+ *  and appends one PROV-O activity (`used`: the run and every axiom applied,
+ *  `generated`: the proposal).
+ *
+ *  The proposal, its per-axiom changes, the `derived_fact` status update and the PROV
+ *  row are one decision, not four independent writes: given an executor, this runs
+ *  on it directly (the caller already owns a transaction — MCP's tool context);
+ *  given none, it opens exactly one and every write above runs inside it. Same split
+ *  `createProposal`/`setMemberRole` already use. */
+export async function applyRun(
+  runId: string,
+  actor: string,
+  exclude?: readonly number[],
+  x?: Executor,
+): Promise<ApplyResult | null> {
+  if (x !== undefined) return runApply(runId, actor, exclude, x);
+  return withTransaction((tx) => runApply(runId, actor, exclude, tx));
 }
