@@ -106,6 +106,80 @@ describe("cardsFromAnswer", () => {
     const fenced = "```json\n" + answer([card()]) + "\n```";
     expect(cardsFromAnswer(pack, fenced)).toHaveLength(1);
   });
+
+  it("keeps a card citing a wiki page the model fetched itself via a tool call, not the pack", () => {
+    const toolCalls = [
+      {
+        name: "get_wiki_page",
+        args: { path: "domains/front-of-house/till-procedures" },
+        value: { title: "Till procedures", body: ["Square POS is the source of truth."] },
+      },
+    ];
+    const cards = cardsFromAnswer(
+      pack,
+      answer([card({ citations: ["domains/front-of-house/till-procedures"] })]),
+      toolCalls,
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0].citations).toEqual([
+      {
+        source: "wiki",
+        ref: "domains/front-of-house/till-procedures",
+        label: "Till procedures",
+      },
+    ]);
+  });
+
+  it("keeps a card mixing one pack ref and one tool-fetched ref — no all-or-nothing loss", () => {
+    const toolCalls = [
+      {
+        name: "get_wiki_page",
+        args: { path: "domains/front-of-house/till-procedures" },
+        value: { title: "Till procedures", body: [] },
+      },
+    ];
+    const cards = cardsFromAnswer(
+      pack,
+      answer([card({ citations: [TASK, "domains/front-of-house/till-procedures"] })]),
+      toolCalls,
+    );
+    expect(cards).toHaveLength(1);
+    expect(cards[0].citations).toEqual([
+      { source: "entity", ref: TASK, label: TASK },
+      {
+        source: "wiki",
+        ref: "domains/front-of-house/till-procedures",
+        label: "Till procedures",
+      },
+    ]);
+  });
+
+  it("still drops a card citing a ref the model never actually fetched", () => {
+    const toolCalls = [
+      { name: "get_wiki_page", args: { path: "ops/real" }, value: { title: "Real" } },
+    ];
+    expect(
+      cardsFromAnswer(pack, answer([card({ citations: ["ops/invented"] })]), toolCalls),
+    ).toEqual([]);
+  });
+
+  it("accepts a get_entity fetch too, falling back to the raw IRI without a name", () => {
+    const iri = "https://ont.bellbird.coffee/task/fetched-only";
+    const toolCalls = [{ name: "get_entity", args: { iri }, value: {} }];
+    const cards = cardsFromAnswer(pack, answer([card({ citations: [iri] })]), toolCalls);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].citations).toEqual([{ source: "entity", ref: iri, label: iri }]);
+  });
+
+  it("ignores a call to an unrecognised tool and a failed call's args shape", () => {
+    const toolCalls = [
+      { name: "search", args: { query: "x" }, value: { results: [] } },
+      { name: "get_wiki_page", args: { path: 42 }, value: { title: "x" } },
+    ];
+    expect(
+      cardsFromAnswer(pack, answer([card({ citations: ["ops/anything"] })]), toolCalls),
+    ).toEqual([]);
+  });
 });
 
 describe("resolveChange", () => {

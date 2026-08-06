@@ -30,6 +30,23 @@ describe("captureAnchor", () => {
   it("returns null when the quote is not in the text", () => {
     expect(captureAnchor(DOC, "something never said")).toBeNull();
   });
+
+  it("finds a quote across a soft-wrapped newline when the model renders it as a space", () => {
+    // Source markdown soft-wraps; the model naturally collapses the line break.
+    const wrapped = "Square POS handles all orders at the front\ncounter. Orders follow.";
+    const anchor = captureAnchor(wrapped, "front counter");
+    expect(anchor).not.toBeNull();
+    // The offsets must still point at the ORIGINAL text (with its \n), not the
+    // normalised stand-in, so the UI highlight lands on the real passage.
+    expect(anchor?.quote).toBe("front\ncounter");
+    const start = wrapped.indexOf(anchor?.quote ?? "");
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(wrapped.slice(start, start + (anchor?.quote.length ?? 0))).toBe(anchor?.quote);
+  });
+
+  it("still requires an exact (case-sensitive) match, only whitespace is forgiven", () => {
+    expect(captureAnchor(DOC, "square pos")).toBeNull();
+  });
 });
 
 describe("reanchor", () => {

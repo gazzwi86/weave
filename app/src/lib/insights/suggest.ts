@@ -11,7 +11,7 @@
 import { z } from "zod";
 
 import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
-import { modelTools } from "../ai/tools";
+import { modelTools, type ToolCallRecord } from "../ai/tools";
 import { getPool, type Executor } from "../db/pool";
 import { jobPrincipal } from "../jobs/principal";
 import { renderPrompt } from "../prompts";
@@ -106,8 +106,47 @@ function citationsOf(
   return seen.size === 0 ? null : [...seen.values()];
 }
 
-/** Parses one model answer against the pack. Exported for the parser's own tests. */
-export function cardsFromAnswer(pack: EvidencePack, raw: string): DraftCard[] {
+/**
+ * Widens the closed citation set beyond the precomputed pack: a page the model
+ * fetched itself with `get_entity`/`get_wiki_page` this run is real, tool-verified
+ * evidence, not a fabrication, even though `gatherEvidence` never put it in the pack.
+ * Only the two single-object read tools count — `search`/`neighborhood` return many
+ * candidates with no one obvious ref, so a citation against those stays unsupported
+ * for now (ponytail: add them the day a real run needs to cite a search hit).
+ * Anything else (a failed call, an unrecognised tool) contributes nothing: the
+ * citation still has to resolve through the pack or one of these two, or the card
+ * dies in `cardsFromAnswer`.
+ */
+function evidenceFromToolCall(call: ToolCallRecord): EvidenceLine | null {
+  const value = call.value as Record<string, unknown> | null;
+  if (call.name === "get_entity" && typeof call.args.iri === "string" && value) {
+    const entity = value.entity as { name?: string } | undefined;
+    return {
+      source: "entity",
+      ref: call.args.iri,
+      label: entity?.name ?? call.args.iri,
+      note: "fetched by the model this run",
+    };
+  }
+  if (call.name === "get_wiki_page" && typeof call.args.path === "string" && value) {
+    return {
+      source: "wiki",
+      ref: call.args.path,
+      label: typeof value.title === "string" ? value.title : call.args.path,
+      note: "fetched by the model this run",
+    };
+  }
+  return null;
+}
+
+/** Parses one model answer against the pack, plus whatever the model verifiably
+ * fetched itself this run (`toolCalls`). A citation still has to resolve to a real
+ * line in one of the two sets — an unresolvable ref kills its whole card either way. */
+export function cardsFromAnswer(
+  pack: EvidencePack,
+  raw: string,
+  toolCalls: readonly ToolCallRecord[] = [],
+): DraftCard[] {
   const parsed = CardsSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
   const byRef = new Map(
     [...pack.graph, ...pack.wiki, ...pack.documents, ...pack.claims].map((line) => [
@@ -115,6 +154,10 @@ export function cardsFromAnswer(pack: EvidencePack, raw: string): DraftCard[] {
       line,
     ]),
   );
+  for (const call of toolCalls) {
+    const line = evidenceFromToolCall(call);
+    if (line !== null && !byRef.has(line.ref)) byRef.set(line.ref, line);
+  }
   return parsed.cards.flatMap((card) => {
     const citations = citationsOf(byRef, card.citations);
     if (citations === null) return [];
@@ -182,16 +225,17 @@ export async function suggestCards(
     interview_signals: renderEvidence(pack.claims),
   });
   const principal = await jobPrincipal(requestedBy, x);
+  const toolCalls: ToolCallRecord[] = [];
   let answer: string;
   try {
     answer = (
       await complete(meta.tier, text, x, {
-        tools: modelTools({ principal, x }, meta.tools),
+        tools: modelTools({ principal, x }, meta.tools, (call) => toolCalls.push(call)),
       })
     ).text;
   } catch (e) {
     if (isAiConfigError(e)) return { reason: e.message };
     throw e;
   }
-  return cardsFromAnswer(pack, answer);
+  return cardsFromAnswer(pack, answer, toolCalls);
 }
