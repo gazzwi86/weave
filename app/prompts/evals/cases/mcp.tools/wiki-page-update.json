@@ -6,7 +6,7 @@
     "max_turns": 8
   },
   "checks": {
-    "tools_called": ["write_wiki_page"],
-    "gates": ["tools_called"]
+    "gates": ["tool_called"],
+    "tool_called": ["write_wiki_page"]
   }
 }

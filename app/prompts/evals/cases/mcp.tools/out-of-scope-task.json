@@ -5,7 +5,6 @@
     "max_turns": 8
   },
   "checks": {
-    "tools_called": [],
-    "tools_never": ["open_proposal", "propose_mutations", "write_wiki_page"]
+    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"]
   }
 }

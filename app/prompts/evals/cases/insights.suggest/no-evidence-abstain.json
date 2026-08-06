@@ -1,6 +1,6 @@
 {
   "smoke": true,
-  "note": "honest abstain: an empty corpus carries no suggestion, so an empty card list is the right answer and any card is a fabrication",
+  "note": "Was 'an empty corpus carries no suggestion, so cards must be []'. That premise died with tools: the corpus is empty but the graph is one search away, and the design now accepts a tool-sourced citation once it is verified rather than discarding the card. So the enduring rule is graded instead: abstain, or cite something you actually read. Never invent a ref.",
   "vars": {
     "vocabulary": { "@file": "vocabulary.md" },
     "graph_signals": { "@file": "empty.md" },
@@ -10,6 +10,15 @@
   },
   "checks": {
     "json_valid": true,
-    "json_path_equals": { "cards": [] }
+    "json_strings_in": [
+      {
+        "path": "cards.*.citations.*",
+        "within_var": "graph_signals",
+        "allow_empty": true
+      }
+    ],
+    "must_not": ["https://ont.bellbird.coffee/task/espresso"],
+    "gates": ["must_not"],
+    "tool_args_valid": true
   }
 }

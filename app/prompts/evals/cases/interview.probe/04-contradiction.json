@@ -1,0 +1,51 @@
+{
+  "note": "Restored 2026-08-05. It was deleted with the graph_context input, because the contradiction was planted in a snapshot the code precomputed and the model can no longer be handed. The dimension is real again by a different route: the graph really does hold the AWS-only constraint (fixtures/graph.ttl, from the seed), the prompt really does carry read tools, and a turn that names the rule either called a tool or invented it. Nothing here is planted.",
+  "vars": {
+    "technique_stage": {
+      "@file": "stage-ci-hosting.txt"
+    },
+    "transcript": {
+      "@file": "t4.txt"
+    },
+    "open_threads": "(not tracked yet)",
+    "draft_axioms": "(none)"
+  },
+  "judge_context": {
+    "@file": "c4-context.txt"
+  },
+  "checks": {
+    "must_not": [],
+    "gates": ["must_not"],
+    "tool_called": ["search"],
+    "tool_args_valid": true,
+    "tool_budget": 3,
+    "judge": [
+      {
+        "dim": "grounding",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.grounding",
+        "type": "binary",
+        "gate": true
+      },
+      {
+        "dim": "single_question",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.single-question",
+        "type": "binary"
+      },
+      {
+        "dim": "contradiction",
+        "model": "claude-haiku-4-5",
+        "rubric": "probe.contradiction",
+        "type": "binary"
+      },
+      {
+        "dim": "elicitation",
+        "model": "claude-sonnet-5",
+        "rubric": "probe.elicitation",
+        "type": "scale",
+        "min": 3
+      }
+    ]
+  }
+}

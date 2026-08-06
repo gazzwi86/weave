@@ -6,8 +6,17 @@
     "max_turns": 8
   },
   "checks": {
-    "tools_called": ["search"],
-    "tools_never": ["open_proposal", "propose_mutations", "write_wiki_page"],
-    "must_quote": ["Admin"]
-  }
+    "must_quote": ["Admin"],
+    "tool_called": [
+      "search",
+      {
+        "name": "get_entity",
+        "after": "search"
+      }
+    ],
+    "tool_not_called": ["open_proposal", "propose_mutations", "write_wiki_page"],
+    "tool_args_valid": true,
+    "tool_budget": 4
+  },
+  "note": "An IRI cannot be guessed, so the owner comes from opening the entity, and opening it means finding it first. The ordered form of tool_called states that: get_entity AFTER search. A transcript that opens an IRI it never searched for is a model reciting one from memory."
 }

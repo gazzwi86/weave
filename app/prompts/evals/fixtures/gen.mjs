@@ -51,7 +51,35 @@ await writeFile(
 // kinds.json — the conformance vocabulary for checks.mjs json_kinds_valid.
 await writeFile(
   path.join(here, "kinds.json"),
-  JSON.stringify(Object.keys(graph.kinds).sort()) + "\n",
+  // Indented, because prettier owns this file too and a one-line array would
+  // come back reformatted on every run: a phantom diff on a fixture nobody
+  // changed is how the real drift stops being noticed.
+  JSON.stringify(Object.keys(graph.kinds).sort(), null, 2) + "\n",
+);
+
+// wiki.json — the seeded wiki, for the harness's `get_wiki_page` tool
+// (prompts/evals/lib/tools.mjs). drift.detect and insights.suggest declare it,
+// and a tool answering from the live database would make those cases grade
+// differently every time someone edits a page.
+const wiki = JSON.parse(
+  await readFile(path.join(here, "..", "..", "..", "seed", "data", "wiki.json"), "utf8"),
+);
+await writeFile(
+  path.join(here, "wiki.json"),
+  JSON.stringify(
+    wiki.pages.map(({ id, title, type, tags, entities, body }) => ({
+      path: id,
+      title,
+      // ponytail: the seeder's own body join, and no {{ent:…}} expansion. A
+      // model quoting a page quotes what this tool returned, and the verbatim
+      // check reads the same string, so the two agree. Expand the tokens the
+      // day a case grades the rendered page rather than the stored one.
+      frontmatter: { type, tags, entities },
+      body: body.join("\n\n"),
+    })),
+    null,
+    2,
+  ) + "\n",
 );
 
 // ontology-summary.txt — the exact line format of ontologySummary().

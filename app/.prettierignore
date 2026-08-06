@@ -1,2 +1,7 @@
 # generated — pnpm openapi owns its formatting
 public/openapi.json
+
+# generated — prompts/evals/fixtures/gen.mjs owns its formatting. Prettier and
+# the generator disagree about this one, and a fixture that comes back dirty on
+# every regeneration is how real seed drift stops being noticed.
+prompts/evals/fixtures/wiki.json

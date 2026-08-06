@@ -8,6 +8,11 @@
  * runs n=3 times; gate checks must pass every run, the rest pass >= 2 of 3.
  * `pnpm evals smoke` runs the smoke-tagged subset once per case.
  *
+ * A prompt that declares `tools:` is called through the tool loop and graded on
+ * its transcript as well as its answer (lib/tools.mjs, lib/checks.mjs
+ * runToolChecks). Tool results come from the committed fixture graph, never the
+ * live one, for the same reason the sparql check does.
+ *
  * mcp.tools cases drive a real model against the running app's /api/mcp and
  * are skipped loudly without WEAVE_MCP_TOKEN — see lib/session.mjs.
  */
@@ -16,17 +21,13 @@ import { appendFile, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isGate, runChecks } from "./lib/checks.mjs";
+import { isGate, runChecks, runToolChecks } from "./lib/checks.mjs";
 import { runJudge } from "./lib/judge.mjs";
-import { complete, resolveRoute, unfence } from "./lib/model.mjs";
+import { complete, completeWithTools, resolveRoute, unfence } from "./lib/model.mjs";
 import { loadPrompt, render } from "./lib/render.mjs";
-import {
-  isSessionGate,
-  runSession,
-  runSessionChecks,
-  sessionSkipReason,
-} from "./lib/session.mjs";
+import { runSession, sessionSkipReason } from "./lib/session.mjs";
 import { runSparqlCheck } from "./lib/sparql.mjs";
+import { fixtureTools, TOOL_SCHEMAS } from "./lib/tools.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const casesDir = path.join(here, "cases");
@@ -62,21 +63,47 @@ async function caseProvider(suite, kase) {
   return route.provider;
 }
 
+/**
+ * A prompt that declares `tools:` is graded through the tool loop, because that
+ * is how the app calls it: grading it as a one-shot completion would measure a
+ * call production never makes. Absent or empty means one-shot, exactly as before,
+ * and the case's tool checks then abstain rather than pass.
+ */
+async function completeCase(prompt, rendered) {
+  const names = prompt.meta.tools;
+  if (!Array.isArray(names) || names.length === 0) {
+    return {
+      output: await complete(prompt.meta.tier, prompt.meta.eval_model, rendered),
+      transcript: null,
+    };
+  }
+  const transcript = await completeWithTools(
+    prompt.meta.tier,
+    prompt.meta.eval_model,
+    rendered,
+    await fixtureTools(names),
+  );
+  return {
+    output: transcript.finalText,
+    transcript: { ...transcript, schemas: TOOL_SCHEMAS },
+  };
+}
+
 async function runOnce(suite, suiteDir, kase) {
   if (kase.session) {
     const transcript = await runSession(kase.session);
-    const results = runSessionChecks(kase.checks ?? {}, transcript);
-    results.push(...runChecks(kase.checks ?? {}, transcript.finalText));
+    const results = runToolChecks(kase.checks ?? {}, transcript);
+    results.push(...runChecks(kase.checks ?? {}, transcript.finalText, {}, transcript));
     return results;
   }
   const prompt = await loadPrompt(kase.prompt ?? suite);
-  const output = await complete(
-    prompt.meta.tier,
-    prompt.meta.eval_model,
+  const { output, transcript } = await completeCase(
+    prompt,
     render(prompt, kase.vars ?? {}),
   );
   const checks = kase.checks ?? {};
-  const results = runChecks(checks, output, kase.vars ?? {});
+  const results = runChecks(checks, output, kase.vars ?? {}, transcript);
+  results.push(...runToolChecks(checks, transcript));
   if (checks.sparql) {
     results.push(
       ...(await runSparqlCheck(
@@ -86,7 +113,9 @@ async function runOnce(suite, suiteDir, kase) {
       )),
     );
   }
-  const deterministicOk = results.every((r) => r.pass);
+  // An ABSTAIN (pass: null, from a tool check that could not run) is not a
+  // failure, so it must not withhold the judge the way a real failure does.
+  const deterministicOk = results.every((r) => r.pass !== false);
   for (const judgeSpec of checks.judge ?? []) {
     if (!deterministicOk) {
       results.push({
@@ -103,7 +132,6 @@ async function runOnce(suite, suiteDir, kase) {
 
 const isCaseGate = (id, checks) =>
   isGate(id, checks) ||
-  isSessionGate(id) ||
   (checks.judge ?? []).some((j) => j.gate === true && id === `judge:${j.dim}`);
 
 function tally(perRun) {
@@ -127,7 +155,9 @@ function aggregate(kase, perRun) {
   for (const [id, { passes, abstains, details }] of tally(perRun)) {
     const counted = perRun.length - abstains;
     if (counted === 0) {
-      failures.push(`${id} (abstained ${abstains}/${abstains}): judge never decided`);
+      // Judges and tool checks both abstain now, so the message names neither:
+      // what matters is that nothing decided, and an all-abstain case FAILS.
+      failures.push(`${id} (abstained ${abstains}/${abstains}): nothing ever decided it`);
       continue;
     }
     const gate = isCaseGate(id, kase.checks ?? {});
