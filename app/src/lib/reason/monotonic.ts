@@ -53,6 +53,19 @@ export const DENYLIST: readonly string[] = [
   "FROM",
 ];
 
+// Blinds prefixed names (`bb:count`) and variables (`?graph`, `$graph`)
+// before the DENYLIST token scan below. Without this, `\bCOUNT\b` matches
+// "count" inside "bb:count" (":" is a non-word char, so the boundary fires
+// either side), and `\bGRAPH\b` matches "graph" inside "?graph" the same
+// way — refusing monotone rules that merely use a vocabulary term or a
+// variable name that happens to spell a denylisted keyword.
+const PREFIXED_NAME = /\b[A-Za-z][\w-]*:[A-Za-z_][\w-]*/g;
+const VARIABLE = /[?$][A-Za-z_]\w*/g;
+
+function blindNamesAndVars(text: string): string {
+  return text.replace(PREFIXED_NAME, "_").replace(VARIABLE, "_");
+}
+
 function escapeRe(token: string): string {
   return token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -94,7 +107,7 @@ export function assertMonotonic(sparql: string): RuleParts {
     throw new MonotonicityError("LIMITS", `rule exceeds the query limits: ${detail}`);
   }
   const parts = splitConstruct(sparql);
-  const blindBody = stripLiteralsAndIris(parts.body);
+  const blindBody = blindNamesAndVars(stripLiteralsAndIris(parts.body));
   for (const token of DENYLIST) {
     if (tokenRegex(token).test(blindBody)) {
       throw new MonotonicityError(
