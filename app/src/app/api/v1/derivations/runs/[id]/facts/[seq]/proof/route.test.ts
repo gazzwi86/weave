@@ -94,6 +94,44 @@ describe("GET /api/v1/derivations/runs/{id}/facts/{seq}/proof", () => {
     }
   });
 
+  it("finds a builtin OWL_RL_RULES rule even when loadRules returns none — the proof is not childless just because the rule is not user-authored", async () => {
+    getRunWithFacts.mockResolvedValueOnce({
+      ...run,
+      facts: [
+        {
+          ...run.facts[0],
+          axiomIri: "owlrl:cax-sco", // a real OWL_RL_RULES iri, not stored via loadRules
+          s: "urn:weave:e:barista",
+          p: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+          o: "urn:weave:t:employee",
+          premises: {
+            c1: { type: "iri" as const, value: "urn:weave:t:barista" },
+            c2: { type: "iri" as const, value: "urn:weave:t:employee" },
+            x: { type: "iri" as const, value: "urn:weave:e:barista" },
+          },
+        },
+      ],
+    });
+    // No custom rules stored — the builtin table is the only source for this iri.
+    loadRules.mockResolvedValueOnce({ rules: [], skipped: [] });
+    renderClaimSentence.mockImplementation(
+      ({ s, p, o }: { s: string; p: string; o: string }) =>
+        Promise.resolve(`${s} —${p}→ ${o}`),
+    );
+    const res = await GET(
+      req("/api/v1/derivations/runs/run-1/facts/0/proof"),
+      ctx({ id: "run-1", seq: "0" }),
+    );
+    expect(res.status).toBe(200);
+    const body = await jsonOf<ProofResponse>(res);
+    expect(body.proof.axiomIri).toBe("owlrl:cax-sco");
+    // A builtin rule still has a human label, not a raw curie.
+    expect(body.proof.axiomLabel).toBe("OWL 2 RL cax-sco");
+    // Two antecedents in cax-sco's body: the rule is found and walked, not
+    // treated as unknown.
+    expect(body.proof.children).toHaveLength(2);
+  });
+
   it("404s an unknown run", async () => {
     getRunWithFacts.mockResolvedValueOnce(null);
     const body = await expectProblem(

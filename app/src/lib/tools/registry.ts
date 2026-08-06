@@ -587,8 +587,9 @@ export const GRAPH_TOOLS = {
       const run = await getRunWithFacts(latest.runId, x);
       if (run === null) return ok({ asserted, proof: null });
       const { rules } = await loadRules(x);
-      const byIri = new Map(rules.map((r) => [r.iri, r]));
-      const labels = new Map(rules.map((r) => [r.iri, r.label]));
+      const allRules = [...OWL_RL_RULES, ...rules];
+      const byIri = new Map(allRules.map((r) => [r.iri, r]));
+      const labels = new Map(allRules.map((r) => [r.iri, r.label]));
       const root = proofTree(latest, run.facts, byIri);
       return ok({ asserted, proof: await renderProof(root, labels) });
     },

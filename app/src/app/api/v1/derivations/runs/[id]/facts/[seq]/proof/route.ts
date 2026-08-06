@@ -1,6 +1,7 @@
 import { problem } from "@/lib/api/problems";
 import { withChaos } from "@/lib/chaos";
 import { proofTree } from "@/lib/reason/justify";
+import { OWL_RL_RULES } from "@/lib/reason/owlrl";
 import { renderProof } from "@/lib/reason/proofView";
 import { getRunWithFacts, loadRules, type DerivedFactRow } from "@/lib/reason/store";
 import type { ProofResponse } from "@/lib/schemas/reason";
@@ -31,8 +32,9 @@ export const GET = withChaos(async (req: Request, ctx: Ctx): Promise<Response> =
     });
   }
   const { rules } = await loadRules();
-  const byIri = new Map(rules.map((r) => [r.iri, r]));
-  const labels = new Map(rules.map((r) => [r.iri, r.label]));
+  const allRules = [...OWL_RL_RULES, ...rules];
+  const byIri = new Map(allRules.map((r) => [r.iri, r]));
+  const labels = new Map(allRules.map((r) => [r.iri, r.label]));
   const root = proofTree(target, run.facts, byIri);
   const body: ProofResponse = {
     proof: await renderProof(root, labels),

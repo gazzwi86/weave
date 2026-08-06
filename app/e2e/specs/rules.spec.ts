@@ -112,10 +112,36 @@ test.describe("Rules — every tab carries real data", () => {
 
     // The proof names the rule that fired and at least one premise under it.
     // The sentence template is fixed, so this is checking mechanical output,
-    // not prose an LLM produced.
-    // The drawer names the rule that concluded it and lists what it fired on.
-    await expect(
-      page.getByText(/fired because|because the rule|fired on/i).first(),
-    ).toBeVisible();
+    // not prose an LLM produced. A regex against the composed sentence alone
+    // is not enough here: "because the rule ... fired on:" renders whether or
+    // not any premise followed it, so a childless proof (the builtin-rule bug
+    // this drawer exists to catch) passes that check too. Assert the shape
+    // that actually distinguishes the two: a named, human rule label, and at
+    // least one premise row nested under the root.
+    const drawer = page.locator("dialog", { hasText: "Derived fact" });
+    const rows = drawer.locator("ul > li");
+    // The proof fetch is async — wait for the first row before counting, or
+    // this reads the loading state's empty list as a childless proof.
+    await expect(rows.first()).toBeVisible();
+    // Root row + at least one premise row indented below it. A childless
+    // proof renders exactly one row.
+    await expect(rows).not.toHaveCount(1);
+
+    const rootText = (await rows.first().textContent()) ?? "";
+    const titleMatch = /because the rule "([^"]+)" fired on:/.exec(rootText);
+    expect(titleMatch).not.toBeNull();
+    const title = titleMatch?.[1] ?? "";
+    // Never the raw curie standing in for a missing label (the bug this
+    // guards): the map lookup fell through, `axiomLabel` was null, and
+    // `whyDerive.ts` fell back to the bare `axiomIri`. A curie has no
+    // spaces; every real rule label does ("OWL 2 RL cax-sco",
+    // "ComponentOwnerShape needs a domain", ...).
+    expect(title).toContain(" ");
+    // Never the drawer's own placeholder for an unresolved rule.
+    expect(rootText).not.toContain("(no premises recorded)");
+
+    // The nested row is a real rendered sentence, not empty.
+    const premiseText = (await rows.nth(1).textContent()) ?? "";
+    expect(premiseText.trim().length).toBeGreaterThan(0);
   });
 });
