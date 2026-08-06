@@ -267,19 +267,13 @@ export function AxiomsTemplate({
             onToggleRule: (id) => {
               setExpandedRule((cur) => (cur === id ? null : id));
             },
-            onFixWithAI: (rule, fail) => {
+            // No AI fix-drafting endpoint exists. The former Retry action toasted a
+            // success and drafted nothing, which is the canned tier P6 removed
+            // everywhere else. Say so instead until the endpoint lands.
+            onFixWithAI: () => {
               toast(
                 "error",
-                "AI assist is unavailable right now — the result row has everything needed to fix it by hand.",
-                {
-                  actionLabel: "Retry",
-                  onAction: () => {
-                    toast(
-                      "success",
-                      `AI assist is back — drafting a fix for ${fail.focus.split("/").pop() ?? fail.focus}.`,
-                    );
-                  },
-                },
+                "Drafting a fix with AI is not built yet — the result row carries the message, path and source shape needed to fix it by hand.",
               );
             },
             // `fail.node` is the graph node id (RuleRow.tsx), not the IRI — the

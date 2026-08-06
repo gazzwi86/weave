@@ -109,3 +109,39 @@ describe("SettingsModelsTemplate — tier select seed", () => {
     );
   });
 });
+
+describe("SettingsModelsTemplate — gated price inputs", () => {
+  /**
+   * The gate rule (PermissionNote.tsx): a control a role cannot use is
+   * `aria-disabled` and focusable, never natively `disabled`, or the keyboard
+   * loses the reason with it. The price boxes broke that rule while the tiers
+   * Save two cards above stated it in a comment. Flip `readOnly` back to
+   * `disabled` and this fails.
+   */
+  it("gates the price boxes with aria-disabled and readOnly, never the native attribute", () => {
+    renderModels({
+      gates: { models: "An Owner manages provider keys — ask an Owner for the role." },
+      prices: [
+        {
+          provider: "Ollama",
+          model: "llama3",
+          inputUsdPerMTok: null,
+          outputUsdPerMTok: null,
+        },
+      ],
+    });
+    const box = screen.getByLabelText<HTMLInputElement>(
+      "Input price per million tokens for llama3",
+    );
+    expect(box.disabled).toBe(false);
+    expect(box.readOnly).toBe(true);
+    expect(box.getAttribute("aria-disabled")).toBe("true");
+    // The reason is reachable, not hover-only.
+    expect(box.getAttribute("aria-describedby")).toBe("gate-prices-card");
+    // Every gated card on the screen states the same reason, so match the one
+    // the price boxes point at rather than the first of many.
+    expect(document.getElementById("gate-prices-card")?.textContent).toContain(
+      "An Owner manages provider keys",
+    );
+  });
+});

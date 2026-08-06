@@ -1128,3 +1128,118 @@ export function wikiList(): Promise<WikiListResponse> {
 
 export const wikiPage = (path: string): Promise<WikiPage | null> =>
   Promise.resolve(wiki.pages.find((p) => p.id === path) ?? null);
+
+/*
+ * Signature conformance against the real store.
+ *
+ * The alias makes every route test call THESE functions while production calls
+ * `src/lib/store`. Nothing checked that the two agree, so a handler could call
+ * `entitiesPage(a, b, c)` against a fixture taking `(a, b)`, pass the whole unit
+ * suite, and 500 in production. This is that check: a type-only assertion, no
+ * runtime cost, that fails `pnpm typecheck` the moment a real signature moves.
+ *
+ * `Pick` rather than the whole module on purpose. The fixture implements the
+ * exports the no-database route tests reach, not all of them; widening this list
+ * is how a newly-aliased function gets covered.
+ */
+import type * as RealStore from "@/lib/store/index";
+
+const _conformance: Pick<
+  typeof RealStore,
+  | "activityPage"
+  | "confirmTerm"
+  | "createTerm"
+  | "deleteTerm"
+  | "findTerm"
+  | "glossarySlice"
+  | "updateTerm"
+  | "commitRule"
+  | "createStatement"
+  | "deleteStatement"
+  | "governanceSlice"
+  | "retireRule"
+  | "updateStatement"
+  | "entitiesPage"
+  | "entityDetail"
+  | "exploreSlice"
+  | "loadGraph"
+  | "interviewsSlice"
+  | "findMember"
+  | "listMembers"
+  | "setMemberRole"
+  | "addProposalChange"
+  | "autoAttachProposal"
+  | "createProposal"
+  | "findProposal"
+  | "proposalsSlice"
+  | "setChangeStatus"
+  | "mergeProposal"
+  | "integrationsSlice"
+  | "markAllNotificationsRead"
+  | "markNotificationRead"
+  | "modelsSlice"
+  | "notificationPreferencesSlice"
+  | "setBudget"
+  | "setModelPrices"
+  | "setModelTiers"
+  | "notificationsSlice"
+  | "setNotificationPreference"
+  | "updateWorkspace"
+  | "workspaceSlice"
+  | "createType"
+  | "deleteType"
+  | "extendType"
+  | "updateType"
+  | "publishVersion"
+  | "wikiList"
+  | "wikiPage"
+> = {
+  activityPage,
+  confirmTerm,
+  createTerm,
+  deleteTerm,
+  findTerm,
+  glossarySlice,
+  updateTerm,
+  commitRule,
+  createStatement,
+  deleteStatement,
+  governanceSlice,
+  retireRule,
+  updateStatement,
+  entitiesPage,
+  entityDetail,
+  exploreSlice,
+  loadGraph,
+  interviewsSlice,
+  findMember,
+  listMembers,
+  setMemberRole,
+  addProposalChange,
+  autoAttachProposal,
+  createProposal,
+  findProposal,
+  proposalsSlice,
+  setChangeStatus,
+  mergeProposal,
+  integrationsSlice,
+  markAllNotificationsRead,
+  markNotificationRead,
+  modelsSlice,
+  notificationPreferencesSlice,
+  setBudget,
+  setModelPrices,
+  setModelTiers,
+  notificationsSlice,
+  setNotificationPreference,
+  updateWorkspace,
+  workspaceSlice,
+  createType,
+  deleteType,
+  extendType,
+  updateType,
+  publishVersion,
+  wikiList,
+  wikiPage,
+};
+export type StoreConformance = typeof _conformance;
