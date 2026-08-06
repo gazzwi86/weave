@@ -152,6 +152,8 @@ export async function runIngestExtraction(documentId: string): Promise<void> {
     const principal = await jobPrincipal(doc.created_by, pool);
     const { text: raw } = await complete(rendered.meta.tier, rendered.text, pool, {
       tools: modelTools({ principal, x: pool }, rendered.meta.tools),
+      surface: "ingest.extract",
+      principal,
     });
     const parsed = ExtractionSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 

@@ -75,7 +75,6 @@ import {
 } from "./members.ts";
 import {
   ModelsConfigSchema,
-  SetBudgetRequestSchema,
   SetPricesRequestSchema,
   SetTiersRequestSchema,
 } from "./models.ts";
@@ -361,7 +360,7 @@ const ROUTES_RAW: RouteDef[] = [
       "is never part of the query), then exactly one terminal event: `result` " +
       "(the AskResponse shape) on success, or `error` (`{message, recoverable?}`) on " +
       "failure. `recoverable: true` marks the workspace-configuration family — no " +
-      "model key connected (§7 degraded state), budget spent, no provider serving the " +
+      "model key connected (§7 degraded state), no provider serving the " +
       "tier, an empty model reply. Only a malformed REQUEST still answers 400 " +
       "problem+json, because it is rejected before the stream opens.",
     body: AskRequestSchema,
@@ -453,22 +452,6 @@ const ROUTES_RAW: RouteDef[] = [
     body: SetTiersRequestSchema,
     responses: [
       { status: 200, description: "The saved picks", schema: SetTiersRequestSchema },
-      PROBLEM_400,
-      PROBLEM_403,
-    ],
-  },
-  {
-    method: "post",
-    path: "/api/v1/models-config/budget",
-    tag: "Models & AI",
-    summary: "Persist the AI budget policy",
-    description:
-      "Owner-only (settings:manage). Policy only — spend is derived from the " +
-      "per-call ledger and is never written. With `enabled: false` there is no " +
-      "enforcement and no cap is required.",
-    body: SetBudgetRequestSchema,
-    responses: [
-      { status: 200, description: "The saved policy", schema: SetBudgetRequestSchema },
       PROBLEM_400,
       PROBLEM_403,
     ],
@@ -1180,8 +1163,8 @@ const ROUTES_RAW: RouteDef[] = [
     summary: "The cached latest insights run with its advisory cards",
     description:
       '`run` is null before the first run. `status: "degraded"` means the model ' +
-      "layer could not answer — no key connected, wrong tier, a timeout, empty " +
-      "output or a budget hard stop — so the run gathered evidence and produced " +
+      "layer could not answer — no key connected, wrong tier, a timeout, or empty " +
+      "output — so the run gathered evidence and produced " +
       "no cards. `failureReason` carries the actual reason.",
     responses: [
       { status: 200, description: "Latest run", schema: InsightsResponseSchema },

@@ -77,15 +77,6 @@ const GROUPS: readonly PrefGroup[] = [
         description: "An import run has staged mutations to approve.",
         defaultOn: true,
       },
-      {
-        id: "budget-alerts",
-        name: "Budget alerts",
-        description: "The workspace crosses its AI spend threshold.",
-        defaultOn: false,
-        onMessage:
-          "Budget alerts on — you’ll hear when spend crosses the alert threshold.",
-        offMessage: "Budget alerts off — the hard stop still applies at 100%.",
-      },
     ],
   },
   {

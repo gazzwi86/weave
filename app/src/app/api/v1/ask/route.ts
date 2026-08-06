@@ -157,6 +157,8 @@ async function generateStreamed(
       onTool: (activity) => {
         sse.send("tool", activity satisfies AskToolEvent);
       },
+      surface: "ask",
+      principal,
     },
   );
   return text;

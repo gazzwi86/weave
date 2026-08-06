@@ -17,7 +17,8 @@ import { suggestCards } from "./suggest";
 export async function runInsights(runId: string): Promise<void> {
   try {
     // The model's graph lookups run as whoever asked for the run (jobPrincipal
-    // falls back to the read-only system principal if they have since left).
+    // falls back to the read-only system principal if they have since left);
+    // suggestCards resolves that and also attributes the ledger row to them.
     // `undefined` executor: suggestCards reaches for the pool itself, so this
     // handler never touches one and stays testable without a database.
     const result = await suggestCards(undefined, await runRequestedBy(runId));

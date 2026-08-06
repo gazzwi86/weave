@@ -4,7 +4,7 @@
  * src/lib/drift/job.ts so the trust boundary lives in one place, not two.
  *
  * The AI config errors (NoModelKeyError, ModelUnavailableError,
- * EmptyModelOutputError, BudgetExceededError) are already written for a
+ * EmptyModelOutputError) are already written for a
  * person to read — `ModelUnavailableError`'s message names the model, the
  * elapsed time and the OLLAMA_CONTEXT_LENGTH knob. Their `.message` goes
  * through verbatim.

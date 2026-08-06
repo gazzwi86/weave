@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { problem, zodIssuesToErrors } from "@/lib/api/problems";
 import { complete, isAiConfigError, unfenceJson } from "@/lib/ai/complete";
+import { sessionPrincipal } from "@/lib/api/handler";
 import { withChaos } from "@/lib/chaos";
 import { STYLE_BLOCK } from "@/lib/prose/validate";
 import { renderPrompt } from "@/lib/prompts";
@@ -67,6 +68,7 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
   }
 
   try {
+    const principal = await sessionPrincipal(req);
     const graph = await loadGraph();
     const rendered = await renderPrompt("governance.shape", {
       // Braces are neutralised because the loader refuses a prompt that still
@@ -75,7 +77,10 @@ export const POST = withChaos(async (req: Request): Promise<Response> => {
       kinds: kindLines(graph.kinds),
       style_block: STYLE_BLOCK,
     });
-    const drafted = await complete(rendered.meta.tier, rendered.text);
+    const drafted = await complete(rendered.meta.tier, rendered.text, undefined, {
+      surface: "governance.rule-draft",
+      principal,
+    });
     const reply = ModelReplySchema.safeParse(JSON.parse(unfenceJson(drafted.text)));
     if (!reply.success) {
       return problem("validationFailed", {

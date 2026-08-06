@@ -102,13 +102,7 @@ describe("useAiKeyMissing", () => {
         high: { selected: "gpt", options: ["gpt"], hint: "" },
         fast: { selected: "gpt", options: ["gpt"], hint: "" },
       },
-      budget: {
-        monthlyCapUsd: 100,
-        spendUsd: 0,
-        alertAtPct: 80,
-        hardStop: false,
-        resetsOn: "2026-08-01",
-      },
+      spendUsd: 0,
       usage30d: { engine: [] },
     }) as unknown as ModelsConfig;
 

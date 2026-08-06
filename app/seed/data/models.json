@@ -39,6 +39,5 @@
       "selected": "claude-haiku-4-5",
       "hint": "Chat, autocomplete, classification, glossary suggestions."
     }
-  },
-  "budget": { "enabled": true, "monthlyCapUsd": 500, "alertAtPct": 80, "hardStop": true }
+  }
 }

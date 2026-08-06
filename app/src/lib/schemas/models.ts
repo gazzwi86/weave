@@ -43,24 +43,6 @@ const ModelPriceSchema = z.object({
   outputUsdPerMTok: z.number().nullable(),
 });
 
-/** POST /api/v1/models-config/budget — the budget policy, never the spend. */
-export const SetBudgetRequestSchema = z
-  .object({
-    enabled: z.boolean(),
-    monthlyCapUsd: z
-      .number()
-      .positive()
-      .nullable()
-      .describe("Null only while disabled — mirrors ai_budget's CHECK (0022)"),
-    alertAtPct: z.number().gt(0).max(100),
-    hardStop: z.boolean(),
-  })
-  .refine((b) => !b.enabled || b.monthlyCapUsd !== null, {
-    path: ["monthlyCapUsd"],
-    message: "A cap is required while budgeting is enabled.",
-  });
-export type SetBudgetRequest = z.infer<typeof SetBudgetRequestSchema>;
-
 /** POST /api/v1/models-config/prices — blank price means NULL means free. */
 export const SetPricesRequestSchema = z.object({
   prices: z.array(
@@ -81,19 +63,18 @@ export type SetPricesRequest = z.infer<typeof SetPricesRequestSchema>;
  * `complete()` calls, so the dimensions are the ones it actually knows —
  * model, provider, tier — not a per-user or per-feature attribution nothing
  * measures.
+ *
+ * There is no cap here (0029): a monthly budget cap and hard stop used to live
+ * on this slice, but `provider_model` ships with every price NULL, so spend
+ * was always $0.00 against any cap — enforcement that could never fire. Spend
+ * is still worth showing; it is just not worth gating on.
  */
 export const ModelsConfigSchema = z.object({
   providers: z.array(AiProviderSchema),
   tiers: z.object({ high: TierSchema, fast: TierSchema }),
   prices: z.array(ModelPriceSchema),
-  budget: z.object({
-    enabled: z.boolean(),
-    monthlyCapUsd: z.number().nullable(),
-    spendUsd: z.number(),
-    alertAtPct: z.number(),
-    hardStop: z.boolean(),
-    resetsOn: z.string().describe("Derived label for the next month boundary"),
-  }),
+  /** This calendar month's SUM over the `ai_call` ledger. */
+  spendUsd: z.number(),
   usage30d: z.object({
     model: z.array(UsageRowSchema),
     provider: z.array(UsageRowSchema),

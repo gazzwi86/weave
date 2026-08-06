@@ -147,9 +147,9 @@ const ContradictionsSchema = z.object({
 
 /**
  * `{ reason }` instead of a findings array: the model layer refused or failed
- * in a way a person can act on (no key, wrong tier, timeout, empty output,
- * budget hard stop — see isAiConfigError). `reason` is that error's own
- * message, already written for a person to read.
+ * in a way a person can act on (no key, wrong tier, timeout, empty output —
+ * see isAiConfigError). `reason` is that error's own message, already written
+ * for a person to read.
  */
 export interface ContradictionsDegraded {
   reason: string;
@@ -210,6 +210,8 @@ export async function checkContradictions(
     raw = (
       await complete(meta.tier, text, x, {
         tools: modelTools({ principal, x }, meta.tools),
+        surface: "drift.detect",
+        principal,
       })
     ).text;
   } catch (e) {

@@ -2,9 +2,9 @@
 
 /*
  * ── CONTAINER ───────────────────────────────────────────────────────────────
- * Settings → Billing & budgets: same models-config slice as Models & AI —
- * KPIs and the burn bar are derived in the template from the usage rows and
- * budget (one source of truth, never hardcoded).
+ * Settings → Billing: same models-config slice as Models & AI — KPIs are
+ * derived in the template from the usage rows and this month's spend (one
+ * source of truth, never hardcoded). No cap here (0029): it never fired.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useQuery } from "@tanstack/react-query";
@@ -28,6 +28,6 @@ export default function SettingsBillingRoute() {
       <ErrorPane problem={toProblem(query.error)} onRetry={() => void query.refetch()} />
     );
 
-  const { budget, usage30d } = query.data.data;
-  return <SettingsBillingTemplate budget={budget} usage30d={usage30d} />;
+  const { spendUsd, usage30d } = query.data.data;
+  return <SettingsBillingTemplate spendUsd={spendUsd} usage30d={usage30d} />;
 }

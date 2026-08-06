@@ -111,9 +111,6 @@ const TIERS = {
   high: { ...modelsJson.tiers.high, options: OPTIONS },
   fast: { ...modelsJson.tiers.fast, options: OPTIONS },
 };
-// Spend and the reset label are DERIVED server-side (0022) and are not in the
-// seed — the story supplies them the way the slice would.
-const BUDGET = { ...modelsJson.budget, spendUsd: 400, resetsOn: "Sep 1" };
 const PRICES = OPTIONS.map((model) => ({
   provider: "Anthropic",
   model,
@@ -147,12 +144,10 @@ const meta = {
   args: {
     providers: PROVIDERS,
     tiers: TIERS,
-    budget: BUDGET,
     prices: PRICES,
     gates: {},
     onAddProvider: fn(() => Promise.resolve({ ok: true as const, modelCount: 3 })),
     onSaveTiers: fn(() => Promise.resolve({ ok: true as const })),
-    onSaveBudget: fn(() => Promise.resolve({ ok: true as const })),
     onSavePrices: fn(() => Promise.resolve({ ok: true as const })),
     onTestProvider: fn((provider: string) =>
       Promise.resolve<TestKeyResponse>({
@@ -180,8 +175,8 @@ export const Default: Story = {
   },
 };
 
-/** Tier and budget saves both go through their real callbacks. */
-export const TiersAndBudgetSave: Story = {
+/** Tier saves go through the real callback. */
+export const TiersSave: Story = {
   play: async ({ args, canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     const saves = canvas.getAllByRole("button", { name: "Save" });
@@ -199,47 +194,6 @@ export const TiersAndBudgetSave: Story = {
     await waitFor(async () => {
       await expect(canvas.getByText(/Model tiers saved/)).toBeVisible();
     });
-
-    const cap = canvas.getByLabelText("Monthly cap (USD)");
-    await userEvent.clear(cap);
-    await userEvent.type(cap, "not-a-number");
-    await userEvent.click(saves[1]);
-    await expect(canvas.getByText("Enter the cap as a number of dollars.")).toBeVisible();
-    await expect(args.onSaveBudget).not.toHaveBeenCalled();
-    await userEvent.clear(cap);
-    await userEvent.type(cap, "800");
-    await userEvent.click(saves[1]);
-    await expect(args.onSaveBudget).toHaveBeenCalledWith({
-      enabled: true,
-      monthlyCapUsd: 800,
-      alertAtPct: 80,
-      hardStop: true,
-    });
-    await waitFor(async () => {
-      await expect(canvas.getByText(/Budget saved — \$800\/mo cap/)).toBeVisible();
-    });
-    // Burn bar re-derives: $400.00 of $800 = 50%.
-    await expect(canvas.getByText(/\(50%\) · resets Sep 1/)).toBeVisible();
-  },
-};
-
-/**
- * Budgeting off: no cap, no alert %, no hard stop — the card stops asking. This
- * is the all-local (Ollama) deployment, where nothing costs anything.
- */
-export const BudgetingDisabled: Story = {
-  args: { budget: { ...BUDGET, enabled: false, monthlyCapUsd: null } },
-  play: async ({ args, canvasElement, userEvent }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByLabelText("Monthly cap (USD)")).toBeNull();
-    await userEvent.click(
-      canvas.getByRole("switch", { name: "Track AI spend against a budget" }),
-    );
-    await expect(canvas.getByLabelText("Monthly cap (USD)")).toBeVisible();
-    await userEvent.click(canvas.getAllByRole("button", { name: "Save" })[1]);
-    // Enabling with no cap is refused at the form, not by a 500 from Postgres.
-    await expect(canvas.getByText("Enter the cap as a number of dollars.")).toBeVisible();
-    await expect(args.onSaveBudget).not.toHaveBeenCalled();
   },
 };
 
@@ -252,7 +206,7 @@ export const PriceSave: Story = {
     );
     await expect(input).toHaveValue("");
     await userEvent.type(input, "3");
-    await userEvent.click(canvas.getAllByRole("button", { name: "Save" })[2]);
+    await userEvent.click(canvas.getAllByRole("button", { name: "Save" })[1]);
     await expect(args.onSavePrices).toHaveBeenCalledWith([
       {
         provider: "Anthropic",

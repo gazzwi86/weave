@@ -22,9 +22,11 @@ export async function runDrift(runId: string): Promise<void> {
       ...(await checkNoDescription()),
     ];
     // The model's graph lookups run as whoever asked for the run (jobPrincipal
-    // falls back to the read-only system principal if they have since left).
-    // `undefined` executor: checkContradictions reaches for the pool itself, so
-    // this handler never touches one and stays testable without a database.
+    // falls back to the read-only system principal if they have since left);
+    // checkContradictions resolves that and also attributes the ledger row to
+    // them. `undefined` executor: checkContradictions reaches for the pool
+    // itself, so this handler never touches one and stays testable without a
+    // database.
     const contradictions = await checkContradictions(
       undefined,
       await runRequestedBy(runId),

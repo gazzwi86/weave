@@ -32,8 +32,8 @@ export type DriftFinding = z.infer<typeof DriftFindingSchema>;
 
 /**
  * 'degraded' means the LLM contradiction check could not run — no key, wrong
- * tier, timeout, empty output or a budget hard stop; the mechanical checks
- * still ran. Which reason is `failureReason`, not the status.
+ * tier, timeout or empty output; the mechanical checks still ran. Which
+ * reason is `failureReason`, not the status.
  */
 export const DriftRunStatusSchema = z.enum(["running", "done", "degraded"]);
 export type DriftRunStatus = z.infer<typeof DriftRunStatusSchema>;

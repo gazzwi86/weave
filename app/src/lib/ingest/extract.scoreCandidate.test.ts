@@ -50,6 +50,22 @@ vi.mock("@/lib/ai/complete", async (importOriginal) => ({
 const renderPrompt = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/prompts", () => ({ renderPrompt }));
 
+// jobPrincipal never resolves to null (falls back to the system principal) —
+// mocking it that way would make modelTools refuse every tool call for lack
+// of a caller identity, which is exactly what the second test below checks
+// does NOT happen.
+const jobPrincipal = vi.hoisted(() =>
+  vi.fn(() =>
+    Promise.resolve({
+      userId: "system",
+      role: "reader",
+      tokenId: "system",
+      label: "weave-system",
+    }),
+  ),
+);
+vi.mock("@/lib/jobs/principal", () => ({ jobPrincipal }));
+
 const projectWrite = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/sparql/sync", () => ({ projectWrite }));
 

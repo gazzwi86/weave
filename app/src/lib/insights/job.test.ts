@@ -12,8 +12,9 @@ const suggestCards = vi.hoisted(() => vi.fn());
 vi.mock("./suggest", () => ({ suggestCards }));
 
 const finishRun = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-// `runRequestedBy` is the run's queuer, which the job turns into the principal the
-// model's graph tools run as. Mocked here for the same reason as the rest: this
+// `runRequestedBy` is the run's queuer, which suggestCards turns into the
+// principal both the model's graph tools run as and the ledger row (0032)
+// attributes the call to. Mocked here for the same reason as the rest: this
 // suite is about the done/degraded branch, not about reading a row.
 const runRequestedBy = vi.hoisted(() => vi.fn(() => Promise.resolve("Ilse Beek")));
 vi.mock("./store", () => ({ finishRun, runRequestedBy }));
@@ -33,6 +34,12 @@ describe("runInsights", () => {
       [{ kind: "structure", title: "t" }],
       null,
     );
+  });
+
+  it("passes the run's queuer through to suggestCards for attribution", async () => {
+    suggestCards.mockResolvedValueOnce([]);
+    await runInsights("run-5");
+    expect(suggestCards).toHaveBeenCalledWith(undefined, "Ilse Beek");
   });
 
   it("finishes 'degraded' with an empty list and the reason suggestCards gave", async () => {

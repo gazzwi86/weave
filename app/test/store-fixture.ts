@@ -97,11 +97,7 @@ import type { WikiListResponse, WikiPage } from "@/lib/schemas/wiki";
 import type { ActivityResponse } from "@/lib/schemas/activity";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 import type { InterviewsResponse } from "@/lib/schemas/interviews";
-import type {
-  ModelsConfig,
-  SetBudgetRequest,
-  SetPricesRequest,
-} from "@/lib/schemas/models";
+import type { ModelsConfig, SetPricesRequest } from "@/lib/schemas/models";
 import type { NotificationPreferences } from "@/lib/schemas/notification-preferences";
 import type { NotificationsResponse } from "@/lib/schemas/notifications";
 import { WorkspaceSchema, type Workspace } from "@/lib/schemas/workspace";
@@ -174,7 +170,7 @@ const models = ModelsConfigSchema.parse({
     inputUsdPerMTok: null,
     outputUsdPerMTok: null,
   })),
-  budget: { ...modelsJson.budget, spendUsd: 0, resetsOn: "Sep 1" },
+  spendUsd: 0,
   usage30d: { model: [], provider: [], tier: [] },
 });
 let workspace = WorkspaceSchema.parse(workspaceJson);
@@ -1086,12 +1082,6 @@ export const setModelTiers = (next: {
   return Promise.resolve(null);
 };
 
-export const setBudget = (next: SetBudgetRequest): Promise<void> => {
-  // Everything but `spendUsd`, which is derived and has nothing to write (0022).
-  Object.assign(models.budget, next);
-  return Promise.resolve();
-};
-
 export const setModelPrices = (next: SetPricesRequest): Promise<void> => {
   for (const p of next.prices) {
     const row = models.prices.find(
@@ -1216,7 +1206,6 @@ const FIXTURE_EXPORTS = {
   proposalsSlice,
   publishVersion,
   retireRule,
-  setBudget,
   setChangeStatus,
   setMemberRole,
   setModelPrices,
