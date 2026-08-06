@@ -127,6 +127,9 @@ describe("checkContradictions (DB-free)", () => {
         { iri: `${B}task/order`, p: `${RDFS}label`, o: "Order" },
       ],
       wikiRows: [{ path: "systems/pos.md", body: "para one\n\npara two" }],
+      pageRows: [
+        { page: { path: "systems/pos.md", body: ["the POS no longer serves orders"] } },
+      ],
     });
     const result = await checkContradictions(x);
     expect(result).toEqual([
@@ -140,6 +143,82 @@ describe("checkContradictions (DB-free)", () => {
           "POS → Order: the recorded rationale may no longer match the wiki. the wiki now says otherwise",
       },
     ]);
+  });
+
+  it("rejects a finding whose wiki_quote is fabricated — not present on the named page", async () => {
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        contradictions: [
+          {
+            edge_id: "e1",
+            rationale_quote: "POS serves the order flow",
+            wiki_quote: "the POS was decommissioned in 2024",
+            wiki_path: "systems/pos.md",
+            explanation: "the wiki now says otherwise",
+          },
+        ],
+      }),
+    );
+    const x = fakeExecutor({
+      edgeRows: [edgeRow("e1")],
+      pageRows: [
+        { page: { path: "systems/pos.md", body: ["the POS still serves orders"] } },
+      ],
+    });
+    expect(await checkContradictions(x)).toEqual([]);
+  });
+
+  it("rejects a finding whose wiki_path names no real page", async () => {
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        contradictions: [
+          {
+            edge_id: "e1",
+            rationale_quote: "POS serves the order flow",
+            wiki_quote: "anything",
+            wiki_path: "gone.md",
+            explanation: "the wiki now says otherwise",
+          },
+        ],
+      }),
+    );
+    const x = fakeExecutor({ edgeRows: [edgeRow("e1")], pageRows: [] });
+    expect(await checkContradictions(x)).toEqual([]);
+  });
+
+  it("accepts a real quote that spans a soft-wrapped line break in the source page", async () => {
+    complete.mockResolvedValueOnce(
+      JSON.stringify({
+        contradictions: [
+          {
+            edge_id: "e1",
+            rationale_quote: "POS serves the order flow",
+            // The model naturally collapsed the source's soft-wrapped newline to a
+            // space — this is the same lesson captureAnchor already learned.
+            wiki_quote: "the POS no longer serves orders directly",
+            wiki_path: "systems/pos.md",
+            explanation: "the wiki now says otherwise",
+          },
+        ],
+      }),
+    );
+    const x = fakeExecutor({
+      edgeRows: [edgeRow("e1")],
+      pageRows: [
+        {
+          page: {
+            path: "systems/pos.md",
+            body: ["the POS no longer serves orders\ndirectly, per the 2025 rewrite"],
+          },
+        },
+      ],
+    });
+    const result = await checkContradictions(x);
+    expect(Array.isArray(result)).toBe(true);
+    expect(result).toHaveLength(1);
+    expect((result as { wikiPath: string }[])[0]).toMatchObject({
+      wikiPath: "systems/pos.md",
+    });
   });
 
   it("hands the model exactly the tools prompts/drift.detect.md declares", async () => {
