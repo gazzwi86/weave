@@ -19,6 +19,7 @@ export const AxiomRowSchema = z.object({
   severity: z.string().nullable(),
   source: z.string().nullable(),
   quote: z.string().nullable(),
+  bodyHash: z.string().nullable(),
 });
 export type AxiomRow = z.infer<typeof AxiomRowSchema>;
 
@@ -83,6 +84,7 @@ export const DerivedFactRowSchema = z.object({
   oLang: z.string(),
   premises: z.record(z.string(), PremiseTermSchema),
   status: z.enum(["pending", "excluded", "applied"]),
+  bodyHash: z.string().nullable(),
 });
 export type DerivedFactRow = z.infer<typeof DerivedFactRowSchema>;
 
@@ -169,6 +171,11 @@ export interface ProofNodeView {
   sentence: string;
   axiomIri: string | null;
   axiomLabel: string | null;
+  // T5 (council-remediation.md): true when the rule that fired this node has
+  // a body today that no longer hashes the same as when the fact was
+  // derived. Always false for an asserted leaf (axiomIri null) or a fact with
+  // no snapshot to compare against.
+  staleRule: boolean;
   children: ProofNodeView[];
 }
 export const ProofNodeViewSchema: z.ZodType<ProofNodeView> = z.lazy(() =>
@@ -176,6 +183,7 @@ export const ProofNodeViewSchema: z.ZodType<ProofNodeView> = z.lazy(() =>
     sentence: z.string(),
     axiomIri: z.string().nullable(),
     axiomLabel: z.string().nullable(),
+    staleRule: z.boolean(),
     children: z.array(ProofNodeViewSchema),
   }),
 );

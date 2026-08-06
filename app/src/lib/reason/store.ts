@@ -88,6 +88,11 @@ export interface AxiomRow {
   severity: string | null;
   source: string | null;
   quote: string | null;
+  // sha256 of the axiom's current body text (T5, council-remediation.md),
+  // refreshed by `loadRules` each time it recompiles a derivation axiom.
+  // Null for a 'check'/'vocabulary' axiom, or a 'derivation' axiom never
+  // (re)loaded since this column shipped.
+  bodyHash: string | null;
 }
 
 interface AxiomDbRow {
@@ -99,6 +104,7 @@ interface AxiomDbRow {
   severity: string | null;
   source: string | null;
   quote: string | null;
+  bodyHash: string | null;
 }
 
 export async function listAxioms(
@@ -117,7 +123,8 @@ export async function listAxioms(
   }
   const where = clauses.length === 0 ? "" : `WHERE ${clauses.join(" AND ")}`;
   const { rows } = await x.query<AxiomDbRow>(
-    `SELECT iri, kind, label, graph, enabled, severity, source, quote
+    `SELECT iri, kind, label, graph, enabled, severity, source, quote,
+            body_hash AS "bodyHash"
      FROM axiom ${where} ORDER BY iri`,
     params,
   );
@@ -133,7 +140,8 @@ export async function getAxiom(
   x: Executor = getPool(),
 ): Promise<AxiomRow | null> {
   const { rows } = await x.query<AxiomDbRow>(
-    `SELECT iri, kind, label, graph, enabled, severity, source, quote
+    `SELECT iri, kind, label, graph, enabled, severity, source, quote,
+            body_hash AS "bodyHash"
      FROM axiom WHERE iri = $1`,
     [iri],
   );
@@ -206,7 +214,16 @@ export async function loadRules(
       continue;
     }
     try {
-      rules.push(compileRule(axiom.iri, axiom.label, sparql));
+      const rule = compileRule(axiom.iri, axiom.label, sparql);
+      rules.push(rule);
+      // Refreshes the row's cached hash every time this axiom's body is
+      // actually read and recompiled (T5) — the row is a mirror of whatever
+      // `ruleBodies` last saw, never a second source of truth for the body
+      // itself, which still lives in the policy graph (THE LAW).
+      await x.query(`UPDATE axiom SET body_hash = $2 WHERE iri = $1`, [
+        axiom.iri,
+        rule.bodyHash,
+      ]);
     } catch (err) {
       skipped.push({
         iri: axiom.iri,
@@ -250,19 +267,25 @@ export async function finishRun(
 }
 
 /** Inserts one `derived_fact` row per fired fact, `seq` in fired order.
- *  Returns the number of rows inserted. */
+ *  Returns the number of rows inserted. `bodyHashByAxiom` snapshots each
+ *  fact's rule body at the moment it fired (T5) — keyed by the same `Rule.iri`
+ *  the fixed-point loop was run with, builtins included, so a later rule
+ *  edit cannot silently re-narrate this fact's proof. Defaults to empty for
+ *  callers (tests, mainly) that do not care: a fact inserted that way just
+ *  carries no snapshot, the same as one inserted before this column existed. */
 export async function insertFacts(
   x: Executor,
   runId: string,
   facts: readonly FiredFact[],
+  bodyHashByAxiom: ReadonlyMap<string, string> = new Map(),
 ): Promise<number> {
   let seq = 0;
   for (const f of facts) {
     const { oKind, oDatatype, oLang } = objectKind(f.quad);
     await x.query(
       `INSERT INTO derived_fact
-         (run_id, seq, axiom_iri, iteration, s, p, o, o_kind, o_datatype, o_lang, premises)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)`,
+         (run_id, seq, axiom_iri, iteration, s, p, o, o_kind, o_datatype, o_lang, premises, body_hash)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)`,
       [
         runId,
         seq,
@@ -275,6 +298,7 @@ export async function insertFacts(
         oDatatype,
         oLang,
         JSON.stringify(premisesOf(f.premises)),
+        bodyHashByAxiom.get(f.axiomIri) ?? null,
       ],
     );
     seq++;
@@ -361,6 +385,10 @@ export interface DerivedFactRow {
   oLang: string;
   premises: Premises;
   status: "pending" | "excluded" | "applied";
+  // sha256 of the rule body that fired this fact, snapshotted at derivation
+  // time (T5). Null for a row inserted before this column existed, or by a
+  // caller that did not pass `insertFacts` a hash for this axiom.
+  bodyHash: string | null;
 }
 
 /** The most recent 'done' run's `derived_fact` row matching a conclusion's
@@ -383,7 +411,7 @@ export async function findLatestDerivedFact(
      )
      SELECT run_id AS "runId", seq, axiom_iri AS "axiomIri", iteration, s, p, o,
             o_kind AS "oKind", o_datatype AS "oDatatype", o_lang AS "oLang",
-            premises, status
+            premises, status, body_hash AS "bodyHash"
      FROM derived_fact
      WHERE run_id IN (SELECT id FROM latest)
        AND s = $1 AND p = $2 AND o = $3 AND o_kind = $4
@@ -401,7 +429,7 @@ export interface DerivationRunDetail extends DerivationRunRow {
 const FACT_ROW_SQL = `
   SELECT run_id AS "runId", seq, axiom_iri AS "axiomIri", iteration, s, p, o,
          o_kind AS "oKind", o_datatype AS "oDatatype", o_lang AS "oLang",
-         premises, status
+         premises, status, body_hash AS "bodyHash"
   FROM derived_fact WHERE run_id = $1 ORDER BY seq`;
 
 /** Excludes the given fact `seq`s from `runId`: records each conclusion's

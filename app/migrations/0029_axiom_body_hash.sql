@@ -1,0 +1,23 @@
+-- T5 of council-remediation.md: the architect persona's critical auditability
+-- finding. `justify.ts` reconstructs a proof by re-parsing the CURRENT rule
+-- body (0026's own header: "the rule body is static in the policy store"),
+-- and `axiom` carries no version or body hash, so editing a rule silently
+-- re-narrates every historical proof — nothing answers "under which rule
+-- version was this concluded".
+--
+-- `axiom.body_hash` is the sha256 (hex) of the stored rule's SPARQL text,
+-- refreshed by `loadRules` (reason/store.ts) every time it recompiles the
+-- axiom's body — the same value `Rule.bodyHash` (reason/rules.ts) computes
+-- in memory, mirrored onto the row for direct auditability (a person can
+-- `SELECT iri, body_hash FROM axiom` without the app). Nullable: a 'check' or
+-- 'vocabulary' axiom, or a 'derivation' axiom never loaded, has none yet.
+--
+-- `derived_fact.body_hash` snapshots the hash of whichever body fired the
+-- rule at derivation time — the OWL 2 RL builtins' fixed table included,
+-- since `compileRule` (rules.ts) hashes their SPARQL text the same way.
+-- Nullable for the same reason `derived_fact.axiom_iri` (0026) is not FK'd:
+-- a fired fact's rule is not always a stored axiom, and a row inserted before
+-- this migration has no snapshot to offer — `justify.ts` treats a null
+-- snapshot as "unknown", never as "stale" (no evidence either way).
+ALTER TABLE axiom ADD COLUMN body_hash TEXT;
+ALTER TABLE derived_fact ADD COLUMN body_hash TEXT;

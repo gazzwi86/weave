@@ -40,6 +40,7 @@ const fact = (
   oLang: "",
   premises: {},
   status,
+  bodyHash: null,
 });
 
 const run = (facts: DerivationRunDetail["facts"]): DerivationRunDetail => ({

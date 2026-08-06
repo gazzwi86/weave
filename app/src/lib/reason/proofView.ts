@@ -30,6 +30,7 @@ export async function renderProof(
     sentence,
     axiomIri: node.axiomIri,
     axiomLabel: node.axiomIri === null ? null : (labels.get(node.axiomIri) ?? null),
+    staleRule: node.staleRule,
     children,
   };
 }

@@ -46,6 +46,7 @@ const RUN: DerivationRunDetailView = {
       oDatatype: "http://www.w3.org/2001/XMLSchema#boolean",
       oLang: "",
       premises: {},
+      bodyHash: null,
       status: "pending",
       sentence: "Payments API is governed",
       monotonic: true,
@@ -63,6 +64,7 @@ const RUN: DerivationRunDetailView = {
       oDatatype: "http://www.w3.org/2001/XMLSchema#boolean",
       oLang: "",
       premises: {},
+      bodyHash: null,
       status: "pending",
       sentence: "Till Sync is governed",
       monotonic: true,
@@ -105,22 +107,26 @@ const PROOF: ProofResponse = {
     sentence: "Payments API is governed",
     axiomIri: "urn:weave:policy:axiom:owned-governed",
     axiomLabel: "Owned components are governed",
+    staleRule: false,
     children: [
       {
         sentence: "Payments API is owned by Platform Team",
         axiomIri: null,
         axiomLabel: null,
+        staleRule: false,
         children: [],
       },
       {
         sentence: "Platform Team governs Gateway",
         axiomIri: "urn:weave:policy:axiom:transitive-governance",
         axiomLabel: "Governance is transitive",
+        staleRule: false,
         children: [
           {
             sentence: "Platform Team governs Payments API",
             axiomIri: null,
             axiomLabel: null,
+            staleRule: false,
             children: [],
           },
         ],

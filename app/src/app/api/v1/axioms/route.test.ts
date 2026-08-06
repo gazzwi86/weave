@@ -21,6 +21,7 @@ describe("GET /api/v1/axioms", () => {
         severity: "blocking",
         source: null,
         quote: null,
+        bodyHash: null,
       },
     ];
     listAxioms.mockResolvedValueOnce(axioms);

@@ -8611,6 +8611,16 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "bodyHash": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -8621,7 +8631,8 @@
                           "enabled",
                           "severity",
                           "source",
-                          "quote"
+                          "quote",
+                          "bodyHash"
                         ],
                         "additionalProperties": false
                       }
@@ -9207,6 +9218,16 @@
                               "applied"
                             ]
                           },
+                          "bodyHash": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "sentence": {
                             "type": "string"
                           },
@@ -9237,6 +9258,7 @@
                           "oLang",
                           "premises",
                           "status",
+                          "bodyHash",
                           "sentence",
                           "monotonic",
                           "monotonicDetail"
@@ -9600,6 +9622,9 @@
                             }
                           ]
                         },
+                        "staleRule": {
+                          "type": "boolean"
+                        },
                         "children": {
                           "type": "array",
                           "items": {
@@ -9611,6 +9636,7 @@
                         "sentence",
                         "axiomIri",
                         "axiomLabel",
+                        "staleRule",
                         "children"
                       ],
                       "additionalProperties": false

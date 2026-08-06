@@ -137,11 +137,16 @@ export async function executeRun(
 ): Promise<void> {
   try {
     const { rules, skipped } = await loadRules(getPool());
+    const allRules = [...OWL_RL_RULES, ...rules];
     const store =
       graph === MAIN_GRAPH
         ? await loadGraph(getPool(), graph)
         : await loadBranchView(getPool(), graph);
-    const result = runFixpoint(store, graph, [...OWL_RL_RULES, ...rules]);
+    const result = runFixpoint(store, graph, allRules);
+    // Snapshotted onto each `derived_fact` row (T5): the body a fact's rule
+    // had AT THE MOMENT it fired, builtins included (`compileRule` hashes
+    // their fixed SPARQL text the same way a stored axiom's is hashed).
+    const bodyHashByAxiom = new Map(allRules.map((r) => [r.iri, r.bodyHash]));
 
     if (result.status === "capped") {
       const detail = `capped after ${String(result.iterations)} iteration(s): fixed point not reached within CAPS`;
@@ -155,7 +160,7 @@ export async function executeRun(
     const { status, detail } = runOutcome(skipped);
 
     await withTransaction(async (tx) => {
-      await insertFacts(tx, runId, kept);
+      await insertFacts(tx, runId, kept, bodyHashByAxiom);
       if (graph === MAIN_GRAPH && kept.length > 0) {
         await addQuads(tx, DERIVED_GRAPH, kept.map(toDbTriple));
       }
