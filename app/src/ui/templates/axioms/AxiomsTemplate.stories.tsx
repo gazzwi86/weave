@@ -5,7 +5,12 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
-import type { GovernanceResponse, RuleDraftResponse } from "@/lib/schemas/governance";
+import type {
+  DecisionQueueItem,
+  GovernanceResponse,
+  RuleDraftResponse,
+  SinglePointOfFailure,
+} from "@/lib/schemas/governance";
 import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 
 import { AxiomsTemplate } from "./AxiomsTemplate";
@@ -13,17 +18,26 @@ import { GATE_REASONS } from "../permissions";
 import { entityLookup, kindColors, kindOptionGroups } from "./axiomsDerive";
 
 /* Bellbird fixtures — the same JSON the BFF serves; all counts derived. */
-const SLICE = governanceJson as unknown as Omit<GovernanceResponse, "stats">;
+const SLICE = governanceJson as unknown as Omit<
+  GovernanceResponse,
+  "stats" | "decisionQueue" | "singlePointsOfFailure"
+>;
 const GRAPH = graphJson as unknown as ExploreGraphResponse;
-const STATS: GovernanceResponse["stats"] = {
-  shapes: SLICE.rules.length,
-  violations: SLICE.rules
-    .filter((r) => r.severity === "violation")
-    .reduce((n, r) => n + r.fails.length, 0),
-  warnings: SLICE.rules
-    .filter((r) => r.severity === "warning")
-    .reduce((n, r) => n + r.fails.length, 0),
-};
+// No live `serving` edges in this fixture (governance.json carries shapes,
+// not graph edges), and `store/governance.ts`'s `rankViolations` is a
+// server module (pulls in db/pool) this browser-run story cannot import —
+// same flattening it does, at blast radius 0 for every row. Real ranking is
+// proven live via governanceSlice's own tests (governance.test.ts), not here.
+const DECISION_QUEUE: DecisionQueueItem[] = SLICE.rules.flatMap((r) =>
+  r.fails.map((f) => ({
+    ruleId: r.id,
+    severity: r.severity,
+    node: f.node,
+    message: f.message,
+    blastRadius: 0,
+  })),
+);
+const SPOFS: SinglePointOfFailure[] = [];
 
 /* Storybook has no BFF, so the drafting call is stubbed with one fixed answer:
  * the shape POST /api/v1/governance/rule-draft returns once its SHACL check
@@ -73,7 +87,8 @@ const meta = {
     documents: SLICE.documents,
     statements: SLICE.statements,
     rules: SLICE.rules,
-    stats: STATS,
+    decisionQueue: DECISION_QUEUE,
+    singlePointsOfFailure: SPOFS,
     kindGroups: kindOptionGroups(GRAPH),
     kindColors: kindColors(GRAPH),
     entities: entityLookup(GRAPH),
@@ -143,14 +158,16 @@ export const JumpToShape: Story = {
   },
 };
 
-/** Checks tab: derived KPIs, health strip, expandable ValidationReport rows. */
+/** Checks tab: decision queue, health strip, expandable ValidationReport rows. */
 export const Checks: Story = {
   args: { initialTab: "checks" },
   play: async ({ canvas, userEvent }) => {
-    // KPI values derive from the rules: 5 shapes, 6 violations, 1 warning.
-    await expect(canvas.getByText("active rules (shapes)")).toBeVisible();
-    await expect(canvas.getByText("violations — block merges")).toBeVisible();
-    await expect(canvas.getByText("warnings — reported only")).toBeVisible();
+    // Decision queue ranks every fail; this fixture has no serving edges, so
+    // every row shows blast radius 0 — the ranking is proven live elsewhere
+    // (governance.test.ts's rankViolations/blastRadius suites).
+    await expect(
+      canvas.getByText("Decision queue — highest blast radius first"),
+    ).toBeVisible();
     // Health strip: ComponentOwnerShape passes 3 of 9 → 33%.
     await expect(canvas.getByText("33%")).toBeVisible();
     // Expand a failing shape → sh:ValidationResult detail, one row per focus node.

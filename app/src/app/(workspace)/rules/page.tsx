@@ -173,7 +173,8 @@ function RulesContainer() {
       documents={slice.documents}
       statements={slice.statements}
       rules={slice.rules}
-      stats={slice.stats}
+      decisionQueue={slice.decisionQueue}
+      singlePointsOfFailure={slice.singlePointsOfFailure}
       kindGroups={graph === undefined ? [] : kindOptionGroups(graph)}
       kindColors={graph === undefined ? {} : kindColors(graph)}
       entities={graph === undefined ? {} : entityLookup(graph)}

@@ -22,14 +22,16 @@ import {
   shapeIri,
 } from "../shacl";
 import type {
+  DecisionQueueItem,
   GovernanceResponse,
   NewRule,
   NewStatement,
   Rule,
+  SinglePointOfFailure,
   Statement,
   StatementPatch,
 } from "../schemas/governance";
-import { MAIN_GRAPH, W } from "./triples";
+import { B, MAIN_GRAPH, W } from "./triples";
 
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 
@@ -111,6 +113,105 @@ export async function nodeIdsByIri(
 ): Promise<ReadonlyMap<string, string>> {
   const ids = await x.query<{ iri: string; id: string }>(NODE_IDS_SQL, [graph]);
   return new Map(ids.rows.map((r) => [r.iri, r.id]));
+}
+
+/** One `serving` edge, by graph node id (already translated — see `EDGES` CTE
+ *  in `store/triples.ts` for the same subject/predicate/object join pattern). */
+export interface ServingEdge {
+  source: string;
+  target: string;
+}
+
+const SERVING_EDGES_SQL = `
+  SELECT snid.lexical AS source, tnid.lexical AS target
+  FROM quad qd
+  JOIN term gt ON gt.id = qd.g AND gt.lexical = $1
+  JOIN term pt ON pt.id = qd.p AND pt.lexical = '${B}serving'
+  JOIN term st ON st.id = qd.s
+  JOIN term ot ON ot.id = qd.o
+  JOIN quad sq ON sq.s = st.id AND sq.g = qd.g
+  JOIN term spt ON spt.id = sq.p AND spt.lexical = '${W}nodeId'
+  JOIN term snid ON snid.id = sq.o
+  JOIN quad tq ON tq.s = ot.id AND tq.g = qd.g
+  JOIN term tpt ON tpt.id = tq.p AND tpt.lexical = '${W}nodeId'
+  JOIN term tnid ON tnid.id = tq.o`;
+
+/** Every `serving` edge in the graph, by node id — the one real signal T11's
+ *  blast-radius/single-point-of-failure derivations run over (council-remediation.md:
+ *  "the ranking must reflect something real in the graph rather than an invented
+ *  weight"). */
+export async function servingEdges(x: Executor, graph: string): Promise<ServingEdge[]> {
+  const { rows } = await x.query<ServingEdge>(SERVING_EDGES_SQL, [graph]);
+  return rows;
+}
+
+/** Out-degree over `serving`: how many distinct things a node serves. A
+ *  component serving five domains costs more to lose than one serving one —
+ *  this is that cost, read straight off the graph. */
+export function blastRadius(edges: readonly ServingEdge[]): Map<string, number> {
+  const targetsBySource = new Map<string, Set<string>>();
+  for (const e of edges) {
+    let targets = targetsBySource.get(e.source);
+    if (!targets) {
+      targets = new Set();
+      targetsBySource.set(e.source, targets);
+    }
+    targets.add(e.target);
+  }
+  return new Map([...targetsBySource].map(([source, targets]) => [source, targets.size]));
+}
+
+/** Nodes that are the ONLY `serving` source for at least one target — losing
+ *  one strands every node in its `targets` with no alternate. Grouped by
+ *  source, sorted by node id for a stable response. */
+export function singlePointsOfFailure(
+  edges: readonly ServingEdge[],
+): SinglePointOfFailure[] {
+  const sourcesByTarget = new Map<string, Set<string>>();
+  for (const e of edges) {
+    let sources = sourcesByTarget.get(e.target);
+    if (!sources) {
+      sources = new Set();
+      sourcesByTarget.set(e.target, sources);
+    }
+    sources.add(e.source);
+  }
+  const targetsBySoleSource = new Map<string, string[]>();
+  for (const [target, sources] of sourcesByTarget) {
+    if (sources.size !== 1) continue;
+    const [source] = sources;
+    const list = targetsBySoleSource.get(source);
+    if (list) list.push(target);
+    else targetsBySoleSource.set(source, [target]);
+  }
+  return [...targetsBySoleSource]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([node, targets]) => ({
+      node,
+      targets: [...targets].sort((a, b) => a.localeCompare(b)),
+    }));
+}
+
+/** Every fail across every rule, ranked by blast radius — highest cost first,
+ *  so the queue leads with the gap that costs most if it breaks (T11). Ties
+ *  break on rule id for a stable order. A node with no `serving` edge costs 0,
+ *  not a crash: most failing nodes will never be a `serving` source. */
+export function rankViolations(
+  rules: readonly Rule[],
+  radius: ReadonlyMap<string, number>,
+): DecisionQueueItem[] {
+  const items = rules.flatMap((r) =>
+    r.fails.map((f) => ({
+      ruleId: r.id,
+      severity: r.severity,
+      node: f.node,
+      message: f.message,
+      blastRadius: radius.get(f.node) ?? 0,
+    })),
+  );
+  return items.sort(
+    (a, b) => b.blastRadius - a.blastRadius || a.ruleId.localeCompare(b.ruleId),
+  );
 }
 
 async function shaclResults(x: Executor, graph: string): Promise<ShaclResults> {
@@ -229,10 +330,11 @@ export async function governanceSlice(
   validate: ShaclValidator = validated,
   loadRules: (x: Executor) => Promise<Omit<Rule, "targets" | "fails">[]> = shapeRows,
 ): Promise<GovernanceResponse> {
-  const [{ rows }, shapes, results] = await Promise.all([
+  const [{ rows }, shapes, results, serving] = await Promise.all([
     x.query<{ slice: StoredGovernance }>(GOVERNANCE_SQL),
     loadRules(x),
     validate(MAIN_GRAPH, x),
+    servingEdges(x, MAIN_GRAPH),
   ]);
   // `results` is keyed by shape IRI (validate.ts's `sourceShape`/`ShapeReport.id`,
   // parse.ts's `CompiledShape.id`); `r.id` here is the bare id `shapeRows` already
@@ -248,11 +350,14 @@ export async function governanceSlice(
     ...s,
     shape: s.shape === null ? null : shapeId(s.shape),
   }));
+  const radius = blastRadius(serving);
   return {
     documents: rows[0].slice.documents,
     statements,
     rules,
     stats: { shapes: rules.length, ...shaclCounts(rules) },
+    decisionQueue: rankViolations(rules, radius),
+    singlePointsOfFailure: singlePointsOfFailure(serving),
   };
 }
 
@@ -269,26 +374,58 @@ export function shaclCounts(rules: readonly Rule[]): {
 /**
  * `constraint_`, in the exact grammar `renderShape` (lib/shacl/render.ts) parses.
  *
- * ponytail: the engine (constraints.ts) now runs all seven SHACL components the
- * rule drawer offers, but this hand-authoring path only ever builds "required"
- * (sh:minCount 1) — nothing here yet turns the drawer's other six constraint-type
- * choices into a clause. Anything else throws the same `ShaclError` the drawer
- * already renders for a refused AI draft, rather than storing a shape that claims
- * to check something it cannot. Upgrade path: build the other six clauses here;
- * the engine underneath is already ready for them.
+ * The drawer's six other constraint-type choices each get a fixed placeholder
+ * clause — same literal values `axiomsDerive.ts`'s `CONSTRAINT_BODY` shows in the
+ * live preview, so what a steward sees before committing is what gets stored.
+ * `NewRule` carries no per-type value fields (no min/max/pattern/members of its
+ * own), so there is nothing else to build the clause from yet.
+ *
+ * ponytail: `render.ts`'s mini-language holds exactly one constraint per shape
+ * (`clauses.length !== 2`, no `sh:and`/`sh:or` — constraints.ts's header), so a
+ * true "between N and M" check needing both `sh:minCount` and `sh:maxCount` on
+ * one shape isn't expressible here. "minmax" uses `sh:maxCount` alone — the
+ * bound its label promises beyond what "required"'s `sh:minCount 1` already
+ * gives. Upgrade path: widen the mini-language to more than one clause, same
+ * change `sh:and`/`sh:or` composite support would need anyway.
+ *
+ * `sh:sparql` still throws: `constraints.ts`'s header refuses it BY
+ * CONSTRUCTION (`Constraint` has no sparql member) — custom SPARQL needs a
+ * real SHACL engine that does not exist, so nothing here can honestly execute
+ * one. Closing the gap for this type means the UI should stop offering it, not
+ * that this function should pretend to run it.
  */
 export function constraintClause(
   path: string,
   constraintType: NewRule["constraintType"],
 ): string {
   const pathCurie = path.includes(":") ? path : `bellbird:${path}`;
-  if (constraintType !== "required") {
-    throw new ShaclError(
-      `sh:${constraintType} has no compiled component yet — only "required" ` +
-        `(sh:minCount 1) is executable. Pick "required", or a different property path.`,
-    );
-  }
-  return `sh:path ${pathCurie} · sh:minCount 1`;
+  const clause = ((): string => {
+    switch (constraintType) {
+      case "required":
+        return "sh:minCount 1";
+      case "minmax":
+        return "sh:maxCount 3";
+      case "datatype":
+        return "sh:datatype xsd:string";
+      case "pattern":
+        return 'sh:pattern "^[A-Z]{2,4}-\\d+$"';
+      case "enum":
+        return 'sh:in ( "public" "internal" "restricted" )';
+      case "range":
+        return "sh:minInclusive 0 ; sh:maxInclusive 100";
+      case "sparql":
+        throw new ShaclError(
+          `sh:sparql has no compiled component — constraints.ts refuses custom ` +
+            `SPARQL by construction (it needs a real SHACL engine, which does not ` +
+            `exist yet). Pick a different constraint type.`,
+        );
+      default: {
+        const exhaustive: never = constraintType;
+        throw new ShaclError(`unknown constraint type: "${String(exhaustive)}"`);
+      }
+    }
+  })();
+  return `sh:path ${pathCurie} · ${clause}`;
 }
 
 // Hand-authored shapes (the drawer) all land in one policy graph — unlike

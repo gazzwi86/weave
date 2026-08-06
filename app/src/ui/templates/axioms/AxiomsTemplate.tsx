@@ -15,10 +15,12 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
 import { useOpenOnToken } from "@ui/templates/workspace-shell/useOpenOnToken";
 
 import type {
+  DecisionQueueItem,
   GovernanceResponse,
   NewStatement,
   Rule,
   RuleDraftResponse,
+  SinglePointOfFailure,
   Statement,
   StatementPatch,
 } from "@/lib/schemas/governance";
@@ -72,7 +74,11 @@ export interface AxiomsTemplateProps {
   documents: GovernanceResponse["documents"];
   statements: readonly Statement[];
   rules: readonly Rule[];
-  stats: GovernanceResponse["stats"];
+  /** Violations ranked by blast radius, highest cost first (T11) — Checks
+   *  tab's decision queue, replacing the old shapes/violations/warnings
+   *  scoreboard. */
+  decisionQueue: readonly DecisionQueueItem[];
+  singlePointsOfFailure: readonly SinglePointOfFailure[];
   /** Stratum-grouped humanised kind options for the rule drawer. */
   kindGroups: readonly KindOptionGroup[];
   /** Kind id → hue for rule target chips. */
@@ -132,7 +138,8 @@ export function AxiomsTemplate({
   documents,
   statements,
   rules,
-  stats,
+  decisionQueue,
+  singlePointsOfFailure,
   kindGroups,
   kindColors,
   entities,
@@ -261,7 +268,8 @@ export function AxiomsTemplate({
           }}
           checks={{
             rules,
-            stats,
+            decisionQueue,
+            singlePointsOfFailure,
             kindColors,
             expandedRule,
             onToggleRule: (id) => {

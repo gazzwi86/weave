@@ -1,13 +1,15 @@
 "use client";
 
 import { cx } from "@ui/atoms/cx";
-import { KpiRow } from "@ui/molecules/stat/KpiRow";
-import { StatCard } from "@ui/molecules/stat/StatCard";
 import type { GatedProps } from "@ui/atoms/PermissionNote";
 import { RuleRow } from "@ui/molecules/rule-row/RuleRow";
 import type { RuleFail } from "@ui/molecules/rule-row/RuleRow";
 
-import type { GovernanceResponse, Rule } from "@/lib/schemas/governance";
+import type {
+  DecisionQueueItem,
+  Rule,
+  SinglePointOfFailure,
+} from "@/lib/schemas/governance";
 
 import { ruleHealth } from "./axiomsDerive";
 import { deriveCheckRows, groupChecks } from "./checksDerive";
@@ -24,7 +26,11 @@ import { deriveCheckRows, groupChecks } from "./checksDerive";
  */
 export interface ChecksPanelProps {
   rules: readonly Rule[];
-  stats: GovernanceResponse["stats"];
+  /** Violations ranked by blast radius, highest cost first (T11) — replaces
+   *  the old shapes/violations/warnings scoreboard with the queue an analyst
+   *  actually works from. */
+  decisionQueue: readonly DecisionQueueItem[];
+  singlePointsOfFailure: readonly SinglePointOfFailure[];
   kindColors: Readonly<Partial<Record<string, string>>>;
   expandedRule: string | null;
   onToggleRule: (id: string) => void;
@@ -44,7 +50,8 @@ const HEALTH_TONE = {
 
 export function ChecksPanel({
   rules,
-  stats,
+  decisionQueue,
+  singlePointsOfFailure,
   kindColors,
   expandedRule,
   onToggleRule,
@@ -58,25 +65,76 @@ export function ChecksPanel({
   const groups = groupChecks(deriveCheckRows(rules));
   return (
     <div>
-      <KpiRow>
-        <StatCard
-          value={stats.shapes}
-          label="active rules (shapes)"
-          title="A shape is one machine-checked rule — e.g. 'every dataset must carry a data classification'. Checked whenever the model changes."
-        />
-        <StatCard
-          value={stats.violations}
-          label="violations — block merges"
-          accent="bad"
-          title="Serious breaches — a merge that introduces a new violation on a node it touches is rejected with a plain-English reason."
-        />
-        <StatCard
-          value={stats.warnings}
-          label="warnings — reported only"
-          accent="warn"
-          title="Worth fixing, not urgent — warnings are reported here and on Overview but never block a merge."
-        />
-      </KpiRow>
+      <h2 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+        Decision queue — highest blast radius first
+      </h2>
+      {decisionQueue.length === 0 ? (
+        <p className="mb-4 text-xs text-text-subtle">No open violations or warnings.</p>
+      ) : (
+        <div className="mb-4 overflow-hidden rounded-lg border border-border bg-surface">
+          {decisionQueue.slice(0, 10).map((item, i) => (
+            <div
+              key={`${item.ruleId}-${item.node}-${String(i)}`}
+              className="flex items-center justify-between gap-3 border-b border-border-soft px-3 py-1.5 text-xs last:border-b-0"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cx(
+                    "font-mono text-2xs",
+                    item.severity === "violation" ? "text-danger" : "text-warn",
+                  )}
+                >
+                  {item.severity}
+                </span>
+                <span className="truncate font-mono">{item.ruleId}</span>
+                <button
+                  type="button"
+                  className="truncate text-text-subtle underline decoration-dotted"
+                  onClick={() => {
+                    onOpenInstance(item.node);
+                  }}
+                >
+                  {item.node}
+                </button>
+              </span>
+              <span
+                className="shrink-0 font-mono text-2xs text-text-subtle"
+                title="Blast radius — distinct things this node serves (the serving connector). Higher cost if it breaks."
+              >
+                blast radius {item.blastRadius}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {singlePointsOfFailure.length > 0 && (
+        <div className="mb-4">
+          <h2 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
+            Single points of failure
+          </h2>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            {singlePointsOfFailure.map((spof) => (
+              <div
+                key={spof.node}
+                className="border-b border-border-soft px-3 py-1.5 text-xs last:border-b-0"
+              >
+                <button
+                  type="button"
+                  className="font-mono text-text-subtle underline decoration-dotted"
+                  onClick={() => {
+                    onOpenInstance(spof.node);
+                  }}
+                >
+                  {spof.node}
+                </button>{" "}
+                is the only source serving{" "}
+                <span className="font-mono">{spof.targets.join(", ")}</span> — no
+                alternate.
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <h2 className="m-0 mb-2 text-sm font-semibold uppercase tracking-[.06em] text-text-subtle">
         Shape health — pass rate per shape
       </h2>
