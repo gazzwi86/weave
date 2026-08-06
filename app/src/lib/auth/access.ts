@@ -314,7 +314,7 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
   // POST .../changes.
   { method: "POST", path: /^\/api\/v1\/ingest\/documents$/, permission: "graph:stage" },
   // Importing a Turtle/OWL file, same reasoning: it only ever produces a staged
-  // proposal (axioms-and-reasoner.md §19.11, Phase 8) — never a direct graph write.
+  // proposal — never a direct graph write.
   { method: "POST", path: /^\/api\/v1\/import\/rdf$/, permission: "graph:stage" },
   // Accepting/rejecting one AI-derived change is the human gate in front of merge, so
   // it costs what merging costs.
@@ -444,7 +444,7 @@ const ROUTE_PERMISSIONS: { method: string; path: RegExp; permission: Permission 
     permission: "governance:shape",
   },
   // Running a competency question is a read of the current model, the same
-  // cost as any other query (axioms-and-reasoner.md §19.6 task 4).
+  // cost as any other query.
   {
     method: "POST",
     path: /^\/api\/v1\/competency-questions\/run$/,

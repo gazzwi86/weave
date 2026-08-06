@@ -31,7 +31,7 @@ export const ImportResponseSchema = z.object({
 export type ImportResponse = z.infer<typeof ImportResponseSchema>;
 
 /**
- * POST /api/v1/import/rdf body (Phase 8, axioms-and-reasoner.md §19.11). `filename`'s
+ * POST /api/v1/import/rdf body (Phase 8). `filename`'s
  * extension picks the parser (.ttl/.nt/.rdf/.owl); `text` is the file verbatim —
  * upload only, no remote fetch (non-goal).
  */

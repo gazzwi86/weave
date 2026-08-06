@@ -1,4 +1,4 @@
--- Phase 1 of the axioms epic (axioms-and-reasoner.md §19.2 task 8). Drops the
+-- Phase 1 of the axioms epic. Drops the
 -- Postgres table `shacl_shape` and `gov_statement.shape_id` now that every row
 -- has been rendered into `urn:weave:policy:*` RDF and registered in `axiom`
 -- (migration 0024, scripts/backfill-shapes.mjs) — the RDF is the one source of

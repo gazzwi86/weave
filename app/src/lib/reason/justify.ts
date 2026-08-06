@@ -1,6 +1,6 @@
 /**
- * Proof trees, reconstructed rather than stored (axioms-and-reasoner.md
- * §7.4). `derived_fact.premises` is the SELECT binding row that fired the
+ * Proof trees, reconstructed rather than stored. `derived_fact.premises`
+ * is the SELECT binding row that fired the
  * rule; the rule body is static in the policy store (or built into
  * `owlrl.ts`). Together they reconstruct the instantiated antecedent
  * without ever persisting it: instantiate the body's BGP with `premises`,

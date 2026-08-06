@@ -39,7 +39,7 @@
  * a branch and its tombstone graph, never `derived`. Unreviewed inference must
  * never create or clear a SHACL violation — a merge could be blocked, or
  * unblocked, by a fact nobody approved. The merge gate stays a function of
- * asserted facts only (axioms-and-reasoner.md §7.5).
+ * asserted facts only.
  *
  * ponytail: the whole of main is copied per view (~1k quads today, milliseconds).
  * Ceiling is main's size; the upgrade path when it bites is to keep main resident in

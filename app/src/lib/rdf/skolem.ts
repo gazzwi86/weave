@@ -1,5 +1,5 @@
 /**
- * Deterministic skolemisation (axioms-and-reasoner.md §6.4, Phase 1 task 3).
+ * Deterministic skolemisation.
  *
  * One implementation, used by shapes now and OWL restrictions / R2RML term maps
  * later (§6.4): all three are trees hanging off a named root, and a blank node

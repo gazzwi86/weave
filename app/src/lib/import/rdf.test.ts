@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
- * DB-free unit tests for `importRdf` (axioms-and-reasoner.md §19.11, Phase 8 task 1
- * named tests). `openProposal`/`addProposalChange` are mocked — the DB-gated
+ * DB-free unit tests for `importRdf`. `openProposal`/`addProposalChange` are
+ * mocked — the DB-gated
  * proposal-staging grammar is already covered by proposals-stage.test.ts and
  * roundtrip.test.ts; what THIS module owns is parsing, root-partitioning,
  * skolemisation and chunking, which is what these tests exercise through the

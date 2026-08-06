@@ -2,7 +2,7 @@ import type { CqResult } from "@/lib/schemas/competency";
 
 /**
  * questionsDerive — pure derivations for the Questions tab (Phase 3b task 4,
- * .claude/plans/axioms-and-reasoner.md §19.6/§16.2). The score, "answers N of M",
+ * §16.2). The score, "answers N of M",
  * is the largest number on the tab: this is where the product answers "is my
  * model finished?".
  */

@@ -6,8 +6,8 @@ import { importRdf, ImportError } from "@/lib/import/rdf";
 import { RdfImportRequestSchema, type RdfImportResult } from "@/lib/schemas/import";
 
 /**
- * POST /api/v1/import/rdf — Weave reads its own export (axioms-and-reasoner.md
- * §19.11, Phase 8): a Turtle/N-Triples/RDF-XML/OWL file parses through oxigraph and
+ * POST /api/v1/import/rdf — Weave reads its own export: a
+ * Turtle/N-Triples/RDF-XML/OWL file parses through oxigraph and
  * stages EVERY triple as `proposal_change` rows on one new branch. Nothing here ever
  * touches `urn:weave:graph:main` or a `urn:weave:policy:*` graph directly — a human
  * merges like any other proposal.

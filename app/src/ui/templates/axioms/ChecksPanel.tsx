@@ -14,7 +14,7 @@ import { deriveCheckRows, groupChecks } from "./checksDerive";
 
 /**
  * ChecksPanel — the Rules → Checks tab (Phase 3b task 1, reshaped off the
- * panel Phase 3a moved here, .claude/plans/axioms-and-reasoner.md §19.6): derived KPI
+ * panel Phase 3a moved here): derived KPI
  * tiles, the per-shape health strip, then every `sh:ValidationReport` shape
  * grouped by the policy document it came from, each row carrying its
  * `applicable` badge (`shacl/applicability.ts` via `checksDerive.ts`) and

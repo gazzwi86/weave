@@ -1,4 +1,4 @@
--- Phase 1 of the axioms epic (axioms-and-reasoner.md §6.2, §19.2 task 5). DDL
+-- Phase 1 of the axioms epic. DDL
 -- only: nothing reads this table yet, nothing breaks. `axiom` is the registry
 -- row; the SHACL/OWL RDF it governs lives in a `urn:weave:policy:*` named graph,
 -- the one source of truth (THE LAW: two copies of a rule is how a rule and its
@@ -8,7 +8,7 @@
 -- Cut from this migration on purpose, per the epic's 2026-08-03 scope cut and
 -- the Phase 1 guide's warning 2: no `r2rml_mapping` (warehouse harvest). Also
 -- deferred to their own phases' migrations: `derivation_run`, `derived_fact`,
--- `competency_question` (Phases 2 and 3, axioms-and-reasoner.md §6.2).
+-- `competency_question` (Phases 2 and 3).
 
 CREATE TABLE axiom (
   iri        TEXT PRIMARY KEY,

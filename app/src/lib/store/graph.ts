@@ -87,7 +87,7 @@ export async function loadGraph(
 }
 
 /**
- * The reasoner's own x-ray (Phase 4 task 6, axioms-and-reasoner.md §19.7):
+ * The reasoner's own x-ray (Phase 4 task 6):
  * quads real derivation runs land in `urn:weave:graph:derived` (`run.ts`),
  * rendered as edges for the Explore canvas's dashed toggle. Node/connector
  * identity still comes from the MAIN graph's own `nodes`/`conns` (the

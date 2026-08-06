@@ -1,5 +1,5 @@
 /**
- * The fixed-point loop (axioms-and-reasoner.md §7.2). Naive evaluation over an
+ * The fixed-point loop. Naive evaluation over an
  * in-memory oxigraph `Store`: every rule re-queries the whole store each
  * iteration, conclusions are added back under the SAME graph IRI, and the
  * loop stops when nothing new fires or a cap trips.

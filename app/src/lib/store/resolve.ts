@@ -1,5 +1,5 @@
 /**
- * The entity-resolution seam (axioms-and-reasoner.md §19.8 task 3).
+ * The entity-resolution seam.
  *
  * `lookupByLabel`/`lookupDefined`/`resolveEntity` used to exist as two
  * character-identical copies: `ingest/extract.ts` and `interviews/engine.ts`

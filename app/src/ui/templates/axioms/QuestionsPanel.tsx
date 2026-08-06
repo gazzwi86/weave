@@ -32,7 +32,7 @@ function rowLabel(r: { passed: boolean; inert: boolean }): "pass" | "inert" | "f
 
 /**
  * QuestionsPanel — the Rules → Questions tab (Phase 3b task 4,
- * .claude/plans/axioms-and-reasoner.md §19.6/§16.2/§8.6). Answers "is my model
+ * §16.2/§8.6). Answers "is my model
  * finished?": the "answers N of M" score is the largest number on the tab,
  * then a failures-first list, each row naming its gap in one line with a Fix
  * link to the screen that closes it. There is no answer box — a question is

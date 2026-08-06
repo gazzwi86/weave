@@ -4,7 +4,7 @@
  * `eyereasoner` dev dependency) over one shared fixture
  * (`__fixtures__/differential.ttl`). This is the ONLY file in the repo
  * allowed to import `eyereasoner` — it is a dev-only oracle, never a
- * production dependency (axioms-and-reasoner.md, ruling G1, 2026-08-04).
+ * production dependency (ruling G1, 2026-08-04).
  *
  * Translation is mechanical because every OWL_RL_RULES body is a pure BGP:
  * `CONSTRUCT { T } WHERE { B }` becomes N3 `{ B } => { T } .`. Two rules

@@ -17,7 +17,7 @@ function parseEnabled(raw: string | null): boolean | undefined {
 
 /**
  * GET /api/v1/axioms — the stored axiom registry (checks, derivations,
- * vocabulary — axioms-and-reasoner.md §5), optionally filtered by kind/enabled.
+ * vocabulary), optionally filtered by kind/enabled.
  * Ungated (§19.3 task 11): every role reads everything, same as every other
  * GET on this surface.
  */

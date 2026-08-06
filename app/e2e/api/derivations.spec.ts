@@ -3,8 +3,8 @@ import { expect, test } from "@playwright/test";
 import { ACCOUNTS, sessionCookies } from "../personas";
 
 /*
- * The whole derivation loop against the seeded stack (axioms-and-reasoner.md
- * §19.7 task 8): run → exclude one conclusion → apply the rest → accept every
+ * The whole derivation loop against the seeded stack: run → exclude one
+ * conclusion → apply the rest → accept every
  * staged change → merge → the merged fact answers true over main, the derived
  * graph no longer holds it, and a second run does not re-propose what got
  * excluded. Auth/fixture shape copied from contracts.spec.ts — one signed-in

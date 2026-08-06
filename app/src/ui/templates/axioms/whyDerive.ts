@@ -1,8 +1,8 @@
 import type { ProofNodeView } from "@/lib/schemas/reason";
 
 /**
- * whyDerive — pure derivations for the Why? drawer (Phase 4 task 6,
- * .claude/plans/axioms-and-reasoner.md §19.7). `proofTree` (justify.ts) and
+ * whyDerive — pure derivations for the Why? drawer (Phase 4 task 6
+ * ). `proofTree` (justify.ts) and
  * the proof route (§19.7 task 5) already rebuild the WHOLE proof tree in one
  * GET — there is no per-node fetch to wire, so "a derived premise opens its
  * own proof" is satisfied by the tree already being nested: `flattenProof`

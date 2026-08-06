@@ -411,8 +411,8 @@ export const GRAPH_TOOLS = {
 
   competency_check: tool({
     description:
-      "Runs every enabled competency question (axioms-and-reasoner.md\n" +
-      "§16.2, §19.6) against the main graph and reports which ones the model\n" +
+      "Runs every enabled competency question against the main graph and\n" +
+      "reports which ones the model\n" +
       "cannot yet answer. A question naming a type/property/entity IRI the\n" +
       "model has no word for is reported inert, not failing — a different gap\n" +
       "from one that ran and found nothing. Pass `id` to check a single\n" +
@@ -476,8 +476,7 @@ export const GRAPH_TOOLS = {
     // READ: a rendering pass over an axiom already stored, nothing written.
     // Gated at governance:shape (steward+) anyway — same rank as editing a
     // shape, because reading a compiled enforcement policy off this graph is
-    // as sensitive as authoring the shape it came from (axioms-and-reasoner.md
-    // §19.10).
+    // as sensitive as authoring the shape it came from.
     access: "read",
     permission: "governance:shape",
     inputSchema: { axiomIri: z.string().min(1), target: z.literal("cedar") },

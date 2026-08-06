@@ -7,7 +7,7 @@ import type {
 
 /**
  * derivationsDerive — pure derivations for the Rules → Derivations tab
- * (Phase 3b task 2, .claude/plans/axioms-and-reasoner.md §19.6). Review is BY
+ * (Phase 3b task 2). Review is BY
  * RULE, not by fact (Part I §3 decision 3): one card per axiom, its facts
  * grouped underneath, "fires on N facts across M entities" as the headline.
  *

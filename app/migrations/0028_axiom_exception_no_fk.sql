@@ -1,5 +1,5 @@
 -- Fixes a Phase 1 mistake (0024_axioms.sql), found by writing the Phase 4
--- e2e derivation loop (axioms-and-reasoner.md §19.7 task 8): excluding a
+-- e2e derivation loop: excluding a
 -- fact fired by a built-in OWL 2 RL rule (owlrl:cax-sco, owlrl:scm-sco,
 -- ...) 500s, because axiom_exception.axiom_iri still FKs to axiom(iri).
 -- 0026_derivation_run.sql already made this exact call for derived_fact's

@@ -744,8 +744,7 @@ export async function seedGovernance(x, gov) {
   // those are computed on demand and cached ~1h per named graph (.TASKS.md item 5),
   // and seeding them would freeze a report that must be recomputed to mean anything.
   //
-  // Shapes render straight into their policy graph as SHACL RDF (axioms-and-reasoner.md
-  // §6.3): `shacl_shape` is gone (migration 0025), and `renderShapeToQuads` is the
+  // Shapes render straight into their policy graph as SHACL RDF: `shacl_shape` is gone (migration 0025), and `renderShapeToQuads` is the
   // SAME function `scripts/backfill-shapes.mjs` uses, so seed and backfill can never
   // disagree about what a shape means. A shape ties to the document of whichever
   // statement cites it; the seed has no unattached shape, so `urn:weave:policy:workspace`
@@ -888,7 +887,7 @@ export async function seedGovernance(x, gov) {
 }
 
 /**
- * Competency questions (Phase 3b, .claude/plans/axioms-and-reasoner.md §19.6 task 4):
+ * Competency questions (Phase 3b):
  * a saved SPARQL ASK/SELECT plus its expected shape, run on demand from the Questions
  * tab. `created_by: "seed"` matches every other demo-authored row.
  */

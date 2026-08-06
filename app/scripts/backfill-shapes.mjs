@@ -1,7 +1,6 @@
 /**
  * Moves the five seeded `shacl_shape` rows into `urn:weave:policy:*` named
- * graphs as real SHACL RDF, and registers one `axiom` row per shape
- * (axioms-and-reasoner.md §6.3, §19.2 task 6).
+ * graphs as real SHACL RDF, and registers one `axiom` row per shape.
  *
  *   DATABASE_URL=postgres://... node scripts/backfill-shapes.mjs
  *

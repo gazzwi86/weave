@@ -131,8 +131,8 @@ describe("ontologySlice", () => {
 });
 
 /**
- * `vocabularyAxioms`/`vocabResolution` (Phase 3b task 3,
- * axioms-and-reasoner.md §19.6). `loadGraph` runs its one real query
+ * `vocabularyAxioms`/`vocabResolution` (Phase 3b task 3
+ * ). `loadGraph` runs its one real query
  * (matching on "FROM quad c") against a fake Executor; everything after is
  * oxigraph SPARQL over an in-memory store, no DB needed — the "contract
  * test" the task names.

@@ -1,5 +1,5 @@
 /**
- * Applying a review batch — axioms-and-reasoner.md decision 3 ("review by
+ * Applying a review batch — decision 3 ("review by
  * rule, not by fact") and §19.7 task 3. One derivation run may have fired
  * facts under several axioms; Apply stages ONE proposal, but ONE
  * `addProposalChange` call per axiom inside it, because the change's

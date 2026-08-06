@@ -21,8 +21,8 @@ const RDF_NS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 const SKOS_NS = "http://www.w3.org/2004/02/skos/core#";
 
 /**
- * Deterministic sentences for the predicates the reasoner derives with
- * (axioms-and-reasoner.md §19.7 task 1). Consulted between the connector's
+ * Deterministic sentences for the predicates the reasoner derives with.
+ * Consulted between the connector's
  * own `weave:sentenceTemplate` and the arrow fallback — never an LLM.
  *
  * `subClassOf`, `disjointWith`, `inverseOf`, `equivalentClass` are kept

@@ -1,4 +1,4 @@
--- Phase 3b of the axioms epic (axioms-and-reasoner.md §16.2, §19.6 task 4). DDL
+-- Phase 3b of the axioms epic. DDL
 -- only. `competency_question` was deferred from 0024_axioms.sql on purpose (that
 -- migration's header says so): a CQ is a fourth axiom kind, but it is a stored
 -- SPARQL ASK/SELECT plus an expected shape, not a `urn:weave:policy:*` graph body

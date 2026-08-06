@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * `scoreAxiomCandidate` (axioms-and-reasoner.md §9, §19.8 task 4): the
+ * `scoreAxiomCandidate`: the
  * pre-scoring gate that stands between an AI-drafted axiom and a steward's
  * review queue. Every body here is compiled by the REAL SHACL/monotonicity
  * engines (`lib/shacl`, `lib/reason/monotonic.ts`) — nothing here mocks the
