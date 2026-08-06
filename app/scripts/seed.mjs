@@ -34,6 +34,7 @@ import { ensureMembership } from "../src/lib/auth/bootstrap.ts";
 import { addQuads } from "../src/lib/db/quads.ts";
 import { withTransaction } from "../src/lib/db/pool.ts";
 import { internTerm } from "../src/lib/db/terms.ts";
+import { assertMonotonic } from "../src/lib/reason/monotonic.ts";
 import { renderShapeToQuads, shapeIri } from "../src/lib/shacl/render.ts";
 // Triple derivation lives in graph-triples.mjs so the eval fixture generator
 // (prompts/evals/fixtures/gen.mjs) derives the SAME graph this seeder loads.
@@ -732,7 +733,7 @@ function toDbTerm(t) {
   throw new Error(`renderShapeToQuads left a ${t.termType} in the output — a skolem bug`);
 }
 
-async function seedGovernance(x, gov) {
+export async function seedGovernance(x, gov) {
   await upsert(
     x,
     "gov_document",
@@ -810,6 +811,20 @@ async function seedGovernance(x, gov) {
   // intermediate node is a minted path IRI rather than a blank node, following
   // skolem.ts's convention, so the pair round-trips through the quad store.
   for (const rule of gov.derivations ?? []) {
+    // Same gate the API route, the AI-draft path and the MCP tool apply at
+    // save time (monotonic.ts) — the seeder writes straight into the policy
+    // graph via addQuads, bypassing all three, so nothing else checks a
+    // seeded rule body before the fixpoint loop treats it as monotone. Throws
+    // loudly rather than skip-and-continue: bad seed data is a bug in this
+    // repo, not something to silently drop.
+    try {
+      assertMonotonic(rule.construct);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `seed derivation rule '${rule.id}' failed the monotonicity gate: ${detail}`,
+      );
+    }
     const graph = `urn:weave:policy:${encodeURIComponent(rule.document)}`;
     const iri = shapeIri(rule.id);
     const ruleNode = `${iri}/rule`;

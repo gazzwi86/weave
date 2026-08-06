@@ -46,4 +46,31 @@ describe("assertMonotonic", () => {
       MonotonicityError,
     );
   });
+
+  // Prefixed names and variables were not blinded before the DENYLIST token
+  // scan, so a monotone rule merely mentioning `bb:count`, `ex:sum` or
+  // `?graph` was wrongly refused: `\bCOUNT\b` matches "count" in "bb:count"
+  // because ":" is a non-word char, same for SUM in "ex:sum" and GRAPH in
+  // "?graph".
+  it("allows a monotone rule using a prefixed name spelled like COUNT", () => {
+    expect(() =>
+      assertMonotonic(
+        "PREFIX bb: <urn:weave:bb:> CONSTRUCT { ?s ?p ?o } WHERE { ?s bb:count ?o . ?s ?p ?o }",
+      ),
+    ).not.toThrow();
+  });
+
+  it("allows a monotone rule using a prefixed name spelled like SUM", () => {
+    expect(() =>
+      assertMonotonic(
+        "PREFIX ex: <urn:weave:ex:> CONSTRUCT { ?s ?p ?o } WHERE { ?s ex:sum ?o . ?s ?p ?o }",
+      ),
+    ).not.toThrow();
+  });
+
+  it("allows a monotone rule using a variable spelled like a denylisted word", () => {
+    expect(() =>
+      assertMonotonic(rule("?graph ?p ?o . ?s ?p ?o", "?s ?p ?o")),
+    ).not.toThrow();
+  });
 });

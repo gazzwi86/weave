@@ -18,6 +18,7 @@ import { query } from "../sparql/store";
 import { getPool } from "../db/pool";
 
 import type { FiredFact } from "./fixpoint";
+import { assertMonotonic } from "./monotonic";
 import { compileRule, type Rule } from "./rules";
 
 export const DERIVED_GRAPH = "urn:weave:graph:derived";
@@ -194,6 +195,18 @@ export async function loadRules(
 ): Promise<{ rules: Rule[]; skipped: { iri: string; reason: string }[] }> {
   const bodies = await ruleBodies(x);
   const axioms = await listAxioms({ kind: "derivation", enabled: true }, x);
+  return loadRulesFrom(axioms, bodies);
+}
+
+/** The pure half of `loadRules`: axioms and bodies are already loaded. Split
+ *  out so the monotonicity gate can be tested without a database, same
+ *  reasoning as `ruleBodiesFrom` above. Runs `assertMonotonic` before
+ *  `compileRule` — a rule failing it lands in `skipped` with its message,
+ *  never silently dropped, and never compiled/run. */
+export function loadRulesFrom(
+  axioms: readonly AxiomRow[],
+  bodies: ReadonlyMap<string, string>,
+): { rules: Rule[]; skipped: { iri: string; reason: string }[] } {
   const rules: Rule[] = [];
   const skipped: { iri: string; reason: string }[] = [];
   for (const axiom of axioms) {
@@ -206,6 +219,7 @@ export async function loadRules(
       continue;
     }
     try {
+      assertMonotonic(sparql);
       rules.push(compileRule(axiom.iri, axiom.label, sparql));
     } catch (err) {
       skipped.push({

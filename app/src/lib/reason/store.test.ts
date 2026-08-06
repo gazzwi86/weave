@@ -16,8 +16,68 @@ import {
   listAxioms,
   listExceptions,
   listRuns,
+  loadRulesFrom,
   termToPremise,
 } from "./store";
+
+describe("loadRulesFrom", () => {
+  const axiom = (iri: string): Parameters<typeof loadRulesFrom>[0][number] => ({
+    iri,
+    kind: "derivation",
+    label: iri,
+    graph: "urn:weave:policy:test",
+    enabled: true,
+    severity: null,
+    source: null,
+    quote: null,
+  });
+
+  // The bug this pins: the docstring above `loadRules` claims a rule failing
+  // `assertMonotonic` is "returned in `skipped`", but nothing called
+  // `assertMonotonic` — only `compileRule`, which does not check
+  // monotonicity at all. A stored rule using a denylisted, non-monotone
+  // construct (MINUS is not monotone: it can retract a conclusion the
+  // fixpoint already fired) would load and run unchecked.
+  it("refuses a non-monotone stored rule into skipped, naming the reason", () => {
+    const bodies = new Map([
+      [
+        "urn:weave:axiom:bad",
+        "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o . MINUS { ?s ?p ?o } }",
+      ],
+    ]);
+    const { rules, skipped } = loadRulesFrom([axiom("urn:weave:axiom:bad")], bodies);
+    expect(rules).toHaveLength(0);
+    expect(skipped).toEqual([
+      {
+        iri: "urn:weave:axiom:bad",
+        reason: expect.stringContaining("MINUS") as string,
+      },
+    ]);
+  });
+
+  it("compiles a monotone stored rule", () => {
+    const bodies = new Map([
+      ["urn:weave:axiom:good", "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }"],
+    ]);
+    const { rules, skipped } = loadRulesFrom([axiom("urn:weave:axiom:good")], bodies);
+    expect(skipped).toHaveLength(0);
+    expect(rules.map((r) => r.iri)).toEqual(["urn:weave:axiom:good"]);
+  });
+
+  it("skips an axiom with no sh:rule/sh:construct body", () => {
+    const { rules, skipped } = loadRulesFrom(
+      [axiom("urn:weave:axiom:missing")],
+      new Map(),
+    );
+    expect(rules).toHaveLength(0);
+    expect(skipped).toEqual([
+      {
+        iri: "urn:weave:axiom:missing",
+        reason: "no sh:rule/sh:construct body in the policy store",
+      },
+    ]);
+  });
+});
 
 describe("ruleBodiesFrom", () => {
   // The bug this pins: `loadPolicyStore` materialises every policy document
