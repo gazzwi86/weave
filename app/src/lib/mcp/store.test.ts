@@ -150,6 +150,28 @@ describe("search", () => {
     expect(hits).toEqual([{ kind: "entity", iri: null, text: "x", rank: 0.1 }]);
   });
 
+  // 0030 made the glossary searchable, so `term` is a third source_kind. Its
+  // source_id is already the concept's IRI and must pass through untouched — routed
+  // down the entity branch it would be looked up as a node id and resolve to null,
+  // which is a hit the caller cannot follow.
+  it("passes a term hit's IRI through without a node lookup", async () => {
+    const query = vi.fn().mockResolvedValueOnce({
+      rows: [
+        {
+          source_kind: "term",
+          source_id: "bellbird:term/crema",
+          text: "Crema",
+          rank: 0.5,
+        },
+      ],
+    });
+    loadGraph.mockResolvedValueOnce(GRAPH);
+    const hits = await search("crema", { query });
+    expect(hits).toEqual([
+      { kind: "term", iri: "bellbird:term/crema", text: "Crema", rank: 0.5 },
+    ]);
+  });
+
   it("short-circuits on no rows without touching loadGraph", async () => {
     const query = vi.fn().mockResolvedValueOnce({ rows: [] });
     const hits = await search("nothing", { query });

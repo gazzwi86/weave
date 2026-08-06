@@ -1,6 +1,6 @@
 ---
 name: mcp.tools
-version: 1
+version: 2
 tier: none
 eval_model: none
 inputs: []
@@ -14,7 +14,9 @@ Read by the CALLER's model, not by ours: these strings are the interface an
 external agent reasons over. Keep each description honest about staging: no write
 tool ever changes the published graph.
 
-- **search**: Hybrid (keyword + semantic) search over entities and wiki pages.
+- **search**: Keyword search over entity labels, relation rationales, glossary
+  terms and wiki paragraphs. Exact words only, no semantic matching:
+  if a query returns nothing, try the house word for the thing.
   Returns typed hits with IRIs. Start here when you don't know an IRI.
 - **get_entity**: One entity by IRI: label, kind, description, typed relations
   (each with its rationale where recorded), glossary terms, wiki link.

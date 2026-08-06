@@ -123,32 +123,41 @@ export async function neighborhood(
 }
 
 export interface SearchHit {
-  kind: "entity" | "page";
+  /** `entity` and `term` resolve to graph IRIs; `page` resolves to a wiki path. */
+  kind: "entity" | "page" | "term";
   iri: string | null;
   text: string;
   rank: number;
 }
 
+// The ORDER BY is total. `rank DESC` alone leaves rows that tie — and a whole graph
+// of one-word labels ties constantly — free to swap places between identical calls,
+// which reads to a caller as the ontology changing under it.
 const SEARCH_SQL = `
   SELECT source_kind, source_id, text, ts_rank(ts, query) AS rank
   FROM search_chunk, plainto_tsquery('english', $1) query
   WHERE ts @@ query
-  ORDER BY rank DESC LIMIT 20`;
+  ORDER BY rank DESC, source_kind, source_id, chunk_ix LIMIT 20`;
 
 /**
- * tsvector-only over `search_chunk` (migrations/0003). ponytail: no RRF/embedding
- * fusion — nothing populates `search_chunk.embedding` yet (no ingest wiring), so
- * hybrid ranking has nothing to fuse against; upgrade path is adding the embedding
- * leg to this same query the day an ingest pipeline starts writing rows here. Today
- * the table is also simply EMPTY (no writer at all), so this returns no hits until
- * one exists — that is honest, not a bug in this query.
+ * Keyword search over `search_chunk`, which `migrations/0030_search_writer.sql`
+ * fills by trigger from entities, edge rationales, glossary terms and wiki
+ * paragraphs. That file is where "what is indexed and when" is decided; this is
+ * only the read.
+ *
+ * ponytail: `tsvector` only, no RRF fusion — `search_chunk.embedding` is NULL
+ * everywhere because no embedding provider is wired in this repo, and a fusion over
+ * a NULL column is a fusion of one thing. Ceiling: no semantic recall, so a caller
+ * who uses a word the graph does not contain gets nothing. Upgrade path is a second
+ * CTE over `embedding <=> $2` fused into this same query, once something fills the
+ * column. The tool description says keyword, not hybrid, until then.
  */
 export async function search(
   query: string,
   x: Executor = getPool(),
 ): Promise<SearchHit[]> {
   const { rows } = await x.query<{
-    source_kind: "entity" | "page";
+    source_kind: SearchHit["kind"];
     source_id: string;
     text: string;
     rank: number;

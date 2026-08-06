@@ -55,12 +55,41 @@ test("a minted token speaks MCP: read, stage a write, never merge", async ({
     expect(names).toContain("propose_mutations");
     expect(names).not.toContain("merge_proposal");
 
-    // A read tool answers from the seeded graph.
+    // A read tool answers from the seeded graph. HITS, not just a 200: `search` is
+    // the tool every prompt reaches for first, and until
+    // migrations/0030_search_writer.sql nothing wrote a single row to
+    // `search_chunk` — so this call succeeded and returned `[]` forever, which a
+    // caller reads as "the ontology has nothing on this". `isError` never noticed.
     const found = await client.callTool({
       name: "search",
       arguments: { query: "espresso" },
     });
     expect(found.isError).not.toBe(true);
+    const hits = JSON.parse(contentText(found)) as {
+      kind: string;
+      iri: string | null;
+      text: string;
+    }[];
+    expect(hits.length).toBeGreaterThan(0);
+    // Every hit leads somewhere: an entity IRI `get_entity` takes, a term IRI, or a
+    // wiki path `get_wiki_page` takes. A hit with no handle is a dead end.
+    for (const hit of hits) {
+      expect(["entity", "page", "term"]).toContain(hit.kind);
+      expect(hit.iri).not.toBeNull();
+      expect(hit.text.length).toBeGreaterThan(0);
+    }
+    // The glossary is indexed, not only the labels: "espresso" is the house word
+    // that `crema` and `dialling in` are defined in terms of.
+    expect(hits.some((h) => h.kind === "term")).toBe(true);
+
+    // A word in a wiki paragraph, which no entity label carries — proof the page
+    // bodies are chunked in rather than only their titles.
+    const pages = await client.callTool({
+      name: "search",
+      arguments: { query: "loyalty" },
+    });
+    const pageHits = JSON.parse(contentText(pages)) as { kind: string }[];
+    expect(pageHits.some((h) => h.kind === "page")).toBe(true);
 
     // A write tool stages — onto a branch, visible over REST, merged by nobody.
     const opened = await client.callTool({
