@@ -9435,13 +9435,15 @@ SELECT ?entity WHERE {
             </div>
 
             <!-- AXIOMS -->
-            <!-- impl-sync 2026-08-04: MODEL → Rules, five tabs — the shell is
+            <!-- impl-sync 2026-08-06: MODEL → Rules, five tabs — the shell is
              app/src/ui/templates/axioms/AxiomsTemplate.tsx, routed at
              app/src/app/(workspace)/rules/page.tsx, absorbing the whole deleted
              /governance screen. UI word is "Rules"; code keeps the axiom noun
-             (axiom table, axiom.propose), so /axioms redirects to /rules. Only
-             Statements and Checks are real tabs — Derivations, Vocabulary and
-             Questions stay mock-ahead placeholders (see below). -->
+             (axiom table, axiom.propose), so /axioms redirects to /rules. All
+             five tabs are real and wired to APIs: Statements (StatementsPanel.tsx),
+             Checks (ChecksPanel.tsx), Derivations (DerivationsPanel.tsx, run picker +
+             facts + Why drawer), Vocabulary (VocabularyPanel.tsx, edit drawer),
+             Questions (QuestionsPanel.tsx + QuestionDrawer.tsx). -->
             <div class="subscreen content-page" id="sub-axioms">
               <div class="content-inner">
                 <div class="page-eyebrow">Constitution</div>
@@ -9521,8 +9523,8 @@ SELECT ?entity WHERE {
                   <div id="statement-list"></div>
                 </div>
                 <!-- /ax-statements -->
-                <!-- impl-sync 2026-08-04: Statements + Checks (RulesPanel.tsx,
-                 app/src/ui/templates/axioms/) — moved unchanged off the deleted
+                <!-- impl-sync 2026-08-06: Statements + Checks (StatementsPanel.tsx +
+                 ChecksPanel.tsx, app/src/ui/templates/axioms/) — moved unchanged off the deleted
                  GovernanceTemplate/#gov-rules; content untouched, only the tab
                  and route around it moved. -->
                 <div id="ax-checks" style="display: none">
@@ -11050,7 +11052,8 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
           </aside>
 
-          <!-- mock-ahead: WhyPanel over justify.ts proof trees (plan §7.4); sentence template fixed, no free prose -->
+          <!-- impl-sync 2026-08-06: WhyDrawer.tsx (app/src/ui/templates/axioms/)
+           over justify.ts proof trees; sentence template fixed, no free prose -->
           <div
             class="drawer-backdrop"
             id="why-backdrop"
@@ -11133,11 +11136,11 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
           </aside>
 
-          <!-- mock-ahead: VocabDrawer / QuestionDrawer, one shell. Same live-verdict wiring
-           as the rule editor below: a hand-written axiom must prove the system can act on
-           it BEFORE it counts. Vocabulary is checked against the terms the model knows;
-           a question is checked for terms its query names. Unenforceable saves anyway,
-           flagged inert, and starts working the day the missing term appears. -->
+          <!-- impl-sync 2026-08-06: shipped as VocabularyPanel.tsx's edit drawer and
+           QuestionDrawer.tsx (app/src/ui/templates/axioms/). Vocabulary is checked
+           against the terms the model knows; a question is checked for terms its
+           query names. Unenforceable saves anyway, flagged inert, and starts
+           working the day the missing term appears. -->
           <div
             class="drawer-backdrop"
             id="ax-edit-backdrop"
@@ -11228,7 +11231,11 @@ Every dataset and field must carry a data classification — pick public, intern
             </div>
           </aside>
 
-          <!-- mock-ahead: live verdict from monotonic.ts (plan §7.3); banned tokens NOT EXISTS, MINUS, BNODE(), BIND(IRI()), aggregates -->
+          <!-- mock-ahead: hand-authored derivation SPARQL editor. The app shows
+           per-rule monotonicity verdicts (derivationsDerive.ts over monotonic.ts:
+           banned tokens NOT EXISTS, MINUS, BNODE(), BIND(IRI()), aggregates) but
+           has no drawer to author a derivation body — RuleDrawer.tsx authors
+           checks only. -->
           <div
             class="drawer-backdrop"
             id="deriv-rule-backdrop"

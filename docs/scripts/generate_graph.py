@@ -44,7 +44,7 @@ import yaml
 
 BASE = "https://weave.dev/docs/"
 PREFIXES = {
-    "weave": "https://weave.dev/ns#",
+    "weave": "https://weave.io/ontology/",
     "dcterms": "http://purl.org/dc/terms/",
     "schema": "https://schema.org/",
     "dcat": "http://www.w3.org/ns/dcat#",
