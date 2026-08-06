@@ -177,10 +177,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A card expanded, one fact unticked — the Apply count drops from 2 to 1. */
+/**
+ * A card expanded, one fact unticked and the exclusion confirmed — the
+ * Apply count drops from 2 to 1. Excluding is permanent and unconfirmed
+ * clicks must not fire the mutation (council remediation T10, finding 2):
+ * unchecking opens a ConfirmModal first, and only a Cancel-then-confirm
+ * round trip actually excludes the fact.
+ */
 export const CardExpandedWithTicks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
     await waitFor(() => {
       expect(canvas.getByText(/fires on 2 facts across 2 entities/)).toBeInTheDocument();
     });
@@ -190,7 +197,27 @@ export const CardExpandedWithTicks: Story = {
     await expect(
       canvas.getByRole("button", { name: /Apply 2 facts as one proposal/ }),
     ).toBeInTheDocument();
+
+    // Unchecking opens the confirm modal — nothing is excluded yet.
     await userEvent.click(canvas.getByLabelText('Keep "Till Sync is governed"'));
+    await expect(body.getByText(/permanent/i)).toBeInTheDocument();
+    await expect(body.getByText(/never.*propose/i)).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: /Apply 2 facts as one proposal/ }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("Till Sync is governed")).not.toHaveClass(
+      "line-through",
+    );
+
+    // Cancel leaves the fact untouched.
+    await userEvent.click(body.getByRole("button", { name: "Cancel" }));
+    await expect(canvas.getByText("Till Sync is governed")).not.toHaveClass(
+      "line-through",
+    );
+
+    // Uncheck again and confirm — now it excludes.
+    await userEvent.click(canvas.getByLabelText('Keep "Till Sync is governed"'));
+    await userEvent.click(body.getByRole("button", { name: "Exclude" }));
     await expect(
       canvas.getByRole("button", { name: /Apply 1 facts as one proposal/ }),
     ).toBeInTheDocument();

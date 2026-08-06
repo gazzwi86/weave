@@ -69,9 +69,17 @@ export interface ClaimTriple {
 }
 
 /**
- * "Square POS provides its functionality to Order placed". Falls back to
- * "\{s\} —\{p\}→ \{o\}" with local names when the predicate carries no template —
- * readable enough to review, and honest that the vocabulary lacks the template.
+ * "Square POS provides its functionality to Order placed". A predicate must
+ * carry a sentence template (the connector's own `weave:sentenceTemplate`,
+ * or a builtin entry in `PREDICATE_SENTENCES`) before anything using it can
+ * be confirmed — the panel's whole claim is plain English, and notation
+ * (`A —verb→ B`) is exactly the fabrication channel it exists to close
+ * (council remediation T10, finding 1). There is no arrow escape hatch.
+ *
+ * Old data can still carry a predicate nobody ever templated. That case
+ * falls back to subject-verb-object word order using labels (or local
+ * names) — "Square POS Serving Order placed" is a plain, if graceless,
+ * English sentence a person can read; it is never rendered as notation.
  */
 export async function renderClaimSentence(
   claim: ClaimTriple,
@@ -91,7 +99,7 @@ export async function renderClaimSentence(
   const resolved = template ?? PREDICATE_SENTENCES[claim.p];
   if (resolved === undefined) {
     const verb = labels.get(claim.p) ?? localName(claim.p);
-    return `${a} —${verb}→ ${b}`;
+    return `${a} ${verb} ${b}`;
   }
   return resolved.replace("{A}", a).replace("{B}", b);
 }

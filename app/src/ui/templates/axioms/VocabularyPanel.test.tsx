@@ -155,6 +155,19 @@ describe("VocabularyPanel", () => {
     expect(changesPosted[0]).toMatchObject({ kind: "Vocabulary", tag: "ADD" });
   });
 
+  it("gives every jargon button an inline plain-English gloss with a Bellbird Coffee example", async () => {
+    renderPanel();
+    await screen.findByText("Nothing is both Roastery and Cafe.");
+
+    expect(screen.getByText(/Nothing in the model can be both at once/)).not.toBeNull();
+    expect(screen.getByText(/naming the same link from opposite ends/)).not.toBeNull();
+    expect(screen.getByText(/can only point to one thing at a time/)).not.toBeNull();
+    expect(screen.getByText(/exactly the same members/)).not.toBeNull();
+    // Every gloss names a concrete Bellbird Coffee example, not an abstract A/B.
+    expect(screen.getAllByText(/Barista/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Square POS/)).not.toBeNull();
+  });
+
   it("opens the edit drawer seeded from the row, and stages a DEL on remove", async () => {
     renderPanel();
     await screen.findByText("Nothing is both Roastery and Cafe.");

@@ -26,18 +26,20 @@ describe("renderClaimSentence", () => {
     );
   });
 
-  it("falls back to an arrow sentence when the predicate has no template", async () => {
+  it("falls back to plain subject-verb-object words, never arrow notation, when the predicate has no template", async () => {
     const x = executorWith([{ s: "b:serving", p: LABEL, o: "Serving" }]);
-    expect(await renderClaimSentence(claim, x)).toBe("pos —Serving→ order");
+    const sentence = await renderClaimSentence(claim, x);
+    expect(sentence).toBe("pos Serving order");
+    expect(sentence).not.toMatch(/[—→]/);
   });
 
-  it("uses IRI local names when nothing carries a label", async () => {
-    expect(
-      await renderClaimSentence(
-        { s: "https://x/sys/pos", p: "https://x/ont/serving", o: "https://x/task/order" },
-        executorWith([]),
-      ),
-    ).toBe("pos —serving→ order");
+  it("uses IRI local names when nothing carries a label, still with no arrow notation", async () => {
+    const sentence = await renderClaimSentence(
+      { s: "https://x/sys/pos", p: "https://x/ont/serving", o: "https://x/task/order" },
+      executorWith([]),
+    );
+    expect(sentence).toBe("pos serving order");
+    expect(sentence).not.toMatch(/[—→]/);
   });
 
   it("renders reasoner predicates (subClassOf) via PREDICATE_SENTENCES when no connector template exists", async () => {
@@ -95,13 +97,13 @@ describe("renderClaimSentence", () => {
     );
   });
 
-  it("falls back to the arrow form for a predicate PREDICATE_SENTENCES does not cover", async () => {
+  it("falls back to plain words, never notation, for a predicate PREDICATE_SENTENCES does not cover", async () => {
     const x = executorWith([{ s: "b:custom/likes", p: LABEL, o: "Likes" }]);
-    expect(
-      await renderClaimSentence(
-        { s: "b:person/a", p: "b:custom/likes", o: "b:person/b" },
-        x,
-      ),
-    ).toBe("a —Likes→ b");
+    const sentence = await renderClaimSentence(
+      { s: "b:person/a", p: "b:custom/likes", o: "b:person/b" },
+      x,
+    );
+    expect(sentence).toBe("a Likes b");
+    expect(sentence).not.toMatch(/[—→]/);
   });
 });

@@ -53,6 +53,26 @@ const AXIOM_TYPES: readonly { id: VocabAxiomType; label: string }[] = [
   { id: "equivalentClass", label: "Equivalent classes" },
 ];
 
+/**
+ * Plain-English gloss + a concrete Bellbird Coffee example for each jargon
+ * button (council remediation T10, finding 3: "disjoint classes", "inverse
+ * property" etc. were bare labels with no definition anywhere on screen).
+ * Rendered under every button, not behind a hover-only tooltip — the
+ * novice reading the screen never has to already know the term.
+ */
+const AXIOM_GLOSS: Readonly<Record<VocabAxiomType, string>> = {
+  disjointWith:
+    "Nothing in the model can be both at once. Example: a Barista and a Domain are disjoint — a role is never a domain.",
+  inverseOf:
+    "Two properties naming the same link from opposite ends. Example: Bellbird Coffee owns Square POS, so Square POS is owned by Bellbird Coffee — owns and owned by are inverses.",
+  functionalProperty:
+    "A property that can only point to one thing at a time. Example: each Order has exactly one Table, so table is a functional property.",
+  subClassOf:
+    "Every member of the first is automatically a member of the second. Example: every Barista is an Employee.",
+  equivalentClass:
+    "Two class names for exactly the same members. Example: marking Barista and Coffee Server equivalent means every Barista counts as a Coffee Server, and back again.",
+};
+
 const TERM_LABEL: Readonly<Record<VocabAxiomType, [string, string]>> = {
   disjointWith: ["Class A", "Class B"],
   inverseOf: ["Property", "Its inverse"],
@@ -380,19 +400,23 @@ export function VocabularyPanel() {
           ))}
         </div>
       )}
-      <div className="mt-3.5 flex flex-wrap gap-1.5">
+      <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {AXIOM_TYPES.map((t) => (
-          <Button
-            key={t.id}
-            variant="ghost"
-            size="sm"
-            {...gated(reason, noteId)}
-            onClick={() => {
-              setSeed(blankSeed(t.id));
-            }}
-          >
-            + {t.label}
-          </Button>
+          <div key={t.id} className="rounded-md border border-border-soft p-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              {...gated(reason, noteId)}
+              onClick={() => {
+                setSeed(blankSeed(t.id));
+              }}
+            >
+              + {t.label}
+            </Button>
+            <p className="m-0 mt-1 text-2xs leading-relaxed text-text-subtle">
+              {AXIOM_GLOSS[t.id]}
+            </p>
+          </div>
         ))}
       </div>
 
