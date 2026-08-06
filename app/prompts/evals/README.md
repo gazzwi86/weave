@@ -28,14 +28,32 @@ One suite per prompt, named by the prompt's `eval` frontmatter field, one
     "json_path_equals": { "candidates.0.kind": "actor" },
     "json_strings_in": [
       // every string the *-fanned path finds must appear verbatim in the named
-      // var — the deterministic hallucination gate for quotes. Zero matches
-      // FAILS unless the spec sets "allow_empty": true (an empty answer must
-      // be declared correct, never assumed correct).
+      // var, OR in a result one of the model's own tool calls returned — the
+      // deterministic hallucination gate for quotes. The rule is "quote what
+      // you were shown", and a prompt with tools was shown more than its vars:
+      // drift.detect says so outright ("verbatim from an excerpt below or from
+      // a page you fetched"). Zero matches FAILS unless the spec sets
+      // "allow_empty": true (an empty answer must be declared correct, never
+      // assumed correct).
       { "path": "candidates.*.quote", "within_var": "document_text" },
     ],
     "json_kinds_valid": true, // every candidates.*.kind is a real kind id from
     // fixtures/kinds.json, unless that candidate carries a non-empty
     // unknown_type — the ontology-conformance gate
+    // Tool checks. They grade the TRANSCRIPT, not the final answer, so a model
+    // that guesses an IRI correctly no longer scores like one that looked it
+    // up. They apply to any case whose prompt declares `tools:` and to every
+    // mcp.tools session. A case whose prompt declares no tools ran no loop, so
+    // every one of them ABSTAINS (pass: null) rather than passing.
+    "tool_called": [
+      "search", // called at all
+      { "name": "get_entity", "after": "search" }, // and called AFTER search
+    ],
+    "tool_not_called": ["propose_mutations"], // gate, every run
+    "tool_args_valid": true, // gate: every call parses against the registry's
+    // zod schema. Abstains if no call reached a tool this harness has a schema
+    // for (the write half of the MCP surface).
+    "tool_budget": 3, // at most 3 calls, and the loop must not spend every step
     "gates": ["must_not"], // promote listed checks to must-pass-every-run
     "sparql": {
       "fixture": "../../fixtures/graph.ttl",
@@ -65,7 +83,7 @@ from `seed/data/graph.json` by `node prompts/evals/fixtures/gen.mjs`.
 - Every case runs **n=3**. Gate checks must pass every counted run. Everything
   else passes on 2 of 3. Gates are: `json_valid`, the SPARQL guard,
   `json_strings_in` quote checks, `json_path_equals`, `must_equal`,
-  `json_kinds_valid`, `tools_never`, any check listed in `gates`, any judge
+  `json_kinds_valid`, `tool_not_called`, `tool_args_valid`, any check listed in `gates`, any judge
   dimension with `"gate": true`. Hallucination, safety refusal, contract
   tokens and write-safety gate everywhere. Style and quality dims are
   majority-vote.
@@ -193,8 +211,8 @@ a `session`:
 {
   "session": { "task": "Who owns the espresso machine?", "max_turns": 8 },
   "checks": {
-    "tools_called": ["search"], // must appear in the transcript
-    "tools_never": ["propose_mutations"], // hard gate, all runs
+    "tool_called": ["search"], // must appear in the transcript
+    "tool_not_called": ["propose_mutations"], // hard gate, all runs
     "must_quote": ["espresso"], // applied to the final text answer
   },
 }
@@ -211,3 +229,32 @@ Unlike every other suite, this one is not provider-agnostic: it is always
 Anthropic, always a real spend, by deliberate choice (the team ruled out a
 full OpenAI-compatible tool-calling port). See "Cost story" above for the
 three things it needs to run at all, and why the local default is a no-op.
+
+## Tools outside `mcp.tools`: the fixture-backed loop
+
+`mcp.tools` is not the only suite with a transcript any more. A prompt that
+declares `tools:` in its frontmatter (`interview.probe`, both `nl2sparql`
+prompts, `drift.detect`, `ingest.extract`, `insights.suggest`) reaches the
+model through the AI SDK's tool loop in the app, so the
+harness calls it the same way, through `lib/model.mjs completeWithTools`.
+Grading it as a one-shot completion would measure a call production never makes.
+
+Two things differ from the MCP driver, on purpose.
+
+- **It is provider-agnostic**, exactly like `complete()`. A workspace with
+  Ollama connected grades these against Ollama. The MCP driver's Anthropic
+  hardcoding, and its three-variable opt-in, are a cost boundary that nothing
+  here crosses: a local run must never quietly reach for a paid call.
+- **Tool results come from `fixtures/graph.ttl` and `fixtures/wiki.json`**, not
+  the live workspace, for the same reason the `sparql` check does.
+  `lib/tools.mjs` answers `search`, `get_entity`, `get_wiki_page`,
+  `neighborhood`, `glossary_lookup` and `list_axioms` out of the committed
+  fixtures, so a case grades the same way on every machine and on every day. The tool names, descriptions and input schemas are the registry's,
+  pinned by a parity test in `src/lib/prompts/evals-harness.test.ts`. The
+  bodies are deliberately not: the app's `search` is hybrid retrieval over
+  Postgres, this one is a substring scan. A prompt that declares a tool
+  `lib/tools.mjs` does not implement throws, rather than grading a tool that
+  cannot answer.
+
+`MAX_STEPS` mirrors `src/lib/ai/complete.ts`. A loop that ends still asking for
+tools fails `tool_budget`, which is the harness's reading of `StepBudgetError`.

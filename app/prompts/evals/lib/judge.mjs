@@ -14,7 +14,7 @@ import {
   complete,
   ModelUnavailableError,
   NoProviderConnectedError,
-  unfence,
+  unfenceJson,
 } from "./model.mjs";
 
 const rubricsDir = path.resolve(
@@ -59,7 +59,7 @@ export async function runJudge(spec, output, judgeContext) {
   }
   let verdict;
   try {
-    verdict = JSON.parse(unfence(raw));
+    verdict = JSON.parse(unfenceJson(raw));
   } catch (error) {
     return { id, pass: false, detail: `judge verdict unparseable: ${error}` };
   }

@@ -1,3 +1,21 @@
+<https://ont.bellbird.coffee/artefact/par-sheet> <https://weave.io/ontology/symbol> "checkParLevels" .
+<https://ont.bellbird.coffee/artefact/par-sheet> <https://weave.io/ontology/path> "ops/kitchen/par-sheet.ts" .
+<https://ont.bellbird.coffee/artefact/par-sheet> <https://weave.io/ontology/repoUrl> "https://github.com/bellbird-coffee/ops" .
+<https://weave.io/ontology/symbol> <https://weave.io/ontology/propertyKind> "text" .
+<https://weave.io/ontology/symbol> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
+<https://weave.io/ontology/symbol> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Artefact> .
+<https://weave.io/ontology/symbol> <http://www.w3.org/2000/01/rdf-schema#label> "Symbol" .
+<https://weave.io/ontology/symbol> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://weave.io/ontology/path> <https://weave.io/ontology/propertyKind> "text" .
+<https://weave.io/ontology/path> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
+<https://weave.io/ontology/path> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Artefact> .
+<https://weave.io/ontology/path> <http://www.w3.org/2000/01/rdf-schema#label> "Path" .
+<https://weave.io/ontology/path> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
+<https://weave.io/ontology/repoUrl> <https://weave.io/ontology/propertyKind> "text" .
+<https://weave.io/ontology/repoUrl> <http://www.w3.org/2000/01/rdf-schema#range> <http://www.w3.org/2001/XMLSchema#string> .
+<https://weave.io/ontology/repoUrl> <http://www.w3.org/2000/01/rdf-schema#domain> <https://weave.io/ontology/Artefact> .
+<https://weave.io/ontology/repoUrl> <http://www.w3.org/2000/01/rdf-schema#label> "Repository URL" .
+<https://weave.io/ontology/repoUrl> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#DatatypeProperty> .
 <https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/escalationWindow> "PT4H" .
 <https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/escalatesTo> <https://ont.bellbird.coffee/actor/founder-gm> .
 <https://ont.bellbird.coffee/task/raise-purchase-order> <https://weave.io/ontology/humanOnlyReason> "Commits company money to a supplier" .
@@ -581,6 +599,12 @@
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#comment> "The actor or role that carries out this task or process — the inverse of Assignment, and the direction ProcessOwnerShape already traverses." .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/2000/01/rdf-schema#label> "Performed by" .
 <https://weave.io/ontology/performedBy> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
+<https://weave.io/ontology/Actor> <http://www.w3.org/2002/07/owl#disjointWith> <https://weave.io/ontology/Component> .
+<https://weave.io/ontology/Task> <http://www.w3.org/2002/07/owl#disjointWith> <https://weave.io/ontology/Gateway> .
+<https://ont.bellbird.coffee/accountableFor> <https://weave.io/ontology/sentenceTemplate> "{A} is accountable for {B} through a domain they own" .
+<https://ont.bellbird.coffee/accountableFor> <http://www.w3.org/2000/01/rdf-schema#comment> "Worked out by the reasoner, never asserted: someone who owns a domain is accountable for everything that domain owns. Phrased distinctly from `owns`, which the seed already renders as \"is accountable for\" — a proof whose premise and conclusion read identically explains nothing." .
+<https://ont.bellbird.coffee/accountableFor> <http://www.w3.org/2000/01/rdf-schema#label> "Accountable for" .
+<https://ont.bellbird.coffee/accountableFor> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .
 <https://ont.bellbird.coffee/realizes> <https://weave.io/ontology/sentenceTemplate> "{A} implements or delivers {B}" .
 <https://ont.bellbird.coffee/realizes> <https://weave.io/ontology/connectorId> "realizes" .
 <https://ont.bellbird.coffee/realizes> <http://www.w3.org/2000/01/rdf-schema#range> <https://weave.io/ontology/Element> .

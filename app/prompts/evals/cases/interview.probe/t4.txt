@@ -1,0 +1,2 @@
+[b1] ai: Tell me about the last time a system went down in a way that surprised you. What happened, start to finish?
+[b2] sme: The loyalty platform, a Saturday in June. It fell over about ten and took the points ledger with it. Turns out we moved its queue onto a Google Cloud box back in March to save money, and nobody wrote that down anywhere. Half our stuff is on AWS, the rest is wherever it landed.

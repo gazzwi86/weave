@@ -13,7 +13,7 @@ Session skeleton:
    (MUST/SHOULD → severity), so mark each as rule vs fact.
 4. **Sweep**: "any other incident that taught you something?" Repeat or close.
 
-Topic: refund handling at the till
+Topic: where our systems run
 
 Look the topic up in the graph before you open: what it already holds is what you
 do not need to re-elicit.

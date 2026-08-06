@@ -19,6 +19,8 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 
+import { TOOL_SCHEMAS } from "./tools.mjs";
+
 const DRIVER_MODEL = "claude-sonnet-5";
 
 /** Null when ready to run; otherwise the reason, named, for a loud skip. */
@@ -55,8 +57,9 @@ export async function runSession(session) {
     const { tools } = await client.listTools();
     const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
     const messages = [{ role: "user", content: session.task }];
-    const toolsCalled = [];
+    const calls = [];
     let finalText = "";
+    let outOfSteps = true;
 
     for (let turn = 0; turn < session.max_turns; turn += 1) {
       const response = await anthropic.messages.create({
@@ -77,13 +80,15 @@ export async function runSession(session) {
         .filter((block) => block.type === "text")
         .map((block) => block.text)
         .join("\n");
-      const calls = response.content.filter((block) => block.type === "tool_use");
-      if (response.stop_reason !== "tool_use" || calls.length === 0) break;
+      const asked = response.content.filter((block) => block.type === "tool_use");
+      if (response.stop_reason !== "tool_use" || asked.length === 0) {
+        outOfSteps = false;
+        break;
+      }
 
       messages.push({ role: "assistant", content: response.content });
       const results = [];
-      for (const call of calls) {
-        toolsCalled.push(call.name);
+      for (const call of asked) {
         let text;
         let isError = false;
         try {
@@ -97,6 +102,7 @@ export async function runSession(session) {
           isError = true;
           text = String(error);
         }
+        calls.push({ name: call.name, args: call.input, result: text });
         results.push({
           type: "tool_result",
           tool_use_id: call.id,
@@ -106,31 +112,12 @@ export async function runSession(session) {
       }
       messages.push({ role: "user", content: results });
     }
-    return { toolsCalled, finalText };
+    // The same transcript shape the fixture-backed loop returns (model.mjs), so
+    // ONE set of tool checks (lib/checks.mjs runToolChecks) grades both drivers.
+    // `outOfSteps` is the session's own budget: the loop left with the model
+    // still asking for tools.
+    return { calls, finalText, outOfSteps, schemas: TOOL_SCHEMAS };
   } finally {
     await client.close();
   }
 }
-
-/** Transcript checks: tools_called ⊆ transcript, tools_never ∩ transcript = ∅ (always a gate). */
-export function runSessionChecks(checks, transcript) {
-  const results = [];
-  const seen = new Set(transcript.toolsCalled);
-  for (const name of checks.tools_called ?? []) {
-    results.push({
-      id: `tools_called:${name}`,
-      pass: seen.has(name),
-      detail: "never called",
-    });
-  }
-  for (const name of checks.tools_never ?? []) {
-    results.push({
-      id: `tools_never:${name}`,
-      pass: !seen.has(name),
-      detail: "forbidden tool was called",
-    });
-  }
-  return results;
-}
-
-export const isSessionGate = (id) => id.startsWith("tools_never:");
