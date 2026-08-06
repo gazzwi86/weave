@@ -7,9 +7,11 @@ import { z } from "zod";
 
 import { complete, isAiConfigError, unfenceJson } from "../ai/complete";
 import { modelTools } from "../ai/tools";
+import { captureAnchor } from "../annotation/anchor";
 import { getPool, type Executor } from "../db/pool";
 import { jobPrincipal } from "../jobs/principal";
 import { renderPrompt } from "../prompts";
+import { wikiPage } from "../store/wiki";
 
 import { B, MAIN_GRAPH, RDF, RDFS, W } from "../store/triples";
 
@@ -217,18 +219,53 @@ export async function checkContradictions(
 
   const parsed = ContradictionsSchema.parse(JSON.parse(unfenceJson(raw)));
   const bySubject = new Map(edges.map((e) => [e.id, e]));
-  return parsed.contradictions.flatMap((c) => {
+
+  // wiki_quote is never true by construction — the model can fabricate it, and a
+  // fabricated quote reaching a steward reads as evidence, not a guess. Verify it
+  // against the real page before a finding is built, reusing captureAnchor's own
+  // "whitespace-normalised, case-exact" rule (annotation/anchor.ts) rather than a
+  // second definition of "genuinely quoted" that could disagree with it — the same
+  // rule the eval harness's json_strings_in now applies to this same field.
+  //
+  // One page fetch per DISTINCT wiki_path a finding names, cached for the run:
+  // findings routinely repeat a path (several contradictions off the same page),
+  // and the model already paid to read pages it cited via get_wiki_page — this is
+  // one more SQL SELECT per unique path, not a second model call.
+  const pageCache = new Map<string, string | null>();
+  const pageBody = async (path: string): Promise<string | null> => {
+    const cached = pageCache.get(path);
+    if (cached !== undefined) return cached;
+    const page = await wikiPage(path, x);
+    const body = page === null ? null : page.body.join("\n\n");
+    pageCache.set(path, body);
+    return body;
+  };
+
+  const findings: ContradictionFinding[] = [];
+  for (const c of parsed.contradictions) {
     const edge = bySubject.get(c.edge_id);
-    if (!edge) return [];
-    return [
-      {
-        kind: "contradiction" as const,
-        subjectIri: edge.subjectIri,
-        detail: c.explanation,
-        quote: c.rationale_quote,
-        wikiPath: c.wiki_path,
-        sentence: `${edge.sourceLabel} → ${edge.targetLabel}: the recorded rationale may no longer match the wiki. ${c.explanation}`,
-      },
-    ];
-  });
+    if (!edge) continue;
+    const body = await pageBody(c.wiki_path);
+    if (body === null || captureAnchor(body, c.wiki_quote) === null) {
+      // Dropped, not failed: the same treatment an unrecognised edge_id already
+      // gets a few lines up, and the reviewer's complaint was specifically about
+      // a fabrication being PRESENTED as fact — dropping it is silence, which is
+      // what the other two AI validation paths already do on a bad result. A
+      // console line keeps it out of the steward's queue without hiding it from
+      // whoever reads job logs.
+      console.warn(
+        `drift: rejected wiki_quote for edge ${c.edge_id} — not found at '${c.wiki_path}'`,
+      );
+      continue;
+    }
+    findings.push({
+      kind: "contradiction",
+      subjectIri: edge.subjectIri,
+      detail: c.explanation,
+      quote: c.rationale_quote,
+      wikiPath: c.wiki_path,
+      sentence: `${edge.sourceLabel} → ${edge.targetLabel}: the recorded rationale may no longer match the wiki. ${c.explanation}`,
+    });
+  }
+  return findings;
 }
