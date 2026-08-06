@@ -93,6 +93,22 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
     expect(archive).not.toContain("updated_at");
   });
 
+  // Council remediation T9: a proposal branch — open or rejected — is not
+  // published, so it must never leave the building. Before the fix this quad
+  // shipped as graphs/urn-weave-branch-01Jsecret.ttl.
+  it("never carries an unmerged or rejected proposal branch", async () => {
+    await addQuads(tx, "urn:weave:branch:01Jsecret", [
+      {
+        s: { kind: "iri", value: "https://weave.io/ontology/Secret" },
+        p: { kind: "iri", value: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type" },
+        o: { kind: "iri", value: "https://weave.io/ontology/Product" },
+      },
+    ]);
+    const archive = (await buildExportTar(tx)).toString("utf8");
+    expect(archive).not.toContain("urn-weave-branch");
+    expect(archive).not.toContain("weave.io/ontology/Secret");
+  });
+
   it("round-trips through MinIO with an identical sha256, twice", async () => {
     const first = await buildExportTar(tx);
     const key = await exportVersion(tx, "test-determinism");
