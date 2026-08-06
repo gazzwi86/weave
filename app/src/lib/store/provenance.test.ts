@@ -95,10 +95,42 @@ describe("provTriples", () => {
     });
   });
 
-  it("emits used and generated per payload entry, and the target as an IRI", () => {
-    const t = provTriples({ ...base, target: "urn:weave:entity:1" });
-    expect(found(t, "#used")).toEqual(["Dataset", "urn:weave:entity:1"]);
-    expect(found(t, "generated")).toEqual(["a note"]);
+  it("emits an absolute-IRI used/generated entry as an iri term, and the target as an IRI", () => {
+    const t = provTriples({
+      ...base,
+      target: "urn:weave:entity:1",
+      payload: {
+        ...base.payload,
+        used: ["urn:weave:run:1"],
+        generated: ["urn:weave:branch:1"],
+      },
+    });
+    expect(found(t, "#used")).toEqual(["urn:weave:run:1", "urn:weave:entity:1"]);
+    expect(found(t, "generated")).toEqual(["urn:weave:branch:1"]);
+    for (const p of ["#used", "generated"]) {
+      for (const term of t.filter((x) => x.p.value.endsWith(p))) {
+        expect(term.o.kind).toBe("iri");
+      }
+    }
+  });
+
+  // prov:used and prov:generated are owl:ObjectProperty with range prov:Entity — an
+  // entry that is not an absolute IRI cannot be projected as one, and MUST NOT fall
+  // back to a literal, because that is exactly what made the same predicate emit two
+  // term kinds on one activity (the council's OWL-inconsistency finding). It is
+  // skipped, the same way a bad `target` is skipped rather than replayed broken.
+  it("drops a used/generated entry that is not an absolute IRI, rather than emitting it as a literal", () => {
+    const t = provTriples({
+      ...base,
+      payload: { ...base.payload, used: ["Dataset"], generated: ["a note"] },
+    });
+    expect(found(t, "#used")).toEqual([]);
+    expect(found(t, "generated")).toEqual([]);
+    expect(
+      t.some(
+        (term) => term.p.value.endsWith("#used") || term.p.value.endsWith("generated"),
+      ),
+    ).toBe(false);
   });
 
   it("omits actedOnBehalfOf, hadPlan and the agent subtype when absent", () => {
