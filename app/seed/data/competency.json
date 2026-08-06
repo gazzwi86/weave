@@ -54,5 +54,21 @@
     "expectKind": "ask",
     "expectValue": "true",
     "source": null
+  },
+  {
+    "id": "cq-component-owner-coverage",
+    "question": "Does every component have an owner (rows_min against the full component count — a coverage fraction, not a one-off pass/fail)?",
+    "sparql": "SELECT ?c WHERE { GRAPH <urn:weave:graph:main> { ?owner <https://ont.bellbird.coffee/owns> ?c . ?c a <https://weave.io/ontology/Component> } }",
+    "expectKind": "rows_min",
+    "expectValue": "9",
+    "source": null
+  },
+  {
+    "id": "cq-goal-owner-coverage",
+    "question": "Does every goal have an owner (rows_min against the full goal count — a coverage fraction, not a one-off pass/fail)?",
+    "sparql": "SELECT ?g WHERE { GRAPH <urn:weave:graph:main> { ?owner <https://ont.bellbird.coffee/owns> ?g . ?g a <https://weave.io/ontology/Goal> } }",
+    "expectKind": "rows_min",
+    "expectValue": "2",
+    "source": null
   }
 ]

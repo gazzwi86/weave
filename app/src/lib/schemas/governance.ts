@@ -129,6 +129,31 @@ export const RuleDraftResponseSchema = z.object({
 });
 export type RuleDraftResponse = z.infer<typeof RuleDraftResponseSchema>;
 
+/**
+ * One violation, ranked (T11, council-remediation.md — replaces the Checks
+ * tab's shapes/violations/warnings scoreboard with a queue the highest-cost
+ * gap sorts to the top of). `blastRadius` is real graph signal, not an
+ * invented weight: out-degree over the `serving` connector — how many
+ * distinct things the failing node serves. A node nothing serves gets 0, the
+ * same as a shape whose target carries no `serving` edge at all.
+ */
+export const DecisionQueueItemSchema = z.object({
+  ruleId: z.string(),
+  severity: z.enum(["violation", "warning"]),
+  node: z.string().describe("Graph node id of the focus entity"),
+  message: z.string(),
+  blastRadius: z.number().int(),
+});
+export type DecisionQueueItem = z.infer<typeof DecisionQueueItemSchema>;
+
+/** A node that is the ONLY `serving` source for at least one target — losing
+ *  it strands every node in `targets` with no alternate. */
+export const SinglePointOfFailureSchema = z.object({
+  node: z.string(),
+  targets: z.array(z.string()),
+});
+export type SinglePointOfFailure = z.infer<typeof SinglePointOfFailureSchema>;
+
 /** Governance page slice (Documents / Statements / Rules tabs). */
 export const GovernanceResponseSchema = z.object({
   documents: z.array(GovDocumentSchema),
@@ -139,5 +164,9 @@ export const GovernanceResponseSchema = z.object({
     violations: z.number().int(),
     warnings: z.number().int(),
   }),
+  /** Violations ranked by blast radius, highest cost first — Checks tab's
+   *  decision queue (T11). */
+  decisionQueue: z.array(DecisionQueueItemSchema),
+  singlePointsOfFailure: z.array(SinglePointOfFailureSchema),
 });
 export type GovernanceResponse = z.infer<typeof GovernanceResponseSchema>;

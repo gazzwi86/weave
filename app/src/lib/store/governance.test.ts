@@ -9,15 +9,19 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { getPool, type Executor } from "../db/pool";
-import { shapeIri } from "../shacl";
-import type { Rule, StatementPatch } from "../schemas/governance";
+import { renderShapeToQuads, ShaclError, shapeIri } from "../shacl";
+import type { ConstraintType, Rule, StatementPatch } from "../schemas/governance";
 
 import {
+  blastRadius,
   commitRule,
+  constraintClause,
   governanceSlice,
   mergeStatementPatch,
+  rankViolations,
   retireRule,
   shaclCounts,
+  singlePointsOfFailure,
   toDbTerm,
 } from "./governance";
 
@@ -183,6 +187,162 @@ describe("shaclCounts", () => {
 
   it("is all zero with no rules", () => {
     expect(shaclCounts([])).toEqual({ violations: 0, warnings: 0 });
+  });
+});
+
+describe("constraintClause", () => {
+  // Every type but "required" used to throw — T12 (council-remediation.md):
+  // the engine (shacl/constraints.ts) runs six of the seven components the
+  // drawer offers, so six of these must now produce a clause that actually
+  // renders, not a `ShaclError`.
+  const RENDERABLE: readonly ConstraintType[] = [
+    "required",
+    "minmax",
+    "datatype",
+    "pattern",
+    "enum",
+    "range",
+  ];
+
+  it.each(RENDERABLE)("%s renders to real SHACL, not a throw", (constraintType) => {
+    const clause = constraintClause("classification", constraintType);
+    expect(() =>
+      renderShapeToQuads({
+        id: "TestShape",
+        targetKind: "component",
+        targetLabel: "Component",
+        path: "classification",
+        severity: "violation",
+        constraint: clause,
+        message: "m",
+        source: null,
+        note: null,
+      }),
+    ).not.toThrow();
+  });
+
+  it("still refuses sh:sparql — constraints.ts has no compiled component for it", () => {
+    expect(() => constraintClause("classification", "sparql")).toThrow(ShaclError);
+  });
+});
+
+describe("blastRadius", () => {
+  it("counts each source's distinct served targets, over the serving connector", () => {
+    const edges = [
+      { source: "svc-a", target: "dom-1" },
+      { source: "svc-a", target: "dom-2" },
+      { source: "svc-b", target: "dom-2" },
+    ];
+    expect(blastRadius(edges)).toEqual(
+      new Map([
+        ["svc-a", 2],
+        ["svc-b", 1],
+      ]),
+    );
+  });
+
+  it("counts a target served twice by the same source once", () => {
+    const edges = [
+      { source: "svc-a", target: "dom-1" },
+      { source: "svc-a", target: "dom-1" },
+    ];
+    expect(blastRadius(edges)).toEqual(new Map([["svc-a", 1]]));
+  });
+
+  it("is empty with no edges", () => {
+    expect(blastRadius([])).toEqual(new Map());
+  });
+});
+
+describe("singlePointsOfFailure", () => {
+  it("names the sole source serving a target, grouped by that source", () => {
+    const edges = [
+      { source: "svc-a", target: "dom-1" },
+      { source: "svc-a", target: "dom-2" },
+      { source: "svc-b", target: "dom-3" },
+      { source: "svc-c", target: "dom-3" },
+    ];
+    // dom-1 and dom-2 have exactly one source (svc-a); dom-3 has two (svc-b, svc-c),
+    // so neither svc-b nor svc-c is a single point of failure for it.
+    expect(singlePointsOfFailure(edges)).toEqual([
+      { node: "svc-a", targets: ["dom-1", "dom-2"] },
+    ]);
+  });
+
+  it("finds nothing when every target has an alternate source", () => {
+    const edges = [
+      { source: "svc-a", target: "dom-1" },
+      { source: "svc-b", target: "dom-1" },
+    ];
+    expect(singlePointsOfFailure(edges)).toEqual([]);
+  });
+});
+
+describe("rankViolations", () => {
+  const fail = (over: Partial<Rule["fails"][number]> = {}): Rule["fails"][number] => ({
+    node: "n",
+    focus: "urn:n",
+    path: "p",
+    value: "",
+    message: "m",
+    ...over,
+  });
+
+  it("sorts violations by blast radius, highest cost first", () => {
+    const rules: Rule[] = [
+      {
+        ...rule({ id: "LowCost", severity: "violation" }),
+        targets: 0,
+        fails: [fail({ node: "low", message: "low cost" })],
+      },
+      {
+        ...rule({ id: "HighCost", severity: "violation" }),
+        targets: 0,
+        fails: [fail({ node: "high", message: "high cost" })],
+      },
+    ];
+    const radius = new Map([
+      ["low", 1],
+      ["high", 9],
+    ]);
+    expect(rankViolations(rules, radius)).toEqual([
+      {
+        ruleId: "HighCost",
+        severity: "violation",
+        node: "high",
+        message: "high cost",
+        blastRadius: 9,
+      },
+      {
+        ruleId: "LowCost",
+        severity: "violation",
+        node: "low",
+        message: "low cost",
+        blastRadius: 1,
+      },
+    ]);
+  });
+
+  it("treats a node absent from the blast-radius map as 0, not a crash", () => {
+    const rules: Rule[] = [
+      {
+        ...rule({ id: "Untracked", severity: "warning" }),
+        targets: 0,
+        fails: [fail({ node: "unknown" })],
+      },
+    ];
+    expect(rankViolations(rules, new Map())[0].blastRadius).toBe(0);
+  });
+
+  it("flattens every rule's fails, not just the first", () => {
+    const rules: Rule[] = [
+      {
+        ...rule({ id: "R", severity: "violation" }),
+        targets: 0,
+        fails: [fail({ node: "a" }), fail({ node: "b" })],
+      },
+    ];
+    expect(rankViolations(rules, new Map())).toHaveLength(2);
   });
 });
 

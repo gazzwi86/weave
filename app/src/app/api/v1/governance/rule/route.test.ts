@@ -72,13 +72,20 @@ describe("POST /api/v1/governance/rule", () => {
     expect(body.detail).toContain("did not validate");
   });
 
-  it("400s an unsupported constraint type — the engine only executes 'required'", async () => {
+  it("commits a non-'required' constraint type — T12 closed the gap, the engine now executes six of the seven", async () => {
+    const res = await post({ ...draft, constraintType: "datatype" });
+    expect(res.status).toBe(201);
+    const body = await jsonOf<Rule>(res);
+    expect(body.constraint).toBe("sh:path bellbird:owner · sh:datatype xsd:string");
+  });
+
+  it("400s sh:sparql — constraints.ts has no compiled component for it, by construction", async () => {
     const body = await expectProblem(
-      await post({ ...draft, constraintType: "datatype" }),
+      await post({ ...draft, constraintType: "sparql" }),
       400,
       "https://weave.dev/problems/validation-failed",
     );
-    expect(body.detail).toContain("has no compiled component yet");
+    expect(body.detail).toContain("no compiled component");
   });
 
   it("400s sh:Info — shacl_shape has no lane to persist it", async () => {

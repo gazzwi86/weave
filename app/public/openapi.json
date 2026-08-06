@@ -4830,13 +4830,75 @@
                         "warnings"
                       ],
                       "additionalProperties": false
+                    },
+                    "decisionQueue": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ruleId": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "violation",
+                              "warning"
+                            ]
+                          },
+                          "node": {
+                            "type": "string",
+                            "description": "Graph node id of the focus entity"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "blastRadius": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "ruleId",
+                          "severity",
+                          "node",
+                          "message",
+                          "blastRadius"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "singlePointsOfFailure": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "node": {
+                            "type": "string"
+                          },
+                          "targets": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "node",
+                          "targets"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "documents",
                     "statements",
                     "rules",
-                    "stats"
+                    "stats",
+                    "decisionQueue",
+                    "singlePointsOfFailure"
                   ],
                   "additionalProperties": false
                 }

@@ -43,7 +43,15 @@ import type {
 import { renderShape, ShaclError } from "@/lib/shacl";
 // Pure constraint-string builder, real module (not aliased) — same reasoning as
 // `typeId` below: one grammar `renderShape` parses, not a second hand-written copy.
-import { constraintClause } from "@/lib/store/governance";
+// `blastRadius`/`rankViolations`/`singlePointsOfFailure` (T11) are the same kind of
+// pure function, so they come from the real module too, not a fixture-local re-derivation.
+import {
+  blastRadius,
+  constraintClause,
+  rankViolations,
+  singlePointsOfFailure,
+  type ServingEdge,
+} from "@/lib/store/governance";
 import { GraphSchema } from "@/lib/schemas/graph";
 import type {
   EntityDetail,
@@ -558,11 +566,21 @@ export function deleteTerm(name: string): Promise<boolean> {
 
 // ── governance ─────────────────────────────────────────────────────────────
 
-export const governanceSlice = (): Promise<GovernanceResponse> =>
-  Promise.resolve({
+// `graph.json`'s `edges[].connector` already names the connector — the same
+// real signal `store/governance.ts`'s `SERVING_EDGES_SQL` reads off live quads.
+const servingEdges: ServingEdge[] = graph.edges
+  .filter((e) => e.connector === "serving")
+  .map((e) => ({ source: e.source, target: e.target }));
+
+export const governanceSlice = (): Promise<GovernanceResponse> => {
+  const radius = blastRadius(servingEdges);
+  return Promise.resolve({
     ...governance,
     stats: { shapes: governance.rules.length, ...shaclCounts(governance.rules) },
+    decisionQueue: rankViolations(governance.rules, radius),
+    singlePointsOfFailure: singlePointsOfFailure(servingEdges),
   });
+};
 
 /** Rule/statement mutations below edit `governance.*` in place — a test that commits
  * or retires one changes what the next test's fixture looks like, same story as
