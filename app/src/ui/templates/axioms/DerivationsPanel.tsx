@@ -9,6 +9,7 @@ import { pluralWord } from "../versions/versionsDerive";
 import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
+import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
 import { api, toProblem } from "@/lib/api/client";
@@ -40,10 +41,13 @@ import { WhyDrawer } from "./WhyDrawer";
  *
  * Excluding is one-way: `POST .../exclusions` persists an `axiom_exception`
  * keyed by the fact's full conclusion identity (warning 4), and there is no
- * un-exclude route — ticking a box off fires the mutation immediately and
- * the box then disables itself once the refetch shows `status: "excluded"`.
- * `ticked` therefore only covers the gap between click and refetch (an
- * in-flight/optimistic overlay), not a staged multi-fact batch.
+ * un-exclude route — permanent, immediate and irreversible, so unchecking a
+ * box opens a `ConfirmModal` (council remediation T10, finding 2) instead of
+ * firing the mutation straight away; only a confirmed exclusion ticks the
+ * fact and posts. The box then disables itself once the refetch shows
+ * `status: "excluded"`. `ticked` therefore only covers the gap between
+ * confirm and refetch (an in-flight/optimistic overlay), not a staged
+ * multi-fact batch.
  *
  * Apply is ONE button at the PANEL level, not one per card: `apply.ts`
  * (task 3, frozen) stages the run's entire pending set as a single
@@ -62,6 +66,45 @@ import { WhyDrawer } from "./WhyDrawer";
  * deep link plus a `&repreview=1` flag rules/page.tsx reads to start a new
  * run and land back here on it once the rule is saved.
  */
+interface ExcludeTarget {
+  axiomIri: string;
+  seq: number;
+  sentence: string;
+}
+
+/** Confirm-before-exclude state, pulled out of `DerivationsPanel`'s own body
+ *  to keep its complexity under the lint ceiling (.SPEC.md §11) — same
+ *  reasoning as `resolveActiveId`/`ticksFor` in `derivationsDerive.ts`.
+ *  Excluding is permanent (council remediation T10, finding 2): nothing
+ *  ticks or posts until `confirm` runs. */
+function useExcludeConfirm(
+  mutate: (seq: number) => void,
+  setTicked: (
+    updater: (
+      cur: Readonly<Record<string, ReadonlySet<number>>>,
+    ) => Readonly<Record<string, ReadonlySet<number>>>,
+  ) => void,
+) {
+  const [excluding, setExcluding] = useState<ExcludeTarget | null>(null);
+  return {
+    excluding,
+    request: setExcluding,
+    cancel: () => {
+      setExcluding(null);
+    },
+    confirm: () => {
+      if (excluding === null) return;
+      const target = excluding;
+      setTicked((cur) => {
+        const next = new Set(cur[target.axiomIri] ?? []);
+        next.add(target.seq);
+        return { ...cur, [target.axiomIri]: next };
+      });
+      mutate(target.seq);
+    },
+  };
+}
+
 export function DerivationsPanel() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -101,6 +144,7 @@ export function DerivationsPanel() {
     onSuccess: () =>
       void queryClient.invalidateQueries({ queryKey: ["derivation-run", activeId] }),
   });
+  const excludeConfirm = useExcludeConfirm(exclude.mutate, setTicked);
 
   const apply = useMutation({
     mutationFn: () =>
@@ -196,13 +240,8 @@ export function DerivationsPanel() {
           onToggleExpanded={(open) => {
             setExpanded((cur) => ({ ...cur, [card.axiomIri]: open }));
           }}
-          onExcludeFact={(seq) => {
-            setTicked((cur) => {
-              const next = new Set(cur[card.axiomIri] ?? []);
-              next.add(seq);
-              return { ...cur, [card.axiomIri]: next };
-            });
-            exclude.mutate(seq);
+          onExcludeFact={(seq, sentence) => {
+            excludeConfirm.request({ axiomIri: card.axiomIri, seq, sentence });
           }}
           onWhy={(seed) => {
             openWhy(seed);
@@ -223,7 +262,34 @@ export function DerivationsPanel() {
           router.push(`/rules?tab=checks&axiom=${encodeURIComponent(axiomIri)}`);
         }}
       />
+      <ExcludeConfirmDialog excludeConfirm={excludeConfirm} />
     </div>
+  );
+}
+
+/** The confirm-before-exclude dialog, pulled out of `DerivationsPanel`'s own
+ *  return so its `??` fallback doesn't count toward the parent's cyclomatic
+ *  complexity ceiling — same reasoning as `WhyDrawerContainer` below. */
+function ExcludeConfirmDialog({
+  excludeConfirm,
+}: Readonly<{
+  excludeConfirm: ReturnType<typeof useExcludeConfirm>;
+}>) {
+  const sentence = excludeConfirm.excluding?.sentence ?? "";
+  return (
+    <ConfirmModal
+      open={excludeConfirm.excluding !== null}
+      title="Exclude this fact?"
+      body={
+        <>
+          Excluding is permanent. &ldquo;{sentence}&rdquo; will never be proposed again by
+          this rule.
+        </>
+      }
+      confirmLabel="Exclude"
+      onConfirm={excludeConfirm.confirm}
+      onClose={excludeConfirm.cancel}
+    />
   );
 }
 
@@ -325,7 +391,7 @@ interface DerivationCardViewProps {
   ticked: ReadonlySet<number>;
   expanded: boolean;
   onToggleExpanded: (open: boolean) => void;
-  onExcludeFact: (seq: number) => void;
+  onExcludeFact: (seq: number, sentence: string) => void;
   onWhy: (seed: WhyDrawerSeed) => void;
   onEditRule: () => void;
 }
@@ -387,7 +453,7 @@ function DerivationCardView({
                   disabled={excluded}
                   aria-label={`Keep "${fact.sentence}"`}
                   onChange={(event) => {
-                    if (!event.target.checked) onExcludeFact(fact.seq);
+                    if (!event.target.checked) onExcludeFact(fact.seq, fact.sentence);
                   }}
                 />
                 <span
