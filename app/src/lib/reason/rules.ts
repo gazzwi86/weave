@@ -10,7 +10,7 @@
  */
 import { createHash } from "node:crypto";
 
-import { RDF } from "../store/triples";
+import { RDF } from "../store/triples.ts";
 
 /** sha256 hex of a rule's raw SPARQL text (T5). Trimmed first so trailing
  *  whitespace a policy-store round-trip adds/drops never flips the hash. */

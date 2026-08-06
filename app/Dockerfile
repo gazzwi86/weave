@@ -67,6 +67,14 @@ COPY --chown=weave:weave src/lib/auth/bootstrap.ts ./src/lib/auth/
 # backfill uses, so seed and backfill cannot disagree. That pulls in skolem.ts.
 COPY --chown=weave:weave src/lib/shacl/render.ts src/lib/shacl/constraints.ts ./src/lib/shacl/
 COPY --chown=weave:weave src/lib/rdf/skolem.ts ./src/lib/rdf/
+# The seeder gates every derivation body through the same assertMonotonic the
+# loader runs, so a non-monotone rule cannot enter the policy graph by the back
+# door. A file seed.mjs imports must be copied here or the container dies at
+# import, which no agent sees: they all run the seeder from the host.
+COPY --chown=weave:weave src/lib/reason/monotonic.ts src/lib/reason/rules.ts ./src/lib/reason/
+COPY --chown=weave:weave src/lib/sparql/store.ts ./src/lib/sparql/
+COPY --chown=weave:weave src/lib/store/triples.ts ./src/lib/store/
+COPY --chown=weave:weave src/lib/iri.ts ./src/lib/
 COPY --chown=weave:weave seed/data ./seed/data
 USER weave
 CMD ["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "scripts/seed.mjs"]

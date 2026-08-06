@@ -186,7 +186,7 @@ Close the last gap between the UI and the engine.
 | T6 | Seed depth | 2 | done | | gate PASS |
 | T7 | Documents | 2 | done | | gate PASS |
 | T8 | Agent surface | 2 | done | | gate PASS |
-| T9 | Export scope | 3 | running | worktree | |
+| T9 | Export scope | 3 | done | | gate PASS |
 | T10 | Novice screens | 3 | running | worktree | |
 | T11 | Decision queue | 3 | running | worktree | |
 | T12 | Rule drawer | 3 | running | worktree | |

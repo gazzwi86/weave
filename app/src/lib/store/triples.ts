@@ -12,14 +12,14 @@
  */
 import type { Triple } from "../db/quads";
 import type { Term } from "../db/terms";
-import { B, RDF, RDFS, W } from "../iri";
+import { B, RDF, RDFS, W } from "../iri.ts";
 import type { StagedTriple } from "../schemas/proposals";
 
 /* The prefixes, the slug and the kind-class mint moved to `../iri` when the
  * Explore canvas started staging drafts through the same grammar (2026-07-31) —
  * the browser needs them too, and `store/*` is not importable from a component.
  * Re-exported here so every existing server caller reads the same names. */
-export { B, kindIri, RDF, RDFS, slug, W } from "../iri";
+export { B, kindIri, RDF, RDFS, slug, W } from "../iri.ts";
 
 export const MAIN_GRAPH = "urn:weave:graph:main";
 

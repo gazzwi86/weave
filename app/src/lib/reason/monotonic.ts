@@ -10,15 +10,20 @@
  * dropped. `derivationsDerive.ts` and the run route re-run it for the
  * per-axiom verdict a steward sees.
  */
-import { assertWithinLimits, queryForm, stripLiteralsAndIris } from "../sparql/store";
-import { parseTemplate, splitConstruct, type RuleParts } from "./rules";
+import { assertWithinLimits, queryForm, stripLiteralsAndIris } from "../sparql/store.ts";
+import { parseTemplate, splitConstruct, type RuleParts } from "./rules.ts";
 
 export class MonotonicityError extends Error {
-  constructor(
-    readonly token: string,
-    detail: string,
-  ) {
+  // A plain field, assigned in the body, NOT a `readonly token` parameter
+  // property: the seeder imports this module through Node's type stripping,
+  // which refuses a parameter property outright, and the container then dies
+  // at import. Next compiles the same file for the app, so the failure shows
+  // up only in Docker.
+  readonly token: string;
+
+  constructor(token: string, detail: string) {
     super(detail);
+    this.token = token;
   }
 }
 
