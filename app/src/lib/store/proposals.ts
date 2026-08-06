@@ -51,6 +51,7 @@ import type {
 import { delGraph } from "../sparql/branch";
 import { projectWrite } from "../sparql/sync";
 
+import { versionDiffs } from "./history";
 import { createNotification, type NewNotification } from "./notifications";
 import { recordActivity } from "./provenance";
 import {
@@ -104,23 +105,6 @@ const PROPOSAL = `jsonb_strip_nulls(jsonb_build_object(
     'conflicts', COALESCE(${CONFLICTS}, '[]'::jsonb)
   )`;
 
-const DIFFS = `(
-  SELECT jsonb_object_agg(v.version_id, jsonb_build_object(
-    'label', v.label,
-    'groups', (
-      SELECT jsonb_agg(g.grp ORDER BY g.seq)
-      FROM (
-        SELECT l.subject, l.provenance, min(l.seq) AS seq,
-               jsonb_build_object(
-                 'subject', l.subject, 'provenance', l.provenance,
-                 'triples', jsonb_agg(jsonb_build_object('op', l.op, 'text', l.text) ORDER BY l.seq)
-               ) AS grp
-        FROM version_diff_line l
-        WHERE l.version_id = v.version_id
-        GROUP BY l.subject, l.provenance) g)
-  ))
-  FROM version_diff v)`;
-
 const PROPOSALS_SQL = `
   SELECT jsonb_build_object(
     'currentVersion', (SELECT id FROM model_version WHERE is_current),
@@ -130,15 +114,23 @@ const PROPOSALS_SQL = `
                    'releaseNote', release_note)) ORDER BY id DESC)
                  FROM model_version), '[]'::jsonb),
     'proposals', COALESCE((SELECT jsonb_agg(${PROPOSAL} ORDER BY p.created_at DESC, p.id)
-                 FROM proposal p), '[]'::jsonb),
-    'tripleDiffs', COALESCE(${DIFFS}, '{}'::jsonb)
+                 FROM proposal p), '[]'::jsonb)
   ) AS slice`;
 
+/**
+ * `tripleDiffs` is DERIVED, in a second query, from the `change_log` rows between two
+ * versions' watermarks (`store/history.ts`, migrations/0031). It used to be a join
+ * against `version_diff`/`version_diff_line`, which held authored lines for the seeded
+ * versions and moved for nothing anyone did — those tables are dropped.
+ */
 export async function proposalsSlice(
   x: Executor = getPool(),
 ): Promise<ProposalsResponse> {
-  const { rows } = await x.query<{ slice: ProposalsResponse }>(PROPOSALS_SQL);
-  return rows[0].slice;
+  const { rows } = await x.query<{ slice: Omit<ProposalsResponse, "tripleDiffs"> }>(
+    PROPOSALS_SQL,
+  );
+  const slice = rows[0].slice;
+  return { ...slice, tripleDiffs: await versionDiffs(x, MAIN_GRAPH, slice.versions) };
 }
 
 const PROPOSAL_SQL = `SELECT ${PROPOSAL} AS proposal FROM proposal p WHERE p.id = $1`;

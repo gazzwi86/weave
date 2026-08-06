@@ -444,29 +444,9 @@ async function seedProposals(x, data, versions) {
     }
   }
 
-  await upsert(
-    x,
-    "version_diff",
-    Object.entries(data.tripleDiffs).map(([version_id, d]) => ({
-      version_id,
-      label: d.label,
-    })),
-    ["version_id"],
-  );
-  for (const [versionId, diff] of Object.entries(data.tripleDiffs)) {
-    let seq = 0;
-    const lines = diff.groups.flatMap((g) =>
-      g.triples.map((t) => ({
-        version_id: versionId,
-        seq: seq++,
-        subject: g.subject,
-        provenance: g.provenance,
-        op: t.op,
-        text: t.text,
-      })),
-    );
-    await upsert(x, "version_diff_line", lines, ["version_id", "seq"]);
-  }
+  // No triple diffs are seeded. They are derived from `change_log` between two versions'
+  // watermarks (src/lib/store/history.ts); `version_diff`/`version_diff_line` and the
+  // authored lines they held were dropped in migrations/0031.
 
   const mainId = await internTerm(x, iri(MAIN));
   /*
@@ -497,6 +477,18 @@ async function seedProposals(x, data, versions) {
       [seedCurrent.id],
     );
   }
+  /*
+   * Watermarks for the seeded versions, same reasoning as migrations/0031's backfill:
+   * the seed loads a graph that has no recorded past, so there is no log position at
+   * which v13 differs from v14 and inventing three would be the authored diff again.
+   * Every seeded row is cut at the head of the log AFTER the quads above have landed,
+   * which is the only honest answer — recorded history starts here. Rows a real publish
+   * minted keep their own watermark: this only ever raises a zero.
+   */
+  await x.query(
+    `UPDATE model_version SET change_log_version = (SELECT COALESCE(max(version), 0) FROM change_log)
+      WHERE change_log_version = 0`,
+  );
 }
 
 /** "completed Jul 21" -> "Jul 21": the date out of an authored status label. */

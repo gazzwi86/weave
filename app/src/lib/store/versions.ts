@@ -2,27 +2,20 @@
  * Publish — `POST /api/v1/versions` (Versions & changes GAP close, 2026-07-31). This
  * replaces the page-local "published" banner overlay `VersionsTemplate.tsx` faked.
  *
- * WHAT PUBLISHING ACTUALLY DOES, given the architecture already in place. `merge.ts`
- * already writes a merged proposal's delta straight into `MAIN_GRAPH` — the graph is
- * always current, there is no separate "draft" graph to promote. Every seeded
- * `model_version` row (`scripts/seed.mjs`) already points its `graph_id` at that same
- * `MAIN_GRAPH` term, `is_current` picking which row is "the" version. Publishing is
- * therefore exactly what the data model already encodes: mint the next `model_version`
- * row over the live graph and flip which one is current. It is a tag over one graph,
- * not a snapshot of a second one — matching every row this table has ever held.
+ * WHAT PUBLISHING ACTUALLY DOES. `merge.ts` writes a merged proposal's delta straight
+ * into `MAIN_GRAPH` — the graph is always current, there is no separate "draft" graph to
+ * promote. So publishing mints the next `model_version` row, flips which one is current,
+ * and CUTS THE VERSION AT A POINT IN THE LOG: `change_log_version` records the head of
+ * `change_log` in this transaction (migrations/0031). That watermark is what makes a
+ * version a real historical state rather than a label — `store/history.ts` replays the
+ * log back from the present to answer "what did the model say at v14", and the Advanced
+ * diff drawer's lines are derived from the log between two watermarks. Nothing is
+ * copied; 0031's header argues replay against snapshot graphs.
  *
  * WHAT IT PUBLISHES is THE CHANGESET: every proposal merged since the last publish.
  * `published_in_version_id` (migrations/0020) is stamped on all of them here, in this
  * transaction, which is what makes "still on the changeset" a query — merged AND
  * unstamped — instead of the "every merged proposal, forever" the UI used to guess.
- *
- * ponytail: no live triple diff is computed for the new version — `release_note` is the
- * whole record of what changed, and the timeline now shows it. `version_diff`/
- * `version_diff_line` hold AUTHORED diff lines for the seeded versions only
- * (migrations/0003's own ponytail note); recomputing a real diff needs versions to be
- * actual graph snapshots, which they are not. Ceiling: the Advanced diff drawer has no
- * triples to show for a version this route publishes. Upgrade path is the one already on
- * record in migrations/0003_baseline.sql.
  */
 import { getPool, withTransaction, type Executor } from "../db/pool";
 import { internTerm } from "../db/terms";
@@ -66,9 +59,11 @@ async function runPublish(
   const graphId = await internTerm(x, iri(MAIN_GRAPH));
   const publishedAt = new Date().toISOString().slice(0, 16).replace("T", " ");
   await x.query(`UPDATE model_version SET is_current = false WHERE is_current`);
+  // THE CUT. `change_log` is the history (db/quads.ts fuses every quad write to its log
+  // row), so a version is the head of that log at the instant it is published.
   await x.query(
-    `INSERT INTO model_version (id, graph_id, published_at_label, published_by, is_current, release_note)
-     VALUES ($1, $2, $3, $4, true, $5)`,
+    `INSERT INTO model_version (id, graph_id, published_at_label, published_by, is_current, release_note, change_log_version)
+     VALUES ($1, $2, $3, $4, true, $5, (SELECT COALESCE(max(version), 0) FROM change_log))`,
     [nextId, graphId, publishedAt, actor, releaseNote],
   );
   // THE CHANGESET IS WHAT THIS VERSION PUBLISHES: every merged proposal not already

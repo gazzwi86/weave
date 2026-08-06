@@ -355,31 +355,38 @@ how this feeds the append-only provenance table.
 
 ## Versioned named graphs
 
-**Built today: one mutable graph, and versions are tags over it.** Every quad lives in
-`urn:weave:graph:main` (`app/src/lib/store/triples.ts`). Publishing mints a
-`model_version` row and moves the `is_current` flag. It snapshots nothing, because
-`model_version.graph_id` always points at the same graph. A branch under
+**Built today: one mutable graph, and versions are cuts in its log.** Every quad lives
+in `urn:weave:graph:main` (`app/src/lib/store/triples.ts`). A branch under
 `urn:weave:branch:{ulid}` holds a proposal's delta until merge replays it into main.
 Projected provenance lives in `urn:weave:graph:prov`.
 
-So a published version records **what changed and when**, not a frozen copy you can
-query. Reading "the graph as it stood at v14" is not possible today, and no code
-resolves a version to a graph.
+Publishing mints a `model_version` row, moves the `is_current` flag, and records
+`change_log_version`: the head of the append-only `change_log` at that instant
+(`app/migrations/0031_version_watermark.sql`). That watermark is what makes a past
+state readable. `app/src/lib/store/history.ts` reconstructs it by walking the log back
+from the present, so "the graph as it stood at v14" is a query, and the export tarball
+for a version carries that version's triples rather than today's.
 
-**Backlog, deliberately not built.** Nobody implemented the design below, so treat it
-as intent rather than contract: a mutable draft graph distinct from main, immutable
-per-version snapshots minted at publish, a per-version graph of inferred facts, and
-`?version=<iri|semver|latest>` resolution with a 404 for an unknown version. None of it
-exists, and nobody has chosen an IRI scheme for it yet. Do not invent one.
+**Replay, not copy.** There is no snapshot graph per version and there must not be one.
+Every quad that reaches any graph goes through `addQuads`/`removeQuads`
+(`app/src/lib/db/quads.ts`), which write the quad and its `change_log` row in one
+statement, so the history is already recorded in full. Copying the model on every
+publish would duplicate it, mint a graph term every reader would have to learn, and
+hand the oxigraph projector a fresh copy each time, to buy a read that is rare. The
+0031 header argues it at length.
+
+**Still not built.** A mutable draft graph distinct from main, a per-version graph of
+inferred facts, and `?version=<iri|semver|latest>` resolution with a 404 for an unknown
+version. History leaves derived facts out on purpose: the reasoner writes to
+`urn:weave:graph:derived`, and re-running it over a past state gives that state's
+inference, so nothing stores it beside the triples.
 
 A derivation reasoner exists (`app/src/lib/reason/`, `.SPEC.md` section 10). It
 forward-chains monotone CONSTRUCT rules and OWL 2 RL builtins to a naive
 fixpoint, capped at 12 iterations and 20,000 derived facts. Each run loads the
 whole graph into an in-process oxigraph WASM store and writes to one graph,
 `urn:weave:graph:derived`, never to a per-version inferred graph. No surface
-may claim a consistency check ran, because none runs (P6 decisions). Building
-the snapshot half does not require per-version inference. Do not plan them as
-one piece of work.
+may claim a consistency check ran, because none runs (P6 decisions).
 
 ## Data classification & sensitive-data handling
 

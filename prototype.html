@@ -22022,6 +22022,15 @@ WHERE {
         return p;
       }
 
+      /* impl-sync 2026-08-07: the layout below still matches AdvancedDrawer.tsx, the
+         DATA no longer does. `version_diff`/`version_diff_line` are dropped
+         (app/migrations/0031_version_watermark.sql) and the app derives every line from
+         `change_log` between two versions' watermarks (app/src/lib/store/history.ts).
+         Three things the authored rows below get wrong now: a line renders as the
+         `bellbird:kind/slug` CURIE the store actually holds, `prov` is the VERSION's
+         attribution and is the same on every group (the log records what changed, not
+         who), and a version with no recorded changes has no diff at all rather than an
+         authored one. */
       /* ---------- advanced drawer: branch DAG + triple diff (PROV-O) ---------- */
       const TRIPLE_DIFFS = {
         draft: {

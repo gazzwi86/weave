@@ -22,6 +22,7 @@ import membersJson from "@seed/data/members.json";
 import modelsJson from "@seed/data/models.json";
 import notificationsJson from "@seed/data/notifications.json";
 import proposalsJson from "@seed/data/proposals.json";
+import tripleDiffsJson from "./data/triple-diffs.json";
 import termsJson from "@seed/data/terms.json";
 import wikiJson from "@seed/data/wiki.json";
 import workspaceJson from "@seed/data/workspace.json";
@@ -120,10 +121,18 @@ const governance = GOVERNANCE_SCHEMA.parse(governanceJson);
 const activity = z
   .object({ agents: z.record(z.string(), ProvAgentSchema), log: z.array(ActivitySchema) })
   .parse(activityJson);
-const ProposalsFixtureSchema = z.object({
-  proposals: z.array(ProposalSchema),
-  tripleDiffs: z.record(z.string(), TripleDiffSchema),
-});
+const ProposalsFixtureSchema = z.object({ proposals: z.array(ProposalSchema) });
+/**
+ * Sample diff lines for the offline UI, and ONLY that.
+ *
+ * They used to live in `seed/data/proposals.json` and be seeded into `version_diff`,
+ * where they were authored history the real store rendered as fact. That table is gone
+ * (migrations/0031) and the real slice derives its diffs from `change_log`
+ * (`lib/store/history.ts`). These stay because the stories and the DB-free route tests
+ * need a populated drawer to assert against; they are fixture data, not seed data, and
+ * they now live under `test/` where that is unambiguous.
+ */
+const tripleDiffs = z.record(z.string(), TripleDiffSchema).parse(tripleDiffsJson);
 let proposals = ProposalsFixtureSchema.parse(proposalsJson);
 
 /** `setChangeStatus`/`mergeProposal`/`publishVersion` all mutate in place — a suite
@@ -761,7 +770,7 @@ export const proposalsSlice = (): Promise<ProposalsResponse> =>
     currentVersion: graph.currentVersion,
     versions: graph.versions,
     proposals: proposals.proposals,
-    tripleDiffs: proposals.tripleDiffs,
+    tripleDiffs,
   });
 
 export const findProposal = (id: string): Promise<Proposal | null> =>
