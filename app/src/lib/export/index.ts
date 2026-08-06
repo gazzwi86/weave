@@ -13,6 +13,7 @@
 import { matchQuads, type Triple } from "../db/quads";
 import type { Executor } from "../db/pool";
 import { DERIVED_GRAPH } from "../reason/store";
+import { quadsAtVersion } from "../store/history";
 
 import { bundlePath, renderPage, type WikiPage } from "./okf";
 import { s3Fetch } from "./s3";
@@ -119,12 +120,33 @@ function entry(name: string, text: string): TarEntry {
  * excluded by IRI prefix, not by a hand-maintained list: council remediation T9,
  * closing a disclosure hole where every branch shipped and the tarball's bytes
  * changed whenever anyone opened one.
+ *
+ * `atVersion` cuts the published graph AT THAT VERSION rather than as it stands now
+ * (`store/history.ts`, migrations/0031). Without it the export is a lie the moment
+ * anyone merges: `exportVersion(x, "v14")` used to name a version and hand back today's
+ * model, which is exactly the "show me what it said in March" the tarball exists to
+ * answer. Every other published graph is still read live.
+ *
+ * ponytail: only `PUBLISHED_GRAPH` is rewound. `urn:weave:graph:prov` is append-only
+ * and `urn:weave:policy:*` and the wiki have no watermark, so a historical tarball
+ * carries today's provenance ledger, policy and pages beside the version's own triples.
+ * Ceiling: the ontology is reproducible at a version, the documents around it are not.
+ * Upgrade path when they must be: `wiki_revision` already records page history, and the
+ * policy graphs go through `change_log` like everything else, so the same watermark
+ * reads them once someone decides which revision a version pins.
  */
-export async function buildExportTar(x: Executor): Promise<Buffer> {
+export async function buildExportTar(x: Executor, atVersion?: string): Promise<Buffer> {
   const graphs = await listGraphs(x);
   const ttl = await Promise.all(
     graphs.map(async (g) =>
-      entry(graphFileName(g), serializeTurtle(await readTriples(x, g))),
+      entry(
+        graphFileName(g),
+        serializeTurtle(
+          g === PUBLISHED_GRAPH && atVersion !== undefined
+            ? await quadsAtVersion(x, atVersion)
+            : await readTriples(x, g),
+        ),
+      ),
     ),
   );
   const pages = await readPages(x, PUBLISHED_GRAPH);
@@ -144,9 +166,12 @@ export async function uploadExport(key: string, body: Buffer): Promise<void> {
   await s3Fetch({ method: "PUT", key, body, contentType: "application/x-tar" });
 }
 
-/** Build + upload in one call. Returns the object key the tarball landed on. */
+/** Build + upload in one call. Returns the object key the tarball landed on.
+ *  `version` must name a `model_version` row — it is what the published graph is
+ *  rewound to, not just the object key, and an unknown one raises rather than
+ *  quietly exporting the present under a historical name. */
 export async function exportVersion(x: Executor, version: string): Promise<string> {
   const key = exportKey(version);
-  await uploadExport(key, await buildExportTar(x));
+  await uploadExport(key, await buildExportTar(x, version));
   return key;
 }

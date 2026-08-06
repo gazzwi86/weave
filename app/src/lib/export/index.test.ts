@@ -110,13 +110,17 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
   });
 
   it("round-trips through MinIO with an identical sha256, twice", async () => {
-    const first = await buildExportTar(tx);
-    const key = await exportVersion(tx, "test-determinism");
+    // Every build here is cut AT v14 (migrations/0031), and the fixture is why: the
+    // `beforeEach` above stages a quad newer than v14's watermark, so it is absent from
+    // a version export and present in a live one. Comparing a live build against an
+    // uploaded version build would measure that, not determinism.
+    const first = await buildExportTar(tx, "v14");
+    const key = await exportVersion(tx, "v14");
 
     // Read back through the SAME signer that wrote it — no SDK on either side.
     const got = await s3Fetch({ method: "GET", key });
     const downloaded = Buffer.from(await got.arrayBuffer());
-    const second = await buildExportTar(tx);
+    const second = await buildExportTar(tx, "v14");
 
     console.log("built #1   ", sha256(first));
     console.log("downloaded ", sha256(downloaded));
@@ -124,6 +128,26 @@ describe.skipIf(!process.env.DATABASE_URL)("exporter (Postgres + MinIO)", () => 
 
     expect(sha256(downloaded)).toBe(sha256(first));
     expect(sha256(second)).toBe(sha256(first));
+  });
+
+  // The reviewer's question, asked of the walk-away artifact: `exportVersion("v14")`
+  // used to name a version and hand back whatever main held at the moment it ran.
+  it("cuts the published graph at the version, not at today", async () => {
+    await addQuads(tx, PUBLISHED_GRAPH, [
+      {
+        s: { kind: "iri", value: "https://ont.bellbird.coffee/task/after-v14" },
+        p: { kind: "iri", value: "http://www.w3.org/2000/01/rdf-schema#label" },
+        o: { kind: "literal", value: "Merged after v14" },
+      },
+    ]);
+    expect((await buildExportTar(tx)).toString("utf8")).toContain("Merged after v14");
+    expect((await buildExportTar(tx, "v14")).toString("utf8")).not.toContain(
+      "Merged after v14",
+    );
+  });
+
+  it("refuses to export a version nobody published", async () => {
+    await expect(buildExportTar(tx, "v999")).rejects.toThrow(/No published version/);
   });
 
   /*

@@ -6,16 +6,22 @@ import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
 import governanceJson from "@seed/data/governance.json";
 import graphJson from "@seed/data/graph.json";
 import proposalsJson from "@seed/data/proposals.json";
+import tripleDiffsJson from "../../../../test/data/triple-diffs.json";
 import type { MergeResponse, Proposal, ProposalsResponse } from "@/lib/schemas/proposals";
 
 import { VersionsTemplate } from "./VersionsTemplate";
 import { GATE_REASONS } from "../permissions";
 
-/* Bellbird fixtures — the same JSON the BFF serves; numbers below are derived. */
-const SLICE = proposalsJson as unknown as Omit<
-  ProposalsResponse,
-  "currentVersion" | "versions"
->;
+/* Bellbird fixtures — the same JSON the BFF serves; numbers below are derived.
+   The diffs are the exception and come from `test/data`: the real slice derives them
+   from `change_log` (lib/store/history.ts), so there is nothing in the seed to read. */
+const SLICE = {
+  ...(proposalsJson as unknown as Omit<
+    ProposalsResponse,
+    "currentVersion" | "versions" | "tripleDiffs"
+  >),
+  tripleDiffs: tripleDiffsJson as unknown as ProposalsResponse["tripleDiffs"],
+};
 const VERSIONS = graphJson.versions as ProposalsResponse["versions"];
 const WARNINGS = governanceJson.rules
   .filter((r) => r.severity === "warning")

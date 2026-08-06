@@ -95,7 +95,8 @@ WHERE {
 graph explorer, and the `DELETE`/`INSERT`/`WHERE` form is the atomic idiom for a mutation:
 remove the old value and add the new one in one operation, guarded by the `WHERE` so it no-ops
 when the precondition is absent. Writes target the single `urn:weave:graph:main` graph.
-Publishing tags a version over it rather than snapshotting a separate graph
+Publishing cuts a version at the head of `change_log` rather than snapshotting a
+separate graph, and a read of a past state replays that log
 (`docs/standards/semantic-web.md`). Complex queries live in `queries/*.sparql` files, loaded
 at startup:
 
@@ -125,7 +126,8 @@ PROV-O activity per write. Never issue UPDATE directly from a route handler.
   bindings.
 - Running UPDATE from a route handler, bypassing the ontology store and its PROV-O record.
 - Assuming a separate immutable per-version graph exists to write into. It does not: publishing
-  tags `urn:weave:graph:main`, it does not snapshot it (`docs/standards/semantic-web.md`).
+  records a watermark over `urn:weave:graph:main`, and a history read replays `change_log`
+  (`docs/standards/semantic-web.md`).
 - An unbounded read query with no `LIMIT` on the paginated read surface.
 - A slash in a prefixed-name local part of a graph name: invalid Turtle/SPARQL syntax. Use a
   full `<...>` IRI for a graph name instead, as in the examples above.
