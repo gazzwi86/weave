@@ -61,11 +61,38 @@ export function graphTriples(graph) {
     ...classTriples(graph),
     ...kindTriples(graph.kinds, graph.strata),
     ...connectorTriples(graph),
+    ...identityPropTriples(),
     ...nodeTriples(graph.nodes),
     ...edgeTriples(graph),
     ...operationPolicyTriples(graph.nodes),
     ...codeBindingTriples(graph.nodes),
   ];
+}
+
+/**
+ * `weave:nodeId` (used by `nodeTriples` below) never had a property
+ * declaration of its own — it was minted ad hoc. It is also the textbook
+ * case for `owl:InverseFunctionalProperty`: every node's id is unique by
+ * construction (the BFF's join key), so the id alone identifies the node,
+ * the way an ISBN identifies a book. `owlrl:prp-ifp` is the rule that would
+ * catch two nodes sharing one — it never does on clean seed data, which is
+ * the point: the axiom is a real integrity constraint, not a demo prop.
+ */
+function identityPropTriples() {
+  const triples = [];
+  const add = (s, p, o) => triples.push({ s, p, o });
+  const p = iri(`${WEAVE}nodeId`);
+  add(p, iri(`${RDF}type`), iri(`${OWL}DatatypeProperty`));
+  add(p, iri(`${RDF}type`), iri(`${OWL}InverseFunctionalProperty`));
+  add(p, iri(`${RDFS}label`), lit("Node id"));
+  add(
+    p,
+    iri(`${RDFS}comment`),
+    lit(
+      "The BFF's stable id for this node — unique, so it identifies the node on its own.",
+    ),
+  );
+  return triples;
 }
 
 /**
@@ -195,6 +222,33 @@ function connectorTriples(graph) {
     // cards render through it so the person confirming reads the exact fact,
     // never an LLM paraphrase (src/lib/store/readability.ts).
     add(s, iri(`${WEAVE}sentenceTemplate`), lit(connector.template));
+    // Council T6 (2026-08-06): the seed had no subPropertyOf, transitive or
+    // symmetric axiom, so 6 of the 14 OWL RL builtins had no vocabulary to
+    // fire on. Every flag below states something Bellbird would actually say:
+    // an assignment IS a kind of association (`assignment` narrower than
+    // `relates`); "structural part of" chains (a field inside a service that
+    // is itself inside a POS is inside the POS); "associated with" is mutual.
+    if (connector.subPropertyOf !== undefined) {
+      add(s, iri(`${RDFS}subPropertyOf`), iri(BELLBIRD + connector.subPropertyOf));
+    }
+    if (connector.transitive === true) {
+      add(s, iri(`${RDF}type`), iri(`${OWL}TransitiveProperty`));
+    }
+    if (connector.symmetric === true) {
+      add(s, iri(`${RDF}type`), iri(`${OWL}SymmetricProperty`));
+    }
+  }
+  // Two vocabularies for the same grouping, because Bellbird's own people use
+  // two words for it: Ops says "domain", Finance's cost-centre report says
+  // "business unit". `owl:equivalentClass` says so once, instead of forcing
+  // one team's word onto the other's report.
+  for (const eq of graph.equivalentClasses ?? []) {
+    const a = iri(WEAVE + eq.a);
+    const b = iri(BELLBIRD + eq.b);
+    add(b, iri(`${RDF}type`), iri(`${OWL}Class`));
+    add(b, iri(`${RDFS}label`), lit(eq.label));
+    add(b, iri(`${RDFS}comment`), lit(eq.comment));
+    add(a, iri(`${OWL}equivalentClass`), b);
   }
   // Properties the REASONER mints rather than a person asserting them. They
   // still need a label and a sentence template, or every derived fact reads as
@@ -317,6 +371,12 @@ function operationPolicyPropTriples(add) {
     add(p, iri(`${RDFS}label`), lit(prop.label));
     add(p, iri(`${RDFS}domain`), iri(`${WEAVE}Task`));
     if (prop.range !== null) add(p, iri(`${RDFS}range`), iri(prop.range));
+    // An escalation path only means something if it is unambiguous — a task
+    // escalates to exactly one person. `owl:FunctionalProperty` is what lets
+    // `owlrl:prp-fp` catch it if a task ever picks up a second one.
+    if (prop.key === "escalatesTo") {
+      add(p, iri(`${RDF}type`), iri(`${OWL}FunctionalProperty`));
+    }
   }
 }
 

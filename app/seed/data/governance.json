@@ -129,6 +129,22 @@
       "quote": "Every system MUST have a named domain or role accountable for it.",
       "rfc": "MUST",
       "shape": "ComponentOwnerShape"
+    },
+    {
+      "name": "Domain ownership",
+      "document": "Data Governance Policy v2",
+      "section": "§2",
+      "quote": "Every domain MUST have a named actor accountable for it.",
+      "rfc": "MUST",
+      "shape": "DomainOwnerShape"
+    },
+    {
+      "name": "Goal ownership",
+      "document": "Data Governance Policy v2",
+      "section": "§2",
+      "quote": "Every goal MUST have a named owner accountable for delivering it.",
+      "rfc": "MUST",
+      "shape": "GoalOwnerShape"
     }
   ],
   "rules": [
@@ -211,6 +227,40 @@
           "path": "https://ont.bellbird.coffee/owns",
           "value": "",
           "message": "Every component must have a domain or an actor accountable for it."
+        }
+      ]
+    },
+    {
+      "id": "DomainOwnerShape",
+      "targetKind": "domain",
+      "targetLabel": "Domain",
+      "path": "owns",
+      "severity": "violation",
+      "targets": 3,
+      "constraint": "sh:path [ sh:inversePath bellbird:owns ] · sh:minCount 1",
+      "message": "Every domain must have a named actor accountable for it.",
+      "source": "Data Governance Policy v2 §2",
+      "note": "Reads the Owns connector backwards, the same way ComponentOwnerShape does: the domain is the target, and the shape asks whether an actor points at it. Admin and Kitchen picked up owners in the same change that added this shape (council T6, 2026-08-06) — before that, two of three domains failed it.",
+      "fails": []
+    },
+    {
+      "id": "GoalOwnerShape",
+      "targetKind": "goal",
+      "targetLabel": "Goal",
+      "path": "owns",
+      "severity": "violation",
+      "targets": 2,
+      "constraint": "sh:path [ sh:inversePath bellbird:owns ] · sh:minCount 1",
+      "message": "Every goal must have a named owner accountable for delivering it.",
+      "source": "Data Governance Policy v2 §2",
+      "note": "The wastage goal is deliberately left unowned (council T6, 2026-08-06): an unowned goal is exactly the anti-pattern this shape exists to find, and a demo where every check passes proves nothing.",
+      "fails": [
+        {
+          "node": "goal-wastage",
+          "focus": "bellbird:goal/wastage-under-4pct",
+          "path": "https://ont.bellbird.coffee/owns",
+          "value": "",
+          "message": "Every goal must have a named owner accountable for delivering it."
         }
       ]
     },

@@ -15,8 +15,8 @@ describe("GET /api/v1/explore-graph", () => {
     // canonical Bellbird numbers — all derived, single source of truth
     expect(body.stats).toEqual({
       entities: 45,
-      relations: 65,
-      violations: 6,
+      relations: 69,
+      violations: 7,
       warnings: 1,
     });
     expect(body.nodes).toHaveLength(body.stats.entities);
