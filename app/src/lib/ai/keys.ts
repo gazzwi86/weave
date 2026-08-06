@@ -98,17 +98,26 @@ export async function getProviderBaseUrl(
   return rows[0]?.base_url ?? null;
 }
 
-/** Replaces a provider's live catalogue (0021) after a successful connect. */
+/**
+ * Replaces a provider's live catalogue (0021) after a successful connect.
+ * `parameterSizesB` (0033) is Ollama's measured `details.parameter_size` per
+ * model name, keyed off `/api/tags` — empty for every other provider, and a
+ * model this map doesn't cover is stored with a NULL size, the honest
+ * "unmeasured" state model-floor guidance reads as "say nothing".
+ */
 export async function replaceProviderModels(
   provider: string,
   models: readonly string[],
   x: Executor = getPool(),
+  parameterSizesB: Readonly<Record<string, number>> = {},
 ): Promise<void> {
   await x.query(`DELETE FROM provider_model WHERE provider = $1`, [provider]);
   if (models.length === 0) return;
+  const unique = [...new Set(models)];
   await x.query(
-    `INSERT INTO provider_model (provider, model)
-     SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING`,
-    [provider, [...new Set(models)]],
+    `INSERT INTO provider_model (provider, model, parameter_size_b)
+     SELECT $1, m, s FROM unnest($2::text[], $3::numeric[]) AS u(m, s)
+     ON CONFLICT DO NOTHING`,
+    [provider, unique, unique.map((m) => parameterSizesB[m] ?? null)],
   );
 }

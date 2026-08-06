@@ -19,6 +19,11 @@ const TierSchema = z.object({
   options: z
     .array(z.string())
     .describe("The union of connected providers' model catalogues (0021)"),
+  /** Options measured (0033) below the recommended model floor (~35B
+   * parameters) — Settings shows a quiet note when `selected` is one of
+   * these. A model this app never measured a size for is never in here:
+   * silence, not a guess. */
+  belowFloorOptions: z.array(z.string()),
   hint: z.string(),
 });
 

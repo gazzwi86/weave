@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@ui/organisms/feedback/ToastProvider";
@@ -97,6 +97,88 @@ describe("SettingsModelsTemplate — tier select seed", () => {
     });
     expect(screen.getByLabelText<HTMLSelectElement>("High-reasoning").value).toBe(
       "llama3",
+    );
+  });
+});
+
+describe("SettingsModelsTemplate — model floor note", () => {
+  it("shows a soft note beside the picker when the selected model is below the floor", () => {
+    renderModels({
+      tiers: {
+        high: {
+          selected: "qwen2.5-coder:14b",
+          options: ["qwen2.5-coder:14b"],
+          belowFloorOptions: ["qwen2.5-coder:14b"],
+          hint: "Insight runs, drift checks.",
+        },
+        fast: { selected: null, options: ["llama3"], hint: "" },
+      },
+    });
+    const select = screen.getByLabelText<HTMLSelectElement>("High-reasoning");
+    const describedById = select.getAttribute("aria-describedby");
+    expect(describedById).not.toBeNull();
+    expect(document.getElementById(describedById ?? "")?.textContent).toContain(
+      "below Weave's recommended",
+    );
+  });
+
+  it("never blocks Save — picking a below-floor model still leaves the Save button enabled once dirty", () => {
+    renderModels({
+      tiers: {
+        high: {
+          selected: null,
+          options: ["qwen2.5-coder:14b"],
+          belowFloorOptions: ["qwen2.5-coder:14b"],
+          hint: "",
+        },
+        fast: { selected: "llama3", options: ["llama3"], hint: "" },
+      },
+    });
+    const select = screen.getByLabelText<HTMLSelectElement>("High-reasoning");
+    fireEvent.change(select, { target: { value: "qwen2.5-coder:14b" } });
+    expect(
+      document.getElementById(select.getAttribute("aria-describedby") ?? "")?.textContent,
+    ).toContain("below Weave's recommended");
+    const saveButtons = screen.getAllByRole<HTMLButtonElement>("button", {
+      name: "Save",
+    });
+    expect(saveButtons[0].disabled).toBe(false);
+  });
+
+  it("shows the ordinary hint, not the floor note, for a model that isn't measured below the floor", () => {
+    renderModels({
+      tiers: {
+        high: {
+          selected: "claude-fable-5",
+          options: ["claude-fable-5"],
+          belowFloorOptions: [],
+          hint: "Insight runs, drift checks.",
+        },
+        fast: { selected: null, options: ["llama3"], hint: "" },
+      },
+    });
+    const select = screen.getByLabelText<HTMLSelectElement>("High-reasoning");
+    const describedById = select.getAttribute("aria-describedby");
+    expect(document.getElementById(describedById ?? "")?.textContent).toBe(
+      "Insight runs, drift checks.",
+    );
+  });
+
+  it("stays silent (no note) when belowFloorOptions is absent — an unmeasured model is never flagged", () => {
+    renderModels({
+      tiers: {
+        high: {
+          selected: "some-custom-model",
+          options: ["some-custom-model"],
+          hint: "a normal hint",
+        },
+        fast: { selected: null, options: ["llama3"], hint: "" },
+      },
+    });
+    const select = screen.getByLabelText<HTMLSelectElement>("High-reasoning");
+    const describedById = select.getAttribute("aria-describedby");
+    expect(document.getElementById(describedById ?? "")?.textContent).toBe(
+      "a normal hint",
     );
   });
 });

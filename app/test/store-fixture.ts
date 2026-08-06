@@ -158,8 +158,11 @@ const models = ModelsConfigSchema.parse({
   ...modelsJson,
   tiers: Object.fromEntries(
     Object.entries(modelsJson.tiers).map(([tier, t]) => [
+      // Seeded providers are all hosted (Anthropic) — the fixture never
+      // measured a parameter size for any of them, so nothing is flagged
+      // (0033: an unmeasured model stays silent, never a guess).
       tier,
-      { ...t, options: offeredModels },
+      { ...t, options: offeredModels, belowFloorOptions: [] },
     ]),
   ),
   // Derived server-side from the `ai_call` ledger (0022), so the fixture states

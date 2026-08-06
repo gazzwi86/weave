@@ -13999,10 +13999,15 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                       <use href="#i-sparkles" /></svg
                     >Model tiers<span data-qt="modeltiers"></span>
                   </h6>
-                  <!-- impl-sync 2026-08-01: options are the CONNECTED providers' catalogues (0021) —
+                  <!-- impl-sync 2026-08-07: options are the CONNECTED providers' catalogues (0021) —
                    Anthropic is the seeded connected row, so only its models list until another
                    provider (OpenAI key, Ollama keyless) connects. Save is real:
-                   POST /api/v1/models-config/tiers (SettingsModelsTemplate TiersCard). -->
+                   POST /api/v1/models-config/tiers (SettingsModelsTemplate TiersCard).
+                   The soft model-floor note (src/lib/ai/catalog.ts FLOOR_PARAMS_B=30,
+                   TiersCard's FLOOR_NOTE) replaces a picker's hint when the picked model
+                   is one Ollama's /api/tags measured below ~30B — never for a model this
+                   app never measured a size for. The demo option below stands in for that
+                   measured case; onTierModelChange mirrors the real component's swap. -->
                   <div
                     style="
                       display: grid;
@@ -14013,24 +14018,34 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                   >
                     <div class="field" style="margin: 0">
                       <label>High-reasoning</label>
-                      <select>
+                      <select
+                        onchange="onTierModelChange(this, 'hint-high-reasoning')"
+                      >
                         <option>claude-fable-5</option>
                         <option>claude-opus-4-8</option>
                         <option>claude-haiku-4-5</option>
+                        <option data-below-floor="1">qwen2.5-coder:14b (Ollama, local)</option>
                       </select>
-                      <span class="hint"
+                      <span
+                        class="hint"
+                        id="hint-high-reasoning"
+                        data-hint="Reasoning runs, publish checks, rule & ontology drafting."
                         >Reasoning runs, publish checks, rule &amp; ontology
                         drafting.</span
                       >
                     </div>
                     <div class="field" style="margin: 0">
                       <label>Fast</label>
-                      <select>
+                      <select onchange="onTierModelChange(this, 'hint-fast')">
                         <option>claude-haiku-4-5</option>
                         <option>claude-fable-5</option>
                         <option>claude-opus-4-8</option>
+                        <option data-below-floor="1">qwen2.5-coder:14b (Ollama, local)</option>
                       </select>
-                      <span class="hint"
+                      <span
+                        class="hint"
+                        id="hint-fast"
+                        data-hint="Chat, autocomplete, classification, glossary suggestions."
                         >Chat, autocomplete, classification, glossary
                         suggestions.</span
                       >
@@ -23567,6 +23582,23 @@ WHERE {
         );
       }
       buildProviders();
+      // mock-ahead 2026-08-07: stand-in for TiersCard's FLOOR_NOTE swap
+      // (SettingsModelsTemplate.tsx) — a real deployment gets this from the
+      // server's belowFloorOptions (models.ts), sourced from Ollama's
+      // measured /api/tags parameter_size (catalog.ts). Never fires for a
+      // model this app never measured, only for one it measured below floor.
+      const FLOOR_NOTE =
+        "Likely below Weave's recommended ~35B-parameter floor — smaller " +
+        "models tend to silently skip tool calls instead of erroring, " +
+        "which quietly breaks grounding. A larger local model (e.g. Llama " +
+        "3.3 70B, Qwen2.5 32B+) or a larger hosted model clears it.";
+      function onTierModelChange(select, hintId) {
+        const hint = document.getElementById(hintId);
+        const option = select.options[select.selectedIndex];
+        hint.textContent =
+          option.dataset.belowFloor === "1" ? FLOOR_NOTE : hint.dataset.hint;
+        document.getElementById("save-tiers").disabled = false;
+      }
       function saveCardTiers() {
         document.getElementById("save-tiers").disabled = true;
         toast(

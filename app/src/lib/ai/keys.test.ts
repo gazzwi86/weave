@@ -31,7 +31,7 @@ describe("model-key encryption", () => {
 // -- setProviderKey ----------------------------------------------------------
 import type { Executor } from "../db/pool";
 
-import { setProviderKey } from "./keys";
+import { replaceProviderModels, setProviderKey } from "./keys";
 
 describe("setProviderKey", () => {
   // A seeded connected row (Anthropic, latency 128) otherwise trips the
@@ -61,5 +61,40 @@ describe("setProviderKey", () => {
     expect(await setProviderKey("Google", undefined, {}, x)).toBe(false);
     expect(sql[0]).toMatch(/base_url IS NOT NULL/);
     expect(sql[0]).toMatch(/status = 'connected'/);
+  });
+});
+
+// -- replaceProviderModels (0033: parameter_size_b) --------------------------
+
+describe("replaceProviderModels", () => {
+  it("stores a measured parameter size per model, NULL for anything unmeasured", async () => {
+    const params: unknown[][] = [];
+    const x = {
+      query: (_text: string, p?: unknown[]) => {
+        params.push(p ?? []);
+        return Promise.resolve({ rows: [] });
+      },
+    } as unknown as Executor;
+    await replaceProviderModels("Ollama (local)", ["qwen2.5-coder:14b", "llama3.3"], x, {
+      "qwen2.5-coder:14b": 14.8,
+    });
+    // params[0] is the DELETE's [provider]; params[1] is the INSERT.
+    expect(params[1]).toEqual([
+      "Ollama (local)",
+      ["qwen2.5-coder:14b", "llama3.3"],
+      [14.8, null],
+    ]);
+  });
+
+  it("defaults every model to an unmeasured (NULL) size when the caller supplies none", async () => {
+    const params: unknown[][] = [];
+    const x = {
+      query: (_text: string, p?: unknown[]) => {
+        params.push(p ?? []);
+        return Promise.resolve({ rows: [] });
+      },
+    } as unknown as Executor;
+    await replaceProviderModels("Anthropic", ["claude-fable-5"], x);
+    expect(params[1]).toEqual(["Anthropic", ["claude-fable-5"], [null]]);
   });
 });

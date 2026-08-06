@@ -81,6 +81,27 @@ This is deliberate (bring-your-own-key, `.SPEC.md` §7). Nothing in
 development, tests or CI needs a key, the degraded state is a tested,
 supported state, not an error.
 
+### The model floor (~35B parameters)
+
+Every Weave AI surface leans on tool calling for grounding: a model reads and
+writes the graph through tools, not by inventing an answer from its own
+weights. Eval evidence found this breaks below roughly 35B parameters:
+models under ~15B in that run did not call a tool even once, and the failure
+is silent. `qwen2.5-coder:14b`, for example, printed the tool-call JSON as
+plain answer text instead of invoking anything, so the response still looked
+like an answer, just an ungrounded one.
+
+This is not an argument against local models. A capable local model on
+capable hardware is fine, and connecting one costs nothing (§7 above). It is
+sizing guidance: pick a model of about 35B parameters or larger, local or
+hosted. Local options that clear it include Llama 3.3 70B and Qwen2.5 32B or
+larger; smaller local models (7B-14B class) are the ones the eval evidence
+saw fail. `Settings → Models` shows a quiet note beside a tier picker when
+the selected model's measured parameter count is below the floor. See
+`app/src/lib/ai/catalog.ts` (`FLOOR_PARAMS_B`) for how that measurement
+works and why it stays silent rather than guesses when a provider
+(including non-Ollama base-URL gateways) doesn't report a size.
+
 ## 5. Agent tokens and MCP
 
 External agents (Claude Code, Claude Desktop) talk to Weave over MCP at
