@@ -27,14 +27,12 @@ type Story = StoryObj<typeof meta>;
 export const ToggleSaves: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    const budget = canvas.getByRole("switch", { name: "Budget alerts" });
-    await expect(budget).toHaveAttribute("aria-checked", "false");
-    await userEvent.click(budget);
-    await expect(budget).toHaveAttribute("aria-checked", "true");
+    const violations = canvas.getByRole("switch", { name: "Rule violations" });
+    await expect(violations).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(violations);
+    await expect(violations).toHaveAttribute("aria-checked", "false");
     await waitFor(async () => {
-      await expect(
-        canvas.getByText(/Budget alerts on — you’ll hear when spend crosses/),
-      ).toBeVisible();
+      await expect(canvas.getByText("Rule violation alerts off.")).toBeVisible();
     });
   },
 };

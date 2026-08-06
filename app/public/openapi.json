@@ -2584,7 +2584,7 @@
             }
           }
         },
-        "description": "`text/event-stream`, not JSON — generation on a local model takes 10–120s, so the query streams as it is written. Generates a SPARQL query from a plain-language question, runs it on the same guarded read-only path as POST /query (one automatic repair on an engine error), and returns the query inspectably beside the result. An empty result carries a `note` naming it a data-coverage gap.\n\nEvents, in order: `phase` (`{phase: generating|running|repairing, attempt: 1|2}`), `token` (`{kind: text|reasoning, text}` — `reasoning` is the model thinking and is never part of the query), then exactly one terminal event: `result` (the AskResponse shape) on success, or `error` (`{message, recoverable?}`) on failure. `recoverable: true` marks the workspace-configuration family — no model key connected (§7 degraded state), budget spent, no provider serving the tier, an empty model reply. Only a malformed REQUEST still answers 400 problem+json, because it is rejected before the stream opens.",
+        "description": "`text/event-stream`, not JSON — generation on a local model takes 10–120s, so the query streams as it is written. Generates a SPARQL query from a plain-language question, runs it on the same guarded read-only path as POST /query (one automatic repair on an engine error), and returns the query inspectably beside the result. An empty result carries a `note` naming it a data-coverage gap.\n\nEvents, in order: `phase` (`{phase: generating|running|repairing, attempt: 1|2}`), `token` (`{kind: text|reasoning, text}` — `reasoning` is the model thinking and is never part of the query), then exactly one terminal event: `result` (the AskResponse shape) on success, or `error` (`{message, recoverable?}`) on failure. `recoverable: true` marks the workspace-configuration family — no model key connected (§7 degraded state), no provider serving the tier, an empty model reply. Only a malformed REQUEST still answers 400 problem+json, because it is rejected before the stream opens.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3134,141 +3134,6 @@
                 "required": [
                   "high",
                   "fast"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/models-config/budget": {
-      "post": {
-        "tags": [
-          "Models & AI"
-        ],
-        "summary": "Persist the AI budget policy",
-        "operationId": "post-models-config-budget",
-        "responses": {
-          "200": {
-            "description": "The saved policy",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "enabled": {
-                      "type": "boolean"
-                    },
-                    "monthlyCapUsd": {
-                      "anyOf": [
-                        {
-                          "type": "number",
-                          "exclusiveMinimum": 0
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Null only while disabled — mirrors ai_budget's CHECK (0022)"
-                    },
-                    "alertAtPct": {
-                      "type": "number",
-                      "exclusiveMinimum": 0,
-                      "maximum": 100
-                    },
-                    "hardStop": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "enabled",
-                    "monthlyCapUsd",
-                    "alertAtPct",
-                    "hardStop"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Your role does not carry the permission this action requires (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Chaos-injected server error (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "Chaos-injected gateway timeout (application/problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "description": "Owner-only (settings:manage). Policy only — spend is derived from the per-call ledger and is never written. With `enabled: false` there is no enforcement and no cap is required.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  },
-                  "monthlyCapUsd": {
-                    "anyOf": [
-                      {
-                        "type": "number",
-                        "exclusiveMinimum": 0
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Null only while disabled — mirrors ai_budget's CHECK (0022)"
-                  },
-                  "alertAtPct": {
-                    "type": "number",
-                    "exclusiveMinimum": 0,
-                    "maximum": 100
-                  },
-                  "hardStop": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "enabled",
-                  "monthlyCapUsd",
-                  "alertAtPct",
-                  "hardStop"
                 ]
               }
             }
@@ -6846,45 +6711,8 @@
                         "additionalProperties": false
                       }
                     },
-                    "budget": {
-                      "type": "object",
-                      "properties": {
-                        "enabled": {
-                          "type": "boolean"
-                        },
-                        "monthlyCapUsd": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        },
-                        "spendUsd": {
-                          "type": "number"
-                        },
-                        "alertAtPct": {
-                          "type": "number"
-                        },
-                        "hardStop": {
-                          "type": "boolean"
-                        },
-                        "resetsOn": {
-                          "type": "string",
-                          "description": "Derived label for the next month boundary"
-                        }
-                      },
-                      "required": [
-                        "enabled",
-                        "monthlyCapUsd",
-                        "spendUsd",
-                        "alertAtPct",
-                        "hardStop",
-                        "resetsOn"
-                      ],
-                      "additionalProperties": false
+                    "spendUsd": {
+                      "type": "number"
                     },
                     "usage30d": {
                       "type": "object",
@@ -6983,7 +6811,7 @@
                     "providers",
                     "tiers",
                     "prices",
-                    "budget",
+                    "spendUsd",
                     "usage30d"
                   ],
                   "additionalProperties": false
@@ -10749,7 +10577,7 @@
             }
           }
         },
-        "description": "`run` is null before the first run. `status: \"degraded\"` means the model layer could not answer — no key connected, wrong tier, a timeout, empty output or a budget hard stop — so the run gathered evidence and produced no cards. `failureReason` carries the actual reason."
+        "description": "`run` is null before the first run. `status: \"degraded\"` means the model layer could not answer — no key connected, wrong tier, a timeout, or empty output — so the run gathered evidence and produced no cards. `failureReason` carries the actual reason."
       }
     },
     "/api/v1/interviews/sessions": {

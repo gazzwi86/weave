@@ -8,7 +8,7 @@ import type { ModelsConfig } from "@/lib/schemas/models";
 import { GET } from "./route";
 
 describe("GET /api/v1/models-config", () => {
-  it("returns providers, tiers, prices and a budget whose spend is derived", async () => {
+  it("returns providers, tiers, prices and a spend that is derived", async () => {
     const body = await jsonOf<ModelsConfig>(await GET(req("/api/v1/models-config")));
     expect(body.providers.some((p) => p.status === "invalid-key")).toBe(true);
     expect(body.tiers.high.options).toContain(body.tiers.high.selected);
@@ -18,7 +18,7 @@ describe("GET /api/v1/models-config", () => {
     expect(body.prices.every((p) => p.inputUsdPerMTok === null)).toBe(true);
     // Spend is a SUM over the call ledger, not a stored column: a deployment
     // that has called no model has spent nothing, and every rollup is empty.
-    expect(body.budget.spendUsd).toBe(0);
+    expect(body.spendUsd).toBe(0);
     expect(body.usage30d).toEqual({ model: [], provider: [], tier: [] });
   });
 

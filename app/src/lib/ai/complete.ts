@@ -23,9 +23,10 @@
  * spends it without answering (`StepBudgetError`).
  *
  * Every call returns its token counts. This function is the single choke point
- * where model, provider and usage are all in scope, so the cost/budget hook
- * records from HERE (./budget.ts, 0022): the budget is checked before the call
- * and the ledger row written after it, and call sites still just take `.text`.
+ * where model, provider and usage are all in scope, so the ledger hook records
+ * from HERE (./budget.ts, 0022/0029): the row is written after the call, with
+ * whatever surface/principal the call site passed in, and call sites still
+ * just take `.text`.
  */
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
@@ -39,11 +40,10 @@ import {
 } from "ai";
 
 import { getPool, type Executor } from "../db/pool";
+import type { AgentPrincipal } from "../mcp/tokens";
 
-import { BudgetExceededError, checkBudget, recordCall } from "./budget";
+import { recordCall } from "./budget";
 import { decryptKey } from "./keys";
-
-export { BudgetExceededError } from "./budget";
 
 /** What a prompt declares in its frontmatter. `none` is never sent to a model. */
 export type Tier = "high" | "fast" | "none";
@@ -83,7 +83,6 @@ export class ModelUnavailableError extends Error {
  */
 export const isAiConfigError = (e: unknown): e is Error =>
   e instanceof NoModelKeyError ||
-  e instanceof BudgetExceededError ||
   e instanceof ModelUnavailableError ||
   e instanceof EmptyModelOutputError ||
   e instanceof StepBudgetError;
@@ -194,6 +193,10 @@ export interface CallOptions {
   tools?: ToolSet;
   /** Streaming only: buffered calls have no watcher to report to. */
   onTool?: OnTool;
+  /** Ledger attribution (0029): which run this call belongs to, e.g. "ask", "insights.suggest". */
+  surface?: string;
+  /** Ledger attribution (0029): who asked for the call. Null/absent writes an unattributed row. */
+  principal?: AgentPrincipal | null;
 }
 
 /** The step-budget cut, as the SDK reports it: the loop stopped mid-tool-call. */
@@ -574,13 +577,14 @@ async function streamOnce(
 
 /**
  * Everything both paths owe the workspace regardless of transport: the tier
- * check, the route, the budget pre-check (before the call, never after —
- * refusing a call that already cost money would be theatre) and the ledger row.
+ * check, the route, the call itself, and the ledger row — attributed with
+ * whatever `opts.surface`/`opts.principal` the call site passed in.
  */
 async function routed(
   tier: Tier,
   x: Executor,
   call: (route: Route) => Promise<Completion>,
+  opts: CallOptions = {},
 ): Promise<Completion> {
   if (tier === "none") {
     throw new ModelUnavailableError(
@@ -588,16 +592,16 @@ async function routed(
     );
   }
   const route = await resolveRoute(tier, x);
-  const budget = await checkBudget(x);
   const done = await call(route);
   await recordCall(
-    budget,
     {
       provider: done.provider,
       model: done.model,
       tier,
       inputTokens: done.inputTokens,
       outputTokens: done.outputTokens,
+      surface: opts.surface ?? null,
+      principal: opts.principal ?? null,
     },
     x,
   );
@@ -607,8 +611,7 @@ async function routed(
 /**
  * One prompt in, text plus usage out. Throws NoModelKeyError in the degraded
  * state (no provider connected), ModelUnavailableError when a connected
- * provider cannot serve the tier, and BudgetExceededError when the workspace
- * has spent its capped budget with the hard stop on.
+ * provider cannot serve the tier.
  */
 export async function complete(
   tier: Tier,
@@ -616,14 +619,14 @@ export async function complete(
   x: Executor = getPool(),
   opts: CallOptions = {},
 ): Promise<Completion> {
-  return routed(tier, x, (route) => generateOnce(route, prompt, opts));
+  return routed(tier, x, (route) => generateOnce(route, prompt, opts), opts);
 }
 
 /**
  * `complete()` with the reply handed over as it arrives. Same routing, same
- * budget pre-check, same ledger row, same error family — the only differences
- * are that `onChunk` fires per increment and that AI_TIMEOUT_MS becomes an idle
- * budget (see `aiTimeoutMs`).
+ * ledger row, same error family — the only differences are that `onChunk`
+ * fires per increment and that AI_TIMEOUT_MS becomes an idle budget (see
+ * `aiTimeoutMs`).
  *
  * The resolved `Completion.text` is the answer ONLY: reasoning never enters it,
  * on either provider. Callers that need the whole reply to work on (`unfence`
@@ -640,7 +643,7 @@ export async function streamComplete(
   x: Executor = getPool(),
   opts: CallOptions = {},
 ): Promise<Completion> {
-  return routed(tier, x, (route) => streamOnce(route, prompt, onChunk, opts));
+  return routed(tier, x, (route) => streamOnce(route, prompt, onChunk, opts), opts);
 }
 
 /** The model returned nothing usable once reasoning and fences were stripped. */

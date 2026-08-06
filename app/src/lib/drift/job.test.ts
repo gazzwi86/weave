@@ -19,8 +19,9 @@ const checkContradictions = vi.hoisted(() => vi.fn());
 vi.mock("./contradictions", () => ({ checkContradictions }));
 
 const finishRun = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-// `runRequestedBy` is the run's queuer, which the job turns into the principal the
-// model's graph tools run as. Mocked for the same reason as the rest of this suite.
+// `runRequestedBy` is the run's queuer, which checkContradictions turns into
+// the principal both the model's graph tools run as and the ledger row (0032)
+// attributes the call to. Mocked for the same reason as the rest of this suite.
 const runRequestedBy = vi.hoisted(() => vi.fn(() => Promise.resolve("Ilse Beek")));
 vi.mock("./store", () => ({ finishRun, runRequestedBy }));
 
@@ -39,6 +40,12 @@ describe("runDrift", () => {
       [{ kind: "contradiction", detail: "d" }],
       null,
     );
+  });
+
+  it("passes the run's queuer through to checkContradictions for attribution", async () => {
+    checkContradictions.mockResolvedValueOnce([]);
+    await runDrift("run-5");
+    expect(checkContradictions).toHaveBeenCalledWith(undefined, "Ilse Beek");
   });
 
   it("finishes 'degraded' with just the mechanical findings and the reason checkContradictions gave", async () => {

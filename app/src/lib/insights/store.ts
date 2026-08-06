@@ -27,7 +27,9 @@ export async function startRun(
   return id;
 }
 
-/** Who asked for this run, for `jobPrincipal`. `null` when the row is gone. */
+/** Who asked for this run, for `jobPrincipal` — both the tool-call permission
+ * context and the ai_call ledger attribution (0032) resolve from this same
+ * name, fresh at run time, rather than a principal frozen into the payload. */
 export async function runRequestedBy(
   runId: string,
   x: Executor = getPool(),

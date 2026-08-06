@@ -11,7 +11,7 @@ import type { Executor } from "../db/pool";
 const recordActivity = vi.hoisted(() => vi.fn(() => Promise.resolve({})));
 vi.mock("../store/provenance", () => ({ recordActivity }));
 
-const { startRun, finishRun, latestRun } = await import("./store");
+const { startRun, finishRun, latestRun, runRequestedBy } = await import("./store");
 
 type Handler = (params: readonly unknown[]) => { rows: unknown[] };
 
@@ -106,5 +106,22 @@ describe("latestRun", () => {
   it("returns null before any run has been recorded", async () => {
     const x = fakeExecutor();
     await expect(latestRun(x)).resolves.toBeNull();
+  });
+});
+
+describe("runRequestedBy", () => {
+  it("returns the name that queued the run", async () => {
+    const x = fakeExecutor([
+      [
+        "SELECT requested_by FROM insight_run",
+        () => ({ rows: [{ requested_by: "Rod Sampera" }] }),
+      ],
+    ]);
+    await expect(runRequestedBy("run-1", x)).resolves.toBe("Rod Sampera");
+  });
+
+  it("returns null once the run has vanished", async () => {
+    const x = fakeExecutor();
+    await expect(runRequestedBy("gone", x)).resolves.toBeNull();
   });
 });

@@ -14,7 +14,6 @@ import { z } from "zod";
 import type { Executor } from "../db/pool";
 
 import {
-  BudgetExceededError,
   complete,
   EmptyModelOutputError,
   isAiConfigError,
@@ -62,36 +61,6 @@ const route = (row: Partial<Row>): Executor =>
             ...row,
           },
         ],
-      }),
-  }) as unknown as Executor;
-
-/** The routing row, plus a budget row for the statement that asks for one. */
-const budgeted = (state: Record<string, unknown>): Executor =>
-  ({
-    query: (sql: string) =>
-      Promise.resolve({
-        rows: sql.includes("FROM ai_budget b")
-          ? [
-              {
-                enabled: true,
-                hard_stop: true,
-                alert_at_pct: "80",
-                cap: 500,
-                spend: 600,
-                over_cap: false,
-                over_alert: true,
-                ...state,
-              },
-            ]
-          : [
-              {
-                model: "qwen2.5-coder:14b",
-                provider: "Ollama",
-                base_url: "http://host.docker.internal:11434/v1",
-                api_key_enc: null,
-                connected: 1,
-              },
-            ],
       }),
   }) as unknown as Executor;
 
@@ -260,35 +229,23 @@ describe("complete", () => {
     await complete("fast", "say hi", { query } as unknown as Executor);
 
     const insert = query.mock.calls.find(([sql]) => sql.includes("INSERT INTO ai_call"));
-    expect(insert?.[1]).toEqual(["Ollama", "qwen2.5-coder:14b", "fast", 11, 7]);
-  });
-
-  it("refuses before spending anything when a capped budget is exhausted", async () => {
-    const fetchMock = okReply(CHAT);
-    vi.stubGlobal("fetch", fetchMock);
-
-    await expect(complete("fast", "p", budgeted({ over_cap: true }))).rejects.toThrow(
-      BudgetExceededError,
-    );
-    // The point of checking BEFORE the call: no request was ever made.
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("does not refuse while budgeting is disabled — the all-local deployment", async () => {
-    vi.stubGlobal("fetch", okReply(CHAT));
-    const out = await complete(
+    expect(insert?.[1]).toEqual([
+      "Ollama",
+      "qwen2.5-coder:14b",
       "fast",
-      "p",
-      budgeted({ enabled: false, over_cap: true, cap: null }),
-    );
-    expect(out.text).toBe("hello from ollama");
+      11,
+      7,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("puts every config-recoverable failure in the same 4xx family", () => {
     // Every catch site that turns NoModelKeyError into a 400 must turn all of
-    // these into one too — otherwise a spent budget, a wrong-tier route, a
-    // timeout, or an empty reply reads to the user as a crash.
-    expect(isAiConfigError(new BudgetExceededError("spent"))).toBe(true);
+    // these into one too — otherwise a wrong-tier route, a timeout, or an
+    // empty reply reads to the user as a crash.
     expect(isAiConfigError(new NoModelKeyError())).toBe(true);
     expect(isAiConfigError(new ModelUnavailableError("no"))).toBe(true);
     expect(isAiConfigError(new EmptyModelOutputError())).toBe(true);
@@ -426,7 +383,17 @@ describe("streamComplete", () => {
     expect(out.inputTokens).toBe(10);
     expect(out.outputTokens).toBe(213);
     const insert = query.mock.calls.find(([sql]) => sql.includes("INSERT INTO ai_call"));
-    expect(insert?.[1]).toEqual(["Ollama", "qwen2.5-coder:14b", "fast", 10, 213]);
+    expect(insert?.[1]).toEqual([
+      "Ollama",
+      "qwen2.5-coder:14b",
+      "fast",
+      10,
+      213,
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("reassembles frames split across byte chunks", async () => {
@@ -438,15 +405,6 @@ describe("streamComplete", () => {
     );
     const out = await streamComplete("fast", "p", () => undefined, route({}));
     expect(out.text).toBe("\n\nHello");
-  });
-
-  it("checks the budget before streaming and refuses without a request", async () => {
-    const fetchMock = streamingReply(FIXTURE);
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(
-      streamComplete("fast", "p", () => undefined, budgeted({ over_cap: true })),
-    ).rejects.toThrow(BudgetExceededError);
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps the same routing refusals as the buffered path", async () => {

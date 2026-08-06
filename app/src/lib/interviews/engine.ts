@@ -41,6 +41,7 @@ import {
 import { modelTools } from "@/lib/ai/tools";
 import { AxiomProposalSchema, scoreAxiomCandidate } from "@/lib/axioms/propose";
 import type { Executor } from "@/lib/db/pool";
+import { resolvePrincipalForUser } from "@/lib/jobs/principal";
 import type { AgentPrincipal } from "@/lib/mcp/tokens";
 import { renderPrompt } from "@/lib/prompts";
 import { completeProse, STYLE_BLOCK } from "@/lib/prose/validate";
@@ -177,8 +178,17 @@ async function nextAiTurn(
   const tools = modelTools({ principal, x }, probe.meta.tools);
   const { text: reply } =
     onChunk === undefined
-      ? await complete(probe.meta.tier, probe.text, x, { tools })
-      : await streamComplete(probe.meta.tier, probe.text, onChunk, x, { tools, onTool });
+      ? await complete(probe.meta.tier, probe.text, x, {
+          tools,
+          surface: "interview.probe",
+          principal,
+        })
+      : await streamComplete(probe.meta.tier, probe.text, onChunk, x, {
+          tools,
+          onTool,
+          surface: "interview.probe",
+          principal,
+        });
   return appendUtterance(x, session.id, "ai", reply.trim());
 }
 
@@ -244,7 +254,11 @@ export async function distillClaims(
     utterances: utterances.map((u) => `${u.ref}: ${u.speaker}: ${u.text}`).join("\n"),
     ontology_summary: summary,
   });
-  const { text: raw } = await complete(rendered.meta.tier, rendered.text);
+  const principal = await resolvePrincipalForUser(session.createdBy, x);
+  const { text: raw } = await complete(rendered.meta.tier, rendered.text, x, {
+    surface: "interview.claim",
+    principal,
+  });
   const parsed = ClaimsSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 
   const out: DistilledClaim[] = [];
@@ -355,7 +369,11 @@ export async function draftAxiomsIfDue(
   // just fetched; this runs buffered on `complete()`, where a twenty-second lookup
   // reports to nobody; and it runs INSIDE the checkpoint, ahead of the SME's next
   // reply, so every extra step is latency a human is sitting through.
-  const { text: raw } = await complete(rendered.meta.tier, rendered.text);
+  const principal = await resolvePrincipalForUser(session.createdBy, x);
+  const { text: raw } = await complete(rendered.meta.tier, rendered.text, x, {
+    surface: "axiom.propose",
+    principal,
+  });
   const parsed = AxiomProposalSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
 
   const out: DistilledAxiom[] = [];
@@ -518,7 +536,11 @@ export async function finishSession(
     `Confirmed facts:\n${confirmedText}\n\n` +
     `Transcript:\n${transcriptText(utterances)}\n\n${STYLE_BLOCK}\n\n` +
     `Return markdown only, no commentary.`;
-  const { text: draft } = await completeProse("fast", prompt);
+  const principal = await resolvePrincipalForUser(session.createdBy, x);
+  const { text: draft } = await completeProse("fast", prompt, undefined, {
+    surface: "interview.narrative",
+    principal,
+  });
 
   if (session.proposalId !== null) {
     await addProposalChange(

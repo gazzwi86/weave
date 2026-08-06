@@ -6,7 +6,7 @@
  * reseed, assert survival) lives outside this suite; this unit test only pins the
  * in-process guard: `seedModels` must check once, up front, whether `ai_provider`
  * already has a row, and skip every write to `ai_provider` / `provider_model` /
- * `model_tier` / `ai_budget` when it does.
+ * `model_tier` when it does.
  */
 import { describe, expect, it } from "vitest";
 
@@ -20,7 +20,6 @@ const models = {
     high: { hint: "reasoning", selected: "claude-fable-5" },
     fast: { hint: "quick", selected: "claude-fable-5" },
   },
-  budget: { enabled: false, monthlyCapUsd: 100, alertAtPct: 80, hardStop: false },
 };
 
 /** A fake Executor that records every SQL statement it is asked to run. */
@@ -39,13 +38,12 @@ function fakeExecutor(guardHasRows: boolean) {
 }
 
 describe("seedModels — runtime config guard", () => {
-  it("seeds ai_provider/provider_model/model_tier/ai_budget on an empty database", async () => {
+  it("seeds ai_provider/provider_model/model_tier on an empty database", async () => {
     const x = fakeExecutor(false);
     await seedModels(x, models);
     expect(x.statements.some((s) => s.includes("INSERT INTO ai_provider"))).toBe(true);
     expect(x.statements.some((s) => s.includes("INSERT INTO provider_model"))).toBe(true);
     expect(x.statements.some((s) => s.includes("INSERT INTO model_tier"))).toBe(true);
-    expect(x.statements.some((s) => s.includes("INSERT INTO ai_budget"))).toBe(true);
   });
 
   it("touches nothing once ai_provider already has a row (config left to the user)", async () => {

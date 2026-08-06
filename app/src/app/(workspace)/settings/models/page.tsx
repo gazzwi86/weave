@@ -8,10 +8,10 @@
  * null disconnects), `onTestProvider` through POST /api/v1/models-config/test,
  * which probes the supplied key live and persists nothing. Tier pickers are
  * real too: `onSaveTiers` → POST /api/v1/models-config/tiers, options being
- * the models connected providers offer. So are the budget policy
- * (`onSaveBudget` → POST .../budget) and per-model prices (`onSavePrices` →
- * POST .../prices); the spend the card renders is DERIVED from the call ledger
- * (0022) and is a read, never a field. Nothing on this page is demo state.
+ * the models connected providers offer. So are per-model prices
+ * (`onSavePrices` → POST .../prices). Nothing on this page is demo state.
+ * There is no budget policy any more (0029): a monthly cap used to live here,
+ * gated on a spend nothing ever priced high enough to trip.
  * ────────────────────────────────────────────────────────────────────────────
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,11 +22,7 @@ import { SettingsModelsTemplate } from "@ui/templates/settings/SettingsModelsTem
 
 import { api, toProblem } from "@/lib/api/client";
 import type { SetKeyResponse, TestKeyResponse } from "@/lib/schemas/ask";
-import type {
-  ModelsConfig,
-  SetBudgetRequest,
-  SetPricesRequest,
-} from "@/lib/schemas/models";
+import type { ModelsConfig, SetPricesRequest } from "@/lib/schemas/models";
 
 import { useGates } from "../../useGates";
 
@@ -88,17 +84,6 @@ export default function SettingsModelsRoute() {
     },
   });
 
-  const saveBudget = useMutation({
-    mutationFn: (next: SetBudgetRequest) =>
-      api<SetBudgetRequest>("/api/v1/models-config/budget", {
-        method: "POST",
-        body: JSON.stringify(next),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: MODELS_CONFIG_KEY });
-    },
-  });
-
   const savePrices = useMutation({
     mutationFn: (prices: SetPricesRequest["prices"]) =>
       api<SetPricesRequest>("/api/v1/models-config/prices", {
@@ -116,13 +101,12 @@ export default function SettingsModelsRoute() {
       <ErrorPane problem={toProblem(query.error)} onRetry={() => void query.refetch()} />
     );
 
-  const { providers, tiers, budget, prices } = query.data.data;
+  const { providers, tiers, prices } = query.data.data;
 
   return (
     <SettingsModelsTemplate
       providers={providers}
       tiers={tiers}
-      budget={budget}
       prices={prices}
       gates={gates}
       onAddProvider={async (provider, apiKey, baseUrl) => {
@@ -167,17 +151,6 @@ export default function SettingsModelsRoute() {
           return {
             ok: false,
             detail: toProblem(err).detail ?? "Could not save the model tiers.",
-          };
-        }
-      }}
-      onSaveBudget={async (next) => {
-        try {
-          await saveBudget.mutateAsync(next);
-          return { ok: true };
-        } catch (err) {
-          return {
-            ok: false,
-            detail: toProblem(err).detail ?? "Could not save the budget.",
           };
         }
       }}

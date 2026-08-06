@@ -14,11 +14,11 @@
  * statement as the quad and inserts nothing on a re-add, so a second run also logs
  * nothing and the oxigraph projection watermark stays honest.
  *
- * The one deliberate exception: `ai_provider`, `provider_model`, `model_tier` and
- * `ai_budget` (seedModels below) are runtime configuration, not demo content — a
- * human sets them through the UI once the deployment is up, and re-asserting the
- * fixture over that on every rebuild is a bug, not idempotence. Those four are
- * written once, on the first run against an empty database, and never touched again.
+ * The one deliberate exception: `ai_provider`, `provider_model` and `model_tier`
+ * (seedModels below) are runtime configuration, not demo content — a human sets
+ * them through the UI once the deployment is up, and re-asserting the fixture
+ * over that on every rebuild is a bug, not idempotence. Those three are written
+ * once, on the first run against an empty database, and never touched again.
  *
  * The whole load is ONE transaction: a seed that fails halfway leaves an empty
  * database rather than a half-modelled ontology nobody can tell is incomplete.
@@ -308,21 +308,20 @@ async function seedIntegrations(x, data) {
 }
 
 /**
- * `ai_provider`, `provider_model`, `model_tier` and `ai_budget` are RUNTIME
- * CONFIGURATION, not demo content, despite living beside it in models.json: which
- * provider is connected, its key and base URL, which models each tier points at, and
- * the budget policy are all things a human sets through the UI (settings.ts,
- * models-config/budget/route.ts) after the seed has run once. `provider_model` for a
- * connected provider is worse than stale seed data — it is overwritten from a LIVE
- * catalogue probe on every connect, so re-inserting the fixture's fictional models
- * clobbers a real probe result, not just a demo fixture.
+ * `ai_provider`, `provider_model` and `model_tier` are RUNTIME CONFIGURATION, not
+ * demo content, despite living beside it in models.json: which provider is
+ * connected, its key and base URL, and which models each tier points at are all
+ * things a human sets through the UI (settings.ts) after the seed has run once.
+ * `provider_model` for a connected provider is worse than stale seed data — it is
+ * overwritten from a LIVE catalogue probe on every connect, so re-inserting the
+ * fixture's fictional models clobbers a real probe result, not just a demo fixture.
  *
  * Upserting these on every run (as the rest of this file does for actual demo
  * content) means every `docker compose up --build` reasserts the fixture over
  * whatever the user has since configured. So this writes them ONCE: if `ai_provider`
  * already has a row, this deployment's config has already left the seed's hands
  * (either from a prior seed or from someone connecting a provider) and nothing here
- * is touched again. A first run against an empty database still seeds all four.
+ * is touched again. A first run against an empty database still seeds all three.
  */
 export async function seedModels(x, models) {
   const { rows: seeded } = await x.query("SELECT 1 FROM ai_provider LIMIT 1");
@@ -354,20 +353,6 @@ export async function seedModels(x, models) {
     "model_tier",
     tiers.map(([tier, t]) => ({ tier, hint: t.hint, selected: t.selected })),
     ["tier"],
-  );
-  await upsert(
-    x,
-    "ai_budget",
-    [
-      {
-        id: true,
-        enabled: models.budget.enabled,
-        monthly_cap_usd: models.budget.monthlyCapUsd,
-        alert_at_pct: models.budget.alertAtPct,
-        hard_stop: models.budget.hardStop,
-      },
-    ],
-    ["id"],
   );
   // Nothing seeds spend, usage or prices, and that is the point (0022): spend
   // is a SUM over `ai_call`, which only real model calls write, and Weave ships

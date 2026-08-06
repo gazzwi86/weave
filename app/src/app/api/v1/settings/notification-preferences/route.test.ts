@@ -43,18 +43,20 @@ describe("PATCH /api/v1/settings/notification-preferences", () => {
       jsonReq(
         "/api/v1/settings/notification-preferences",
         "PATCH",
-        { id: "budget-alerts", enabled: true },
+        { id: "rule-violations", enabled: true },
         asRole("reader"),
       ),
     );
     expect(res.status).toBe(200);
-    expect(await jsonOf<NotificationPreferences>(res)).toEqual({ "budget-alerts": true });
+    expect(await jsonOf<NotificationPreferences>(res)).toEqual({
+      "rule-violations": true,
+    });
 
     // The write persists — a second GET sees it.
     const after = await jsonOf<NotificationPreferences>(
       await GET(req("/api/v1/settings/notification-preferences")),
     );
-    expect(after).toEqual({ "budget-alerts": true });
+    expect(after).toEqual({ "rule-violations": true });
   });
 
   it("self-service: even a Reader may set their own preferences (settings:read)", async () => {

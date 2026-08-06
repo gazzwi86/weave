@@ -50,8 +50,8 @@ export type InsightCard = z.infer<typeof InsightCardSchema>;
 
 /**
  * 'degraded' means the run gathered evidence but the model layer could not
- * answer — no key, wrong tier, timeout, empty output or a budget hard stop.
- * Which one is `failureReason`, not the status.
+ * answer — no key, wrong tier, timeout or empty output. Which one is
+ * `failureReason`, not the status.
  */
 export const InsightRunStatusSchema = z.enum(["running", "done", "degraded"]);
 export type InsightRunStatus = z.infer<typeof InsightRunStatusSchema>;

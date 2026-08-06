@@ -3,7 +3,7 @@
 /**
  * AgentPermissionsCard — the "Agent permissions" matrix (Settings → Models &
  * AI, plan §19.4 Phase 2b). NOT a new route: this is a section of the existing
- * models page, self-contained (unlike `PricesCard`/`TiersCard`/`BudgetCard`,
+ * models page, self-contained (unlike `PricesCard`/`TiersCard`,
  * which take their data as props from the container) because it owns its own
  * fetch, gate and staging round-trip end to end.
  *

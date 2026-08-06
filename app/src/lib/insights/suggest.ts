@@ -182,9 +182,9 @@ const vocabulary = (pack: EvidencePack): string => {
 
 /**
  * `{ reason }` instead of a card array: the model layer refused or failed in a
- * way a person can act on (no key, wrong tier, timeout, empty output, budget
- * hard stop — see isAiConfigError). `reason` is that error's own message,
- * already written for a person to read.
+ * way a person can act on (no key, wrong tier, timeout, empty output — see
+ * isAiConfigError). `reason` is that error's own message, already written for
+ * a person to read.
  */
 export interface SuggestDegraded {
   reason: string;
@@ -211,6 +211,11 @@ export interface SuggestDegraded {
  * what a glossary term means — is exactly what the model needs before it can obey
  * rule 4 ("suggest nothing you cannot support"), and exactly what a lookup answers
  * better than a wider precomputed dump would.
+ *
+ * `requestedBy` is the run's requester name — `jobPrincipal` resolves it to the
+ * same principal both the model's graph tools run as and the ai_call ledger row
+ * (0032) attributes the call to, falling back to `weave-system` rather than an
+ * unattributed row when the name no longer resolves.
  */
 export async function suggestCards(
   x: Executor = getPool(),
@@ -231,6 +236,8 @@ export async function suggestCards(
     answer = (
       await complete(meta.tier, text, x, {
         tools: modelTools({ principal, x }, meta.tools, (call) => toolCalls.push(call)),
+        surface: "insights.suggest",
+        principal,
       })
     ).text;
   } catch (e) {
