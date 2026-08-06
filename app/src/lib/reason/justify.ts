@@ -13,13 +13,40 @@
  * Pure, no DB, no UI: the Why? panel and the sentence-template table are
  * Phase 4 and must not appear here.
  */
+import { OWL_RL_RULES } from "./owlrl";
 import { parseTemplate, RuleParseError, type Rule, type TemplateTerm } from "./rules";
 import type { DerivedFactRow, Premises, PremiseTerm } from "./store";
 
 export interface ProofNode {
   fact: { s: string; p: string; o: PremiseTerm };
   axiomIri: string | null; // null = asserted leaf
+  // T5 (council-remediation.md): true when this node's rule has a body today
+  // that hashes differently from what fired the fact — an edited rule is
+  // re-narrating a conclusion it did not, in that form, actually reach.
+  // Always false for an asserted leaf (axiomIri null: nothing fired) and for
+  // a row with no snapshot to compare (derived before this flag existed) —
+  // "no evidence of drift" is the honest default, never a guess.
+  staleRule: boolean;
   children: ProofNode[];
+}
+
+// Builtins never appear in the `rules` map callers pass in (only stored
+// axioms are loaded via `loadRules`), so their current hash has to come from
+// the fixed table directly — the same one `compileRule` hashed OWL_RL_RULES'
+// SPARQL text against, computed once at module load (pure, no DB).
+const BUILTIN_BODY_HASH = new Map(OWL_RL_RULES.map((r) => [r.iri, r.bodyHash]));
+
+/** Whether `row`'s rule has changed since it fired — every `row` here is an
+ *  actual derived_fact, so it always names an axiom (unlike an asserted
+ *  leaf's `ProofNode`, which has none). A null snapshot (pre-T5 row) reports
+ *  "not proven stale", not a guess; a vanished, non-builtin axiom DOES answer
+ *  "changed": a rule that no longer compiles/exists is not the rule that
+ *  fired. */
+function staleRuleOf(row: DerivedFactRow, rules: ReadonlyMap<string, Rule>): boolean {
+  if (row.bodyHash === null) return false;
+  const current =
+    rules.get(row.axiomIri)?.bodyHash ?? BUILTIN_BODY_HASH.get(row.axiomIri);
+  return current === undefined || current !== row.bodyHash;
 }
 
 function oKindOf(t: PremiseTerm): string {
@@ -91,6 +118,7 @@ function premiseLeaves(premises: Premises): ProofNode[] {
   return Object.entries(premises).map(([name, term]) => ({
     fact: { s: `?${name}`, p: "urn:weave:reason:premise", o: term },
     axiomIri: null,
+    staleRule: false,
     children: [],
   }));
 }
@@ -101,9 +129,10 @@ function buildNode(
   rules: ReadonlyMap<string, Rule>,
 ): ProofNode & { partial?: boolean } {
   const fact = conclusionOf(row);
+  const staleRule = staleRuleOf(row, rules);
   const rule = rules.get(row.axiomIri);
   if (rule === undefined) {
-    return { fact, axiomIri: row.axiomIri, children: [] };
+    return { fact, axiomIri: row.axiomIri, staleRule, children: [] };
   }
 
   let antecedents;
@@ -114,6 +143,7 @@ function buildNode(
       return {
         fact,
         axiomIri: row.axiomIri,
+        staleRule,
         children: premiseLeaves(row.premises),
         partial: true,
       };
@@ -132,6 +162,7 @@ function buildNode(
       children.push({
         fact: { s: s.value, p: p.value, o },
         axiomIri: null,
+        staleRule: false,
         children: [],
       });
       continue;
@@ -141,8 +172,8 @@ function buildNode(
     children.push(child);
   }
   return partial
-    ? { fact, axiomIri: row.axiomIri, children, partial: true }
-    : { fact, axiomIri: row.axiomIri, children };
+    ? { fact, axiomIri: row.axiomIri, staleRule, children, partial: true }
+    : { fact, axiomIri: row.axiomIri, staleRule, children };
 }
 
 /** The proof tree for one derived fact, rooted at `target`. */

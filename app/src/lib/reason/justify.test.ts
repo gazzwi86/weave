@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { OWL_RL_RULES } from "./owlrl";
 import { compileRule, type Rule } from "./rules";
 import type { DerivedFactRow } from "./store";
 
@@ -47,6 +48,7 @@ function row(over: Partial<DerivedFactRow>): DerivedFactRow {
     oLang: "",
     premises: {},
     status: "pending",
+    bodyHash: null,
     ...over,
   };
 }
@@ -151,5 +153,73 @@ describe("proofTree", () => {
     const tree = proofTree(target, [target], RULES);
     expect(tree.axiomIri).toBe("urn:weave:axiom:unknown");
     expect(tree.children).toEqual([]);
+  });
+});
+
+describe("staleRule (T5, council-remediation.md)", () => {
+  // subClassRule's WHERE needs c1/c2/x bound: buildNode resolves antecedents
+  // even after computing staleRule, so every case below feeds it premises.
+  const SCO_PREMISES = {
+    c1: { type: "iri" as const, value: "ex:A" },
+    c2: { type: "iri" as const, value: "ex:B" },
+    x: { type: "iri" as const, value: "ex:ind" },
+  };
+
+  it("is false when the snapshot matches the rule's current body", () => {
+    const target = row({ bodyHash: subClassRule.bodyHash, premises: SCO_PREMISES });
+    const tree = proofTree(target, [target], RULES);
+    expect(tree.staleRule).toBe(false);
+  });
+
+  it("is true when the rule's body has changed since the fact fired", () => {
+    const target = row({
+      bodyHash: "a-hash-from-before-the-edit",
+      premises: SCO_PREMISES,
+    });
+    const tree = proofTree(target, [target], RULES);
+    expect(tree.staleRule).toBe(true);
+  });
+
+  it("is false when there is no snapshot to compare (a pre-T5 row) — unknown, not alleged", () => {
+    const target = row({ bodyHash: null, premises: SCO_PREMISES });
+    const tree = proofTree(target, [target], RULES);
+    expect(tree.staleRule).toBe(false);
+  });
+
+  it("is true for a snapshotted axiom the rule map no longer has — a vanished rule has changed", () => {
+    const target = row({
+      axiomIri: "urn:weave:axiom:unknown",
+      bodyHash: "whatever-fired-it",
+    });
+    const tree = proofTree(target, [target], RULES);
+    expect(tree.staleRule).toBe(true);
+  });
+
+  it("resolves a builtin OWL 2 RL rule's current hash from the fixed table, not the rule map", () => {
+    const caxSco = OWL_RL_RULES.find((r) => r.iri === "owlrl:cax-sco");
+    const target = row({ axiomIri: "owlrl:cax-sco", bodyHash: caxSco?.bodyHash });
+    // RULES has no builtins in it (mirrors the real caller, which only loads
+    // stored axioms), so this proves the builtin table is consulted directly.
+    const tree = proofTree(target, [target], RULES);
+    expect(tree.axiomIri).toBe("owlrl:cax-sco");
+    expect(tree.staleRule).toBe(false);
+  });
+
+  it("is false for an asserted leaf — nothing fired, so nothing can be stale", () => {
+    const target = row({
+      s: "ex:ind",
+      p: "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      o: "ex:B",
+      iteration: 1,
+      premises: {
+        c1: { type: "iri", value: "ex:A" },
+        c2: { type: "iri", value: "ex:B" },
+        x: { type: "iri", value: "ex:ind" },
+      },
+    });
+    // Neither antecedent has its own derived_fact row: both children are
+    // asserted leaves.
+    const tree = proofTree(target, [target], RULES);
+    for (const child of tree.children) expect(child.staleRule).toBe(false);
   });
 });

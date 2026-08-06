@@ -52,6 +52,7 @@ describe("loadRulesFrom", () => {
     severity: null,
     source: null,
     quote: null,
+    bodyHash: null,
   });
 
   // The bug this pins: the docstring above `loadRules` claims a rule failing
@@ -240,6 +241,36 @@ describe.skipIf(!process.env.DATABASE_URL)("reason/store (Postgres)", () => {
     );
     expect(recordedKey).toBe(key);
     expect(row.premises).toEqual({ x: { type: "iri", value: "urn:weave:s" } });
+  });
+
+  it("insertFacts snapshots the rule body hash onto derived_fact, defaulting to null when the caller passes none (T5)", async () => {
+    const runId = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    const factWithHash: FiredFact = {
+      axiomIri: "urn:weave:axiom:test",
+      iteration: 1,
+      quad: quad(
+        namedNode("urn:weave:s"),
+        namedNode("urn:weave:p"),
+        namedNode("urn:weave:o"),
+        namedNode("urn:weave:graph:main"),
+      ),
+      premises: new Map(),
+    };
+    await insertFacts(
+      tx,
+      runId,
+      [factWithHash],
+      new Map([["urn:weave:axiom:test", "deadbeef"]]),
+    );
+    const detail = await getRunWithFacts(runId, tx);
+    if (detail === null) throw new Error("run should exist");
+    expect(detail.facts[0].bodyHash).toBe("deadbeef");
+
+    const runId2 = await insertRun(tx, "urn:weave:graph:main", "test-user");
+    await insertFacts(tx, runId2, [factWithHash]);
+    const detail2 = await getRunWithFacts(runId2, tx);
+    if (detail2 === null) throw new Error("run should exist");
+    expect(detail2.facts[0].bodyHash).toBeNull();
   });
 
   it("excludeFacts marks the fact excluded and records the conclusion as an axiom_exception, keyed by conclusion not run", async () => {

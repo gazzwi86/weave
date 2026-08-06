@@ -9,7 +9,15 @@
  * dot-separated template), and anything it cannot split is refused loudly
  * rather than guessed at (the `shapes.ts` discipline).
  */
+import { createHash } from "node:crypto";
+
 import { RDF } from "../store/triples";
+
+/** sha256 hex of a rule's raw SPARQL text (T5). Trimmed first so trailing
+ *  whitespace a policy-store round-trip adds/drops never flips the hash. */
+export function hashRuleBody(sparql: string): string {
+  return createHash("sha256").update(sparql.trim()).digest("hex");
+}
 
 export class RuleParseError extends Error {}
 
@@ -35,6 +43,12 @@ export interface Rule {
   label: string;
   parts: RuleParts;
   patterns: readonly TemplatePattern[]; // parsed template
+  // sha256 hex of the raw SPARQL text (T5, council-remediation.md): the same
+  // value for the same body text, including the OWL 2 RL builtins — a rule
+  // edit changes this, so a `derived_fact` snapshot taken before the edit no
+  // longer matches. Computed here, once, so every caller (the axiom row, the
+  // derivation snapshot, the proof path's staleness check) reads the same hash.
+  bodyHash: string;
 }
 
 /** Scans a `'`/`"`-delimited run starting at `s[start]` (the opening quote),
@@ -371,5 +385,5 @@ export function parseTemplate(template: string, prologue: string): TemplatePatte
 export function compileRule(iri: string, label: string, sparql: string): Rule {
   const parts = splitConstruct(sparql);
   const patterns = parseTemplate(parts.template, parts.prologue);
-  return { iri, label, parts, patterns };
+  return { iri, label, parts, patterns, bodyHash: hashRuleBody(sparql) };
 }

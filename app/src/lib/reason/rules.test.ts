@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { compileRule, parseTemplate, RuleParseError, splitConstruct } from "./rules";
+import {
+  compileRule,
+  hashRuleBody,
+  parseTemplate,
+  RuleParseError,
+  splitConstruct,
+} from "./rules";
 
 describe("splitConstruct", () => {
   it("splits prologue, template and body with braces inside literals and iris", () => {
@@ -88,5 +94,29 @@ describe("compileRule", () => {
     );
     expect(rule.iri).toBe("urn:weave:axiom:test");
     expect(rule.patterns).toHaveLength(1);
+  });
+
+  it("carries a body hash that changes when the body text changes (T5)", () => {
+    const sparql =
+      "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n" +
+      "CONSTRUCT { ?a rdfs:subClassOf ?c } WHERE { ?a rdfs:subClassOf ?b . ?b rdfs:subClassOf ?c . }";
+    const rule = compileRule("urn:weave:axiom:test", "test rule", sparql);
+    expect(rule.bodyHash).toBe(hashRuleBody(sparql));
+
+    const edited = sparql.replace(
+      "?b rdfs:subClassOf ?c",
+      "?b rdfs:subClassOf ?c . ?c a ?x",
+    );
+    const editedRule = compileRule("urn:weave:axiom:test", "test rule", edited);
+    expect(editedRule.bodyHash).not.toBe(rule.bodyHash);
+  });
+
+  it("hashRuleBody ignores surrounding whitespace but not internal changes", () => {
+    expect(hashRuleBody("CONSTRUCT { ?a ?b ?c } WHERE { ?a ?b ?c }")).toBe(
+      hashRuleBody("  CONSTRUCT { ?a ?b ?c } WHERE { ?a ?b ?c }  \n"),
+    );
+    expect(hashRuleBody("CONSTRUCT { ?a ?b ?c } WHERE { ?a ?b ?c }")).not.toBe(
+      hashRuleBody("CONSTRUCT { ?a ?b ?d } WHERE { ?a ?b ?c }"),
+    );
   });
 });

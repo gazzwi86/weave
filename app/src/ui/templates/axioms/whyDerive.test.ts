@@ -8,6 +8,7 @@ const leaf = (sentence: string): ProofNodeView => ({
   sentence,
   axiomIri: null,
   axiomLabel: null,
+  staleRule: false,
   children: [],
 });
 
@@ -17,12 +18,14 @@ describe("flattenProof", () => {
       sentence: "Payments API is governed",
       axiomIri: "urn:weave:policy:owned-governed",
       axiomLabel: "Owned components are governed",
+      staleRule: false,
       children: [
         leaf("Payments API is owned by Platform Team"),
         {
           sentence: "Platform Team governs Gateway",
           axiomIri: "urn:weave:policy:transitive-governance",
           axiomLabel: "Governance is transitive",
+          staleRule: false,
           children: [leaf("Platform Team governs Payments API")],
         },
       ],
@@ -47,6 +50,7 @@ describe("flattenProof", () => {
       sentence: "Payments API is governed",
       axiomIri: "urn:weave:policy:owned-governed",
       axiomLabel: "Owned components are governed",
+      staleRule: false,
       children: [leaf("Payments API is owned by Platform Team")],
     };
 
@@ -66,6 +70,7 @@ describe("flattenProof", () => {
       sentence: "Gateway is a Service",
       axiomIri: "urn:weave:policy:unlabelled",
       axiomLabel: null,
+      staleRule: false,
       children: [],
     };
 

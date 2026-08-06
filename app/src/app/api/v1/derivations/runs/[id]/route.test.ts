@@ -42,6 +42,7 @@ const detail: DerivationRunDetail = {
       oLang: "",
       premises: {},
       status: "pending",
+      bodyHash: null,
     },
   ],
 };
