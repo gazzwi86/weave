@@ -81,6 +81,18 @@ export interface ModelTool {
   execute: (args: Record<string, unknown>) => Promise<string>;
 }
 
+/**
+ * One real tool call this model run made, for a caller (`insights/suggest.ts`) that
+ * needs to know what the model actually fetched — not what it claims to have fetched.
+ * Only successful calls are worth recording: a refusal or a miss proves nothing was
+ * found, so there is nothing a citation could safely point at.
+ */
+export interface ToolCallRecord {
+  name: string;
+  args: Record<string, unknown>;
+  value: unknown;
+}
+
 /** Every tool a model may call at all: the registry's read half. */
 export const MODEL_CALLABLE: ToolName[] = (Object.keys(GRAPH_TOOLS) as ToolName[]).filter(
   (name) => GRAPH_TOOLS[name].access === "read",
@@ -129,10 +141,14 @@ export function assertModelTool(name: string): ToolName {
  *
  * @param ctx - who is calling, and on what executor.
  * @param names - the subset a prompt declares. Defaults to `MODEL_DEFAULT`.
+ * @param onCall - optional sink for every SUCCESSFUL call, in call order. A caller
+ * that needs to trust something beyond the precomputed pack it started with (see
+ * `insights/suggest.ts`) reads this instead of re-parsing the model's own claims.
  */
 export function modelTools(
   ctx: ToolContext,
   names: readonly string[] = MODEL_DEFAULT,
+  onCall?: (call: ToolCallRecord) => void,
 ): Record<string, ModelTool> {
   return Object.fromEntries(
     names.map(assertModelTool).map((name) => {
@@ -144,6 +160,7 @@ export function modelTools(
           inputSchema: z.object(def.inputSchema),
           execute: async (args: Record<string, unknown>) => {
             const result = await runTool(def, args, ctx);
+            if (result.ok) onCall?.({ name, args, value: result.value });
             return result.ok ? forModel(result.value) : result.detail;
           },
         },
