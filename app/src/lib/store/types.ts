@@ -18,7 +18,7 @@
  * type is not live until a human merges the proposal, same as a drafted entity.
  *
  * PRESENTATION (color/shape/solid) IS THE ONE EXCEPTION, unchanged from before:
- * canvas/legend facts are NOT graph content (docs/standards/semantic-web.md §7),
+ * canvas/legend facts are NOT graph content (docs/standards/semantic-web.md),
  * carry no SHACL meaning and are not reviewed, so they are still written straight
  * to the `presentation` table. ponytail: this means an unmerged (or ultimately
  * rejected) type's swatch can outlive it — a leftover cosmetic row, never a claim
@@ -144,7 +144,7 @@ export function propertyTriples(
   return triples;
 }
 
-/** Canvas/legend facts — NOT graph content (docs/standards/semantic-web.md §7). */
+/** Canvas/legend facts — NOT graph content (docs/standards/semantic-web.md). */
 async function putPresentation(
   tx: Executor,
   subjectIri: string,

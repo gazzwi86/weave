@@ -18,7 +18,7 @@ A minimal OWL 2 DL fragment in Turtle (the canonical serialisation): a class, an
 `rdfs:subClassOf`, an `owl:ObjectProperty` with `rdfs:domain`/`rdfs:range`, and an
 `owl:DatatypeProperty`. Classes are `weave:PascalCase`, properties `weave:camelCase`. This is
 BPMO-aligned framework, not populated taxonomy. `weave:Process` is one example kind. The
-authoritative kind set comes from a `GET /api/ontology/types` route handler backed by the
+authoritative kind set comes from a `GET /api/v1/types` route handler backed by the
 Postgres-resident quad store, never hard-coded.
 
 ```turtle
@@ -106,7 +106,7 @@ rule.
   constraint, and is distinct from the blessed class/concept identity above.
 - Checking in N-Triples or RDF/XML as the primary source: Turtle is canonical.
 - Hard-coding "8" / "13" / "14" kinds anywhere. Resolve the kind set from the
-  `GET /api/ontology/types` route handler.
+  `GET /api/v1/types` route handler.
 - Trusting a bare `rdflib`/parser call as an OWL 2 DL check: it verifies **syntax only**.
   No CI reasoner checks profile conformance or consistency. DL-shape stays an authoring
   discipline only (`docs/standards/semantic-web.md`).

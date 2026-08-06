@@ -84,7 +84,7 @@ function envelope(
 const ParamsSchema = z.object({ projectId: z.string().uuid() });
 
 const CreateNodeSchema = z.object({
-  kindIri: z.string().url(), // weave:PascalCase class IRI, resolved via GET /api/ontology/types
+  kindIri: z.string().url(), // weave:PascalCase class IRI, resolved via GET /api/v1/types
   label: z.string().min(1).max(200),
   properties: z.record(z.string(), z.unknown()).default({}),
 });
