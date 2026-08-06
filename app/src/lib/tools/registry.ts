@@ -174,7 +174,9 @@ const ChangeInputSchema = z.object({
 export const GRAPH_TOOLS = {
   search: tool({
     description:
-      "Hybrid (keyword + semantic) search over entities and wiki pages.\n" +
+      "Keyword search over entity labels, relation rationales, glossary\n" +
+      "terms and wiki paragraphs. Exact words only, no semantic matching:\n" +
+      "if a query returns nothing, try the house word for the thing.\n" +
       "Returns typed hits with IRIs. Start here when you don't know an IRI.",
     access: "read",
     permission: null,

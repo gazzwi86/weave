@@ -81,7 +81,7 @@ already open to Readers:
 
 | Tool | What it does |
 |---|---|
-| `search` | Hybrid (keyword + semantic) search over entities and wiki pages. Start here when you don't know an IRI. |
+| `search` | Keyword search over entity labels, relation rationales, glossary terms and wiki paragraphs. Exact words only. Start here when you don't know an IRI. |
 | `get_entity` | One entity by IRI: label, kind, description, typed relations, glossary terms, wiki link. |
 | `get_wiki_page` | One wiki page by path: markdown body + frontmatter. |
 | `neighborhood` | Entities within N hops (max 2) of an IRI, optionally filtered by connector. |
@@ -109,7 +109,12 @@ so, never reads as a complete one.
 
 ## 5. What's NOT here yet
 
-`search` degrades to keyword-only (`tsvector`, no embedding fusion) until an ingest
-pipeline starts populating `search_chunk.embedding`: see the `ponytail:` comment in
-`src/lib/mcp/store.ts`. Nothing currently writes to `search_chunk` at all, so `search`
-returns no hits until that lands; the query itself is real and ready for when it does.
+`search` is keyword-only: `tsvector`, no embedding fusion. `search_chunk.embedding`
+is NULL everywhere because no embedding provider is wired in this repo, and the tool
+description says keyword rather than hybrid for exactly that reason. The rows
+themselves are real. `migrations/0030_search_writer.sql` fills the table by trigger
+from entities, edge rationales, glossary terms and wiki paragraphs, in the same
+transaction as the write that changed them. Semantic recall needs three things and
+none of them is this query: an embedding model on the BYO-key path, a job that fills
+`embedding` where it IS NULL, and the RRF leg added to `SEARCH_SQL` in
+`src/lib/mcp/store.ts`.
