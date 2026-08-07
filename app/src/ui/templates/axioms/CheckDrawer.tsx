@@ -265,11 +265,16 @@ export function CheckDrawer({
           placeholder="Describe the rule in plain language — “every dataset must carry a data classification”"
           className="min-h-[54px] flex-1 resize-y border-none bg-transparent text-md text-text outline-none placeholder:text-text-subtle"
         />
+        {/* aria-disabled, never the native attribute: the reason lives in
+            DraftNotices just below and a native disable takes the button out of
+            the tab order, so a keyboard user never reaches the explanation.
+            `drafting` is a real in-flight state, so it keeps disabling. */}
         <Button
           onClick={() => {
             void draft();
           }}
-          disabled={aiDisabled || drafting}
+          disabled={!aiDisabled && drafting}
+          {...(aiDisabled ? { "aria-disabled": true as const } : {})}
         >
           <Icon name="zap" size={12} />
           {drafting ? "Drafting…" : "Draft with AI"}
