@@ -367,35 +367,33 @@ function QueuePanel({
         Connector scanning is not wired to real extraction yet — connecting a system
         (Settings → Integrations) does not by itself stage anything here.
       </p>
-      <button
-        type="button"
-        className={cx(
-          "mb-5 block w-full rounded-lg border border-dashed border-border-strong bg-surface px-6 py-7 text-center transition-colors",
-          gates.stage === undefined
-            ? "cursor-pointer hover:border-accent"
-            : "cursor-not-allowed opacity-50",
-        )}
-        {...gated(gates.stage, dropzoneNoteId)}
-        onClick={() => {
-          if (gates.stage !== undefined) return;
-          toast(
-            "info",
-            "Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here to stage changes for review.",
-          );
-        }}
+      {/*
+        These formats have no extractor yet (.SPEC.md §P6: unpdf and mammoth are
+        decided, not built). This used to be a clickable dropzone that toasted
+        "Demo — … would stage changes for review", beside a real uploader that
+        takes .md and .txt, which is the canned tier P6 removed everywhere else.
+        It states the truth now and gates like every other unavailable control.
+        A role reason outranks the format reason, per the same P6 decision.
+      */}
+      <div
+        className="mb-5 block w-full rounded-lg border border-dashed border-border-strong bg-surface px-6 py-7 text-center opacity-50"
+        {...gated(gates.stage ?? UNSUPPORTED_FORMATS_REASON, dropzoneNoteId)}
       >
         <span className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-accent-soft text-accent">
           <Icon name="upload" size={20} />
         </span>
         <span className="block text-md font-semibold text-text">
-          Drop files — PDF, DOCX, CSV, XLSX, Turtle
+          PDF, DOCX, CSV and Turtle — not supported yet
         </span>
         <span className="mt-1 block text-md text-text-muted">
-          Weave reads what’s dropped here and proposes entities, links and mappings
+          Upload a .md or .txt file below and Weave proposes entities, links and mappings
           against the current model.
         </span>
-      </button>
-      <PermissionNote id={dropzoneNoteId} reason={gates.stage} />
+      </div>
+      <PermissionNote
+        id={dropzoneNoteId}
+        reason={gates.stage ?? UNSUPPORTED_FORMATS_REASON}
+      />
       <UploadSection
         uploadInputId={uploadInputId}
         uploads={uploads}
@@ -504,6 +502,10 @@ function QueuePanel({
     </>
   );
 }
+
+/** Stated on the format dropzone until an extractor exists for these types. */
+const UNSUPPORTED_FORMATS_REASON =
+  "Weave cannot extract these formats yet \u2014 upload .md or .txt below.";
 
 export function ImportTemplate({
   sources,

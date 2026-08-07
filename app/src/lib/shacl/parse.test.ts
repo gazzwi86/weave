@@ -6,7 +6,7 @@ import { literal, namedNode, quad, Store } from "oxigraph";
 import { describe, expect, it } from "vitest";
 
 import { renderShapeToQuads, shapeIri, type ShapeRow } from "./render";
-import { parseShapes, pathText } from "./parse";
+import { parseShapeMeta, parseShapes, pathText } from "./parse";
 import { ShaclError } from "./constraints";
 
 const SEED_PATH = path.join(import.meta.dirname, "../../../seed/data/governance.json");
@@ -152,5 +152,38 @@ describe("parseShapes", () => {
     expect(pathText(store, listHead)).toBe(
       "https://ont.bellbird.coffee/p1/https://ont.bellbird.coffee/p2",
     );
+  });
+});
+
+/*
+ * `parseShapeMeta` reads the UI-only header fields off a shape IRI. It sat at
+ * the CRAP ceiling (30.0, cyclomatic 5, zero coverage) after the axioms work,
+ * with nothing exercising it, even though it needs only a Store and is pure.
+ */
+describe("parseShapeMeta", () => {
+  it("reads targetLabel for every seeded shape, and source/note where present", () => {
+    const rows = seededRows();
+    const meta = parseShapeMeta(storeOf(rows));
+    expect(meta.size).toBe(rows.length);
+    for (const row of rows) {
+      const m = meta.get(shapeIri(row.id));
+      if (!m) throw new Error(`missing meta for ${row.id}`);
+      expect(m.targetLabel).toBe(row.targetLabel);
+      expect(m.source).toBe(row.source ?? null);
+      expect(m.note).toBe(row.note ?? null);
+    }
+  });
+
+  it("leaves the optional fields null rather than undefined when a shape omits them", () => {
+    const row = { ...seededRows()[0], id: "MetaBareShape", source: null, note: null };
+    const m = parseShapeMeta(storeOf([row])).get(shapeIri(row.id));
+    if (!m) throw new Error("missing meta for MetaBareShape");
+    expect(m.source).toBeNull();
+    expect(m.note).toBeNull();
+    expect(m.targetLabel).toBe(row.targetLabel);
+  });
+
+  it("returns an empty map for a policy store holding no shapes", () => {
+    expect(parseShapeMeta(new Store()).size).toBe(0);
   });
 });
