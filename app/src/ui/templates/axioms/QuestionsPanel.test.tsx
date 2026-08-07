@@ -87,11 +87,16 @@ function urlOf(input: RequestInfo | URL): string {
   return input.url;
 }
 
-function stubFetch() {
+function stubFetch(role = "owner") {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = urlOf(input);
     if (url.endsWith("/run")) {
       return Promise.resolve(new Response(JSON.stringify(RESULTS)));
+    }
+    // The panel fetches its own slice, so it also owns `useGates`' members call:
+    // the create and run controls are Steward-gated and read the role from here.
+    if (url.includes("/api/v1/members")) {
+      return Promise.resolve(new Response(JSON.stringify([{ you: true, role }])));
     }
     return Promise.resolve(new Response(JSON.stringify({ questions: QUESTIONS })));
   });
@@ -194,5 +199,34 @@ describe("QuestionsPanel", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
+  });
+});
+
+describe("QuestionsPanel gating", () => {
+  /*
+   * This panel fetches its own slice and so inherits no `editGate` from the
+   * template, unlike the props-driven Statements and Checks tabs. It asked for
+   * no gate at all, so a Reader saw a live "New question" and could start a
+   * model run from "Run all".
+   */
+  it("gates New question and Run all for a role that cannot author shapes", async () => {
+    stubFetch("reader");
+    renderPanel();
+    const newQuestion = await screen.findByRole("button", { name: /New question/ });
+    expect(newQuestion.getAttribute("aria-disabled")).toBe("true");
+    const runAll = screen.getByRole("button", { name: /Run all/ });
+    expect(runAll.getAttribute("aria-disabled")).toBe("true");
+    // Native disabled would take the reason out of the tab order with it.
+    expect((runAll as HTMLButtonElement).disabled).toBe(false);
+    expect(document.getElementById("questions-panel-note")?.textContent ?? "").toMatch(
+      /Steward/,
+    );
+  });
+
+  it("leaves both live for a Steward", async () => {
+    stubFetch("steward");
+    renderPanel();
+    const newQuestion = await screen.findByRole("button", { name: /New question/ });
+    expect(newQuestion.getAttribute("aria-disabled")).toBeNull();
   });
 });

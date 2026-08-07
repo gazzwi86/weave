@@ -11,12 +11,15 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorPane } from "@ui/templates/async-panes/ErrorPane";
 import { LoadingPane } from "@ui/templates/async-panes/LoadingPane";
 import { SettingsIntegrationsTemplate } from "@ui/templates/settings/SettingsIntegrationsTemplate";
+
+import { useGates } from "../../useGates";
 import { useWorkspaceNameOrFallback } from "@ui/templates/workspace-shell/WorkspaceNameContext";
 
 import { api, toProblem } from "@/lib/api/client";
 import type { IntegrationsResponse } from "@/lib/schemas/integrations";
 
 export default function SettingsIntegrationsRoute() {
+  const gates = useGates();
   const workspaceName = useWorkspaceNameOrFallback();
   const query = useQuery({
     queryKey: ["integrations"],
@@ -33,6 +36,7 @@ export default function SettingsIntegrationsRoute() {
     <SettingsIntegrationsTemplate
       workspaceName={workspaceName}
       integrations={query.data.data.integrations}
+      gates={gates}
     />
   );
 }

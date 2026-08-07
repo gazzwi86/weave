@@ -135,9 +135,12 @@ export function AgentPermissionsCard() {
       {state.selected.size > 0 && (
         <div className="mb-2 flex items-center gap-2 text-sm">
           <span>{state.selected.size} selected</span>
+          {/* `gated()` alone, never `disabled` beside it: the native attribute wins,
+              takes the control out of the tab order, and strands the
+              PermissionNote above that `aria-describedby` points at. Button
+              swallows the click, so a gated control is inert either way. */}
           <Button
             size="sm"
-            disabled={reason !== undefined}
             {...gated(reason, NOTE)}
             onClick={() => {
               setSelected("agentExecutable", true);
@@ -148,7 +151,6 @@ export function AgentPermissionsCard() {
           </Button>
           <Button
             size="sm"
-            disabled={reason !== undefined}
             {...gated(reason, NOTE)}
             onClick={() => {
               setSelected("agentExecutable", false);

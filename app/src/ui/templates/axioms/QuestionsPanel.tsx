@@ -8,8 +8,10 @@ import { Button } from "@ui/atoms/Button";
 import { cx } from "@ui/atoms/cx";
 import { Icon } from "@ui/atoms/Icon";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
+import { useGates } from "@/app/(workspace)/useGates";
 import { api } from "@/lib/api/client";
 import type {
   CompetencyQuestionsResponse,
@@ -46,6 +48,15 @@ function rowLabel(r: { passed: boolean; inert: boolean }): "pass" | "inert" | "f
  */
 export function QuestionsPanel() {
   const { toast } = useToast();
+  /*
+   * This panel fetches its own slice rather than taking props, so unlike the
+   * Statements and Checks tabs it inherits no `editGate` from the template and
+   * has to ask for one. It did not, so a Reader saw a live "New question" and
+   * "Run all" ran a model call for a role that may not author anything.
+   */
+  const gates = useGates();
+  const reason = gates.shape;
+  const noteId = "questions-panel-note";
   const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [seed, setSeed] = useState<QuestionDrawerSeed | null>(null);
@@ -156,19 +167,22 @@ export function QuestionsPanel() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="line" size="md" onClick={openNew}>
+          <Button variant="line" size="md" {...gated(reason, noteId)} onClick={openNew}>
             <Icon name="tag" size={14} /> New question
           </Button>
           <Button
             variant="gradient"
             size="md"
-            disabled={runQuery.isFetching}
+            // Only a real in-flight disable, never the gate: `gated()` carries that.
+            disabled={reason === undefined && runQuery.isFetching}
+            {...gated(reason, noteId)}
             onClick={() => void runQuery.refetch()}
           >
             <Icon name="zap" size={14} /> {runQuery.isFetching ? "Running…" : "Run all"}
           </Button>
         </div>
       </div>
+      <PermissionNote id={noteId} reason={reason} className="mb-3" />
 
       {ordered.length === 0 ? (
         <EmptyState icon="shield" title="No competency questions yet">

@@ -62,7 +62,7 @@ export const ConnectFlow: Story = {
     await userEvent.click(connects2[connects2.length - 1]);
     await waitFor(async () => {
       await expect(
-        canvas.getByText(/connected — first metadata sync queued/),
+        canvas.getByText(/saved on this screen\. No connector runs yet/),
       ).toBeVisible();
     });
   },
@@ -78,7 +78,10 @@ export const ManageAndDisconnect: Story = {
     });
     await userEvent.click(canvas.getByRole("button", { name: "Sync now" }));
     await waitFor(async () => {
-      await expect(canvas.getByText(/sync complete — no schema changes/)).toBeVisible();
+      // Never a result: no connector runs, so there is nothing to report.
+      await expect(
+        canvas.getByText(/cannot scan .* yet — connector execution is backlog/),
+      ).toBeVisible();
     });
     await userEvent.click(canvas.getByRole("button", { name: "Disconnect" }));
     await waitFor(async () => {
@@ -88,7 +91,9 @@ export const ManageAndDisconnect: Story = {
     const disconnects = canvas.getAllByRole("button", { name: "Disconnect" });
     await userEvent.click(disconnects[disconnects.length - 1]);
     await waitFor(async () => {
-      await expect(canvas.getByText("Square POS disconnected.")).toBeVisible();
+      await expect(
+        canvas.getByText("Square POS removed from this screen."),
+      ).toBeVisible();
     });
   },
 };

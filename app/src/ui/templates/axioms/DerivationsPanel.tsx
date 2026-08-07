@@ -10,8 +10,10 @@ import { cx } from "@ui/atoms/cx";
 import { Spinner } from "@ui/atoms/Spinner";
 import { EmptyState } from "@ui/molecules/empty-state/EmptyState";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
 
+import { useGates } from "@/app/(workspace)/useGates";
 import { api, toProblem } from "@/lib/api/client";
 import type {
   ApplyRunResponse,
@@ -106,6 +108,13 @@ function useExcludeConfirm(
 }
 
 export function DerivationsPanel() {
+  /*
+   * Self-fetching panel, so no `editGate` arrives from the template. Applying a
+   * run stages a proposal, which is a Steward action, and this button asked
+   * nobody before doing it.
+   */
+  const gates = useGates();
+  const applyReason = gates.stage;
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -226,6 +235,7 @@ export function DerivationsPanel() {
           visible={showApply}
           pending={totalPending}
           busy={apply.isPending}
+          reason={applyReason}
           onApply={() => void apply.mutateAsync()}
         />
       </div>
@@ -297,23 +307,30 @@ function ApplyButton({
   visible,
   pending,
   busy,
+  reason,
   onApply,
 }: Readonly<{
   visible: boolean;
   pending: number;
   busy: boolean;
+  reason?: string;
   onApply: () => void;
 }>) {
   if (!visible) return null;
+  const noteId = "derivations-apply-note";
   return (
-    <Button
-      variant="gradient"
-      className="ml-auto"
-      disabled={busy || pending === 0}
-      onClick={onApply}
-    >
-      Apply {String(pending)} facts as one proposal
-    </Button>
+    <span className="ml-auto flex items-center gap-2">
+      <PermissionNote id={noteId} reason={reason} />
+      <Button
+        variant="gradient"
+        // The gate is `gated()`'s job; this only covers real in-flight state.
+        disabled={reason === undefined && (busy || pending === 0)}
+        {...gated(reason, noteId)}
+        onClick={onApply}
+      >
+        Apply {String(pending)} facts as one proposal
+      </Button>
+    </span>
   );
 }
 

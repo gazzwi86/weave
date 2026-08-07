@@ -9,6 +9,9 @@ import { StatusDot } from "@ui/atoms/StatusDot";
 import { TextInput } from "@ui/atoms/TextInput";
 import { IntegrationCard } from "@ui/molecules/integration-card/IntegrationCard";
 import { PageHeader } from "@ui/molecules/page-header/PageHeader";
+import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
+
+import type { Gates } from "../permissions";
 import { ConfirmModal } from "@ui/organisms/feedback/ConfirmModal";
 import { Drawer } from "@ui/organisms/feedback/Drawer";
 import { useToast } from "@ui/organisms/feedback/ToastProvider";
@@ -17,8 +20,16 @@ import { useToast } from "@ui/organisms/feedback/ToastProvider";
  * SettingsIntegrationsTemplate — the mock's `#sub-set-integrations`: the
  * IntegrationCard grid plus the connect drawer (name validation, host, key)
  * and the manage drawer (sync schedule, sync now, disconnect via the shared
- * ConfirmModal). Status changes are local demo state — the BFF integrations
- * slice is read-only.
+ * ConfirmModal). Status changes are LOCAL DEMO STATE: the BFF integrations slice
+ * is read-only and connector execution is backlog (.SPEC.md §10, "Managed
+ * connectors … Real connector execution is backlog"), which is why the screen
+ * exists while the actions do not.
+ *
+ * What that means for the copy, after the 2026-08-07 audit: nothing here may
+ * claim work happened. "Sync now" used to toast "sync complete — no schema
+ * changes", asserting a DIFF RESULT for a sync that never ran, and the status
+ * line read Connected regardless of the row. Both said the product had done
+ * something it cannot do, which is the canned tier P6 removed elsewhere.
  */
 export interface IntegrationRow {
   name: string;
@@ -35,6 +46,16 @@ export interface SettingsIntegrationsTemplateProps {
   /** Workspace display name — Better Auth's `organization.name`, fetched once by the shell. */
   workspaceName: string;
   integrations: readonly IntegrationRow[];
+  /** `gates.workspace` — connecting a source is a `settings:manage` action. */
+  gates?: Gates;
+}
+
+/** The dot beside a connection's status, so the drawer stops reading Connected
+ *  for a row that is not. */
+function statusColor(status: IntegrationRow["status"] | undefined): string {
+  if (status === "connected") return "var(--color-success)";
+  if (status === "error") return "var(--color-danger)";
+  return "var(--color-text-subtle)";
 }
 
 const ZapTile = (
@@ -48,11 +69,13 @@ function ConnectDrawer({
   target,
   onClose,
   onConnect,
+  reason,
 }: Readonly<{
   workspaceName: string;
   target?: IntegrationRow;
   onClose: () => void;
   onConnect: (name: string) => void;
+  reason?: string;
 }>) {
   const [name, setName] = useState<string>();
   const [nameError, setNameError] = useState<string>();
@@ -85,12 +108,18 @@ function ConnectDrawer({
           <Button variant="line" size="md" onClick={close}>
             Cancel
           </Button>
-          <Button variant="gradient" size="md" onClick={submit}>
+          <Button
+            variant="gradient"
+            size="md"
+            {...gated(reason, "integrations-connect-note")}
+            onClick={submit}
+          >
             Connect
           </Button>
         </>
       }
     >
+      <PermissionNote id="integrations-connect-note" reason={reason} className="mb-2" />
       <p className="mb-3.5 text-md leading-[1.55] text-text-muted">
         Weave reads metadata only — schemas, objects, sync timestamps.{" "}
         <b className="text-text">Read-only metadata sync</b>; it never writes to the
@@ -126,11 +155,13 @@ function ManageDrawer({
   onClose,
   onSyncNow,
   onDisconnect,
+  reason,
 }: Readonly<{
   target?: IntegrationRow;
   onClose: () => void;
   onSyncNow: () => void;
   onDisconnect: () => void;
+  reason?: string;
 }>) {
   const { toast } = useToast();
   return (
@@ -141,20 +172,31 @@ function ManageDrawer({
       onClose={onClose}
       footer={
         <div className="flex flex-1 items-center justify-between">
-          <Button className="text-danger" onClick={onDisconnect}>
+          <Button
+            className="text-danger"
+            {...gated(reason, "integrations-manage-note")}
+            onClick={onDisconnect}
+          >
             Disconnect
           </Button>
-          <Button variant="gradient" size="md" onClick={onSyncNow}>
+          <Button
+            variant="gradient"
+            size="md"
+            {...gated(reason, "integrations-manage-note")}
+            onClick={onSyncNow}
+          >
             Sync now
           </Button>
         </div>
       }
     >
+      <PermissionNote id="integrations-manage-note" reason={reason} className="mb-2" />
       <div className="mb-3.5">
         <span className="text-sm font-semibold text-text-muted">Status</span>
         <div className="mt-1 flex items-center gap-1.5 text-md text-text-muted">
-          <StatusDot color="var(--color-success)" size={7} />
-          Connected · last sync {target?.lastSync ?? "—"} · read-only metadata
+          <StatusDot color={statusColor(target?.status)} size={7} />
+          {target?.status === "connected" ? "Connected" : "Not connected"} · last sync{" "}
+          {target?.lastSync ?? "—"} · read-only metadata
         </div>
       </div>
       <Select
@@ -183,6 +225,7 @@ function ManageDrawer({
 export function SettingsIntegrationsTemplate({
   workspaceName,
   integrations,
+  gates = {},
 }: Readonly<SettingsIntegrationsTemplateProps>) {
   const { toast } = useToast();
   const [rows, setRows] = useState<readonly IntegrationRow[]>(integrations);
@@ -197,21 +240,20 @@ export function SettingsIntegrationsTemplate({
   const connect = (name: string) => {
     patch(name, { status: "connected", lastSync: "just now" });
     setConnectTarget(undefined);
-    toast("success", `${name} connected — first metadata sync queued.`);
+    toast("info", `${name} saved on this screen. No connector runs yet.`);
   };
 
   const syncNow = () => {
     const name = manageTarget?.name ?? "";
-    toast("info", `Syncing ${name} metadata…`);
-    patch(name, { lastSync: "just now" });
-    toast("success", `${name} sync complete — no schema changes.`);
+    // Never report a result: no sync runs, so there is nothing to report.
+    toast("info", `Weave cannot scan ${name} yet — connector execution is backlog.`);
   };
 
   const disconnect = () => {
     const name = manageTarget?.name ?? "";
     patch(name, { status: "available", lastSync: undefined });
     setManageTarget(undefined);
-    toast("success", `${name} disconnected.`);
+    toast("info", `${name} removed from this screen.`);
   };
 
   return (
@@ -243,6 +285,7 @@ export function SettingsIntegrationsTemplate({
       </div>
 
       <ConnectDrawer
+        reason={gates.workspace}
         workspaceName={workspaceName}
         target={connectTarget}
         onClose={() => {
@@ -251,6 +294,7 @@ export function SettingsIntegrationsTemplate({
         onConnect={connect}
       />
       <ManageDrawer
+        reason={gates.workspace}
         target={rows.find((r) => r.name === manageTarget?.name)}
         onClose={() => {
           setManageTarget(undefined);
