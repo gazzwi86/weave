@@ -4184,6 +4184,77 @@
       text-decoration: line-through;
       text-decoration-color: rgba(239, 68, 68, 0.5);
     }
+    /* impl-sync 2026-08-07: ChecksPanel.tsx's decision queue and single points
+       of failure. One row per finding, ranked, because an analyst needs a queue
+       and not a scoreboard. */
+    /* impl-sync 2026-08-07: DerivationsPanel.tsx's run bar — pick a run, apply
+       the whole run. */
+    .deriv-runbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: var(--sp-4);
+    }
+    .deriv-runbar-label {
+      font-size: var(--text-sm);
+      color: var(--text-subtle);
+    }
+    .deriv-run-select {
+      background: var(--raised);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: var(--text-sm);
+      padding: 6px 8px;
+    }
+    .deriv-apply {
+      margin-left: auto;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: var(--text-md);
+      font-weight: 600;
+    }
+    .page-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .ax-section-head {
+      font-size: var(--text-sm);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-subtle);
+      margin: 0 0 8px;
+    }
+    .ax-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 12px;
+      font-size: var(--text-xs);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .ax-row:last-child {
+      border-bottom: none;
+    }
+    .ax-row-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .linkish {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--text-subtle);
+      text-decoration: underline dotted;
+      cursor: pointer;
+      font-size: inherit;
+    }
     .health-strip {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -4599,6 +4670,60 @@
       line-height: 1;
       font-family: var(--font-mono);
       color: var(--accent);
+    }
+    /* impl-sync 2026-08-07: QuestionsPanel.tsx's score reads "4 / 9" with the
+       caption under it, and the actions sit on the right of the same card. */
+    .cq-score-nums {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cq-slash,
+    .cq-total {
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1;
+      font-family: var(--font-mono);
+      color: var(--text-subtle);
+    }
+    .cq-score-cap {
+      flex-basis: 100%;
+      margin-top: 6px;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+    .cq-score-actions {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+      align-self: center;
+    }
+    .cq-runall {
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-weight: 600;
+    }
+    .cq-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .cq-row:last-child {
+      border-bottom: none;
+    }
+    .cq-row-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cq-row-detail {
+      margin-top: 3px;
+      font-size: var(--text-xs);
+      color: var(--text-subtle);
     }
     /* ============ wave2c: integrations grid + PROV ledger/timeline ============ */
     .intg-grid {
@@ -9461,7 +9586,16 @@ SELECT ?entity WHERE {
             <div class="subscreen content-page" id="sub-axioms">
               <div class="content-inner">
                 <div class="page-eyebrow">Constitution</div>
-                <h1 class="page-title">Rules</h1>
+                <!-- impl-sync 2026-08-07: AxiomsTemplate.tsx's NEW_LABEL — the
+                 page header's primary action depends on the tab: "New statement"
+                 on Statements, "New rule" on Checks, and nothing at all on the
+                 other three, because a derivation comes from a run and a
+                 vocabulary axiom or a question is added from inside its own
+                 tab. -->
+                <div class="page-head-row">
+                  <h1 class="page-title">Rules</h1>
+                  <button class="ghost-btn" id="ax-new-btn" onclick="axNew()"></button>
+                </div>
                 <p class="page-sub">
                   Every rule the model carries, from the sentence it came from
                   to the thing that runs. Statements are the governing
@@ -9542,35 +9676,18 @@ SELECT ?entity WHERE {
                  GovernanceTemplate/#gov-rules; content untouched, only the tab
                  and route around it moved. -->
                 <div id="ax-checks" style="display: none">
-                  <div class="kpi-row">
-                    <div
-                      class="stat-card"
-                      title="A shape is one machine-checked rule — e.g. 'every dataset must carry a data classification'. Checked automatically on every save."
-                    >
-                      <div class="sv" id="rl-kpi-shapes">–</div>
-                      <div class="sl">active rules (shapes)</div>
-                    </div>
-                    <div
-                      class="stat-card"
-                      title="Serious breaches — the edit is rejected at save with a plain-English reason. Fix these before anything can publish."
-                    >
-                      <div class="sv bad" id="rl-kpi-viol">–</div>
-                      <div class="sl">violations — block saves</div>
-                    </div>
-                    <div
-                      class="stat-card"
-                      title="Worth fixing, not urgent — warnings are reported here and on Overview but never block a save or publish."
-                    >
-                      <div
-                        class="sv"
-                        style="color: var(--warn)"
-                        id="rl-kpi-warn"
-                      >
-                        –
-                      </div>
-                      <div class="sl">warnings — reported only</div>
-                    </div>
-                  </div>
+                  <!-- impl-sync 2026-08-07: ChecksPanel.tsx leads with a
+                   DECISION QUEUE, not a scoreboard. The three-integer KPI row
+                   that used to sit here is deleted: an analyst needs the list
+                   ranked by what it costs, and the counts were a number nobody
+                   could act on. Blast radius is out-degree over the `serving`
+                   connector, computed in store/governance.ts. -->
+                  <h6 class="ax-section-head">
+                    Decision queue — highest blast radius first
+                  </h6>
+                  <div class="table-card" id="rl-queue"></div>
+                  <h6 class="ax-section-head">Single points of failure</h6>
+                  <div class="table-card" id="rl-spof"></div>
                   <h6
                     style="
                       font-size: var(--text-sm);
@@ -19350,8 +19467,16 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
        axiomsDerive.ts's AXIOM_TABS/tabFromParam pick the same five ids in the
        same order (statements, checks, derivations, vocabulary, questions). */
       let axTabState = "statements";
+      const AX_NEW_LABEL = { statements: "New statement", checks: "New rule" };
+      function axNew() {
+        if (axTabState === "statements") openStatementDrawer();
+        else openRuleDrawer();
+      }
       function axTab(which) {
         axTabState = which;
+        const btn = document.getElementById("ax-new-btn");
+        btn.textContent = AX_NEW_LABEL[which] || "";
+        btn.style.display = AX_NEW_LABEL[which] ? "" : "none";
         document
           .querySelectorAll("#sub-axioms .tab")
           .forEach((t) =>
@@ -19581,44 +19706,101 @@ WHERE {
      terms it names: the enforceability check is "do these all exist?". A line the
      model cannot support saves anyway, flagged inert, and starts working the day
      its terms appear. */
+      /* impl-sync 2026-08-07: VocabularyPanel.tsx's AXIOM_TYPES, in its order,
+         with a `catches` count PER SENTENCE rather than a note per group — the
+         app counts what each axiom catches, not what the group does. Transitive
+         properties are NOT a group there: the reasoner runs owl:TransitiveProperty
+         as a builtin, but the vocabulary editor does not author one. */
       const VOCAB = [
         {
-          kind: "disjoint",
+          kind: "disjointWith",
           type: "Disjoint classes",
-          note: "catches 0",
           lines: [
             {
+              id: "v-actor-component",
+              text: "Nothing is both an Actor and a Component.",
+              terms: ["Actor", "Component"],
+              catches: 14,
+            },
+            {
               id: "v-task-gateway",
-              text: "Nothing is both a Task and a Gateway",
+              text: "Nothing is both a Task and a Gateway.",
               terms: ["Task", "Gateway"],
+              catches: 5,
             },
           ],
         },
         {
-          kind: "inverse",
+          kind: "inverseOf",
           type: "Inverse properties",
-          note: "derived 18 facts",
           lines: [
             {
               id: "v-owns-inverse",
-              text: "owns is the inverse of owned by",
-              terms: ["owns", "owned by"],
+              text: "Performed by is the inverse of Assignment.",
+              terms: ["Performed by", "Assignment"],
+              catches: 0,
             },
           ],
         },
         {
-          kind: "transitive",
-          type: "Transitive properties",
-          note: "derived 9 facts",
+          kind: "functionalProperty",
+          type: "Functional property",
           lines: [
             {
-              id: "v-part-of",
-              text: "part of chains upward",
-              terms: ["part of"],
+              id: "v-escalates",
+              text: "Escalates to has at most one value.",
+              terms: ["Escalates to"],
+              catches: 1,
+            },
+          ],
+        },
+        {
+          kind: "subClassOf",
+          type: "Subclass",
+          lines: [
+            {
+              id: "v-metric-data",
+              text: "Every Metric is a Data.",
+              terms: ["Metric", "Data"],
+              catches: 0,
+            },
+            {
+              id: "v-field-data",
+              text: "Every Field is a Data.",
+              terms: ["Field", "Data"],
+              catches: 1,
+            },
+          ],
+        },
+        {
+          kind: "equivalentClass",
+          type: "Equivalent classes",
+          lines: [
+            {
+              id: "v-domain-unit",
+              text: "Domain and business unit are the same thing.",
+              terms: ["Domain", "business unit"],
+              catches: 3,
             },
           ],
         },
       ];
+
+      /* impl-sync 2026-08-07: AXIOM_GLOSS (VocabularyPanel.tsx) — council
+         remediation T10, finding 3. Every jargon label carries a plain gloss and
+         a Bellbird example, rendered on the screen, never behind a hover. */
+      const VOCAB_GLOSS = {
+        disjointWith:
+          "Nothing in the model can be both at once. Example: a Barista and a Domain are disjoint — a role is never a domain.",
+        inverseOf:
+          "Two properties naming the same link from opposite ends. Example: Bellbird Coffee owns Square POS, so Square POS is owned by Bellbird Coffee — owns and owned by are inverses.",
+        functionalProperty:
+          "A property that can only point to one thing at a time. Example: each Order has exactly one Table, so table is a functional property.",
+        subClassOf:
+          "Every member of the first is automatically a member of the second. Example: every Barista is an Employee.",
+        equivalentClass:
+          "Two class names for exactly the same members. Example: marking Barista and Coffee Server equivalent means every Barista counts as a Coffee Server, and back again.",
+      };
       /* Everything the model actually knows the name of. The enforceability verdict
      is a set membership test against this, nothing cleverer. */
       const MODEL_TERMS = [
@@ -19637,6 +19819,18 @@ WHERE {
         "in suburb",
         "in region",
         "governed",
+        /* impl-sync 2026-08-07: the terms the seeded vocabulary axioms name.
+           Without them every sentence in VOCAB reads as inert, which is a real
+           state of this screen but not the state a seeded workspace is in. */
+        "Actor",
+        "Performed by",
+        "Assignment",
+        "Escalates to",
+        "Metric",
+        "Data",
+        "Field",
+        "Domain",
+        "business unit",
       ];
       /* A competency question is a saved query the model must be able to answer.
      `fix` names the screen that closes the gap. `inert` means the question itself
@@ -19681,7 +19875,9 @@ WHERE {
      by `weave:*` operation policy properties. app/src/ui/templates/settings/
      AgentPermissionsCard.tsx exists with this exact bulk-edit matrix, but no
      settings page renders it yet (checked: not in SettingsModelsTemplate.tsx or
-     any settings/*/page.tsx) — a built, unwired component, not a shipped screen. */
+     any settings page route) — a built, unwired component, not a shipped screen.
+     Do not write a glob with a star-slash in a block comment here: it closes the
+     comment, and the whole prototype stops running. That shipped once. */
       const AGENT_TASKS = [
         {
           id: "answer-question",
@@ -19754,9 +19950,40 @@ WHERE {
         /* The listed facts are a sample of `total`; the excluded ones come off it. */
         return d.total - d.facts.filter((f) => f.excluded).length;
       }
+      /* impl-sync 2026-08-07: the run picker's options. A run is identified by
+         when it started and how it ended, exactly as DerivationsPanel.tsx
+         renders it (`${run.startedAt} — ${run.status}`). */
+      const DERIV_RUNS = [
+        { startedAt: "2026-08-07T03:17:50.517Z", status: "done" },
+        { startedAt: "2026-08-06T19:02:11.004Z", status: "done" },
+        { startedAt: "2026-08-06T08:44:03.912Z", status: "degraded" },
+      ];
+
+      function derivApplyRun() {
+        const n = DERIVATIONS.reduce((t, d) => t + derivApplyCount(d), 0);
+        toast(
+          "success",
+          `Staged ${n} derived facts as one proposal. A person merges it, same as any other change.`,
+        );
+      }
+
       function buildDerivations() {
         document.getElementById("ax-derivations").innerHTML =
-          `<p class="page-sub" style="margin-top:0;">A derivation works out new facts from facts already in the model. Nothing is written until you apply a run, and a run applies as one proposal.</p>` +
+          `<p class="page-sub" style="margin-top:0;">A derivation works out new facts from facts already in the model. Nothing is written until a run is applied, and a run applies as one proposal.</p>` +
+          /* impl-sync 2026-08-07: DerivationsPanel.tsx picks a RUN and applies
+             the whole run as one proposal. Apply is not per rule: a run is the
+             unit a person reviews and the unit that stages. The cards below
+             group that run's facts by the rule that concluded them. */
+          `<div class="deriv-runbar">
+            <label class="deriv-runbar-label" for="deriv-run">Run</label>
+            <select id="deriv-run" class="deriv-run-select">${DERIV_RUNS.map(
+              (r) => `<option>${r.startedAt} — ${r.status}</option>`,
+            ).join("")}</select>
+            <button class="btn-grad deriv-apply" onclick="derivApplyRun()">Apply ${DERIVATIONS.reduce(
+              (n, d) => n + derivApplyCount(d),
+              0,
+            )} facts as one proposal</button>
+          </div>` +
           DERIVATIONS.map((d) => {
             const excluded = d.facts.filter((f) => f.excluded).length;
             const facts = d.facts
@@ -19782,12 +20009,11 @@ WHERE {
       <p class="cell-desc" style="margin:0 0 8px;">${d.sentence}</p>
       <div class="dc-stats"><span>fires on <b>${d.total}</b> facts across <b>${d.entities}</b> entities</span><span><b>${excluded}</b> excluded</span></div>
       <details class="deriv-facts">
-        <summary>Preview the ${d.total} facts</summary>
+        <summary>Preview ${d.total} facts — keeping ${derivApplyCount(d)}</summary>
         ${facts}
       </details>
       <div style="display:flex; gap:8px;">
         <button class="ghost-btn" style="height:28px;" onclick="openRuleEditor('${d.id}')">Edit rule and re-preview</button>
-        <button class="btn-grad" style="padding:7px 14px; border-radius:7px; font-size:var(--text-md); font-weight:600;" onclick="derivApply('${d.id}')">Apply ${derivApplyCount(d)} facts as one proposal</button>
       </div>
     </div>`;
           }).join("");
@@ -19826,16 +20052,16 @@ WHERE {
       }
       function buildVocabulary() {
         document.getElementById("ax-vocabulary").innerHTML =
-          `<p class="page-sub" style="margin-top:0;">What the types mean, said as sentences. These feed the reasoner and the checks alike.</p>` +
+          `<p class="page-sub" style="margin-top:0;">OWL axioms, one sentence per group member — disjoint classes, inverse and functional properties, subclasses, equivalent classes. An axiom is an ordinary fact: every edit stages a proposal like any other change. A sentence naming a term the model doesn’t have yet still saves, marked <span class="pill">inert</span> — it never runs until that term exists.</p>` +
           VOCAB.map(
             (g) => `<div class="doc-card" style="margin-bottom:10px;">
-      <div class="dc-head"><b>${g.type}</b><span class="pill">${g.lines.length}</span>
-        <span class="mono" style="margin-left:auto; font-size:var(--text-2xs); color:var(--text-subtle);">${g.note}</span></div>
+      <div class="dc-head"><b>${g.type}</b><span class="pill">${g.lines.length}</span></div>
       ${g.lines
         .map((l) => {
           const v = enforceableVocab(l.terms);
           return `<div class="fact-row">
-          <span style="flex:1; min-width:0;${v.ok ? "" : " color:var(--text-subtle);"}">${l.text}${v.ok ? "" : ` <span class="pill" title="${v.why}">inert</span>`}</span>
+          <span style="flex:1; min-width:0;${v.ok ? "" : " color:var(--text-subtle);"}">${l.text}${v.ok ? "" : ` <span class="pill" title="${v.why}">inert</span>`}
+            <span class="mono" style="display:block; font-size:var(--text-2xs); color:var(--text-subtle);">catches ${l.catches}</span></span>
           <div class="row-actions">
             <button class="icon-btn" style="width:26px;height:26px;" onclick="openVocabDrawer('${g.kind}','${l.id}')" aria-label="Edit ${l.text}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pencil"/></svg></button>
             <button class="icon-btn" style="width:26px;height:26px;" onclick="vocabDelete('${l.id}')" aria-label="Delete ${l.text}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></button>
@@ -19843,6 +20069,7 @@ WHERE {
         })
         .join("")}
       <button class="ghost-btn" style="margin-top:9px;" onclick="openVocabDrawer('${g.kind}')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>Add ${g.type.toLowerCase()}</button>
+      <p style="margin:6px 0 0; font-size:var(--text-xs); color:var(--text-subtle);">${VOCAB_GLOSS[g.kind]}</p>
     </div>`,
           ).join("") +
           `<p class="hint">These are ordinary facts in the main graph. Edit them through a proposal, like any other fact.</p>`;
@@ -19869,32 +20096,56 @@ WHERE {
           "Removed from the vocabulary — staged on a proposal, like any other fact.",
         );
       }
+      /* impl-sync 2026-08-07: QuestionsPanel.tsx. A score of answered over total,
+         then one ROW per question: status first, the question, and underneath
+         either what the run returned ("Ran, expected N — got M rows.") or why it
+         could not run at all. An INERT question names a term the model does not
+         have, which is a different failure from running and finding nothing, so
+         its action is "Add the term" and a failing one's is "Inspect the data".
+         Nobody types an answer here: you close the gap and the row turns green. */
       function buildQuestions() {
         const pass = COMPETENCY.filter((c) => c.pass).length;
         document.getElementById("ax-questions").innerHTML =
-          `<div class="cq-score"><div class="n">41</div>
-      <div><b style="font-size:var(--text-base);">of 47 competency questions answered</b>
-      <div class="cell-desc">A competency question is a question the model must be able to answer. You do not answer it here: you close the gap it names, and it turns green by itself.</div></div></div>` +
-          `<div class="table-card"><table class="data-table"><thead><tr>
-      <th>Question</th><th style="width:90px;">Answered</th><th style="width:38%;">What is missing</th><th style="width:190px;"></th></tr></thead><tbody>` +
-          COMPETENCY.map(
-            (c) => `<tr>
-        <td class="cell-desc">${c.q}</td>
-        <td><span class="sev sev-${c.pass ? "normal" : c.inert ? "warning" : "violation"}" style="${c.pass ? "color:var(--success);" : ""}">${c.pass ? "pass" : c.inert ? "inert" : "fail"}</span></td>
-        <td class="cell-desc" style="color:${c.pass ? "var(--text-subtle)" : "var(--text-muted)"};">${c.gap || "—"}</td>
-        <td><div class="row-actions" style="justify-content:flex-end;">
-          ${c.fix ? `<button class="ghost-btn" onclick="cqFix('${c.id}')">${c.fix.label} →</button>` : ""}
-          <button class="ghost-btn" onclick="cqRun('${c.id}')">Run</button>
-          <button class="icon-btn" style="width:26px;height:26px;" onclick="openQuestionDrawer('${c.id}')" aria-label="Edit ${c.q}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pencil"/></svg></button>
-          <button class="icon-btn" style="width:26px;height:26px;" onclick="cqDelete('${c.id}')" aria-label="Delete ${c.q}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#i-trash"/></svg></button>
-        </div></td>
-      </tr>`,
-          ).join("") +
-          `</tbody></table></div>
-      <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
-        <button class="ghost-btn" onclick="openQuestionDrawer()"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><use href="#i-plus"/></svg>Add a question</button>
-        <span class="hint" style="margin:0;">Sampled from the 47 recorded questions. ${pass} of the ${COMPETENCY.length} shown pass. <b>Inert</b> means the question cannot run at all yet — a different problem from running and finding nothing.</span>
+          `<div class="cq-score">
+        <div class="cq-score-nums"><span class="n">${pass}</span><span class="cq-slash">/</span><span class="cq-total">${COMPETENCY.length}</span>
+          <div class="cq-score-cap">competency questions answered — is my model finished?</div>
+        </div>
+        <div class="cq-score-actions">
+          <button class="ghost-btn" onclick="openQuestionDrawer()">New question</button>
+          <button class="btn-grad cq-runall" onclick="cqRunAll()">Run all</button>
+        </div>
+      </div>` +
+          `<div class="table-card">` +
+          COMPETENCY.map((c) => {
+            const state = c.pass ? "PASS" : c.inert ? "INERT" : "FAILING";
+            const colour = c.pass
+              ? "var(--success)"
+              : c.inert
+                ? "var(--text-subtle)"
+                : "var(--danger)";
+            const detail = c.inert
+              ? /* the seeded gap text already opens with "Cannot run:" for some
+                   questions and not others, and the app prints the reason once */
+                c.gap.replace(/^cannot run:\s*/i, "cannot run: ")
+              : c.pass
+                ? ""
+                : `Ran, expected ${c.expected ?? 9} — got ${c.got ?? 3} rows.`;
+            return `<div class="cq-row">
+        <div style="min-width:0;">
+          <div class="cq-row-head"><span class="pill" style="color:${colour};">${state}</span><span>${c.q}</span></div>
+          ${detail ? `<div class="cq-row-detail">${detail}</div>` : ""}
+        </div>
+        <div class="row-actions" style="justify-content:flex-end; flex:none;">
+          ${c.pass ? "" : `<button class="ghost-btn" onclick="cqFix('${c.id}')">${c.inert ? "Add the term" : "Inspect the data"}</button>`}
+          <button class="ghost-btn" onclick="openQuestionDrawer('${c.id}')">Edit</button>
+          <button class="ghost-btn" onclick="cqDelete('${c.id}')">Delete</button>
+        </div>
       </div>`;
+          }).join("") +
+          `</div>`;
+      }
+      function cqRunAll() {
+        toast("info", `Ran ${COMPETENCY.length} questions. The score above is the result.`);
       }
       /* The gap is the point: send the person to the screen that closes it. */
       function cqFix(id) {
@@ -22479,10 +22730,73 @@ WHERE {
           : `Rules failing (SHACL) · ${plural(VIOLATION_COUNT, "violation")} · ${warn}`;
       }
 
+      /* impl-sync 2026-08-07: blastRadius/singlePointsOfFailure/rankViolations
+         (app/src/lib/store/governance.ts). Out-degree over the `serving`
+         connector: how many distinct things a node serves, and which nodes are
+         the ONLY source serving something. The prototype has no graph query, so
+         it counts the same edges off EDGES the canvas already carries. */
+      function servingOutDegree() {
+        const radius = {};
+        const sources = {};
+        /* EDGES rows are [source, target, connector] tuples, not objects. */
+        EDGES.filter((e) => e[2] === "serving").forEach(([src, tgt]) => {
+          (radius[src] = radius[src] || new Set()).add(tgt);
+          (sources[tgt] = sources[tgt] || new Set()).add(src);
+        });
+        return { radius, sources };
+      }
+
+      function buildDecisionQueue() {
+        const { radius, sources } = servingOutDegree();
+        const rows = [];
+        RULES.forEach((r) =>
+          r.fails.forEach((f) =>
+            rows.push({
+              sev: r.sev,
+              id: r.id,
+              node: f.node,
+              blast: (radius[f.node] || new Set()).size,
+            }),
+          ),
+        );
+        rows.sort((a, b) => b.blast - a.blast);
+        document.getElementById("rl-queue").innerHTML =
+          rows.length === 0
+            ? `<div class="ax-row" style="color:var(--text-subtle);">No open violations or warnings.</div>`
+            : rows
+                .slice(0, 10)
+                .map(
+                  (r) => `<div class="ax-row">
+        <span class="ax-row-main">
+          <span class="mono" style="color:var(--${r.sev === "violation" ? "danger" : "warn"});">${r.sev}</span>
+          <span class="mono">${r.id}</span>
+          <button class="linkish mono" onclick="openRuleInstance('${r.node}')">${r.node}</button>
+        </span>
+        <span class="mono" style="color:var(--text-subtle);" title="Blast radius — distinct things this node serves (the serving connector). Higher cost if it breaks.">blast radius ${r.blast}</span>
+      </div>`,
+                )
+                .join("");
+
+        const spof = Object.entries(sources)
+          .filter(([, srcs]) => srcs.size === 1)
+          .reduce((acc, [target, srcs]) => {
+            const only = [...srcs][0];
+            (acc[only] = acc[only] || []).push(target);
+            return acc;
+          }, {});
+        const spofRows = Object.entries(spof).sort((a, b) => b[1].length - a[1].length);
+        document.getElementById("rl-spof").innerHTML = spofRows
+          .map(
+            ([node, targets]) => `<div class="ax-row">
+        <span><button class="linkish mono" onclick="openRuleInstance('${node}')">${node}</button>
+        is the only source serving <span class="mono">${targets.join(", ")}</span> — no alternate.</span>
+      </div>`,
+          )
+          .join("");
+      }
+
       function buildRules() {
-        document.getElementById("rl-kpi-shapes").textContent = RULES.length;
-        document.getElementById("rl-kpi-viol").textContent = VIOLATION_COUNT;
-        document.getElementById("rl-kpi-warn").textContent = WARNING_COUNT;
+        buildDecisionQueue();
         /* impl-sync 2026-08-01: pass/fail is DERIVED, and both nouns pluralise
            (versionsDerive.ts — shaclComplianceLine/pluralWord). */
         document.getElementById("cur-ver-shacl").textContent = shaclLine();
@@ -26975,9 +27289,9 @@ WHERE {
              and the technique prompts lost their graph_context input with it. That
              snapshot was why an interview could not check a name the expert had just
              said, or notice an answer contradicting an existing edge. Each lookup
-             streams as an SSE `tool` event on the utterances route, and ChatThread.tsx
-             renders it as a quiet italic line above the typing dots (`toolNote`,
-             worded by AskTemplate.tsx's shared `toolLabel`) — a lookup writes no draft
+             streams as an SSE 'tool' event on the utterances route, and ChatThread.tsx
+             renders it as a quiet italic line above the typing dots ('toolNote',
+             worded by AskTemplate.tsx's shared 'toolLabel') — a lookup writes no draft
              text, so without it the thread shows three dots through real work. -->
         <div class="iv-thread" id="iv-thread">${IV_SESSION.map((m) => `<div class="cp-msg ${m.who === "sme" ? "user" : "ai"}">${m.text}</div>`).join("")}</div>
         ${claimCards}
