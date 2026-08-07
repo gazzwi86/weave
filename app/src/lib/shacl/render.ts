@@ -13,7 +13,7 @@
  * that has to agree with this convention; flag it there if it does not fit.
  *
  * `targetLabel`, `source` and `note` are Weave UI metadata, not SHACL vocabulary,
- * and are not modelled by any of the seven constraint components — they round-trip
+ * and are not modelled by any of the eight constraint components — they round-trip
  * through custom `https://weave.io/ontology/{targetLabel,source,note}` predicates
  * on the shape IRI itself (never inside the `sh:property` blank node, which is
  * real SHACL and stays exactly that).
@@ -103,7 +103,7 @@ const MAX_INCLUSIVE_RE = /sh:maxInclusive\s+(-?\d+(?:\.\d+)?)/;
 const CLASS_RE = /^sh:class\s+([^\s[\]]+)$/;
 
 /**
- * The mini-language's second clause → one of the seven components. Widened
+ * The mini-language's second clause → one of the eight components. Widened
  * from `shapes.ts`'s two (§8.2): every seeded shape today still only uses
  * `sh:minCount`/`sh:hasValue`, but a shape authored through the rule drawer's
  * other five components must render, not just validate.

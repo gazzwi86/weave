@@ -28,7 +28,7 @@ import type { PathSpec } from "./constraints";
  * `targets` is the shape's already-resolved denominator (`ShapeReport.targets`).
  * `path` is `null` for a path shape this executor cannot run as a single
  * predicate (a sequence, alternative, or `sh:zeroOrMorePath` — outside the
- * seven components' scope, §8.2) — `CompiledShape.path` is always a real
+ * eight components' scope, §8.2) — `CompiledShape.path` is always a real
  * `PathSpec` today (`parse.ts` throws before producing anything else), so in
  * practice this branch is exercised directly by this module's own tests, not
  * yet reachable through `validateGraph`.

@@ -10962,6 +10962,12 @@ Every dataset and field must carry a data classification.</textarea>
                 </div>
                 <div style="display: flex; gap: 12px">
                   <div class="field" style="flex: 1">
+                    <!-- impl-sync 2026-08-07: six types, matching
+                     ConstraintTypeSchema in app/src/lib/schemas/governance.ts.
+                     "custom SPARQL" was a seventh until the engine's refusal of
+                     it became visible: shacl/constraints.ts has no sh:sparql
+                     component and needs a real SHACL engine, so picking it
+                     failed at save. A drawer may only offer what runs. -->
                     <label>Constraint type</label>
                     <select id="rf-ctype" onchange="updateShaclPreview()">
                       <option value="required">required (sh:minCount 1)</option>
@@ -10970,7 +10976,6 @@ Every dataset and field must carry a data classification.</textarea>
                       <option value="pattern">pattern (regex)</option>
                       <option value="enum">one of a list (sh:in)</option>
                       <option value="range">value range</option>
-                      <option value="sparql">custom SPARQL</option>
                     </select>
                   </div>
                   <div class="field" style="width: 130px">
@@ -20272,7 +20277,6 @@ WHERE {
           pattern: 'sh:pattern "^[A-Z]{2,4}-\\\\d+$" ;',
           enum: 'sh:in ( "public" "internal" "restricted" ) ;',
           range: "sh:minInclusive 0 ;\n    sh:maxInclusive 100 ;",
-          sparql: 'sh:sparql [ sh:select """SELECT $this WHERE { … }""" ] ;',
         }[ct];
         document.getElementById("rf-shacl").textContent =
           `bellbird:${document.getElementById("rf-name").value || "NewShape"} a sh:NodeShape ;

@@ -72,20 +72,25 @@ describe("POST /api/v1/governance/rule", () => {
     expect(body.detail).toContain("did not validate");
   });
 
-  it("commits a non-'required' constraint type — T12 closed the gap, the engine now executes six of the seven", async () => {
+  it("commits a non-'required' constraint type — T12 closed the gap, the engine executes every type the drawer offers", async () => {
     const res = await post({ ...draft, constraintType: "datatype" });
     expect(res.status).toBe(201);
     const body = await jsonOf<Rule>(res);
     expect(body.constraint).toBe("sh:path bellbird:owner · sh:datatype xsd:string");
   });
 
-  it("400s sh:sparql — constraints.ts has no compiled component for it, by construction", async () => {
+  // `sparql` used to reach `constraintClause` and throw there, naming its
+  // missing component. It is no longer a constraint type at all: the drawer may
+  // only offer what the engine runs, so the schema refuses the word before any
+  // SHACL is rendered. A caller sending it looks like a caller sending nonsense,
+  // which is what it now is.
+  it("400s an unknown constraint type at the schema, sh:sparql included", async () => {
     const body = await expectProblem(
       await post({ ...draft, constraintType: "sparql" }),
       400,
       "https://weave.dev/problems/validation-failed",
     );
-    expect(body.detail).toContain("no compiled component");
+    expect(body.detail).toContain("did not validate");
   });
 
   it("400s sh:Info — shacl_shape has no lane to persist it", async () => {

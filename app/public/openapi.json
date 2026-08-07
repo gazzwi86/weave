@@ -2667,8 +2667,7 @@
                             "datatype",
                             "pattern",
                             "enum",
-                            "range",
-                            "sparql"
+                            "range"
                           ]
                         },
                         "severity": {

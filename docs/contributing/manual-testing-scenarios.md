@@ -254,8 +254,8 @@ teeth, and a `Violation` blocks the merge while a `Warning` only reports.
 - Retire a rule while its expander is open showing violations. Do the results
   clear?
 
-**Edge cases:** a rule whose message is 500 characters, `custom SPARQL` with
-a syntax error, merging a proposal with zero accepted changes.
+**Edge cases:** a rule whose message is 500 characters, a constraint type the
+API does not know, merging a proposal with zero accepted changes.
 
 ## Scenario 7: an AI interview and the wiki (7 min)
 

@@ -4,7 +4,7 @@
  * Same closed list as `constraints.ts`'s `Constraint`, same loud failure as
  * `shapes.ts` used to be: a `sh:NodeShape` this module cannot fully read
  * throws `ShaclError` rather than being silently skipped. `validateShape`
- * (validate.ts) needs nothing else from this widening — the seven-component
+ * (validate.ts) needs nothing else from this widening — the eight-component
  * SPARQL already lives in `constraints.ts`.
  *
  * `sh:targetClass` RECONCILIATION (flagged in render.ts's header as needing a

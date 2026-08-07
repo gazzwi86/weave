@@ -145,7 +145,6 @@ export const CONSTRAINT_LABELS: Readonly<Record<ConstraintType, string>> = {
   pattern: "pattern (regex)",
   enum: "one of a list (sh:in)",
   range: "value range",
-  sparql: "custom SPARQL",
 };
 
 const CONSTRAINT_BODY: Readonly<Record<ConstraintType, string>> = {
@@ -155,7 +154,6 @@ const CONSTRAINT_BODY: Readonly<Record<ConstraintType, string>> = {
   pattern: 'sh:pattern "^[A-Z]{2,4}-\\d+$" ;',
   enum: 'sh:in ( "public" "internal" "restricted" ) ;',
   range: "sh:minInclusive 0 ;\n    sh:maxInclusive 100 ;",
-  sparql: 'sh:sparql [ sh:select """SELECT $this WHERE { … }""" ] ;',
 };
 
 export interface RuleForm {

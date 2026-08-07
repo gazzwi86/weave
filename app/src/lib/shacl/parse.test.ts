@@ -80,7 +80,7 @@ describe("parseShapes", () => {
     expect(compiled.path.inverse).toBe(true);
   });
 
-  it("throws on a constraint component outside the seven", () => {
+  it("throws on a constraint component outside the eight", () => {
     const SH = "http://www.w3.org/ns/shacl#";
     const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
     const shape = "https://ont.bellbird.coffee/BogusShape";
@@ -111,7 +111,7 @@ describe("parseShapes", () => {
       quad(namedNode(prop), namedNode(`${SH}severity`), namedNode(`${SH}Violation`), g),
     );
     store.add(quad(namedNode(prop), namedNode(`${SH}message`), literal("nope"), g));
-    // sh:qualifiedValueShape: outside the seven components by construction.
+    // sh:qualifiedValueShape: outside the eight components by construction.
     store.add(
       quad(
         namedNode(prop),

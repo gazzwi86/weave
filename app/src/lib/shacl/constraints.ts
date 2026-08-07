@@ -1,10 +1,10 @@
 /**
- * The seven constraint components the rule drawer offers, as SPARQL over oxigraph
+ * The eight constraint components the validator runs, as SPARQL over oxigraph
  * (replaces the dependency audit that G1 made moot on 2026-08-04: no SHACL
  * engine ships, so this IS the engine).
  *
  * `validateShape` (validate.ts) used to hand-write this SPARQL for two components.
- * This generalises it to the seven and stops there: `sh:or`/`sh:and`/`sh:not`,
+ * This generalises it to the eight in `Constraint` below and stops there: `sh:or`/`sh:and`/`sh:not`,
  * `sh:node`, `sh:qualifiedValueShape` and `sh:sparql` need a real SHACL engine
  * (§8.5, trimmed after G1) and are refused BY CONSTRUCTION — `Constraint` below is
  * the closed list, so a component nobody has named yet is a TypeScript error at the

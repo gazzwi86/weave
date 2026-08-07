@@ -55,7 +55,11 @@ export const RuleSchema = z.object({
 });
 export type Rule = z.infer<typeof RuleSchema>;
 
-/** The constraint components the rule drawer can express, in its own order. */
+/** The constraint components the rule drawer can express, in its own order.
+ *  Exactly the six `shacl/constraints.ts` compiles: the drawer may not name a
+ *  seventh it would refuse. `sh:sparql` was that seventh until 2026-08-07 —
+ *  it has no compiled component and needs a real SHACL engine, so every author
+ *  who picked it got a `ShaclError` at save. */
 export const ConstraintTypeSchema = z.enum([
   "required",
   "minmax",
@@ -63,7 +67,6 @@ export const ConstraintTypeSchema = z.enum([
   "pattern",
   "enum",
   "range",
-  "sparql",
 ]);
 export type ConstraintType = z.infer<typeof ConstraintTypeSchema>;
 

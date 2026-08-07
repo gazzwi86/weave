@@ -388,11 +388,11 @@ export function shaclCounts(rules: readonly Rule[]): {
  * gives. Upgrade path: widen the mini-language to more than one clause, same
  * change `sh:and`/`sh:or` composite support would need anyway.
  *
- * `sh:sparql` still throws: `constraints.ts`'s header refuses it BY
- * CONSTRUCTION (`Constraint` has no sparql member) — custom SPARQL needs a
- * real SHACL engine that does not exist, so nothing here can honestly execute
- * one. Closing the gap for this type means the UI should stop offering it, not
- * that this function should pretend to run it.
+ * Every type this takes renders. `sh:sparql` used to reach here and throw,
+ * because `constraints.ts` refuses custom SPARQL BY CONSTRUCTION (`Constraint`
+ * has no sparql member) and a rule drawer offering it was a promise nothing
+ * kept. The UI stopped offering it on 2026-08-07 and the type left the enum, so
+ * this switch is exhaustive over exactly what the engine runs.
  */
 export function constraintClause(
   path: string,
@@ -413,12 +413,6 @@ export function constraintClause(
         return 'sh:in ( "public" "internal" "restricted" )';
       case "range":
         return "sh:minInclusive 0 ; sh:maxInclusive 100";
-      case "sparql":
-        throw new ShaclError(
-          `sh:sparql has no compiled component — constraints.ts refuses custom ` +
-            `SPARQL by construction (it needs a real SHACL engine, which does not ` +
-            `exist yet). Pick a different constraint type.`,
-        );
       default: {
         const exhaustive: never = constraintType;
         throw new ShaclError(`unknown constraint type: "${String(exhaustive)}"`);

@@ -9,7 +9,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { getPool, type Executor } from "../db/pool";
-import { renderShapeToQuads, ShaclError, shapeIri } from "../shacl";
+import { renderShapeToQuads, shapeIri } from "../shacl";
+import { ConstraintTypeSchema } from "../schemas/governance";
 import type { ConstraintType, Rule, StatementPatch } from "../schemas/governance";
 
 import {
@@ -191,10 +192,9 @@ describe("shaclCounts", () => {
 });
 
 describe("constraintClause", () => {
-  // Every type but "required" used to throw — T12 (council-remediation.md):
-  // the engine (shacl/constraints.ts) runs six of the seven components the
-  // drawer offers, so six of these must now produce a clause that actually
-  // renders, not a `ShaclError`.
+  // Every type but "required" used to throw — T12 (council remediation): the
+  // engine (shacl/constraints.ts) renders every type the drawer offers, so all
+  // six must produce a clause that actually renders, not a `ShaclError`.
   const RENDERABLE: readonly ConstraintType[] = [
     "required",
     "minmax",
@@ -221,8 +221,15 @@ describe("constraintClause", () => {
     ).not.toThrow();
   });
 
-  it("still refuses sh:sparql — constraints.ts has no compiled component for it", () => {
-    expect(() => constraintClause("classification", "sparql")).toThrow(ShaclError);
+  // The drawer may not name a constraint the engine refuses. `sh:sparql` had no
+  // compiled component in `shacl/constraints.ts` and never will without a real
+  // SHACL engine, so offering it was a promise nothing kept: every author who
+  // picked it got a `ShaclError` at save. The type is gone from the enum rather
+  // than left throwing, which makes `constraintClause`'s switch exhaustive over
+  // exactly what runs.
+  it("offers only constraints the engine runs, so every type renders", () => {
+    expect(ConstraintTypeSchema.options).toEqual(RENDERABLE);
+    expect(ConstraintTypeSchema.safeParse("sparql").success).toBe(false);
   });
 });
 
