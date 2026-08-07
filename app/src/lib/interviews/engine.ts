@@ -39,7 +39,7 @@ import {
   unfenceJson,
 } from "@/lib/ai/complete";
 import { modelTools } from "@/lib/ai/tools";
-import { AxiomProposalSchema, scoreAxiomCandidate } from "@/lib/axioms/propose";
+import { AxiomCandidateSchema, scoreAxiomCandidate } from "@/lib/axioms/propose";
 import type { Executor } from "@/lib/db/pool";
 import { resolvePrincipalForUser } from "@/lib/jobs/principal";
 import type { AgentPrincipal } from "@/lib/mcp/tokens";
@@ -261,36 +261,50 @@ const CandidateClaimSchema = z.object({
   confidence: z.number().min(0).max(1),
   unknown_type: z.string().optional(),
 });
-/*
- * The envelope is validated strictly; each claim inside is validated on its own.
+/**
+ * The items the model got right, with the malformed ones dropped and counted.
  *
- * `z.array(CandidateClaimSchema)` was a hard `parse` over the whole batch, so ONE
- * malformed field discarded every claim in the checkpoint AND, because the throw
- * propagates past `appendUtterance`, the expert's turn with it. Measured on
- * 2026-08-07: a model returned `unknown_type: false` instead of a string and the
- * whole checkpoint vanished, rail empty, nothing staged, the answer lost.
- *
- * Losing one badly-shaped claim is a model being sloppy. Losing what a person just
- * said is the product failing them, and it is not a trade worth making: this is an
- * elicitation tool whose scarcest input is the expert's attention.
+ * Generic because BOTH model passes in a checkpoint need it and only one had it:
+ * the axiom pass kept a whole-batch `parse` and a bare `JSON.parse`, and a shim
+ * run on 2026-08-07 proved the consequence. A reply that missed the envelope threw
+ * a ZodError out of the utterances route, so the turn produced no reply and no
+ * claims while the SME's own utterance had already been persisted. The transcript
+ * then showed two consecutive expert lines with the interviewer's turn simply
+ * gone.
  */
-const ClaimsSchema = z.object({ claims: z.array(z.unknown()) });
+export function usableItems<T>(
+  raw: unknown,
+  key: string,
+  item: z.ZodType<T>,
+): { items: T[]; dropped: number } {
+  const envelope = z.object({ [key]: z.array(z.unknown()) }).safeParse(raw);
+  if (!envelope.success) return { items: [], dropped: 0 };
+  const items: T[] = [];
+  let dropped = 0;
+  for (const candidate of envelope.data[key]) {
+    const one = item.safeParse(candidate);
+    if (one.success) items.push(one.data);
+    else dropped += 1;
+  }
+  return { items, dropped };
+}
+
+/** Model output is text before it is JSON, so a malformed body is not a crash. */
+export function parseModelJson(raw: string): unknown {
+  try {
+    return JSON.parse(unfenceJson(raw));
+  } catch {
+    return null;
+  }
+}
 
 /** The claims the model got right, with the malformed ones dropped and counted. */
 export function usableClaims(raw: unknown): {
   claims: z.infer<typeof CandidateClaimSchema>[];
   dropped: number;
 } {
-  const envelope = ClaimsSchema.safeParse(raw);
-  if (!envelope.success) return { claims: [], dropped: 0 };
-  const claims: z.infer<typeof CandidateClaimSchema>[] = [];
-  let dropped = 0;
-  for (const candidate of envelope.data.claims) {
-    const one = CandidateClaimSchema.safeParse(candidate);
-    if (one.success) claims.push(one.data);
-    else dropped += 1;
-  }
-  return { claims, dropped };
+  const { items, dropped } = usableItems(raw, "claims", CandidateClaimSchema);
+  return { claims: items, dropped };
 }
 
 export interface DistilledClaim {
@@ -326,7 +340,7 @@ export async function distillClaims(
     surface: "interview.claim",
     principal,
   });
-  const parsed = usableClaims(JSON.parse(unfenceJson(raw)) as unknown);
+  const parsed = usableClaims(parseModelJson(raw));
 
   const out: DistilledClaim[] = [];
   for (const c of parsed.claims) {
@@ -441,13 +455,20 @@ export async function draftAxiomsIfDue(
     surface: "axiom.propose",
     principal,
   });
-  const parsed = AxiomProposalSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
+  const parsed = usableItems(parseModelJson(raw), "axioms", AxiomCandidateSchema);
 
   const out: DistilledAxiom[] = [];
-  for (const candidate of parsed.axioms) {
+  for (const candidate of parsed.items) {
     const outcome = await scoreAxiomCandidate(x, sourceText, candidate);
-    if (outcome.status !== "pending") continue; // rejected — never staged, mirrors claims
     const proposalId = await ensureProposal(x, session);
+    /*
+     * A rejected candidate is STAGED as rejected, carrying the reason, rather
+     * than dropped. `scoreAxiomCandidate` already computes a `reviewNote` and
+     * nothing read it: the row, the note and the event all vanished, so a
+     * steward saw no trace of a candidate the model proposed and the engine
+     * refused. That is the same gap the ingest read path had, and the argument
+     * is the same one: the surface exists to tell a human why.
+     */
     await addProposalChange(
       proposalId,
       {
@@ -457,9 +478,16 @@ export async function draftAxiomsIfDue(
         note: candidate.body,
         quote: candidate.quote,
         confidence: candidate.confidence,
+        ...(outcome.status === "pending"
+          ? {}
+          : {
+              status: "rejected" as const,
+              reviewNote: outcome.reviewNote ?? "Refused by the axiom compiler.",
+            }),
       },
       x,
     );
+    if (outcome.status !== "pending") continue;
     // ponytail: the label stands in for a database id — nothing downstream
     // reads this record by id yet (no axiom SSE event, §19.9 non-goals). Add
     // the same "SELECT id … ORDER BY seq DESC LIMIT 1" trailing read
