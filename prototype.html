@@ -1514,6 +1514,11 @@
       color: var(--accent);
       border-color: var(--accent);
     }
+    /* mock-ahead 2026-08-07: the flat SVG below is the NO-WEBGL fallback, never a
+       mode a person can choose. Graph3D.tsx's own fallback draws the strata as
+       stacked bands with entity chips rather than a draggable whiteboard, so this
+       is the one part of Explore the prototype still renders differently, and only
+       on a machine with no WebGL at all. */
     .minimap {
       position: absolute;
       right: 16px;
@@ -3582,55 +3587,6 @@
       border-radius: 50%;
       flex: none;
     }
-    /* wave5: view switcher stacked directly above the minimap — bottom-right panel family */
-    .view-seg {
-      position: absolute;
-      right: 16px;
-      bottom: 124px;
-      width: 160px;
-      z-index: 21;
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      padding: 3px;
-    }
-    .exp-canvas.mode3d .view-seg {
-      bottom: 16px;
-    } /* minimap hides in 3D — the switcher takes its spot */
-    .view-seg .vs-label {
-      font-size: var(--text-2xs);
-      font-weight: 600;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-      color: var(--text-subtle);
-      padding: 0 4px 0 7px;
-    }
-    .view-seg button {
-      flex: 1;
-      background: none;
-      border: none;
-      color: var(--text-muted);
-      font-size: var(--text-sm);
-      font-weight: 600;
-      font-family: inherit;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      transition:
-        background 0.13s,
-        color 0.13s;
-    }
-    .view-seg button:hover {
-      color: var(--text);
-    }
-    .view-seg button.on {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
     /* stratum emphasis on canvas */
     .node .ninner {
       transition: transform 0.35s var(--ease-out);
@@ -5067,7 +5023,6 @@
       display: block;
     }
     .exp-canvas.mode3d > svg.graph,
-    .exp-canvas.mode3d .minimap,
     .graph3d .scene-tooltip {
       font-family: inherit !important;
       font-size: var(--text-md) !important;
@@ -5093,13 +5048,6 @@
     }
     .exp-canvas.mode3d .hint-3d {
       display: flex;
-    }
-    /* wave6c: 3D keeps the inspector — plus an explicit way back to 2D detail work */
-    #ins-2d {
-      display: none;
-    }
-    .exp-canvas.mode3d #ins-2d {
-      display: inline-flex;
     }
     /* wave6c: canvas first-load — hide the graph while it builds, spinner with a minimum dwell, then fade in */
     .canvas-loader {
@@ -6124,21 +6072,15 @@
      button on every route (app/src/ui/organisms/topbar/Topbar.tsx). The base
      .cmdbar-wrap rule above applies unchanged. */
 
-    /* impl-sync 2026-07-31: canvas chrome trimmed — control dock lost its New-entity button
-     (CanvasDock.tsx), KPI counts moved into the topbar (Topbar.tsx's ExploreCounts), and
-     there is no 2D|3D switcher — Graph3D.tsx is the only canvas
-     (app/src/ui/organisms/graph-canvas/Graph3D.tsx). Legend's own footer (custom filter +
-     meta) is unrelated and still renders, see LegendPanel.tsx. */
-    .exp-canvas .dock,
-    .exp-canvas .kpi-strip,
-    .exp-canvas .view-seg,
-    .legend .lg-foot {
-      display: none;
-    }
-    /* impl-sync 2026-07-31: one-way 3D — there is no 2D inspector escape route in
-     InspectorPanel.tsx (app/src/ui/templates/explore/InspectorPanel.tsx); Graph3D.tsx is
-     the only view, no automatic fallback UI to gate. */
-    .exp-canvas.mode3d #ins-2d {
+    /* impl-sync 2026-08-07: canvas chrome trimmed — control dock lost its New-entity
+     button (CanvasDock.tsx) and KPI counts moved into the topbar (Topbar.tsx's
+     ExploreCounts). The 2D|3D switcher and the inspector's "Inspect in 2D" escape
+     used to be HIDDEN here rather than deleted, which left both in the markup and
+     their handlers in the script for a year; they are gone now, along with exit3D.
+     Graph3D.tsx is the only canvas and there is no way out of it. The dock and the
+     legend's own footer (custom filter + meta) were hidden by this same rule and
+     should never have been: CanvasDock.tsx and LegendPanel.tsx both ship. */
+    .exp-canvas .kpi-strip {
       display: none;
     }
     /* mock-ahead: no palette entry opens an Assistant/chat surface in app (checked
@@ -6424,14 +6366,11 @@
       display: none;
     }
 
-    /* mock-ahead: ExploreTemplate.tsx keeps LegendPanel bottom-left (`absolute bottom-4
-     left-4`), not top-left — the ask bar/legend swap this comment describes never landed
-     (app/src/ui/templates/explore/ExploreTemplate.tsx). */
-    .legend {
-      top: 16px;
-      bottom: auto;
-      max-height: calc(100vh - 140px);
-    }
+    /* impl-sync 2026-08-07: LegendPanel sits bottom-left in app (`absolute bottom-4
+     left-4`, ExploreTemplate.tsx). An override here pinned it top-left for a
+     legend/ask-bar swap that never landed, while its own comment said the app did
+     the opposite — and once CanvasDock stopped being hidden, the two shared a
+     corner. The panel keeps the base bottom-left placement. */
 
     /* impl-sync 2026-07-31: the Explore bottom ask bar is DELETED — the ⌘K palette's Ask
      row is the one question input (CommandPalette.tsx synthesizes it live from the typed
@@ -7314,44 +7253,11 @@
                   <span id="canvas-loader-msg">Laying out the graph…</span>
                 </div>
 
-                <!-- control dock: New + one stack, one open panel — asides can't overlap -->
+                <!-- impl-sync 2026-08-07: CanvasDock.tsx — the Layers/Versions tab
+                 stack, one open panel so asides never overlap. Its New-entity split
+                 button is deleted here because it moved to Topbar.tsx in the header
+                 refit: a chrome-level control on every screen, not an Explore one. -->
                 <div class="dock">
-                  <div class="glass dock-new">
-                    <div class="split-btn" title="Add to the model">
-                      <button class="main-action" onclick="canvasNewEntity()">
-                        <svg
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.4"
-                          stroke-linecap="round"
-                        >
-                          <use href="#i-plus" />
-                        </svg>
-                        New entity
-                      </button>
-                      <button
-                        class="caret"
-                        aria-label="New — more options"
-                        onclick="toggleNewMenu()"
-                      >
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.4"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <use href="#i-chev-d" />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
                   <div class="glass dock-tabs" id="dock-tabs">
                     <button class="dock-tab" data-panel="layers">
                       <svg
@@ -7550,25 +7456,6 @@
                   </button>
                   <div class="ins-actions">
                     <button
-                      class="btn-line"
-                      id="ins-2d"
-                      onclick="exit3D()"
-                      title="Flatten to the 2D whiteboard with this node still selected"
-                    >
-                      <svg
-                        width="13"
-                        height="13"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <use href="#i-graph" /></svg
-                      >Inspect in 2D
-                    </button>
-                    <button
                       class="btn-grad"
                       onclick="showSub('instances', 'Entities')"
                     >
@@ -7673,32 +7560,17 @@
                         style="margin-top: 6px"
                       ></div>
                     </details>
+                    <!-- impl-sync 2026-08-07: LegendPanel.tsx's footer is the custom
+                     filter and the meta line, nothing else. The +/−/fit trio drove the
+                     flat SVG's viewBox; Graph3D.tsx orbits instead and ships no zoom
+                     control. -->
                     <div class="tools" style="margin-top: 6px">
                       <span id="legend-meta"></span>
-                      <div class="zoom">
-                        <button onclick="zoomGraph(0.8)" aria-label="Zoom in">
-                          +
-                        </button>
-                        <button onclick="zoomGraph(1.25)" aria-label="Zoom out">
-                          −
-                        </button>
-                        <button onclick="zoomGraph(0)" aria-label="Fit">
-                          ⤢
-                        </button>
-                      </div>
                     </div>
                   </div>
                 </div>
 
                 <!-- overlay key (shows when an overlay is active) -->
-
-                <!-- 2D|3D view switcher (views) — stacked directly above the minimap -->
-                <div class="glass view-seg" id="view-seg"></div>
-
-                <!-- minimap (indicator clamped inside plate) -->
-                <div class="glass minimap">
-                  <svg viewBox="0 0 148 88" id="minimap"></svg>
-                </div>
 
                 <!-- answer panel + ask bar -->
                 <!-- impl-sync 2026-07-31: the answer is REAL. AskPanel.tsx
@@ -17290,7 +17162,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         if (!t || !t.links.length) return;
         switchSection("constitution");
         showSub("explore", "Explore");
-        if (typeof mode3d !== "undefined" && mode3d) exit3D();
         document
           .querySelectorAll(".node")
           .forEach((g) =>
@@ -17723,7 +17594,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         v.value = "";
       }
 
-      /* ---- strata segmented control = FILTERS ONLY (2D|3D view switching lives in #view-seg) ---- */
+      /* ---- strata segmented control = FILTERS ONLY, same as ExploreTemplate.tsx's
+         StrataSeg: "All" then one button per stratum, each with its colour dot ---- */
       const STRATUM_OFFSET = {
         generics: -12,
         triggers: -4,
@@ -17739,13 +17611,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                 `<button class="${strataSel === id ? "on" : ""}" title="${s.desc}" onclick="setStratum('${id}')"><span class="sdot" style="background:${s.color};"></span>${s.label}</button>`,
             )
             .join("");
-      }
-      /* ---- 2D | 3D view switcher (wave4b split — mode3d/toggle3D are hoisted from the wave4c block below) ---- */
-      function buildViewSeg() {
-        document.getElementById("view-seg").innerHTML =
-          `<span class="vs-label">View</span>
-       <button class="${mode3d ? "" : "on"}" title="Flat whiteboard — drag nodes and edit detail" onclick="if(mode3d)toggle3D()">2D</button>
-       <button class="${mode3d ? "on" : ""}" title="Fly the four strata as 3D layers (WebGL) — click a node to inspect it in place" onclick="if(!mode3d)toggle3D()">3D</button>`;
       }
       function applyStratumOffsets() {
         document.querySelectorAll(".node .ninner").forEach((inner) => {
@@ -17877,8 +17742,13 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             : Math.min(Math.max(0, cy - VB.h / 2), 800 - VB.h);
         applyVB();
       }
+      /* impl-sync 2026-08-07: there is no minimap in app — nothing under
+         src/ui renders one, and Graph3D.tsx navigates by orbit and search
+         instead. The plate is deleted; these two functions no-op so the flat
+         fallback renderer below still runs unchanged. */
       function buildMinimap() {
         const mm = document.getElementById("minimap");
+        if (!mm) return;
         mm.innerHTML =
           NODES.map(
             (n) =>
@@ -19052,7 +18922,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         const gaps = glossaryGapNodes();
         switchSection("constitution");
         showSub("explore", "Explore");
-        if (typeof mode3d !== "undefined" && mode3d) exit3D();
         showTermChip(
           `${gaps.length} entities have no glossary term — look for the dashed badges; click one to draft a term with AI`,
         );
@@ -24808,9 +24677,13 @@ WHERE {
         });
       }
 
-      /* wave4b: 3D activation lives on the #view-seg 2D|3D switcher (buildViewSeg) — the strata seg is filters only */
-      function toggle3D() {
-        if (mode3d) return exit3D();
+      /* impl-sync 2026-08-07: there is ONE canvas. Graph3D.tsx is the whole of
+         Explore in the app, so the 2D whiteboard, the 2D|3D switcher and the
+         "Inspect in 2D" escape are all deleted here. This is the only entry
+         point and there is no way back out, which is what shipping looks like:
+         the strata segmented control filters, it does not switch renderer. */
+      function enterCanvas3D() {
+        if (mode3d) return;
         const probe = document.createElement("canvas");
         if (!(probe.getContext("webgl2") || probe.getContext("webgl")))
           return w4cFallbackToast();
@@ -25133,13 +25006,6 @@ WHERE {
         }
         if (cv.classList.contains("building"))
           canvasBuildingHide(); /* min dwell, then the 3D scene fades in */
-        buildViewSeg();
-      }
-      function exit3D() {
-        mode3d = false;
-        document.querySelector(".exp-canvas").classList.remove("mode3d");
-        if (graph3d) graph3d.pauseAnimation();
-        buildViewSeg();
       }
       /* ============ mock-ahead: focus — one node's neighbourhood, everything else ghosted ============
      Not built. Graph3D.tsx (app/src/ui/organisms/graph-canvas/Graph3D.tsx) only tracks
@@ -25259,7 +25125,7 @@ WHERE {
      (app/src/ui/organisms/graph-canvas/Graph3D.tsx) — 3D is simply the canvas, not a boot-time
      choice with a WebGL/CDN guard. */
       window.expCanvasLoaded = true; /* the 3D loader owns the first-paint spinner */
-      toggle3D();
+      enterCanvas3D();
 
       /* ============ wave5: glossary coverage panel · governance doc viewer · docked assistant ============ */
 
