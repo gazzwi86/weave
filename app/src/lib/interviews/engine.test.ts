@@ -9,6 +9,7 @@
  *    — .SPEC.md §10: never call the real model in tests.
  */
 import type { PoolClient } from "pg";
+import { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const complete = vi.hoisted(() => vi.fn());
@@ -44,6 +45,8 @@ import {
   assertAnswered,
   EmptyProbeError,
   usableClaims,
+  usableItems,
+  parseModelJson,
 } from "./engine";
 import { createSession, listUtterances } from "@/lib/store/interviews";
 import type { AgentPrincipal } from "@/lib/mcp/tokens";
@@ -537,5 +540,40 @@ describe("usableClaims", () => {
   it("returns nothing rather than throwing when the envelope itself is wrong", () => {
     expect(usableClaims({ notClaims: [] })).toEqual({ claims: [], dropped: 0 });
     expect(usableClaims("garbage")).toEqual({ claims: [], dropped: 0 });
+  });
+});
+
+describe("parseModelJson", () => {
+  /*
+   * Both checkpoint passes used a bare `JSON.parse`. A shim run proved the cost:
+   * the throw travelled out of the utterances route, so the turn produced no
+   * reply and no claims while the expert's own utterance was already saved, and
+   * the transcript showed two consecutive expert lines.
+   */
+  it("returns null instead of throwing on a body that is not JSON", () => {
+    expect(parseModelJson("I'm afraid I can't do that.")).toBeNull();
+    expect(parseModelJson("")).toBeNull();
+  });
+
+  it("still unfences a normal fenced reply", () => {
+    expect(parseModelJson('```json\n{"axioms":[]}\n```')).toEqual({ axioms: [] });
+  });
+});
+
+describe("usableItems", () => {
+  const schema = z.object({ label: z.string().min(1) });
+
+  it("salvages the well-formed items under any envelope key", () => {
+    const { items, dropped } = usableItems(
+      { axioms: [{ label: "ok" }, { label: 42 }, null] },
+      "axioms",
+      schema,
+    );
+    expect(items).toEqual([{ label: "ok" }]);
+    expect(dropped).toBe(2);
+  });
+
+  it("returns nothing rather than throwing when the reply could not be parsed", () => {
+    expect(usableItems(null, "axioms", schema)).toEqual({ items: [], dropped: 0 });
   });
 });
