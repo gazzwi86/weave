@@ -77,8 +77,7 @@ store logic count toward the headline number, not only components.
 
 **The threshold is never raised.** Over the line means refactor or add tests.
 
-Coverage floors are **MACHINE-ENFORCED** (`pnpm test`): statements 83 / branches 81 /
-functions 81 / lines 85, read from `app/gate-thresholds.json` by `vitest.config.ts` and
+Coverage floors are **MACHINE-ENFORCED** (`pnpm test`): statements 85 / branches 81 / functions 83 / lines 87, read from `app/gate-thresholds.json` by `vitest.config.ts` and
 guarded by the tripwire test. See `.SPEC.md` §11. Ratchet upward only.
 
 ## Mocking Strategy

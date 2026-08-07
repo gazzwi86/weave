@@ -92,24 +92,23 @@ All app screens live under `src/app/(workspace)/` (signed-in chrome) or
 `/api/v1/*` route except `health` requires a session. A role that lacks the capability
 gets a 403 problem document and sees the control disabled with a reason, not hidden.
 
-| Route                                                                               | Screen (template)                        | Notes                                             |
-| ----------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
-| `/overview`                                                                         | OverviewTemplate                         | landing, stratum tiles → `/entities?kind=…`       |
-| `/explore`                                                                          | ExploreTemplate                          | `?select=<node id>` pre-selects + opens inspector |
-| `/types`                                                                            | TypesTemplate                            |                                                   |
-| `/entities`                                                                         | EntitiesTemplate                         | `?kind=<kind id>` filter, server-side SCIM paging |
-| `/ask`                                                                              | AskTemplate                              | needs a model key, shows a connect-key state      |
-| `/wiki`                                                                             | WikiTemplate                             | `?page=<path>` opens a page directly              |
-| `/glossary`                                                                         | GlossaryTemplate                         | terms + coverage panel                            |
-| `/versions`                                                                         | VersionsTemplate                         | proposals, triple diffs, merge                    |
-| `/governance`                                                                       | GovernanceTemplate                       | `?tab=docs\|statements\|rules` deep link          |
-| `/drivers`                                                                          | DriversTemplate                          | goals view                                        |
-| `/import` · `/insights` · `/interviews`                                             | Import / Insights / Interviews templates | Tools group                                       |
-| `/activity` · `/activity/history` · `/activity/runs`                                | Activity templates                       | PROV-O ledger                                     |
-| `/notifications`                                                                    | NotificationsTemplate                    | rows navigate via the shared item-route map       |
-| `/settings` + `members` `notifications` `models` `billing` `integrations` `profile` | Settings templates                       | Members edits the real role                       |
-| `/sign-in` · `/sign-up` · `/check-email`                                            | Auth templates                           | Better Auth, outside the workspace chrome         |
-| `/api-docs`                                                                         | OpenAPI reader                           | reads `public/openapi.json`                       |
+| Route                                                                               | Screen (template)                        | Notes                                                                                               |
+| ----------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `/overview`                                                                         | OverviewTemplate                         | landing, stratum tiles → `/entities?kind=…`                                                         |
+| `/explore`                                                                          | ExploreTemplate                          | `?select=<node id>` pre-selects + opens inspector                                                   |
+| `/types`                                                                            | TypesTemplate                            |                                                                                                     |
+| `/entities`                                                                         | EntitiesTemplate                         | `?kind=<kind id>` filter, server-side SCIM paging                                                   |
+| `/ask`                                                                              | AskTemplate                              | needs a model key, shows a connect-key state                                                        |
+| `/wiki`                                                                             | WikiTemplate                             | `?page=<path>` opens a page directly                                                                |
+| `/glossary`                                                                         | GlossaryTemplate                         | terms + coverage panel                                                                              |
+| `/versions`                                                                         | VersionsTemplate                         | proposals, triple diffs, merge                                                                      |
+| `/rules` · `/axioms`                                                                | AxiomsTemplate                           | `?tab=checks\|derivations\|vocabulary\|questions`. `/governance` redirects here, kept for old links |
+| `/import` · `/insights` · `/interviews`                                             | Import / Insights / Interviews templates | Tools group                                                                                         |
+| `/activity` · `/activity/history` · `/activity/runs`                                | Activity templates                       | PROV-O ledger                                                                                       |
+| `/notifications`                                                                    | NotificationsTemplate                    | rows navigate via the shared item-route map                                                         |
+| `/settings` + `members` `notifications` `models` `billing` `integrations` `profile` | Settings templates                       | Members edits the real role                                                                         |
+| `/sign-in` · `/sign-up` · `/check-email`                                            | Auth templates                           | Better Auth, outside the workspace chrome                                                           |
+| `/api-docs`                                                                         | OpenAPI reader                           | reads `public/openapi.json`                                                                         |
 
 Sidebar and rail wiring lives in one place:
 `src/ui/templates/workspace-shell/workspaceNav.tsx`, which the chrome container
@@ -166,8 +165,8 @@ oxigraph projection is a derived read cache and a divergent one must not serve r
 
 ## Quality gates
 
-`pnpm gate` = `format:check && typecheck && lint && sast && test:unit && contract &&
-audit`, cheapest first. First failure stops the chain. It is the same command CI runs
+`pnpm gate` = `format:check && prose && typecheck && lint && sast && test:unit &&
+contract && audit`, cheapest first. First failure stops the chain. It is the same command CI runs
 (plus the slow suites below).
 
 - **crap**: `node scripts/crap.mjs`, threshold **30**, never raised: over the line
@@ -187,8 +186,10 @@ Not in `pnpm gate`, and where they do run:
 | `pnpm schema:test`                | manually, needs a live migrated database |
 
 Git hooks (`../.githooks`, wired by `core.hooksPath`) run the fast subset:
-pre-commit does a secret and PII scan of the staged diff plus ESLint on staged files,
-pre-push runs `lint`, `typecheck` and `test:unit`. Everything slower lives in CI.
+pre-commit scans the staged diff for credential shapes. Personal data patterns are
+deliberately not matched: they false-positive on this repo's own seed data plus ESLint on staged files,
+pre-commit also prose-lints staged markdown. pre-push runs `prose`, `lint`,
+`typecheck` and `test:unit`. Everything slower lives in CI.
 `WEAVE_SKIP_HOOKS=1` skips the slow hooks and `WEAVE_SKIP_SECRET_SCAN=1` skips the scan.
 See `../docs/standards/secrets-scanning.md`.
 
