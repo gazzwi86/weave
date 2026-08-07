@@ -41,6 +41,19 @@ vi.mock("./store", () => ({ search, getEntityByIri, neighborhood }));
 const openProposal = vi.hoisted(() => vi.fn());
 vi.mock("./open-proposal", () => ({ openProposal }));
 
+/*
+ * `propose_mutations` is ontology-bounded like ingest: a kind the ontology does
+ * not define is refused rather than staged. These tests run against fakes with no
+ * quads, so the lookup is mocked; `lookupDefinedMock` returning null is how a case
+ * exercises the refusal.
+ */
+const lookupDefinedMock = vi.fn(() =>
+  Promise.resolve("https://weave.io/ontology/kind/system"),
+);
+vi.mock("../store/resolve", () => ({
+  lookupDefined: (...args: unknown[]) => lookupDefinedMock(...(args as [])),
+}));
+
 const getUserName = vi.hoisted(() => vi.fn((id: string) => `Name for ${id}`));
 vi.mock("./tokens", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./tokens")>();
@@ -727,6 +740,25 @@ describe("MCP protocol surface (InMemoryTransport)", () => {
     expect(addProposalChange).toHaveBeenCalledTimes(2);
     const first = (result.content as { type: string; text: string }[])[0];
     expect(first.text).toContain('"proposalId":"p1"');
+  });
+
+  it("refuses a change naming a kind the ontology does not define", async () => {
+    findProposal.mockResolvedValueOnce({ id: "p1", status: "open" });
+    lookupDefinedMock.mockResolvedValueOnce(null as unknown as string);
+    const client = await connectedClient(CONTRIBUTOR);
+    const result = await client.callTool({
+      name: "propose_mutations",
+      arguments: {
+        proposalId: "p1",
+        changes: [
+          { entity: "x", kind: "quantum-flux-capacitor", note: "n", triples: oneTriple },
+        ],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(addProposalChange).not.toHaveBeenCalled();
+    const text = (result.content as { type: string; text: string }[])[0].text;
+    expect(text).toContain("propose the type first");
   });
 
   it("lists axioms with their rule bodies", async () => {

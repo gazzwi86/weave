@@ -13,9 +13,25 @@ const FORMATS = ["md", "txt", "pdf", "docx"] as const;
  * text nobody produced yet. The format is derived from the filename extension, not a
  * separate field — one source of truth for "what kind of file is this".
  */
+/*
+ * Upload ceilings. Every uploaded byte becomes model input, and the extraction
+ * prompt carries the document whole, so an unbounded body is an unbounded prompt
+ * against a BYO key. 2MB of text is far past any real policy document and well
+ * inside a long context; base64 carries the usual third of overhead. The refusal
+ * is an ordinary 400 with the field named, like any other schema failure.
+ */
+const MAX_TEXT_CHARS = 2_000_000;
+const MAX_BASE64_CHARS = Math.ceil((MAX_TEXT_CHARS * 4) / 3);
+
 export const UploadDocumentSchema = z.union([
-  z.object({ filename: z.string().min(1), text: z.string().min(1) }),
-  z.object({ filename: z.string().min(1), contentBase64: z.string().min(1) }),
+  z.object({
+    filename: z.string().min(1),
+    text: z.string().min(1).max(MAX_TEXT_CHARS),
+  }),
+  z.object({
+    filename: z.string().min(1),
+    contentBase64: z.string().min(1).max(MAX_BASE64_CHARS),
+  }),
 ]);
 export type UploadDocument = z.infer<typeof UploadDocumentSchema>;
 

@@ -189,7 +189,44 @@ async function nextAiTurn(
           surface: "interview.probe",
           principal,
         });
-  return appendUtterance(x, session.id, "ai", reply.trim());
+  return appendUtterance(x, session.id, "ai", assertAnswered(reply));
+}
+
+/**
+ * A probe reply is free prose, so there is no schema to hold it to. There is still
+ * one shape it must not have.
+ *
+ * `complete.ts` records the measurement: a weak model handed tool definitions can
+ * print a tool call as JSON in its TEXT instead of calling it. That is not an
+ * answer, and an interview persists what it gets as the interviewer's next
+ * question, so the blob would be shown to the expert as if a person had asked it
+ * and would then be read back as transcript on every later turn. Refuse it in the
+ * shape the surrounding code already uses for "this model cannot do the job":
+ * a named error naming the model's behaviour, not a truncated answer.
+ */
+export function assertAnswered(reply: string): string {
+  const text = reply.trim();
+  if (text === "") throw new EmptyProbeError("returned nothing");
+  const looksLikeToolCall =
+    /^[[{]/.test(text) &&
+    /"(?:name|function|tool_calls|arguments|parameters)"\s*:/.test(text);
+  if (looksLikeToolCall) {
+    throw new EmptyProbeError(
+      "printed a tool call as text instead of calling the tool, so it never asked a question",
+    );
+  }
+  return text;
+}
+
+/** The model produced no usable probe. Named so the route can report it honestly. */
+export class EmptyProbeError extends Error {
+  constructor(what: string) {
+    super(
+      `The interviewer model ${what}. Pick a model that handles tool calling in ` +
+        `Settings → Models: a small local model often cannot.`,
+    );
+    this.name = "EmptyProbeError";
+  }
 }
 
 /**
@@ -224,7 +261,37 @@ const CandidateClaimSchema = z.object({
   confidence: z.number().min(0).max(1),
   unknown_type: z.string().optional(),
 });
-const ClaimsSchema = z.object({ claims: z.array(CandidateClaimSchema) });
+/*
+ * The envelope is validated strictly; each claim inside is validated on its own.
+ *
+ * `z.array(CandidateClaimSchema)` was a hard `parse` over the whole batch, so ONE
+ * malformed field discarded every claim in the checkpoint AND, because the throw
+ * propagates past `appendUtterance`, the expert's turn with it. Measured on
+ * 2026-08-07: a model returned `unknown_type: false` instead of a string and the
+ * whole checkpoint vanished, rail empty, nothing staged, the answer lost.
+ *
+ * Losing one badly-shaped claim is a model being sloppy. Losing what a person just
+ * said is the product failing them, and it is not a trade worth making: this is an
+ * elicitation tool whose scarcest input is the expert's attention.
+ */
+const ClaimsSchema = z.object({ claims: z.array(z.unknown()) });
+
+/** The claims the model got right, with the malformed ones dropped and counted. */
+export function usableClaims(raw: unknown): {
+  claims: z.infer<typeof CandidateClaimSchema>[];
+  dropped: number;
+} {
+  const envelope = ClaimsSchema.safeParse(raw);
+  if (!envelope.success) return { claims: [], dropped: 0 };
+  const claims: z.infer<typeof CandidateClaimSchema>[] = [];
+  let dropped = 0;
+  for (const candidate of envelope.data.claims) {
+    const one = CandidateClaimSchema.safeParse(candidate);
+    if (one.success) claims.push(one.data);
+    else dropped += 1;
+  }
+  return { claims, dropped };
+}
 
 export interface DistilledClaim {
   id: string;
@@ -259,7 +326,7 @@ export async function distillClaims(
     surface: "interview.claim",
     principal,
   });
-  const parsed = ClaimsSchema.parse(JSON.parse(unfenceJson(raw)) as unknown);
+  const parsed = usableClaims(JSON.parse(unfenceJson(raw)) as unknown);
 
   const out: DistilledClaim[] = [];
   for (const c of parsed.claims) {

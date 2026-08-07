@@ -330,8 +330,12 @@ least-privilege service principal, distinct from any human session:
 - [ ] The first-sign-up bootstrap path grants Owner alone, and it must be a
       value the role vocabulary accepts.
 - [ ] A role change is Owner-only, and nobody can demote the last Owner in a
-      deployment. That state invariant lives in the UPDATE's own WHERE clause,
-      so two concurrent demotions cannot both pass, returning 409 `conflict`.
+      deployment, returning 409 `conflict`. The invariant lives in the UPDATE's
+      own WHERE clause, which is atomic for the row it writes. It is not enough on
+      its own: the clause reads a sibling row nothing locks, so `setMemberRole`
+      takes a transaction-scoped advisory lock and serialises role changes for the
+      deployment. Two concurrent demotions of the last two Owners could both pass
+      without it.
 - [ ] A successful role change appends a provenance activity in the same
       transaction.
 - [ ] SPARQL exposed via the API stays read-only by construction: an allowlist
