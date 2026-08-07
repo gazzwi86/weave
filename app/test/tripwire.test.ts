@@ -34,6 +34,30 @@ describe("gate tripwire", () => {
     }
   });
 
+  /*
+   * The floors are quoted in prose, and prose drifts. `testing-ts.md` carried
+   * three stale numbers after the 2026-08-07 ratchet, and the standards manifest
+   * could not catch it: that check proves the NAMED COMMAND exists, never that
+   * the sentence around it is true. §11 calls a claim without a gate a bug, so
+   * this is the gate for that claim. Raising a floor now means editing the
+   * document in the same commit, which is the loud diff the section asks for.
+   */
+  it("the documented coverage floors match the ones the build enforces", () => {
+    const t = JSON.parse(read("gate-thresholds.json")) as {
+      coverage: Record<string, number>;
+    };
+    const doc = readFileSync(
+      path.join(ROOT, "..", "docs", "standards", "testing-ts.md"),
+      "utf8",
+    );
+    for (const [key, value] of Object.entries(t.coverage)) {
+      expect(
+        doc.includes(`${key} ${String(value)}`),
+        `docs/standards/testing-ts.md must state ${key} ${String(value)}`,
+      ).toBe(true);
+    }
+  });
+
   it("crap.mjs no longer reads CRAP_MAX from the environment", () => {
     expect(read("scripts/crap.mjs")).not.toContain("process.env.CRAP_MAX");
   });

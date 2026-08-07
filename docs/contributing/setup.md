@@ -57,7 +57,7 @@ Commands you will use constantly (all from `app/`, full list in
 - `pnpm gate`, the quality gate: format, typecheck, lint, security scan,
   unit tests, contract check, dependency audit. **This must pass before any
   PR.**
-- `pnpm test`, unit tests alone, fast.
+- `pnpm test:unit`, unit tests alone, fast. (`pnpm test` is the slow one: it adds the Storybook browser project and enforces the coverage floors.)
 - `pnpm e2e`, Playwright against the running compose stack.
 - `pnpm storybook`, the component workbench.
 

@@ -8,13 +8,14 @@
 # Runs:
 #   1. ESLint on staged .ts/.tsx files under app/ (typescript-eslint strict,
 #      sonarjs complexity — docs/standards/linting.md, complexity.md).
-#   2. A secrets/PII scan of the staged diff (docs/standards/secrets-scanning.md)
+#   2. A secret scan of the staged diff (docs/standards/secrets-scanning.md).
+#      Credential shapes only: personal data is deliberately NOT matched, see below.
 #      — SME interview content makes this load-bearing, not decoration.
 #
 # Escape hatches — two, on purpose:
 #   WEAVE_SKIP_HOOKS=1        skips the *slow* gates (ESLint here, the whole suite
 #                             pre-push, the commit-msg format check).
-#   WEAVE_SKIP_SECRET_SCAN=1  skips the secret/PII scan below. Nothing else does.
+#   WEAVE_SKIP_SECRET_SCAN=1  skips the secret scan below. Nothing else does.
 #
 # One variable used to do both, which meant "this lint failure is noise, let me
 # push" also turned off secret detection for the same commit. Skipping a slow gate
@@ -27,7 +28,7 @@ set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 
-# ── 1. Secrets / PII scan on staged content ────────────────────────────────
+# ── 1. Secret scan on staged content ───────────────────────────────────────
 # Runs even under WEAVE_SKIP_HOOKS=1 — see the header.
 if [ "${WEAVE_SKIP_SECRET_SCAN:-}" = "1" ]; then
   echo "pre-commit: secret scan skipped (WEAVE_SKIP_SECRET_SCAN=1)"
