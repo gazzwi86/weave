@@ -214,12 +214,15 @@ describe("ImportTemplate", () => {
     expect(screen.queryByText(/Failed — Unreadable file/)).not.toBeNull();
   });
 
-  it("dropping the drop-zone button shows a demo toast", () => {
+  it("says the unextractable formats are unsupported rather than demoing them", () => {
     renderImport();
-    fireEvent.click(screen.getByText(/Drop files/));
-    expect(
-      screen.queryByText(/Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here/),
-    ).not.toBeNull();
+    // It used to be a button that toasted "Demo — …would stage changes for
+    // review" for formats with no extractor, next to a real .md/.txt uploader.
+    expect(screen.queryByText(/not supported yet/)).not.toBeNull();
+    expect(screen.queryByText(/^Demo —/)).toBeNull();
+    const panel = screen.getByText(/not supported yet/).closest("[aria-disabled]");
+    expect(panel?.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Weave cannot extract these formats yet/)).not.toBeNull();
   });
 
   it("renders document history rows with review-budget counts and a proposal link", () => {
@@ -250,11 +253,9 @@ describe("ImportTemplate", () => {
       onUploadFile,
       gates: { stage: "A Contributor stages changes — ask an Owner for the role." },
     });
-    fireEvent.click(screen.getByText(/Drop files/));
-    expect(
-      screen.queryByText(/Demo — drop a PDF, DOCX, CSV, XLSX or Turtle file here/),
-    ).toBeNull();
-    const dropzone = screen.getByText(/Drop files/).closest("button");
+    // The format panel states the truth and is inert: it was a clickable
+    // dropzone that toasted "Demo — …", beside a real uploader taking .md/.txt.
+    const dropzone = screen.getByText(/not supported yet/).closest("[aria-disabled]");
     expect(dropzone?.getAttribute("aria-disabled")).toBe("true");
     const input = screen.getByLabelText("Choose file…");
     const file = new File(["hello"], "notes.md", { type: "text/markdown" });
