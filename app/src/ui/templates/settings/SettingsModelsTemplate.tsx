@@ -282,7 +282,10 @@ function PricesCard({
   Pick<SettingsModelsTemplateProps, "prices" | "onSavePrices"> & { reason?: string }
 >) {
   const { toast } = useToast();
-  const key = (p: { provider: string; model: string }) => `${p.provider} ${p.model}`;
+  // The separator is written as an escape, never as a literal NUL byte. A raw
+  // NUL makes the whole file read as binary: grep skips it silently, which cost
+  // an audit real time before anyone noticed the file was invisible to search.
+  const key = (p: { provider: string; model: string }) => `${p.provider}\u0000${p.model}`;
   const [draft, setDraft] = useState<Record<string, [string, string]>>(() =>
     Object.fromEntries(
       prices.map((p) => [
