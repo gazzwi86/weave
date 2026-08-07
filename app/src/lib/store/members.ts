@@ -182,6 +182,24 @@ async function runSetRole(
   actor: string,
   callerEmail: string | null,
 ): Promise<SetRoleResult> {
+  /*
+   * Serialise role changes for the whole deployment before reading anything.
+   *
+   * The guard below is a WHERE clause, which makes it atomic with respect to the
+   * row it updates and NOT with respect to the sibling row its `EXISTS` reads.
+   * Two concurrent demotions of the last two Owners each lock their own row, each
+   * see the other Owner still in place under READ COMMITTED, and both commit,
+   * leaving a deployment with no Owner and no recovery short of SQL. That is the
+   * exact outcome §2 forbids.
+   *
+   * An advisory lock rather than `FOR UPDATE` on the sibling: two crossing
+   * demotions would take the two row locks in opposite orders and deadlock, and
+   * no constraint can express "at least one row matching a predicate" without a
+   * trigger. Role changes are rare, so one lock for all of them costs nothing.
+   * `pg_advisory_xact_lock` releases on commit or rollback, so no leak path.
+   */
+  await x.query(`SELECT pg_advisory_xact_lock(hashtext('weave:member_role'))`);
+
   const target = await x.query<{ id: string; role: string }>(MEMBER_OF_SQL, [id]);
   if (target.rowCount === 0) return { ok: false, reason: "no-member" };
   const previous = target.rows[0].role;

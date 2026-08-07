@@ -99,7 +99,9 @@ const buildAuth = () =>
     socialProviders: socialProvidersFromEnv(process.env),
 
     /*
-     * THE BOOTSTRAP (.SPEC.md §2 "RBAC"): first sign-up becomes Owner AND Steward.
+     * THE BOOTSTRAP (.SPEC.md §2 "RBAC"): the first sign-up becomes Owner, alone.
+     * It granted Owner and Steward together until ccf2fe1; the rank makes a paired
+     * grant meaningless, and the role vocabulary could not round-trip the pair.
      *
      * `user.create.after` and not the sign-in path: it fires once per account, for
      * email/password and every social provider alike, and it is the only moment at

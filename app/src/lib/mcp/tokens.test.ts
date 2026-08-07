@@ -4,7 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "../db/pool";
 
-import { getUserName, listTokens, mintToken, resolveToken, revokeToken } from "./tokens";
+import {
+  getUserName,
+  listTokens,
+  mintToken,
+  resolveToken,
+  revokeToken,
+  revokeTokenAsAdmin,
+} from "./tokens";
 
 function fakeExecutor(
   handler: (sql: string, params?: unknown[]) => { rows: unknown[] },
@@ -106,5 +113,51 @@ describe("getUserName", () => {
   it("falls back to the id when the user has no name set", async () => {
     const x = fakeExecutor(() => ({ rows: [{ name: null }] }));
     expect(await getUserName("user-1", x)).toBe("user-1");
+  });
+});
+
+describe("resolveToken reads the live member role", () => {
+  /*
+   * The rank used to come from `agent_token.role`, frozen at mint, so a demoted
+   * member's agent kept the old rank and a deleted member's token resolved
+   * forever (0013 has no foreign key to `"user"`).
+   */
+  it("returns the member's CURRENT role, not the one frozen at mint", async () => {
+    const x = fakeExecutor((sql) => {
+      expect(sql).toContain("FROM member m");
+      // The member has since been demoted; the token row still says owner.
+      return { rows: [{ id: "t1", user_id: "u1", role: "reader", label: "bot" }] };
+    });
+    const principal = await resolveToken("wvat_abc", x);
+    expect(principal?.role).toBe("reader");
+  });
+
+  it("refuses a token whose member row is gone, so offboarding kills the agent", async () => {
+    const x = fakeExecutor(() => ({
+      rows: [{ id: "t1", user_id: "gone", role: null, label: "bot" }],
+    }));
+    expect(await resolveToken("wvat_abc", x)).toBeNull();
+  });
+});
+
+describe("revokeTokenAsAdmin", () => {
+  it("revokes by id alone, so an Owner can kill a departed member's agents", async () => {
+    let params: unknown[] = [];
+    const x = fakeExecutor((sql, p) => {
+      params = p ?? [];
+      expect(sql).not.toContain("user_id");
+      return { rows: [{ id: "t1" }] };
+    });
+    expect(await revokeTokenAsAdmin("t1", x)).toBe(true);
+    expect(params).toEqual(["t1"]);
+  });
+
+  it("reports false for an unknown or already-revoked id", async () => {
+    expect(
+      await revokeTokenAsAdmin(
+        "nope",
+        fakeExecutor(() => ({ rows: [] })),
+      ),
+    ).toBe(false);
   });
 });

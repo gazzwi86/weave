@@ -101,6 +101,28 @@ export async function revokeToken(
   return rows.length > 0;
 }
 
+/**
+ * Revokes ANY member's token. Offboarding: the caller's own tokens are the only
+ * ones `revokeToken` can reach, so before this an Owner had no way to kill the
+ * agents of someone who had left, and no way to learn they existed. The route
+ * admits only `settings:manage`, which is the seat that already removes members.
+ *
+ * Deliberately not scoped by user id: an Owner acting on a departure knows the
+ * token id from `listAllTokens`, not whose it is.
+ */
+export async function revokeTokenAsAdmin(
+  id: string,
+  x: Executor = getPool(),
+): Promise<boolean> {
+  const { rows } = await x.query<{ id: string }>(
+    `UPDATE agent_token SET revoked_at = now()
+     WHERE id = $1 AND revoked_at IS NULL
+     RETURNING id`,
+    [id],
+  );
+  return rows.length > 0;
+}
+
 export interface AgentPrincipal {
   userId: string;
   role: string;
@@ -109,7 +131,7 @@ export interface AgentPrincipal {
 }
 
 /**
- * Resolves a Bearer token to its principal — the minting human's id and SNAPSHOTTED
+ * Resolves a Bearer token to its principal — the minting human's id and CURRENT
  * role, plus the token's own id/label for provenance display — and touches
  * `last_used_at`. `null` for anything that is not a live, unrevoked token: unknown
  * hash, revoked. Constant-shape query either way (a hash lookup), so this leaks no
@@ -120,19 +142,39 @@ export async function resolveToken(
   x: Executor = getPool(),
 ): Promise<AgentPrincipal | null> {
   if (!token.startsWith(TOKEN_PREFIX)) return null;
+  /*
+   * The rank comes from the member row at USE time, never from `agent_token.role`,
+   * which is the rank frozen at mint. §2 calls the token "a full mirror" of the
+   * minting human, and a mirror that keeps showing a rank its subject no longer
+   * holds is not mirroring. Snapshotting meant a demoted member's agent kept the
+   * old rank, and, because 0013 has no foreign key to `"user"`, a DELETED member's
+   * token went on resolving forever.
+   *
+   * A missing member row therefore kills the token: no membership, no rank, no
+   * call. That is the offboarding path, and it is the half of this that mattered
+   * most, because revoking every departed employee's agents by hand needs someone
+   * to remember they minted any. `agent_token.role` stays as the audit record of
+   * what was granted at mint.
+   *
+   * The subquery mirrors `store/members.ts`: oldest membership wins, one company
+   * per deployment (§7 tenancy).
+   */
   const { rows } = await x.query<{
     id: string;
     user_id: string;
-    role: string;
+    role: string | null;
     label: string;
   }>(
-    `UPDATE agent_token SET last_used_at = now()
-     WHERE token_hash = $1 AND revoked_at IS NULL
-     RETURNING id, user_id, role, label`,
+    `UPDATE agent_token t SET last_used_at = now()
+     WHERE t.token_hash = $1 AND t.revoked_at IS NULL
+     RETURNING t.id, t.user_id, t.label,
+       (SELECT m.role FROM member m
+         WHERE m."userId" = t.user_id
+         ORDER BY m."createdAt", m.id LIMIT 1) AS role`,
     [hash(token)],
   );
   const row = rows.at(0);
-  if (row === undefined) return null;
+  if (row === undefined || row.role === null) return null;
   return { userId: row.user_id, role: row.role, tokenId: row.id, label: row.label };
 }
 

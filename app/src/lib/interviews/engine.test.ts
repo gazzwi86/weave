@@ -41,6 +41,9 @@ import {
   shouldCheckpoint,
   TECHNIQUE_IS_EXPERIMENTAL,
   toInterviewClaim,
+  assertAnswered,
+  EmptyProbeError,
+  usableClaims,
 } from "./engine";
 import { createSession, listUtterances } from "@/lib/store/interviews";
 import type { AgentPrincipal } from "@/lib/mcp/tokens";
@@ -465,5 +468,74 @@ describe.skipIf(!process.env.DATABASE_URL)("the session engine (Postgres)", () =
     );
     await actOnClaim(tx, session.id, claimId, { action: "reject" });
     expect(await actOnClaim(tx, session.id, claimId, { action: "reject" })).toBeNull();
+  });
+});
+
+describe("assertAnswered", () => {
+  /*
+   * complete.ts records the measurement this guards: a weak model handed tool
+   * definitions prints a tool call as JSON in its text rather than calling it.
+   * An interview persists the reply as the interviewer's next question, so the
+   * blob would be shown to the expert and re-read as transcript every turn after.
+   */
+  it("refuses a tool call printed as text", () => {
+    const blob = '{"name":"search","arguments":{"query":"reconciliation"}}';
+    expect(() => assertAnswered(blob)).toThrow(EmptyProbeError);
+    expect(() => assertAnswered(blob)).toThrow(/tool call as text/);
+  });
+
+  it("refuses an array of tool calls too", () => {
+    expect(() =>
+      assertAnswered('[{"function":{"name":"get_entity"},"arguments":{}}]'),
+    ).toThrow(EmptyProbeError);
+  });
+
+  it("refuses an empty or whitespace-only reply", () => {
+    expect(() => assertAnswered("   \n ")).toThrow(/returned nothing/);
+  });
+
+  it("passes an ordinary probe, including one that merely mentions JSON", () => {
+    expect(assertAnswered("  Why does that step matter?  ")).toBe(
+      "Why does that step matter?",
+    );
+    const prose = 'You mentioned a {"name"} field — what goes in it?';
+    expect(assertAnswered(prose)).toBe(prose);
+  });
+});
+
+describe("usableClaims", () => {
+  const good = {
+    subject: "Barista",
+    predicate: "assignment",
+    object: "Make drink",
+    kind: "actor",
+    quote: "the barista makes the drink",
+    utterance_ids: ["u1"],
+    confidence: 0.8,
+  };
+
+  /*
+   * A hard parse over the batch meant one bad field discarded every claim in the
+   * checkpoint and, because the throw travelled past appendUtterance, the
+   * expert's answer too. Measured: a model returned `unknown_type: false`.
+   */
+  it("keeps the good claims and drops only the malformed one", () => {
+    const result = usableClaims({
+      claims: [good, { ...good, subject: "Chef", unknown_type: false }],
+    });
+    expect(result.claims).toHaveLength(1);
+    expect(result.claims[0].subject).toBe("Barista");
+    expect(result.dropped).toBe(1);
+  });
+
+  it("survives a batch where every claim is malformed", () => {
+    const result = usableClaims({ claims: [{ nonsense: true }, 42] });
+    expect(result.claims).toEqual([]);
+    expect(result.dropped).toBe(2);
+  });
+
+  it("returns nothing rather than throwing when the envelope itself is wrong", () => {
+    expect(usableClaims({ notClaims: [] })).toEqual({ claims: [], dropped: 0 });
+    expect(usableClaims("garbage")).toEqual({ claims: [], dropped: 0 });
   });
 });

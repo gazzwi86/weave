@@ -7710,7 +7710,8 @@
                       },
                       "text": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 2000000
                       }
                     },
                     "required": [
@@ -7727,7 +7728,8 @@
                       },
                       "contentBase64": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "maxLength": 2666667
                       }
                     },
                     "required": [

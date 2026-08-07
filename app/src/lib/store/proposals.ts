@@ -78,6 +78,13 @@ const CHANGES = `(
            'quote', c.payload->>'quote',
            'confidence', (c.payload->>'confidence')::float8,
            'status', c.status,
+           -- The REASON a change was rejected. Written by stage() and by
+           -- setChangeStatus(), and until 2026-08-07 never read back, so a
+           -- reviewer opening an ingest proposal saw rows marked rejected and no
+           -- explanation for any of them, on the surface whose whole job is to
+           -- tell a human why. jsonb_strip_nulls drops it when unset, like the
+           -- other additive fields above.
+           'reviewNote', c.review_note,
            'triples', c.payload->'triples'
          )) ORDER BY c.seq)
   FROM proposal_change c WHERE c.proposal_id = p.id)`;

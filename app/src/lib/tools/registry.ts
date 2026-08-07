@@ -47,6 +47,8 @@ import { getReport, loadPolicyStore, parseShapes, validateGraph } from "../shacl
 import { getStore } from "../sparql/store";
 import { loadGraph } from "../store/graph";
 import { MAIN_GRAPH, RDF, toTriple } from "../store/triples";
+import { lookupDefined } from "../store/resolve";
+import { W } from "../iri";
 import { StagedTripleSchema, type NewChange } from "../schemas/proposals";
 import { formatViolations, lintProse } from "../prose/validate";
 import { blockingViolations, touchedNodes } from "../store/merge";
@@ -382,6 +384,23 @@ export const GRAPH_TOOLS = {
     run: async ({ proposalId, changes }, { x }) => {
       const proposal = await findProposal(proposalId, x);
       if (proposal === null) return no(`No proposal '${proposalId}'.`, "not_found");
+      /*
+       * Ontology-bounded, the same rule ingest and interviews already apply
+       * (§11.3: a claim naming a kind the ontology does not define is refused,
+       * "propose the type first"). This is the surface EXTERNAL agents write
+       * through, and it was the one path that skipped the check, so a model could
+       * stage a proposal full of invented kinds for a human to wade through. The
+       * proposal grammar still contains the damage; this keeps the review queue
+       * worth reading, which is the resource the whole design is protecting.
+       */
+      for (const change of changes) {
+        if ((await lookupDefined(x, change.kind, `${W}kindId`)) === null) {
+          return no(
+            `'${change.kind}' is not a kind this ontology defines — propose the type first.`,
+            "invalid_argument",
+          );
+        }
+      }
       const staged = [];
       for (const change of changes) {
         const newChange: NewChange = { ...change, tag: "ADD" };
