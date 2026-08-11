@@ -2334,12 +2334,43 @@
       font-family: var(--font-mono);
       font-size: var(--text-md);
       line-height: 1.65;
-      padding: 14px;
+      padding: 14px 14px 14px 46px;
       min-height: 130px;
       resize: vertical;
       outline: none;
       display: block;
       box-sizing: border-box;
+      white-space: pre;
+      overflow: auto;
+    }
+    /* impl-sync 2026-08-10: line-number gutter — SparqlEditor in
+       app/src/ui/templates/ask/AskTemplate.tsx. wrap="off" is load-bearing:
+       a wrapped line takes two rows in the textarea and one in the gutter,
+       and every number below it lies. */
+    .sparql-editor {
+      position: relative;
+    }
+    .sparql-gutter {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 38px;
+      box-sizing: border-box;
+      padding: 14px 8px 14px 0;
+      background: var(--raised);
+      color: var(--text-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--text-md);
+      line-height: 1.65;
+      text-align: right;
+      overflow: hidden;
+      user-select: none;
+      pointer-events: none;
+    }
+    .sparql-gutter .bad {
+      color: var(--danger);
+      font-weight: 600;
     }
     .viol-row td {
       background: var(--raised);
@@ -9147,11 +9178,21 @@ SELECT ?entity WHERE {
                           >Run
                         </button>
                       </div>
-                      <textarea
-                        id="q-sparql"
-                        spellcheck="false"
-                        rows="11"
-                      ></textarea>
+                      <div class="sparql-editor">
+                        <div
+                          class="sparql-gutter"
+                          id="q-gutter"
+                          aria-hidden="true"
+                        ></div>
+                        <textarea
+                          id="q-sparql"
+                          spellcheck="false"
+                          wrap="off"
+                          rows="11"
+                          oninput="syncSparqlGutter()"
+                          onscroll="document.getElementById('q-gutter').scrollTop = this.scrollTop"
+                        ></textarea>
+                      </div>
                     </div>
                     <div id="q-render"></div>
                   </div>
@@ -9185,8 +9226,8 @@ SELECT ?entity WHERE {
                       >The generated SPARQL failed, the repair failed too. The
                       failing query is in the editor and the engine said:
                       <span class="mono" style="font-size: var(--text-xs)"
-                        >Lexical error at line 4: unresolved prefix
-                        &ldquo;bellbrd:&rdquo;</span
+                        >error at 4:5: expected one of HAVING, OFFSET,
+                        OPTIONAL, VALUES</span
                       >. Fix it by hand and re-run, or rephrase the question.
                     </div>
                     <button
@@ -19237,11 +19278,27 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         );
         runQuery();
       }
+      /* impl-sync 2026-08-10: SparqlEditor + errorLineNumber in
+         app/src/ui/templates/ask/AskTemplate.tsx — the store says "error at 11:5",
+         so the gutter marks that line. */
+      function syncSparqlGutter(errorLine) {
+        const ta = document.getElementById("q-sparql"),
+          gutter = document.getElementById("q-gutter");
+        gutter.innerHTML = ta.value
+          .split("\n")
+          .map(
+            (_, i) =>
+              `<div${i + 1 === errorLine ? ' class="bad"' : ""}>${i + 1}</div>`,
+          )
+          .join("");
+        gutter.scrollTop = ta.scrollTop;
+      }
       function runQuery() {
         document.getElementById("q-result").style.display = "block";
         const err = document.getElementById("q-error"),
           render = document.getElementById("q-render"),
           note = document.getElementById("q-note");
+        syncSparqlGutter(qShape === "error" ? 4 : undefined);
         if (qShape === "error") {
           err.style.display = "flex";
           /* impl-sync 2026-07-30: askNote — the plain-language account of why there is no answer */

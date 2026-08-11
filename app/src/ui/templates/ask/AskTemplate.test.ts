@@ -6,9 +6,25 @@ import type { QueryResponse } from "@/lib/schemas/query";
 import {
   askActivityLabel,
   compactIri,
+  errorLineNumber,
   missingGraphScope,
   toolLabel,
 } from "./AskTemplate";
+
+describe("errorLineNumber", () => {
+  it("reads the line out of an oxigraph parse error", () => {
+    expect(
+      errorLineNumber(
+        "The store could not run this query: error at 11:5: expected one of HAVING, OFFSET, OPTIONAL, VALUES",
+      ),
+    ).toBe(11);
+  });
+
+  it("has no line for a failure that carries no position", () => {
+    expect(errorLineNumber("The query exceeded its time budget.")).toBeUndefined();
+    expect(errorLineNumber(undefined)).toBeUndefined();
+  });
+});
 
 describe("compactIri", () => {
   it("folds known prefixes and leaves everything else alone", () => {

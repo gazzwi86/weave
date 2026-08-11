@@ -1,11 +1,13 @@
 "use client";
 
+import { useId, useRef } from "react";
+
 import { Button } from "@ui/atoms/Button";
+import { Field, inputClasses } from "@ui/atoms/Field";
 import { Icon } from "@ui/atoms/Icon";
 import { KChip } from "@ui/atoms/KChip";
 import { gated, PermissionNote } from "@ui/atoms/PermissionNote";
 import { Spinner } from "@ui/atoms/Spinner";
-import { TextArea } from "@ui/atoms/TextArea";
 import { Tooltip } from "@ui/atoms/Tooltip";
 import { ConnectKeyNotice } from "@ui/molecules/connect-key/ConnectKeyNotice";
 import { DataTable, type DataTableColumn } from "@ui/molecules/data-table/DataTable";
@@ -485,6 +487,75 @@ function QuestionBar({
   );
 }
 
+/**
+ * The line an oxigraph parse error points at, 1-based, from a problem detail
+ * like "The store could not run this query: error at 11:5: expected …".
+ * Undefined when the failure carries no position (a timeout, say).
+ */
+export function errorLineNumber(detail: string | undefined): number | undefined {
+  const match = /error at (\d+):\d+/.exec(detail ?? "");
+  return match ? Number(match[1]) : undefined;
+}
+
+/**
+ * The SPARQL box, with a line-number gutter so a parse error's "at 11:5" maps to
+ * a line the eye can find. `wrap="off"` is load-bearing: a wrapped line would
+ * take two rows in the textarea and one in the gutter, and every number below it
+ * would lie.
+ */
+function SparqlEditor({
+  value,
+  onChange,
+  errorLine,
+}: Readonly<{
+  value: string;
+  onChange: (next: string) => void;
+  errorLine?: number;
+}>) {
+  const areaId = useId();
+  const gutter = useRef<HTMLDivElement>(null);
+  const lines = value.split("\n").length;
+  return (
+    <Field id={areaId} label="SPARQL query">
+      <div className="relative font-mono text-sm leading-relaxed">
+        <div
+          ref={gutter}
+          aria-hidden
+          className="pointer-events-none absolute inset-y-px left-px w-9 overflow-hidden rounded-l-md bg-raised py-[9px] pr-2 text-right text-text-subtle select-none"
+        >
+          {Array.from({ length: lines }, (_, index) => (
+            <div
+              key={index}
+              className={
+                index + 1 === errorLine ? "font-semibold text-danger" : undefined
+              }
+            >
+              {index + 1}
+            </div>
+          ))}
+        </div>
+        <textarea
+          id={areaId}
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+          onScroll={(event) => {
+            if (gutter.current) gutter.current.scrollTop = event.currentTarget.scrollTop;
+          }}
+          wrap="off"
+          spellCheck={false}
+          rows={11}
+          className={inputClasses(
+            undefined,
+            "block w-full resize-y min-h-[72px] overflow-auto pl-11 font-mono text-sm leading-relaxed",
+          )}
+        />
+      </div>
+    </Field>
+  );
+}
+
 export function AskTemplate({
   question,
   onQuestionChange,
@@ -562,17 +633,11 @@ export function AskTemplate({
               </Button>
             }
           >
-            <div className="[&_textarea]:font-mono [&_textarea]:text-sm [&_textarea]:leading-relaxed">
-              <TextArea
-                label="SPARQL query"
-                value={sparql}
-                onChange={(event) => {
-                  onSparqlChange(event.target.value);
-                }}
-                spellCheck={false}
-                rows={11}
-              />
-            </div>
+            <SparqlEditor
+              value={sparql}
+              onChange={onSparqlChange}
+              errorLine={errorLineNumber(error?.detail)}
+            />
             <p className="mt-2 mb-0 text-sm leading-[1.5] text-text-subtle">
               Read-only: SELECT, ASK, CONSTRUCT and DESCRIBE. Every branch is a named
               graph, so patterns need{" "}
