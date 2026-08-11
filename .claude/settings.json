@@ -18,11 +18,11 @@
       "Bash(CRAP_MAX=*)"
     ]
   },
-  "_disableBundledSkills": true,
-  "_disableWorkflows": true,
   "disableRemoteControl": true,
-  "disableClaudeAiConnectors": true,
   "disableArtifact": true,
+  "disableBundledSkills": false,
+  "disableWorkflows": false,
+  "disableClaudeAiConnectors": false,
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true,
     "caveman@caveman": true,
