@@ -1096,109 +1096,10 @@
         ),
         var(--bg);
     }
-    .exp-canvas > svg.graph {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    .edge {
-      stroke: #3a4763;
-      stroke-width: 1.5;
-      fill: none;
-      transition:
-        opacity 0.25s,
-        stroke 0.2s;
-    }
-    .edge-label {
-      font-size: var(--text-xs);
-      fill: var(--text-muted);
-      font-family: var(--font-mono);
-      paint-order: stroke;
-      stroke: var(--bg);
-      stroke-width: 4px;
-      stroke-linejoin: round;
-      transition: opacity 0.25s;
-    }
-    .node {
-      cursor: grab;
-      transition:
-        opacity 0.25s,
-        filter 0.2s;
-    }
-    svg.graph.dragging,
-    svg.graph.dragging .node {
-      cursor: grabbing;
-    }
-    .node .shape {
-      transition:
-        filter 0.18s var(--ease-out),
-        transform 0.18s var(--ease-out);
-      transform-box: fill-box;
-      transform-origin: center;
-    }
+
     .node:hover .shape {
       filter: brightness(1.25) drop-shadow(0 0 8px rgba(34, 211, 238, 0.35));
       transform: scale(1.06);
-    }
-    .node.selected .shape {
-      filter: drop-shadow(0 0 12px rgba(34, 211, 238, 0.6));
-      transform: scale(1.08);
-    }
-    .node text {
-      pointer-events: none;
-    }
-    .node-label {
-      font-size: var(--text-md);
-      font-weight: 600;
-      fill: var(--text);
-      text-anchor: middle;
-      paint-order: stroke;
-      stroke: var(--bg);
-      stroke-width: 5px;
-      stroke-linejoin: round;
-    }
-    .node-kind {
-      font-size: var(--text-2xs);
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      fill: var(--text-muted);
-      text-anchor: middle;
-      paint-order: stroke;
-      stroke: var(--bg);
-      stroke-width: 4px;
-      stroke-linejoin: round;
-    }
-    .node.dim,
-    .edge.dim,
-    .edge-label.dim {
-      opacity: 0.16;
-    }
-    .node.spot .shape {
-      animation: pulseGlow 2.6s ease-in-out infinite;
-    }
-    @keyframes pulseGlow {
-      0%,
-      100% {
-        filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.35));
-      }
-      50% {
-        filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.75));
-      }
-    }
-    @keyframes nodeIn {
-      from {
-        opacity: 0;
-        transform: scale(0.6);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-    .subscreen.active .node {
-      animation: nodeIn 0.4s var(--ease-out) backwards;
     }
 
     /* ---- control dock (single stack — panels can never overlap) ---- */
@@ -1514,31 +1415,12 @@
       color: var(--accent);
       border-color: var(--accent);
     }
-    /* mock-ahead 2026-08-07: the flat SVG below is the NO-WEBGL fallback, never a
-       mode a person can choose. Graph3D.tsx's own fallback draws the strata as
-       stacked bands with entity chips rather than a draggable whiteboard, so this
-       is the one part of Explore the prototype still renders differently, and only
-       on a machine with no WebGL at all. */
-    .minimap {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      width: 160px;
-      height: 100px;
-      z-index: 20;
-      padding: 6px;
-      overflow: hidden;
-    }
-    .minimap svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .mm-view {
-      fill: rgba(34, 211, 238, 0.1);
-      stroke: var(--accent);
-      stroke-width: 1;
-    }
+    /* mock-ahead 2026-08-19: the flat SVG whiteboard is deleted. It sat under the 3D
+       scene as a no-WebGL fallback, with its own drag, zoom, minimap, edge labels and
+       term badges — a second renderer nobody could reach and nobody maintained. Its
+       hiding rule was orphaned by 7ad9a41, which is how it came back into view. If a
+       no-WebGL fallback is wanted again, mirror what Graph3D.tsx does: stacked bands
+       with entity chips, not a draggable whiteboard. */
 
     /* ---- ask bar + answer ---- */
     /* impl-sync 2026-07-31: no .ask-bar — the Explore bottom ask pill is deleted in app;
@@ -2955,29 +2837,7 @@
       letter-spacing: 0.05em;
     }
     /* canvas overlay states */
-    .node.heat-hot .shape {
-      filter: drop-shadow(0 0 14px rgba(239, 68, 68, 0.55));
-    }
-    .node.heat-warm .shape {
-      filter: drop-shadow(0 0 10px rgba(245, 158, 11, 0.45));
-    }
-    .node.diff-removed {
-      opacity: 0.35;
-    }
-    .node.diff-removed .shape {
-      stroke: var(--danger);
-      stroke-width: 2px;
-      stroke-dasharray: 4 3;
-      fill-opacity: 0.2;
-    }
-    .diff-badge {
-      font-size: var(--text-2xs);
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      paint-order: stroke;
-      stroke: var(--bg);
-      stroke-width: 3px;
-    }
+
     .exp-inspector .ins-head {
       cursor: grab;
       user-select: none;
@@ -2986,50 +2846,7 @@
       cursor: grabbing;
     }
     /* glossary badges on nodes — book glyph when a term describes the entity, dashed when none does */
-    .tbadge {
-      cursor: pointer;
-    }
-    .tbadge.has circle {
-      fill: var(--overlay);
-      stroke: var(--accent);
-      stroke-width: 1.2;
-    }
-    .tbadge.has path {
-      stroke: var(--accent);
-    }
-    .tbadge.has:hover circle {
-      fill: var(--accent-soft);
-    }
-    .tbadge.none {
-      opacity: 0.4;
-      transition: opacity 0.13s;
-    }
-    .tbadge.none:hover {
-      opacity: 0.9;
-    }
-    .tbadge.none circle {
-      fill: var(--surface);
-      stroke: var(--text-subtle);
-      stroke-width: 1.1;
-      stroke-dasharray: 2.5 2.5;
-    }
-    .tbadge.none path {
-      stroke: var(--text-subtle);
-    }
-    #badge-tip {
-      position: fixed;
-      z-index: 400;
-      display: none;
-      max-width: 300px;
-      padding: 9px 12px;
-      font-size: var(--text-sm);
-      line-height: 1.5;
-      color: var(--text-muted);
-      pointer-events: none;
-    }
-    #badge-tip b {
-      color: var(--text);
-    }
+
     .term-chip {
       position: absolute;
       top: 64px;
@@ -3619,42 +3436,9 @@
       flex: none;
     }
     /* stratum emphasis on canvas */
-    .node .ninner {
-      transition: transform 0.35s var(--ease-out);
-    }
-    .node.str-dim,
-    .edgeg.str-dim {
-      opacity: 0.13;
-    }
-    .node,
-    .edgeg {
-      transition: opacity 0.25s;
-    }
-    .edgeg .edge-label {
-      transition: opacity 0.15s;
-    } /* connector labels on by default — legend toggle adds .labels-off */
-    svg.graph.labels-off .edgeg .edge-label {
-      opacity: 0;
-    }
-    svg.graph.labels-off .edgeg:hover .edge-label,
-    .edgeg.lbl .edge-label {
-      opacity: 1;
-    }
-    .edgeg .hit {
-      stroke: transparent;
-      stroke-width: 14;
-      fill: none;
-    }
-    .edgeg.dim {
-      opacity: 0.14;
-    }
-    .edge.w2 {
-      stroke-width: 2.1;
-    }
-    .edge.w1 {
-      stroke-width: 1.1;
-      opacity: 0.8;
-    }
+
+    /* connector labels on by default — legend toggle adds .labels-off */
+
     /* dock new button */
     .dock-new {
       display: flex;
@@ -4472,26 +4256,7 @@
       color: var(--text);
       margin-bottom: var(--sp-4);
     }
-    .edge.inferred {
-      stroke: var(--accent) !important;
-      stroke-dasharray: 3 5;
-      opacity: 0.85;
-    }
-    /* impl-sync 2026-08-06: derived-fact rendering, extending the wave2b inferred
-       x-ray overlay (drawInferred). A derived NODE gets the same dashed treatment
-       as a derived edge — app/src/ui/organisms/graph-canvas/ (shapes.tsx, model.ts,
-       LegendPanel.tsx), shipped 7e9ca70. */
-    .node.derived .ninner circle,
-    .node.derived .ninner rect,
-    .node.derived .ninner path,
-    .node.derived .ninner polygon,
-    .node.derived .ninner ellipse {
-      stroke-dasharray: 4 4;
-      stroke: var(--accent);
-    }
-    .node.derived {
-      cursor: pointer;
-    }
+
     .doc-cards {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -5053,7 +4818,7 @@
     .exp-canvas.mode3d .graph3d {
       display: block;
     }
-    .exp-canvas.mode3d > svg.graph,
+
     .graph3d .scene-tooltip {
       font-family: inherit !important;
       font-size: var(--text-md) !important;
@@ -5110,17 +4875,13 @@
         transform: rotate(360deg);
       }
     }
-    .exp-canvas svg.graph,
     .exp-canvas .graph3d {
       transition: opacity 0.2s ease-out;
     }
-    .exp-canvas.building svg.graph,
     .exp-canvas.building .graph3d {
       opacity: 0;
     }
-    .exp-canvas.settled .node {
-      animation: none;
-    } /* the entrance stagger played behind the loader — reveal the finished layout */
+    /* the entrance stagger played behind the loader — reveal the finished layout */
     /* wave4b: signed-out screen (mock state, no auth) */
     .signout-screen {
       position: fixed;
@@ -7261,13 +7022,6 @@
             <!-- impl-sync 2026-07-31: app/src/app/page.tsx redirects straight to /explore. -->
             <div class="subscreen active" id="sub-explore">
               <div class="exp-canvas">
-                <svg
-                  class="graph"
-                  id="graph"
-                  viewBox="0 0 1240 800"
-                  preserveAspectRatio="xMidYMid meet"
-                ></svg>
-
                 <!-- wave4c/6c: 3D strata view — selection stays in 3D; the inspector opens over the scene -->
                 <div
                   class="graph3d"
@@ -7326,7 +7080,7 @@
                       <span>Constraints &amp; drivers</span
                       ><span class="pill" id="layer-gov-count"></span>
                       <div
-                        class="toggle-sw on"
+                        class="toggle-sw"
                         onclick="
                           this.classList.toggle('on');
                           toggleLayerGov(this.classList.contains('on'));
@@ -9190,7 +8944,10 @@ SELECT ?entity WHERE {
                           wrap="off"
                           rows="11"
                           oninput="syncSparqlGutter()"
-                          onscroll="document.getElementById('q-gutter').scrollTop = this.scrollTop"
+                          onscroll="
+                            document.getElementById('q-gutter').scrollTop =
+                              this.scrollTop
+                          "
                         ></textarea>
                       </div>
                     </div>
@@ -9226,8 +8983,8 @@ SELECT ?entity WHERE {
                       >The generated SPARQL failed, the repair failed too. The
                       failing query is in the editor and the engine said:
                       <span class="mono" style="font-size: var(--text-xs)"
-                        >error at 4:5: expected one of HAVING, OFFSET,
-                        OPTIONAL, VALUES</span
+                        >error at 4:5: expected one of HAVING, OFFSET, OPTIONAL,
+                        VALUES</span
                       >. Fix it by hand and re-run, or rephrase the question.
                     </div>
                     <button
@@ -9507,7 +9264,11 @@ SELECT ?entity WHERE {
                  tab. -->
                 <div class="page-head-row">
                   <h1 class="page-title">Rules</h1>
-                  <button class="ghost-btn" id="ax-new-btn" onclick="axNew()"></button>
+                  <button
+                    class="ghost-btn"
+                    id="ax-new-btn"
+                    onclick="axNew()"
+                  ></button>
                 </div>
                 <p class="page-sub">
                   Every rule the model carries, from the sentence it came from
@@ -9732,217 +9493,104 @@ SELECT ?entity WHERE {
                   </p>
                 </div>
                 <div id="imp-queue">
-                <!-- impl-sync 2026-07-30: ConnectKeyNotice (ImportTemplate) — hidden while a key is connected;
+                  <!-- impl-sync 2026-07-30: ConnectKeyNotice (ImportTemplate) — hidden while a key is connected;
                  demoNoKey() previews. Extraction is the AI half; the review queue below still reads fine. -->
-                <div
-                  class="connect-key-note"
-                  style="
-                    display: none;
-                    align-items: flex-start;
-                    gap: 12px;
-                    border: 1px solid
-                      color-mix(in srgb, var(--warn) 40%, transparent);
-                    background: color-mix(
-                      in srgb,
-                      var(--warn) 10%,
-                      transparent
-                    );
-                    border-radius: var(--radius-lg);
-                    padding: 14px;
-                    margin-bottom: 16px;
-                  "
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--warn)"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    style="flex: none; margin-top: 2px"
-                  >
-                    <use href="#i-zap" />
-                  </svg>
                   <div
+                    class="connect-key-note"
                     style="
-                      flex: 1;
-                      font-size: var(--text-md);
-                      color: var(--text-muted);
-                      line-height: 1.55;
+                      display: none;
+                      align-items: flex-start;
+                      gap: 12px;
+                      border: 1px solid
+                        color-mix(in srgb, var(--warn) 40%, transparent);
+                      background: color-mix(
+                        in srgb,
+                        var(--warn) 10%,
+                        transparent
+                      );
+                      border-radius: var(--radius-lg);
+                      padding: 14px;
+                      margin-bottom: 16px;
                     "
-                  >
-                    <b style="display: block; color: var(--text)"
-                      >Connect a model key to extract changes from your
-                      documents</b
-                    >Weave is BYO-key, and this workspace has none connected
-                    yet, so the AI half is paused. Reading, exploring, querying
-                    the model and writing proposals by hand all keep working —
-                    and nothing AI proposes is ever merged without a human
-                    anyway.
-                  </div>
-                  <button
-                    class="btn-grad"
-                    style="
-                      padding: 7px 14px;
-                      border-radius: 7px;
-                      font-size: var(--text-md);
-                      font-weight: 600;
-                      flex: none;
-                    "
-                    onclick="showSub('set-models', 'Models & AI')"
-                  >
-                    Connect a key
-                  </button>
-                </div>
-                <h6
-                  style="
-                    font-size: var(--text-sm);
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    letter-spacing: 0.06em;
-                    color: var(--text-subtle);
-                    margin: 0 0 10px;
-                  "
-                >
-                  Import from a connected system
-                </h6>
-                <div class="ing-sources">
-                  <div
-                    id="ing-sys-chips"
-                    style="
-                      display: flex;
-                      gap: 8px;
-                      flex-wrap: wrap;
-                      flex: 1;
-                      min-width: 0;
-                    "
-                  ></div>
-                  <button
-                    class="btn-grad"
-                    style="
-                      padding: 7px 14px;
-                      border-radius: 7px;
-                      font-size: var(--text-md);
-                      font-weight: 600;
-                      white-space: nowrap;
-                    "
-                    id="ing-scan-btn"
-                    onclick="ingScanSystem()"
                   >
                     <svg
-                      width="12"
-                      height="12"
+                      width="15"
+                      height="15"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      style="flex: none"
-                    >
-                      <use href="#i-zap" /></svg
-                    >Scan for changes
-                  </button>
-                </div>
-                <!-- impl-sync 2026-07-30: honest formats (ImportTemplate) — md/txt extract for real today;
-                 PDF & DOCX are accepted but marked "Not supported yet" rather than silently failing. -->
-                <div
-                  class="ph-card"
-                  style="padding: 28px 24px; cursor: pointer"
-                  onclick="
-                    toast(
-                      'info',
-                      'Demo — drop a Markdown or text file here to stage changes for review. PDF & DOCX are accepted but marked “Not supported yet”.',
-                    )
-                  "
-                >
-                  <div class="ph-icon">
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
+                      stroke="var(--warn)"
                       stroke-width="1.8"
                       stroke-linecap="round"
                       stroke-linejoin="round"
+                      style="flex: none; margin-top: 2px"
                     >
-                      <use href="#i-upload" />
+                      <use href="#i-zap" />
                     </svg>
-                  </div>
-                  <h3>Drop files — Markdown &amp; plain text</h3>
-                  <p>
-                    Weave reads what's dropped here and proposes entities, links
-                    and mappings against the current model. One proposal per
-                    source document. PDF and DOCX are accepted but not extracted
-                    yet — they're marked honestly, not failed silently.
-                  </p>
-                </div>
-                <h6
-                  style="
-                    font-size: var(--text-sm);
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    letter-spacing: 0.06em;
-                    color: var(--text-subtle);
-                    margin: var(--sp-5) 0 10px;
-                  "
-                >
-                  In review
-                </h6>
-                <!-- impl-sync 2026-07-30: review-budget guardrails (.SPEC.md §ingest) — every claim pre-scored;
-                 claims naming an undefined kind/connector auto-reject at staging; rejection reasons persist
-                 and feed back as "do not re-propose". -->
-                <p
-                  style="
-                    font-size: var(--text-sm);
-                    color: var(--text-muted);
-                    margin: -2px 0 10px;
-                    line-height: 1.55;
-                  "
-                >
-                  Every claim arrives pre-scored. A claim naming a kind or
-                  connector the model doesn&rsquo;t define is auto-rejected at
-                  staging with a &ldquo;propose the type first&rdquo; note — and
-                  rejection reasons are kept, so the same claim isn&rsquo;t
-                  re-proposed next scan.
-                </p>
-                <div class="side-card" style="padding: 0; overflow: hidden">
-                  <div
-                    style="
-                      display: flex;
-                      align-items: center;
-                      gap: 10px;
-                      padding: 12px 16px;
-                      border-bottom: 1px solid var(--border-soft);
-                      flex-wrap: wrap;
-                    "
-                  >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="var(--accent)"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
+                    <div
+                      style="
+                        flex: 1;
+                        font-size: var(--text-md);
+                        color: var(--text-muted);
+                        line-height: 1.55;
+                      "
                     >
-                      <use href="#i-table" />
-                    </svg>
-                    <b style="font-size: var(--text-md)"
-                      >Review queue — supplier-price-list.xlsx &amp; connector
-                      scans</b
-                    ><span data-qt="confidence"></span>
-                    <span class="pill" id="ing-count-pill"></span>
-                    <div class="spacer"></div>
+                      <b style="display: block; color: var(--text)"
+                        >Connect a model key to extract changes from your
+                        documents</b
+                      >Weave is BYO-key, and this workspace has none connected
+                      yet, so the AI half is paused. Reading, exploring,
+                      querying the model and writing proposals by hand all keep
+                      working — and nothing AI proposes is ever merged without a
+                      human anyway.
+                    </div>
                     <button
-                      class="ghost-btn"
-                      style="height: 28px"
-                      title="Bulk-approve everything the AI is at least 90% sure about — the green-bar items."
-                      onclick="ingestApproveHigh()"
+                      class="btn-grad"
+                      style="
+                        padding: 7px 14px;
+                        border-radius: 7px;
+                        font-size: var(--text-md);
+                        font-weight: 600;
+                        flex: none;
+                      "
+                      onclick="showSub('set-models', 'Models & AI')"
+                    >
+                      Connect a key
+                    </button>
+                  </div>
+                  <h6
+                    style="
+                      font-size: var(--text-sm);
+                      font-weight: 600;
+                      text-transform: uppercase;
+                      letter-spacing: 0.06em;
+                      color: var(--text-subtle);
+                      margin: 0 0 10px;
+                    "
+                  >
+                    Import from a connected system
+                  </h6>
+                  <div class="ing-sources">
+                    <div
+                      id="ing-sys-chips"
+                      style="
+                        display: flex;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                        flex: 1;
+                        min-width: 0;
+                      "
+                    ></div>
+                    <button
+                      class="btn-grad"
+                      style="
+                        padding: 7px 14px;
+                        border-radius: 7px;
+                        font-size: var(--text-md);
+                        font-weight: 600;
+                        white-space: nowrap;
+                      "
+                      id="ing-scan-btn"
+                      onclick="ingScanSystem()"
                     >
                       <svg
                         width="12"
@@ -9950,162 +9598,276 @@ SELECT ?entity WHERE {
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
-                        stroke-width="2.4"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        style="flex: none"
+                      >
+                        <use href="#i-zap" /></svg
+                      >Scan for changes
+                    </button>
+                  </div>
+                  <!-- impl-sync 2026-07-30: honest formats (ImportTemplate) — md/txt extract for real today;
+                 PDF & DOCX are accepted but marked "Not supported yet" rather than silently failing. -->
+                  <div
+                    class="ph-card"
+                    style="padding: 28px 24px; cursor: pointer"
+                    onclick="
+                      toast(
+                        'info',
+                        'Demo — drop a Markdown or text file here to stage changes for review. PDF & DOCX are accepted but marked “Not supported yet”.',
+                      )
+                    "
+                  >
+                    <div class="ph-icon">
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
                         stroke-linecap="round"
                         stroke-linejoin="round"
                       >
-                        <use href="#i-check-all" /></svg
-                      >Approve all ≥90%
-                    </button>
-                  </div>
-                  <div class="ing-split" style="padding: 14px 16px">
-                    <div id="mut-list"></div>
-                    <div class="src-pane">
-                      <h6
-                        style="
-                          font-size: var(--text-sm);
-                          font-weight: 600;
-                          text-transform: uppercase;
-                          letter-spacing: 0.06em;
-                          color: var(--text-subtle);
-                          margin: 0;
-                        "
-                      >
-                        Source evidence
-                      </h6>
-                      <div id="mut-src"></div>
+                        <use href="#i-upload" />
+                      </svg>
                     </div>
+                    <h3>Drop files — Markdown &amp; plain text</h3>
+                    <p>
+                      Weave reads what's dropped here and proposes entities,
+                      links and mappings against the current model. One proposal
+                      per source document. PDF and DOCX are accepted but not
+                      extracted yet — they're marked honestly, not failed
+                      silently.
+                    </p>
                   </div>
-                  <!-- impl-sync 2026-07-31: ChangeRow (src/ui/molecules/change-row/ChangeRow.tsx) —
+                  <h6
+                    style="
+                      font-size: var(--text-sm);
+                      font-weight: 600;
+                      text-transform: uppercase;
+                      letter-spacing: 0.06em;
+                      color: var(--text-subtle);
+                      margin: var(--sp-5) 0 10px;
+                    "
+                  >
+                    In review
+                  </h6>
+                  <!-- impl-sync 2026-07-30: review-budget guardrails (.SPEC.md §ingest) — every claim pre-scored;
+                 claims naming an undefined kind/connector auto-reject at staging; rejection reasons persist
+                 and feed back as "do not re-propose". -->
+                  <p
+                    style="
+                      font-size: var(--text-sm);
+                      color: var(--text-muted);
+                      margin: -2px 0 10px;
+                      line-height: 1.55;
+                    "
+                  >
+                    Every claim arrives pre-scored. A claim naming a kind or
+                    connector the model doesn&rsquo;t define is auto-rejected at
+                    staging with a &ldquo;propose the type first&rdquo; note —
+                    and rejection reasons are kept, so the same claim
+                    isn&rsquo;t re-proposed next scan.
+                  </p>
+                  <div class="side-card" style="padding: 0; overflow: hidden">
+                    <div
+                      style="
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        padding: 12px 16px;
+                        border-bottom: 1px solid var(--border-soft);
+                        flex-wrap: wrap;
+                      "
+                    >
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="var(--accent)"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <use href="#i-table" />
+                      </svg>
+                      <b style="font-size: var(--text-md)"
+                        >Review queue — supplier-price-list.xlsx &amp; connector
+                        scans</b
+                      ><span data-qt="confidence"></span>
+                      <span class="pill" id="ing-count-pill"></span>
+                      <div class="spacer"></div>
+                      <button
+                        class="ghost-btn"
+                        style="height: 28px"
+                        title="Bulk-approve everything the AI is at least 90% sure about — the green-bar items."
+                        onclick="ingestApproveHigh()"
+                      >
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        >
+                          <use href="#i-check-all" /></svg
+                        >Approve all ≥90%
+                      </button>
+                    </div>
+                    <div class="ing-split" style="padding: 14px 16px">
+                      <div id="mut-list"></div>
+                      <div class="src-pane">
+                        <h6
+                          style="
+                            font-size: var(--text-sm);
+                            font-weight: 600;
+                            text-transform: uppercase;
+                            letter-spacing: 0.06em;
+                            color: var(--text-subtle);
+                            margin: 0;
+                          "
+                        >
+                          Source evidence
+                        </h6>
+                        <div id="mut-src"></div>
+                      </div>
+                    </div>
+                    <!-- impl-sync 2026-07-31: ChangeRow (src/ui/molecules/change-row/ChangeRow.tsx) —
                    Import now reuses the same accept/reject row Versions & changes uses. Each
                    decision PATCHes /api/v1/proposals/{id}/changes/{seq} immediately (the change is
                    already staged onto its proposal at extraction time), so there is no separate
                    "add approved to proposal" step or proposal picker any more — deleted with
                    importData.ts's fake StagedMutation/MutationCard shape. -->
-                  <div
-                    style="
-                      display: flex;
-                      align-items: center;
-                      gap: 10px;
-                      padding: 12px 16px;
-                      border-top: 1px solid var(--border-soft);
-                      flex-wrap: wrap;
-                    "
-                  >
-                    <span
+                    <div
                       style="
-                        font-size: var(--text-md);
-                        color: var(--text-muted);
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
+                        padding: 12px 16px;
+                        border-top: 1px solid var(--border-soft);
+                        flex-wrap: wrap;
                       "
-                      id="ing-approved-label"
-                    ></span>
+                    >
+                      <span
+                        style="
+                          font-size: var(--text-md);
+                          color: var(--text-muted);
+                        "
+                        id="ing-approved-label"
+                      ></span>
+                    </div>
                   </div>
-                </div>
-                <!-- impl-sync 2026-07-31: per-upload status rows (ImportTemplate IngestUploadState,
+                  <!-- impl-sync 2026-07-31: per-upload status rows (ImportTemplate IngestUploadState,
                  src/ui/templates/import/ImportTemplate.tsx) plus DocumentRow (same file) once a
                  document is persisted — GET /api/v1/ingest/documents backs the list, no more
                  hardcoded kitchen-roster.pdf/menu-photos.zip fixture rows.
                  Statuses: Queued… / Extracting… / Done / Failed / Not supported yet.
                  A Done document shows pending/accepted/rejected counts and links to its proposal
                  only once one exists (doc.proposalId !== null). -->
-                <div class="file-row" style="margin-top: 10px">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--success)"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <use href="#i-check" />
-                  </svg>
-                  <b>kitchen-runbook.md</b
-                  ><span class="cell-desc" style="color: var(--success)"
-                    >Done</span
-                  ><span class="cell-desc"
-                    >· 4 staged changes on its proposal</span
-                  >
-                  <button
-                    class="ghost-btn"
-                    style="margin-left: auto; height: 28px"
-                    onclick="
-                      switchSub('versions');
-                      toast(
-                        'info',
-                        'Opening the proposal kitchen-runbook.md produced — one proposal per source.',
-                      );
+                  <div class="file-row" style="margin-top: 10px">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="var(--success)"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href="#i-check" />
+                    </svg>
+                    <b>kitchen-runbook.md</b
+                    ><span class="cell-desc" style="color: var(--success)"
+                      >Done</span
+                    ><span class="cell-desc"
+                      >· 4 staged changes on its proposal</span
+                    >
+                    <button
+                      class="ghost-btn"
+                      style="margin-left: auto; height: 28px"
+                      onclick="
+                        switchSub('versions');
+                        toast(
+                          'info',
+                          'Opening the proposal kitchen-runbook.md produced — one proposal per source.',
+                        );
+                      "
+                    >
+                      Review proposal
+                    </button>
+                  </div>
+                  <div class="file-row">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="var(--text-subtle)"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href="#i-scroll" />
+                    </svg>
+                    <b>supplier-contract.pdf</b
+                    ><span class="cell-desc" style="color: var(--warn)"
+                      >Not supported yet</span
+                    ><span class="cell-desc"
+                      >· PDF extraction hasn't shipped — the file is kept,
+                      nothing was staged.</span
+                    >
+                  </div>
+                  <div class="file-row err" id="ing-err-row">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="var(--danger)"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 9v4M12 17h.01" />
+                      <circle cx="12" cy="12" r="9" />
+                    </svg>
+                    <b>menu-photos.zip</b
+                    ><span class="cell-desc" style="color: var(--danger)"
+                      >Failed — Weave can't extract model changes from image
+                      archives.</span
+                    >
+                    <button
+                      class="ghost-btn"
+                      style="margin-left: auto; height: 28px"
+                      onclick="
+                        document.getElementById('ing-err-row').remove();
+                        toast(
+                          'info',
+                          'Dismissed — menu-photos.zip removed from the queue.',
+                        );
+                      "
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <p
+                    style="
+                      font-size: var(--text-sm);
+                      color: var(--text-subtle);
+                      margin-top: 10px;
                     "
                   >
-                    Review proposal
-                  </button>
-                </div>
-                <div class="file-row">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--text-subtle)"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <use href="#i-scroll" />
-                  </svg>
-                  <b>supplier-contract.pdf</b
-                  ><span class="cell-desc" style="color: var(--warn)"
-                    >Not supported yet</span
-                  ><span class="cell-desc"
-                    >· PDF extraction hasn't shipped — the file is kept, nothing
-                    was staged.</span
-                  >
-                </div>
-                <div class="file-row err" id="ing-err-row">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--danger)"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path d="M12 9v4M12 17h.01" />
-                    <circle cx="12" cy="12" r="9" />
-                  </svg>
-                  <b>menu-photos.zip</b
-                  ><span class="cell-desc" style="color: var(--danger)"
-                    >Failed — Weave can't extract model changes from image
-                    archives.</span
-                  >
-                  <button
-                    class="ghost-btn"
-                    style="margin-left: auto; height: 28px"
-                    onclick="
-                      document.getElementById('ing-err-row').remove();
-                      toast(
-                        'info',
-                        'Dismissed — menu-photos.zip removed from the queue.',
-                      );
-                    "
-                  >
-                    Dismiss
-                  </button>
-                </div>
-                <p
-                  style="
-                    font-size: var(--text-sm);
-                    color: var(--text-subtle);
-                    margin-top: 10px;
-                  "
-                >
-                  Approved changes land on a proposal — the same reviewed,
-                  validated write path as manual edits. Rules run before merge,
-                  provenance recorded.
-                </p>
+                    Approved changes land on a proposal — the same reviewed,
+                    validated write path as manual edits. Rules run before
+                    merge, provenance recorded.
+                  </p>
                 </div>
                 <!-- /imp-queue -->
               </div>
@@ -14054,12 +13816,16 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                     <div class="field" style="margin: 0">
                       <label>High-reasoning</label>
                       <select
-                        onchange="onTierModelChange(this, 'hint-high-reasoning')"
+                        onchange="
+                          onTierModelChange(this, 'hint-high-reasoning')
+                        "
                       >
                         <option>claude-fable-5</option>
                         <option>claude-opus-4-8</option>
                         <option>claude-haiku-4-5</option>
-                        <option data-below-floor="1">qwen2.5-coder:14b (Ollama, local)</option>
+                        <option data-below-floor="1">
+                          qwen2.5-coder:14b (Ollama, local)
+                        </option>
                       </select>
                       <span
                         class="hint"
@@ -14075,7 +13841,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                         <option>claude-haiku-4-5</option>
                         <option>claude-fable-5</option>
                         <option>claude-opus-4-8</option>
-                        <option data-below-floor="1">qwen2.5-coder:14b (Ollama, local)</option>
+                        <option data-below-floor="1">
+                          qwen2.5-coder:14b (Ollama, local)
+                        </option>
                       </select>
                       <span
                         class="hint"
@@ -14475,10 +14243,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
                        per-feature attribution is in .TASKS.md. -->
                   <h6 style="margin: 0">Usage by model — 30 days</h6>
                   <div style="display: flex; gap: 6px">
-                    <button
-                      class="kchip"
-                      onclick="billingGroup('model', this)"
-                    >
+                    <button class="kchip" onclick="billingGroup('model', this)">
                       Model
                     </button>
                     <button
@@ -15638,7 +15403,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
     <div class="glass new-menu" id="new-menu"></div>
 
     <!-- BADGE HOVER TIP (glossary badges on the canvas) -->
-    <div id="badge-tip" class="glass"></div>
 
     <!-- AUTH SURFACE (wave6c — the wave4b signed-out card grown into sign-in / sign-up / check-email; mock only, no real auth) -->
     <div class="signout-screen" id="signout-screen">
@@ -17111,60 +16875,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             return `<g class="shape"><path d="M-24 -12h32l14 12-14 12h-32Z" fill="${c}"/><circle cx="-16" cy="0" r="3" fill="rgba(0,0,0,.35)"/></g>`;
         }
       }
-      function labelOffset(kind) {
-        const s = KINDS[kind].shape;
-        return s === "roundrect" ||
-          s === "subproc" ||
-          s === "pill" ||
-          s === "parallelogram" ||
-          s === "tag"
-          ? 20
-          : 26;
-      }
-      const GRAPH_DEFS = `<defs>
-    <marker id="mk-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#5A6B8C"/></marker>
-    <marker id="mk-open" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="#5A6B8C" stroke-width="1.6"/></marker>
-    <marker id="mk-hollow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9Z" fill="#101828" stroke="#5A6B8C" stroke-width="1.2"/></marker>
-    <marker id="mk-dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="3.4" fill="#5A6B8C"/></marker>
-    <marker id="mk-diamond" viewBox="0 0 12 10" refX="6" refY="5" markerWidth="9" markerHeight="8" orient="auto-start-reverse"><path d="M0 5 6 1 12 5 6 9Z" fill="#5A6B8C"/></marker>
-  </defs>`;
       /* ---- glossary-on-canvas: term↔entity mapping straight from TERMS (presentation only — SKOS model untouched) ---- */
       const nodeTerms = (id) => TERMS.filter((t) => t.links.includes(id));
-      const BOOK_GLYPH = (y) =>
-        `<path d="M-3.4 ${y - 2.6}c1.2-1 2.4-1 3.4-.4 1-.6 2.2-.6 3.4.4v5.4c-1.2-.8-2.4-.8-3.4-.2-1-.6-2.2-.6-3.4.2Z M0 ${y - 3} v5.4" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>`;
-      function termBadgeSVG(n, off) {
-        const has = nodeTerms(n.id).length > 0;
-        const bx = 26,
-          by = -off + 2;
-        const evts =
-          `onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();${has ? `selectNode('${n.id}')` : `draftTermForNode('${n.id}')`}"` +
-          ` onmouseenter="termBadgeTip(event,'${n.id}')" onmouseleave="hideBadgeTip()"`;
-        return has
-          ? `<g class="tbadge has" transform="translate(${bx},${by})" ${evts}><circle r="8"/>${BOOK_GLYPH(0)}</g>`
-          : `<g class="tbadge none" transform="translate(${bx},${by})" ${evts}><circle r="7"/>${BOOK_GLYPH(0)}</g>`;
-      }
-      function termBadgeTip(evt, id) {
-        const tip = document.getElementById("badge-tip");
-        const terms = nodeTerms(id);
-        tip.innerHTML = terms.length
-          ? terms
-              .map(
-                (t) =>
-                  `Defined as: <b>${t.t}</b>${t.status === "unconfirmed" ? ' <i style="color:var(--text-subtle);">(unconfirmed)</i>' : ""} — ${t.def}`,
-              )
-              .join("<br><br>")
-          : `No glossary term describes <b>${nmap[id].name}</b> yet — click to draft one with AI.`;
-        tip.style.display = "block";
-        const w = tip.offsetWidth;
-        tip.style.left =
-          Math.min(evt.clientX + 14, window.innerWidth - w - 12) + "px";
-        tip.style.top = evt.clientY + 14 + "px";
-      }
-      function hideBadgeTip() {
-        document.getElementById("badge-tip").style.display = "none";
-      }
       function draftTermForNode(id) {
-        hideBadgeTip();
         const n = nmap[id];
         if (nodeTerms(id).length) return;
         TERMS.push({
@@ -17181,7 +16894,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         });
         TERMS.sort((a, b) => a.t.localeCompare(b.t));
         buildGlossary();
-        buildGraph();
         const onGloss = document
           .getElementById("sub-glossary")
           .classList.contains(
@@ -17203,11 +16915,7 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         if (!t || !t.links.length) return;
         switchSection("constitution");
         showSub("explore", "Explore");
-        document
-          .querySelectorAll(".node")
-          .forEach((g) =>
-            g.classList.toggle("spot", t.links.includes(g.dataset.id)),
-          );
+        setFocus(t.links, true);
         showTermChip(
           `Showing ${t.links.length === 1 ? "the entity" : t.links.length + " entities"} described by “${t.t}”`,
         );
@@ -17220,139 +16928,8 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       }
       function dismissTermChip() {
         document.getElementById("term-chip").style.display = "none";
-        document
-          .querySelectorAll(".node.spot")
-          .forEach((g) => g.classList.remove("spot"));
+        setFocus(null);
       }
-
-      /* one geometry source — buildGraph, drawInferred and drag updates all use it (k = curve offset) */
-      function edgeGeom(A, B, k) {
-        k = k === undefined ? 14 : k;
-        const dx = B.x - A.x,
-          dy = B.y - A.y,
-          len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len,
-          uy = dy / len,
-          trim = 33;
-        const ax = A.x + ux * trim,
-          ay = A.y + uy * trim,
-          bx = B.x - ux * trim,
-          by = B.y - uy * trim;
-        const mx = (ax + bx) / 2,
-          my = (ay + by) / 2,
-          ox = -uy * k,
-          oy = ux * k;
-        return {
-          d: `M${ax} ${ay} Q ${mx + ox} ${my + oy} ${bx} ${by}`,
-          lx: mx + ox * 0.9,
-          ly: my + oy * 0.9,
-        };
-      }
-      function buildGraph() {
-        const svg = document.getElementById("graph");
-        let html = GRAPH_DEFS;
-        EDGES.forEach(([a, b, conn]) => {
-          const A = nmap[a],
-            B = nmap[b],
-            C = CONNECTORS[conn];
-          const g = edgeGeom(A, B);
-          html +=
-            `<g class="edgeg" data-a="${a}" data-b="${b}" data-conn="${conn}">` +
-            `<path class="hit" d="${g.d}"/>` +
-            `<path class="edge ${C.cls}" d="${g.d}"${C.dash ? ` stroke-dasharray="${C.dash}"` : ""}${C.me ? ` marker-end="url(#mk-${C.me})"` : ""}${C.ms ? ` marker-start="url(#mk-${C.ms})"` : ""}/>` +
-            `<text class="edge-label" x="${g.lx}" y="${g.ly}" text-anchor="middle">${C.label}</text></g>`;
-        });
-        NODES.forEach((n, i) => {
-          const off = labelOffset(n.kind);
-          html +=
-            `<g class="node" data-id="${n.id}" data-kind="${n.kind}" data-stratum="${KINDS[n.kind].stratum}" transform="translate(${n.x},${n.y})" style="animation-delay:${Math.min(i * 12, 800)}ms" onclick="selectNode('${n.id}')"><g class="ninner">` +
-            shapeSVG(n.kind) +
-            termBadgeSVG(n, off) +
-            `<text class="node-kind" y="${-off - 12}">${KINDS[n.kind].label}</text>` +
-            `<text class="node-label" y="${off + 16}">${n.name}</text></g></g>`;
-        });
-        svg.innerHTML = html;
-        applyStratumOffsets();
-        applyGraphFilters();
-        if (window.showInferred && window.drawInferred)
-          window.drawInferred(); /* wave2b x-ray */
-      }
-
-      /* ---- draggable nodes: pointer-drag moves the node, its edges, term anchors and the minimap live ---- */
-      function svgPoint(evt) {
-        const svg = document.getElementById("graph");
-        return new DOMPoint(evt.clientX, evt.clientY).matrixTransform(
-          svg.getScreenCTM().inverse(),
-        );
-      }
-      function updateEdgesFor(id) {
-        document
-          .querySelectorAll(`.edgeg[data-a="${id}"], .edgeg[data-b="${id}"]`)
-          .forEach((g) => {
-            const geo = edgeGeom(nmap[g.dataset.a], nmap[g.dataset.b]);
-            g.querySelectorAll("path").forEach((p) =>
-              p.setAttribute("d", geo.d),
-            );
-            const t = g.querySelector(".edge-label");
-            if (t) {
-              t.setAttribute("x", geo.lx);
-              t.setAttribute("y", geo.ly);
-            }
-          });
-      }
-      let dragState = null;
-      (function () {
-        const svg = document.getElementById("graph");
-        svg.addEventListener("pointerdown", (e) => {
-          const g = e.target.closest(".node");
-          if (!g) return;
-          const p = svgPoint(e),
-            n = nmap[g.dataset.id];
-          dragState = {
-            n,
-            g,
-            dx: n.x - p.x,
-            dy: n.y - p.y,
-            x0: e.clientX,
-            y0: e.clientY,
-            moved: false,
-          };
-        });
-        svg.addEventListener("pointermove", (e) => {
-          if (!dragState) return;
-          if (
-            !dragState.moved &&
-            Math.hypot(e.clientX - dragState.x0, e.clientY - dragState.y0) < 4
-          )
-            return; /* click-to-select survives */
-          if (!dragState.moved)
-            svg.setPointerCapture(
-              e.pointerId,
-            ); /* capture only once dragging — a plain click must still target the node */
-          dragState.moved = true;
-          svg.classList.add("dragging");
-          const p = svgPoint(e),
-            n = dragState.n;
-          n.x = Math.round(p.x + dragState.dx);
-          n.y = Math.round(p.y + dragState.dy);
-          dragState.g.setAttribute("transform", `translate(${n.x},${n.y})`);
-          updateEdgesFor(n.id);
-          if (window.showInferred && window.drawInferred) drawInferred();
-          buildMinimap();
-        });
-        const endDrag = () => {
-          if (!dragState) return;
-          if (dragState.moved)
-            svg.addEventListener("click", (ev) => ev.stopPropagation(), {
-              capture: true,
-              once: true,
-            }); /* swallow the click after a drag */
-          svg.classList.remove("dragging");
-          dragState = null;
-        };
-        svg.addEventListener("pointerup", endDrag);
-        svg.addEventListener("pointercancel", endDrag);
-      })();
 
       /* ---- draggable canvas panels (overlay key + inspector) — grab them by their header ---- */
       function makePanelDrag(el, handleSel) {
@@ -17394,9 +16971,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       /* ---- inspector ---- */
       function selectNode(id) {
         selectedNodeId = id;
-        document
-          .querySelectorAll(".node")
-          .forEach((g) => g.classList.toggle("selected", g.dataset.id === id));
         const n = nmap[id],
           k = KINDS[n.kind];
         document.getElementById("ins-swatch").style.background = k.color;
@@ -17441,9 +17015,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       }
       function closeInspector() {
         document.getElementById("exp-inspector").classList.remove("show");
-        document
-          .querySelectorAll(".node")
-          .forEach((g) => g.classList.remove("selected"));
       }
 
       /* ---- dock ---- */
@@ -17470,14 +17041,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       const tagFilter = new Set(); // tags toggled ON — match ANY, empty = no filter
       const connFilter = new Set(); // connector ids toggled OFF
       let strataSel = "all";
-      let showEdgeLabels = true; // connector-type text on every edge (legend toggle)
-      function toggleEdgeLabels() {
-        showEdgeLabels = !showEdgeLabels;
-        document
-          .getElementById("graph")
-          .classList.toggle("labels-off", !showEdgeLabels);
-        buildLegend();
-      }
       function connSampleSVG(C, w) {
         w = w || 26;
         const y = 4,
@@ -17529,14 +17092,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
               `<span class="nm">${t}</span><span class="ct">${NODES.filter((n) => (n.tags || []).includes(t)).length}</span></button>`;
           });
         }
-        html +=
-          `<button class="lg-row${showEdgeLabels ? "" : " off"}" onclick="toggleEdgeLabels()" title="Show the connector type as text on every edge">` +
-          `<svg class="conn-sample" width="26" height="9" viewBox="0 0 26 9"><text x="13" y="7.5" text-anchor="middle" style="font-size:var(--text-2xs); fill:#7E8CA8; font-family:var(--font-mono);">abc</text></svg>` +
-          `<span class="nm">Connector labels</span><span class="ct">${showEdgeLabels ? "on" : "off"}</span></button>`;
-        /* wave2b: reasoner x-ray — derived-fact row (default off).
-       impl-sync 2026-08-06: derived-fact rendering, extending the wave2b inferred
-       x-ray overlay (drawInferred). Copy says "derived" now; app/src/lib/reason/
-       (the OWL 2 RL reasoner) is what produces these, server-side, shipped 7e9ca70. */
+        /* wave2b: reasoner x-ray — derived-fact row (default off). The row toggles
+       window.showInferred, which the 3D link set reads; app/src/lib/reason/ (the
+       OWL 2 RL reasoner) is what produces these, server-side, shipped 7e9ca70. */
         if (window.INFERRED_EDGES)
           html +=
             `<button class="lg-row${window.showInferred ? "" : " off"}" onclick="toggleInferredEdges()" title="Toggle — dashed edges and nodes the reasoner worked out (not asserted)">` +
@@ -17556,27 +17114,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
               strataSel !== "all"
             ),
           );
-      }
-      function applyGraphFilters() {
-        const dimmed = {};
-        document.querySelectorAll(".node").forEach((g) => {
-          const off =
-            kindFilter.has(g.dataset.kind) ||
-            (tagFilter.size > 0 &&
-              !(nmap[g.dataset.id].tags || []).some((t) => tagFilter.has(t)));
-          const sOff = strataSel !== "all" && g.dataset.stratum !== strataSel;
-          g.classList.toggle("dim", off);
-          g.classList.toggle("str-dim", sOff && !off);
-          dimmed[g.dataset.id] = off || sOff;
-        });
-        document.querySelectorAll(".edgeg").forEach((e) => {
-          e.classList.toggle(
-            "dim",
-            connFilter.has(e.dataset.conn) ||
-              dimmed[e.dataset.a] ||
-              dimmed[e.dataset.b],
-          );
-        });
       }
       function toggleKind(id) {
         kindFilter.has(id) ? kindFilter.delete(id) : kindFilter.add(id);
@@ -17653,19 +17190,9 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
             )
             .join("");
       }
-      function applyStratumOffsets() {
-        document.querySelectorAll(".node .ninner").forEach((inner) => {
-          const s = inner.closest(".node").dataset.stratum;
-          inner.style.transform =
-            strataSel === "all"
-              ? ""
-              : `translateY(${STRATUM_OFFSET[s] || 0}px)`;
-        });
-      }
       function setStratum(s) {
         strataSel = s;
         buildStrataSeg();
-        applyStratumOffsets();
         applyGraphFilters();
         buildLegend();
       }
@@ -17731,84 +17258,11 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
       /* impl-sync 2026-07-31: fired by the palette's Ask row (CommandPalette.tsx → ?ask= →
      ExploreTemplate onAsk) — there is no bottom input to read any more. */
       function runAsk() {
-        document.querySelectorAll(".node").forEach((g) => {
-          const hit = SPOT.includes(g.dataset.id);
-          g.classList.toggle("dim", !hit);
-          g.classList.toggle("spot", hit);
-        });
-        document.querySelectorAll(".edgeg").forEach((e) => {
-          e.classList.toggle(
-            "dim",
-            !(SPOT.includes(e.dataset.a) && SPOT.includes(e.dataset.b)),
-          );
-        });
         document.getElementById("answer-panel").classList.add("show");
       }
       function clearAsk() {
         document.getElementById("answer-panel").classList.remove("show");
-        document
-          .querySelectorAll(".node, .edgeg")
-          .forEach((el) => el.classList.remove("dim", "spot"));
         applyGraphFilters();
-      }
-
-      /* ---- zoom + minimap ---- */
-      const VB = { x: 0, y: 0, w: 1240, h: 800 };
-      function applyVB() {
-        document
-          .getElementById("graph")
-          .setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
-        drawMinimapView();
-      }
-      const VB_MAX_W = 3100; /* min scale ~0.4 — the whole graph plus generous margins fits on screen */
-      function zoomGraph(f) {
-        if (f === 0) {
-          VB.x = 0;
-          VB.y = 0;
-          VB.w = 1240;
-          VB.h = 800;
-          return applyVB();
-        }
-        const cx = VB.x + VB.w / 2,
-          cy = VB.y + VB.h / 2;
-        VB.w = Math.min(VB_MAX_W, Math.max(400, VB.w * f));
-        VB.h = (VB.w * 800) / 1240;
-        VB.x =
-          VB.w >= 1240
-            ? (1240 - VB.w) / 2
-            : Math.min(Math.max(0, cx - VB.w / 2), 1240 - VB.w);
-        VB.y =
-          VB.h >= 800
-            ? (800 - VB.h) / 2
-            : Math.min(Math.max(0, cy - VB.h / 2), 800 - VB.h);
-        applyVB();
-      }
-      /* impl-sync 2026-08-07: there is no minimap in app — nothing under
-         src/ui renders one, and Graph3D.tsx navigates by orbit and search
-         instead. The plate is deleted; these two functions no-op so the flat
-         fallback renderer below still runs unchanged. */
-      function buildMinimap() {
-        const mm = document.getElementById("minimap");
-        if (!mm) return;
-        mm.innerHTML =
-          NODES.map(
-            (n) =>
-              `<circle cx="${(n.x * 148) / 1240}" cy="${(n.y * 88) / 800}" r="2.4" fill="${KINDS[n.kind].color}"/>`,
-          ).join("") + `<rect class="mm-view" id="mm-view" rx="2"/>`;
-        drawMinimapView();
-      }
-      function drawMinimapView() {
-        const r = document.getElementById("mm-view");
-        if (!r) return;
-        // clamp to plate — indicator can never leave the minimap
-        const x = Math.max(0, Math.min(148, (VB.x * 148) / 1240)),
-          y = Math.max(0, Math.min(88, (VB.y * 88) / 800));
-        const w = Math.min(148 - x, (VB.w * 148) / 1240),
-          h = Math.min(88 - y, (VB.h * 88) / 800);
-        r.setAttribute("x", x);
-        r.setAttribute("y", y);
-        r.setAttribute("width", w);
-        r.setAttribute("height", h);
       }
 
       /* ---- overview tiles (grouped by stratum) / types & connectors tables ---- */
@@ -18129,7 +17583,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         closeTypeDelete();
         buildTypesTable();
         buildConnTable();
-        buildGraph();
         buildLegend();
         fillKpis();
         fillTopKpis();
@@ -18331,7 +17784,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         document.getElementById("rel-err").classList.toggle("show", bad);
         if (bad) return;
         EDGES.push([s, t, c]);
-        buildGraph();
         buildLegend();
         fillKpis();
         buildConnTable();
@@ -18591,7 +18043,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
               KIND_COUNTS[k] = NODES.filter((x) => x.kind === k).length;
             });
             if (instState.sel === id) instState.sel = null;
-            buildGraph();
             buildLegend();
             fillKpis();
             fillTopKpis();
@@ -19154,7 +18605,6 @@ Specialty coffee & kitchen — three sites across Melbourne, AU.</textarea>
         }
         closeTermDrawer();
         buildGlossary();
-        buildGraph(); /* term badges on the canvas track the links */
         toast(
           "success",
           termEditing
@@ -19452,7 +18902,10 @@ WHERE {
 }`,
           facts: [
             { id: "payments-api-governed", text: "Payments API is governed" },
-            { id: "roastery-scada-governed", text: "Roastery SCADA is governed" },
+            {
+              id: "roastery-scada-governed",
+              text: "Roastery SCADA is governed",
+            },
             { id: "till-sync-governed", text: "Till Sync is governed" },
             {
               id: "legacy-till-governed",
@@ -19480,8 +18933,14 @@ WHERE {
   ?suburb bellbird:inRegion ?region .
 }`,
           facts: [
-            { id: "fitzroy-inner-north", text: "Fitzroy store is in Inner North" },
-            { id: "brunswick-inner-north", text: "Brunswick store is in Inner North" },
+            {
+              id: "fitzroy-inner-north",
+              text: "Fitzroy store is in Inner North",
+            },
+            {
+              id: "brunswick-inner-north",
+              text: "Brunswick store is in Inner North",
+            },
             { id: "cbd-central", text: "CBD store is in Central" },
           ],
           total: 3,
@@ -19763,7 +19222,11 @@ WHERE {
      cannot run yet, which is a different failure from running and returning nothing. */
       const COMPETENCY = [
         { id: "cq-owner", q: "Who owns the Payments API?", pass: true },
-        { id: "cq-blend", q: "Which sites sell the seasonal blend?", pass: true },
+        {
+          id: "cq-blend",
+          q: "Which sites sell the seasonal blend?",
+          pass: true,
+        },
         {
           id: "cq-roastery",
           q: "What breaks if the roastery goes offline?",
@@ -20071,7 +19534,10 @@ WHERE {
           `</div>`;
       }
       function cqRunAll() {
-        toast("info", `Ran ${COMPETENCY.length} questions. The score above is the result.`);
+        toast(
+          "info",
+          `Ran ${COMPETENCY.length} questions. The score above is the result.`,
+        );
       }
       /* The gap is the point: send the person to the screen that closes it. */
       function cqFix(id) {
@@ -20341,7 +19807,10 @@ WHERE {
         { re: /\bMINUS\b/i, name: "MINUS" },
         { re: /BNODE\s*\(/i, name: "BNODE()" },
         { re: /BIND\s*\(\s*IRI\s*\(/i, name: "BIND(IRI())" },
-        { re: /\b(COUNT|SUM|AVG|MIN|MAX|GROUP_CONCAT|SAMPLE)\s*\(/i, name: "an aggregate" },
+        {
+          re: /\b(COUNT|SUM|AVG|MIN|MAX|GROUP_CONCAT|SAMPLE)\s*\(/i,
+          name: "an aggregate",
+        },
         { re: /\bGRAPH\b/i, name: "GRAPH" },
         { re: /\bFROM\b/i, name: "FROM" },
       ];
@@ -20382,9 +19851,7 @@ WHERE {
         document.getElementById("deriv-rule-drawer").classList.add("show");
       }
       function closeRuleEditor() {
-        document
-          .getElementById("deriv-rule-backdrop")
-          .classList.remove("show");
+        document.getElementById("deriv-rule-backdrop").classList.remove("show");
         document.getElementById("deriv-rule-drawer").classList.remove("show");
       }
 
@@ -20726,22 +20193,13 @@ WHERE {
         document.getElementById("publish-drawer").classList.remove("show");
       }
 
-      /* layers — glossary terms now live ON the nodes as badges (see termBadgeSVG), not as an extra layer */
+      /* layers — the dock's Constraints & drivers switch. It used to paint a glow onto
+         the flat SVG's shapes; with Graph3D the only canvas it lifts the governance
+         solids in the scene instead, through the same restyle every filter goes through. */
+      var govHighlight = false;
       function toggleLayerGov(on) {
-        document
-          .querySelectorAll('.edgeg[data-conn="influences"] .edge')
-          .forEach((e) => {
-            e.style.stroke = on ? "var(--s-generics)" : "";
-          });
-        document
-          .querySelectorAll(
-            '.node[data-kind="driver"] .shape, .node[data-kind="constraint"] .shape',
-          )
-          .forEach((s) => {
-            s.style.filter = on
-              ? "drop-shadow(0 0 10px rgba(232,121,249,.55))"
-              : "";
-          });
+        govHighlight = on;
+        w4cRefresh3DStyles();
       }
       function fillLayerCounts() {
         document.getElementById("layer-gov-count").textContent =
@@ -21580,14 +21038,12 @@ WHERE {
         }
       });
 
-      buildGraph();
       buildLegend();
       buildStrataSeg();
       fillKpis();
       buildKindTiles();
       buildTypesTable();
       buildConnTable();
-      buildMinimap();
       buildInstFacets();
       fillLayerCounts();
       setQueryExample(
@@ -22710,7 +22166,9 @@ WHERE {
             (acc[only] = acc[only] || []).push(target);
             return acc;
           }, {});
-        const spofRows = Object.entries(spof).sort((a, b) => b[1].length - a[1].length);
+        const spofRows = Object.entries(spof).sort(
+          (a, b) => b[1].length - a[1].length,
+        );
         document.getElementById("rl-spof").innerHTML = spofRows
           .map(
             ([node, targets]) => `<div class="ax-row">
@@ -23071,46 +22529,9 @@ WHERE {
       ];
       var showInferred = false;
       window.INFERRED_EDGES = INFERRED_EDGES;
-      function drawInferred() {
-        const svg = document.getElementById("graph");
-        svg.querySelectorAll(".inf-x").forEach((el) => el.remove());
-        INFERRED_EDGES.forEach(([a, b, label, why]) => {
-          const geo = edgeGeom(nmap[a], nmap[b], -22);
-          svg.insertAdjacentHTML(
-            "beforeend",
-            `<g class="edgeg inf-x" style="cursor:pointer;" onclick="openWhy('${why}')"><path class="hit" d="${geo.d}"/>` +
-              `<path class="edge inferred" d="${geo.d}" marker-end="url(#mk-open)"/>` +
-              `<text class="edge-label" x="${geo.lx}" y="${geo.ly}" text-anchor="middle" style="fill:var(--accent);">⊨ ${label}</text></g>`,
-          );
-        });
-        /* Dashed nodes take over their own click: a derived thing explains itself
-       before it selects. Asserted nodes keep selectNode. */
-        DERIVED_NODES.forEach(([id, why]) => {
-          const g = svg.querySelector(`.node[data-id="${id}"]`);
-          if (!g) return;
-          g.classList.add("derived");
-          g.setAttribute("onclick", `openWhy('${why}')`);
-        });
-      }
-      function clearDerivedNodes() {
-        DERIVED_NODES.forEach(([id]) => {
-          const g = document.querySelector(`#graph .node[data-id="${id}"]`);
-          if (!g) return;
-          g.classList.remove("derived");
-          g.setAttribute("onclick", `selectNode('${id}')`);
-        });
-      }
-      window.drawInferred = drawInferred;
       function toggleInferredEdges() {
         showInferred = !showInferred;
         window.showInferred = showInferred;
-        if (showInferred) drawInferred();
-        else {
-          document
-            .querySelectorAll("#graph .inf-x")
-            .forEach((el) => el.remove());
-          clearDerivedNodes();
-        }
         buildLegend();
         toast(
           "info",
@@ -24718,7 +24139,7 @@ WHERE {
       function w4cFallbackToast() {
         toast(
           "info",
-          "3D strata view needs WebGL + its CDN libraries — could not load them here, so the layered 2D view stays in charge.",
+          "The canvas needs WebGL + its CDN libraries — could not load them here, so Explore has no graph to draw. Every other screen still works.",
         );
       }
       function w4cLoadScript(src) {
@@ -24858,15 +24279,20 @@ WHERE {
         const sel = n.id === w4cSelId(),
           dim = w4cNodeDim(n);
         const g = new THREE.Group();
+        const gov =
+          govHighlight && (n.kind === "driver" || n.kind === "constraint");
         const mesh = new THREE.Mesh(
           w4cSolidGeo(KINDS[n.kind].solid),
           new THREE.MeshLambertMaterial({
             color: KINDS[n.kind].color,
+            emissive: gov && !dim ? new THREE.Color("#E879F9") : 0x000000,
+            emissiveIntensity: 0.7,
             transparent: true,
             opacity: dim ? 0.12 : 0.95,
           }),
         );
-        const s = (n.kind === "domain" ? 1.45 : 1) * (sel ? 1.8 : 1);
+        const s =
+          (n.kind === "domain" ? 1.45 : 1) * (sel ? 1.8 : 1) * (gov ? 1.4 : 1);
         mesh.scale.set(s, s, s);
         g.add(mesh);
         if (n.kind === "domain" || sel) {
@@ -25039,7 +24465,6 @@ WHERE {
         mode3d = true;
         clearAsk();
         dismissTermChip();
-        hideBadgeTip(); /* wave6c: the inspector stays — selection survives 2D→3D */
         const cv = document.querySelector(".exp-canvas");
         cv.classList.add("mode3d");
         const el = document.getElementById("graph3d");
@@ -25082,21 +24507,6 @@ WHERE {
           });
         return [...set];
       };
-      function applyFocus2D() {
-        const f = window.focusSet,
-          pulse = !!window.focusPulse;
-        document.querySelectorAll(".node").forEach((g) => {
-          const out = !!f && !f.includes(g.dataset.id);
-          if (out)
-            g.classList.add("dim"); /* add only — never clear a filter's dim */
-          g.classList.toggle("spot", pulse && !!f && !out);
-        });
-        if (!f) return;
-        document.querySelectorAll(".edgeg").forEach((e) => {
-          if (!(f.includes(e.dataset.a) && f.includes(e.dataset.b)))
-            e.classList.add("dim");
-        });
-      }
       function setFocus(ids, pulse) {
         window.focusSet = ids && ids.length ? ids : null;
         window.focusPulse = !!pulse;
@@ -25111,21 +24521,11 @@ WHERE {
         !w4cDownAt ||
         Math.hypot(e.clientX - w4cDownAt[0], e.clientY - w4cDownAt[1]) < 5;
       /* the 2D fallback canvas gets the same gesture */
-      const graph2d = document.getElementById("graph");
-      graph2d.addEventListener("pointerdown", (e) => {
-        w4cDownAt = [e.clientX, e.clientY];
-      });
-      graph2d.addEventListener("click", (e) => {
-        if (!e.target.closest(".node") && w4cClickWasStill(e)) closeInspector();
-      });
 
       /* stratum seg + legend kind/connector toggles reach 3D through the same entry point 2D uses */
-      const w4cApply2D = applyGraphFilters;
-      applyGraphFilters = function () {
-        w4cApply2D();
-        applyFocus2D();
+      function applyGraphFilters() {
         if (mode3d) w4cRefresh3DStyles();
-      };
+      }
       /* wave6c: selection is one state across both views — select/deselect restyles the 3D scene too */
       const w4cSelect2D = selectNode;
       selectNode = function (id) {

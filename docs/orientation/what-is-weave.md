@@ -5,26 +5,25 @@ description: The product in plain terms — the problem, the people, the shape o
 tags: [orientation, product]
 ---
 
-## The problem
+## The problem, and the wedge
 
 Most of what an organisation knows about itself (its processes, systems, data,
 actors, capabilities, and the rules that bind them) lives scattered across
 wikis, spreadsheets, diagrams, and people's heads. None of it is queryable as a
 whole, none of it is provenanced, and building a proper model of it by hand is
-slow enough that almost nobody finishes. Weave's premise is that this
-knowledge should live as a **live knowledge graph**, and that building that
-graph should be fast enough to actually happen.
+slow enough that almost nobody finishes.
 
-## The wow
+[[outcomes]] carries the case for adoption in full: the wedge, the one result
+that needs formal semantics, the metrics, the competing tools, and what is not
+yet proven. It is the page to read before this one if you are deciding whether
+Weave is worth anyone's time. This page assumes that case and describes the
+shape of the thing.
 
-Model your company, ask a plain-language cross-cutting question, and see the
-answer as a graph you can trust and go deeper on. That's the whole pitch in
-one sentence, and it's meant literally: a natural-language query becomes
-SPARQL you can inspect, the answer renders as a graph (or table, or boolean
-card, depending on shape), and every fact you're looking at carries its
-provenance: who or what asserted it, from where, and when. Trust isn't a
-slogan here; it's the SHACL validation status and the PROV-O trail sitting
-right next to the data.
+The mechanism, in one sentence: a natural-language query becomes SPARQL you can
+inspect, the answer renders as a graph (or table, or boolean card, depending on
+shape), and every fact carries its provenance: who or what asserted it, from
+where, and when. Trust isn't a slogan here; it's the SHACL validation status and
+the PROV-O trail sitting right next to the data.
 
 The graph itself is an ontology: a BPMN 2 + ArchiMate entity combination
 laid over a W3C semantic core (RDF/OWL/SHACL/SKOS/SPARQL/PROV-O). See

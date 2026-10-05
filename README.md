@@ -8,6 +8,23 @@ Think of it as a shared map of your organisation. Anyone can propose a change
 to the map. A human steward reviews every proposal before it lands. AI helps
 draw the map faster, but it never gets to redraw it on its own.
 
+## Why
+
+Your AI agents are only as reliable as the model they act on. Most companies keep that
+model in six wikis, four diagrams and the heads of about six people. No two sources
+agree. Retrieval over that returns plausible prose, and plausible is the failure you
+cannot detect at scale.
+
+Weave returns a typed fact instead. The fact passed a constraint check and carries
+provenance back to its source. Write a rule once and Weave derives what follows across
+the whole model, with a proof you can check, and compiles the same rule into the policy
+your runtime enforces. Nothing an AI proposes lands until a person merges it.
+
+Building a model like this used to be expert labour that nobody finished. Language
+models made the building cheap. Governance is what keeps it true. The long version, with
+the evidence and the metrics we intend to publish, is in
+[docs/orientation/outcomes.md](docs/orientation/outcomes.md).
+
 ## What it does
 
 - **Explore canvas**: a graph view of your ontology. Search, then walk

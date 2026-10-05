@@ -22,6 +22,7 @@ mapping: see [[knowledge-capture]].
 | Page                         | What it covers                                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
 | [[what-is-weave]]            | The problem, the personas, the two authoring paths, and the non-goals. Read first.                      |
+| [[outcomes]]                 | The wedge, the one result that needs formal semantics, the metrics, and the field.                      |
 | [[architecture]]             | The modular monolith, the three externals, Postgres as system of record, and the rejected alternatives. |
 | [[semantic-foundation]]      | What each W3C standard buys, and why the UI is built on the standards' own data models.                 |
 | [[knowledge-capture]]        | How prose becomes triples: the OKF wiki bridge, document ingest, and AI-led SME interviews.             |
