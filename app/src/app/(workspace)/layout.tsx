@@ -10,10 +10,14 @@
  */
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import type { ExploreStats } from "@ui/templates/explore/ExploreTemplate";
+import { CommandPaletteHost } from "@ui/templates/workspace-shell/CommandPaletteHost";
+import { ExploreStatsProvider } from "@ui/templates/workspace-shell/ExploreStatsBridge";
 import {
   WorkspaceShell,
+  type TopbarExploreControls,
   type WorkspaceNotificationGroup,
   type WorkspaceNotificationItem,
 } from "@ui/templates/workspace-shell/WorkspaceShell";
@@ -29,7 +33,9 @@ import {
 
 import { api } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
+import type { ExploreGraphResponse } from "@/lib/schemas/graph";
 import type { Notification, NotificationsResponse } from "@/lib/schemas/notifications";
+import type { WikiListResponse } from "@/lib/schemas/wiki";
 
 /** Rail section for a pathname; everything not Activity/Settings is Constitution. */
 function sectionForPath(pathname: string): { id: string; sidebar: SidebarConfig } {
@@ -79,10 +85,146 @@ function groupNotifications(
   return [...buckets.entries()].map(([label, rows]) => ({ label, items: rows }));
 }
 
+/** Palette row ids are `<kind>:<value>` — pages/actions route or trigger a
+ *  drawer, entities/wiki deep-link via the same `?select=`/`?page=` params
+ *  the rest of the app already uses. A module-level function, not a closure
+ *  inside WorkspaceChrome, so its branching doesn't count against that
+ *  component's own complexity budget. */
+function resolvePaletteSelection(
+  id: string,
+  actions: {
+    push: (href: string) => void;
+    openNewEntity: () => void;
+    openNewRelationship: () => void;
+  },
+): void {
+  const [kind, ...rest] = id.split(":");
+  const value = rest.join(":");
+  if (kind === "page") {
+    actions.push(value);
+  } else if (kind === "action" && value === "new-entity") {
+    actions.openNewEntity();
+  } else if (kind === "action" && value === "new-relationship") {
+    actions.openNewRelationship();
+  } else if (kind === "entity") {
+    actions.push(`/explore?select=${encodeURIComponent(value)}`);
+  } else if (kind === "wiki") {
+    actions.push(`/wiki?page=${encodeURIComponent(value)}`);
+  }
+}
+
+/** ⌘K / Ctrl+K opens the palette from anywhere — the only global shortcut this
+ *  shell owns, so it does not need to special-case inputs/contenteditable: it
+ *  does not collide with a browser or AT shortcut, and typing "k" alone is
+ *  untouched. A hook, not an inline effect, so its branching is off
+ *  WorkspaceChrome's own complexity count. */
+/** Authoritative session check bounces an expired/revoked/forged cookie to sign-in. */
+function useRedirectIfSignedOut(signedOut: boolean): void {
+  const router = useRouter();
+  useEffect(() => {
+    if (signedOut) router.replace("/sign-in");
+  }, [signedOut, router]);
+}
+
+function usePaletteShortcut(onOpen: () => void): void {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        onOpen();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onOpen]);
+}
+
+/** The notification flyout's row → its destination route, `undefined` for an
+ *  unknown/unbuilt one (a no-op click, same as `navigateToItem`'s rail rows). */
+function notificationRoute(
+  items: readonly Notification[],
+  id: string,
+): string | undefined {
+  const target = items.find((n) => n.id === id);
+  if (target === undefined) return undefined;
+  const route = ITEM_ROUTES[target.link.sub] as string | undefined;
+  if (route === undefined) return undefined;
+  return target.link.tab === undefined ? route : `${route}?tab=${target.link.tab}`;
+}
+
+/** `push(route)`, only when `route` resolved to something — the shared shape
+ *  of "navigate to this sidebar/rail/notification row, or no-op if it isn't
+ *  wired to a route yet" (ponytail: unbuilt screens like ce-strategy). */
+function pushIfDefined(push: (href: string) => void, route: string | undefined): void {
+  if (route !== undefined) push(route);
+}
+
+/** Local mark-all-read zeroes the badge; otherwise it's the BFF's derived count. */
+function unreadCountFor(allRead: boolean, fromServer: number | undefined): number {
+  return allRead ? 0 : (fromServer ?? 0);
+}
+
+/** Breadcrumb crumbs for the current route: Notifications is a special case
+ *  outside the rail/sidebar nav config, everything else is section + item. */
+function breadcrumbFor(
+  pathname: string,
+  section: { sidebar: SidebarConfig },
+  activeItemId: string | undefined,
+): readonly string[] {
+  if (pathname.startsWith("/notifications")) return ["Notifications"];
+  const crumb =
+    activeItemId === undefined ? undefined : sidebarItemLabel(section.sidebar, activeItemId);
+  return crumb === undefined ? [section.sidebar.title] : [section.sidebar.title, crumb];
+}
+
+/** Topbar's Explore-only counts/New-entity controls — only once the route is
+ *  Explore and its live stats have arrived (see ExploreStatsBridge.tsx). */
+function buildExploreControls(
+  onExplore: boolean,
+  stats: ExploreStats | undefined,
+  onNewEntity: () => void,
+  onNewRelationship: () => void,
+): TopbarExploreControls | undefined {
+  if (!onExplore || stats === undefined) return undefined;
+  return {
+    counts: {
+      entities: stats.entities,
+      relations: stats.relations,
+      violations: stats.violations,
+    },
+    onNewEntity,
+    onNewRelationship,
+  };
+}
+
 function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   const router = useRouter();
   const pathname = usePathname();
   const [allRead, setAllRead] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [exploreStats, setExploreStats] = useState<ExploreStats | undefined>(undefined);
+  const onExplore = pathname === "/explore";
+
+  usePaletteShortcut(() => {
+    setPaletteOpen(true);
+  });
+
+  // Palette's dynamic groups (Entities, Wiki) — fetched only once the palette is
+  // open. Both endpoints are already the app's real data source for these lists
+  // (explore/page.tsx, wiki/page.tsx); TanStack Query dedupes against those
+  // queries' cache when the palette opens while already on those screens.
+  const paletteGraphQuery = useQuery({
+    queryKey: ["explore-graph"],
+    queryFn: () => api<ExploreGraphResponse>("/api/v1/explore-graph"),
+    enabled: paletteOpen,
+  });
+  const paletteWikiQuery = useQuery({
+    queryKey: ["wiki"],
+    queryFn: () => api<WikiListResponse>("/api/v1/wiki"),
+    enabled: paletteOpen,
+  });
 
   /*
    * The AUTHORITATIVE session check. src/proxy.ts only sees whether a session
@@ -92,9 +234,8 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
    * flagged `you` — a fixture, not a signed-in user.
    */
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  useEffect(() => {
-    if (!sessionPending && session === null) router.replace("/sign-in");
-  }, [sessionPending, session, router]);
+  const signedOut = !sessionPending && session === null;
+  useRedirectIfSignedOut(signedOut);
 
   const notifQuery = useQuery({
     queryKey: ["notifications"],
@@ -106,24 +247,58 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
   // the breadcrumb from the nav config + route. If the notifications slice
   // fails (chaos!), the chrome degrades to an empty bell rather than erroring.
   const items = notifQuery.data?.data.items ?? [];
-  const unreadCount = allRead ? 0 : (notifQuery.data?.data.unread ?? 0);
+  const unreadCount = unreadCountFor(allRead, notifQuery.data?.data.unread);
   const section = sectionForPath(pathname);
   const activeItemId = itemIdForPath(pathname);
-  const crumb =
-    activeItemId === undefined
-      ? undefined
-      : sidebarItemLabel(section.sidebar, activeItemId);
-  const breadcrumb = pathname.startsWith("/notifications")
-    ? ["Notifications"]
-    : [section.sidebar.title, ...(crumb === undefined ? [] : [crumb])];
+  const breadcrumb = breadcrumbFor(pathname, section, activeItemId);
 
+  // ponytail: unbuilt screens (ce-strategy) are a no-op until their routes land.
   const navigateToItem = (id: string) => {
-    const route = ITEM_ROUTES[id] as string | undefined;
-    if (route !== undefined) router.push(route);
-    // ponytail: unbuilt screens (ce-strategy) are a no-op until their routes land.
+    pushIfDefined(router.push.bind(router), ITEM_ROUTES[id]);
   };
 
+  // A fresh token per click, not a fixed `?newEntity=1`, so a second click while
+  // already on Explore still changes the query string and re-fires the effect
+  // that opens the drawer (see ExploreTemplate's `openNewEntityToken`).
+  // `useCallback`, not a plain const: these are handed to buildExploreControls
+  // and resolvePaletteSelection during render, and react-hooks/purity's
+  // static analysis only recognises callback-hook output as event-handler-safe.
+  const openNewEntity = useCallback(() => {
+    router.push(`/explore?newEntity=${crypto.randomUUID()}`);
+  }, [router]);
+  const openNewRelationship = useCallback(() => {
+    router.push(`/explore?newRelationship=${crypto.randomUUID()}`);
+  }, [router]);
+
+  const onPaletteSelect = (id: string) => {
+    resolvePaletteSelection(id, {
+      push: (href) => {
+        router.push(href);
+      },
+      openNewEntity,
+      openNewRelationship,
+    });
+  };
+
+  const exploreControls: TopbarExploreControls | undefined = buildExploreControls(
+    onExplore,
+    exploreStats,
+    openNewEntity,
+    openNewRelationship,
+  );
+
   return (
+    <>
+    <CommandPaletteHost
+      open={paletteOpen}
+      nodes={paletteGraphQuery.data?.data.nodes ?? []}
+      kinds={paletteGraphQuery.data?.data.kinds ?? {}}
+      wikiPages={paletteWikiQuery.data?.data.pages ?? []}
+      onSelect={onPaletteSelect}
+      onClose={() => {
+        setPaletteOpen(false);
+      }}
+    />
     <WorkspaceShell
       activeSectionId={section.id}
       activeItemId={activeItemId}
@@ -136,21 +311,15 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
       unreadCount={unreadCount}
       notifications={groupNotifications(items, allRead)}
       onNavigateSection={(id) => {
-        const route = SECTION_ROUTES[id] as string | undefined;
-        if (route !== undefined) router.push(route);
+        pushIfDefined(router.push.bind(router), SECTION_ROUTES[id]);
       }}
       onSelectItem={navigateToItem}
-      onPaletteOpen={() => undefined}
+      onPaletteOpen={() => {
+        setPaletteOpen(true);
+      }}
+      explore={exploreControls}
       onNotificationNavigate={(id) => {
-        const target = items.find((n) => n.id === id);
-        const route =
-          target === undefined
-            ? undefined
-            : (ITEM_ROUTES[target.link.sub] as string | undefined);
-        if (route !== undefined && target !== undefined)
-          router.push(
-            target.link.tab === undefined ? route : `${route}?tab=${target.link.tab}`,
-          );
+        pushIfDefined(router.push.bind(router), notificationRoute(items, id));
       }}
       onViewAllNotifications={() => {
         router.push("/notifications");
@@ -171,8 +340,9 @@ function WorkspaceChrome({ children }: Readonly<{ children: ReactNode }>) {
         });
       }}
     >
-      {children}
+      <ExploreStatsProvider value={setExploreStats}>{children}</ExploreStatsProvider>
     </WorkspaceShell>
+    </>
   );
 }
 

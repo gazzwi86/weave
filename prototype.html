@@ -3948,8 +3948,25 @@
   }
   function toggleKind(id){ kindFilter.has(id) ? kindFilter.delete(id) : kindFilter.add(id); buildLegend(); applyGraphFilters(); }
   function toggleConn(id){ connFilter.has(id) ? connFilter.delete(id) : connFilter.add(id); buildLegend(); applyGraphFilters(); }
-  function isolateKind(id){ Object.keys(KINDS).forEach(k => k===id ? kindFilter.delete(k) : kindFilter.add(k)); buildLegend(); applyGraphFilters(); }
-  function isolateConn(id){ Object.keys(CONNECTORS).forEach(c => c===id ? connFilter.delete(c) : connFilter.add(c)); buildLegend(); applyGraphFilters(); }
+  /* impl-sync 2026-07-31: isolateKind/isolateConn toggle now — a second "only" click on an
+     already-isolated row clears the hidden set instead of re-adding the same others, matching
+     ExploreTemplate.tsx's isolateToggle() / onIsolateKind/onIsolateConnector
+     (app/src/ui/templates/explore/ExploreTemplate.tsx). The one-way version this replaced left
+     no per-row way back short of the global reset. */
+  function isolateKind(id){
+    const others = Object.keys(KINDS).filter(k => k!==id);
+    const alreadyIsolated = others.every(k => kindFilter.has(k));
+    kindFilter.clear();
+    if (!alreadyIsolated) others.forEach(k => kindFilter.add(k));
+    buildLegend(); applyGraphFilters();
+  }
+  function isolateConn(id){
+    const others = Object.keys(CONNECTORS).filter(c => c!==id);
+    const alreadyIsolated = others.every(c => connFilter.has(c));
+    connFilter.clear();
+    if (!alreadyIsolated) others.forEach(c => connFilter.add(c));
+    buildLegend(); applyGraphFilters();
+  }
   function resetLegendFilters(){ kindFilter.clear(); connFilter.clear(); setStratum('all'); }
   function addPropFilter(){
     const p = document.getElementById('pf-path'), v = document.getElementById('pf-val');

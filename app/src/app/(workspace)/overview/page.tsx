@@ -30,6 +30,7 @@ import type { Activity, ActivityResponse } from "@/lib/schemas/activity";
 import type { DriftRunEnqueued, DriftRunsResponse } from "@/lib/schemas/drift";
 import type { ExploreGraphResponse, KindId, StratumId } from "@/lib/schemas/graph";
 
+import { firstRunSteps } from "../firstRunSteps";
 import { useGates } from "../useGates";
 
 // ponytail: caps the default render to the newest run's first 10 open findings —
@@ -192,40 +193,11 @@ export default function OverviewPage() {
         onConnectKey={() => {
           router.push("/settings/models");
         }}
-        steps={[
-          {
-            id: "import",
-            icon: "upload",
-            title: "Import a document you already have",
-            body: "A price list, a policy, an export. Weave reads it and proposes typed entities with the source passage beside each one — staged, never applied.",
-            action: "Open Import",
-            needsAi: true,
-            onAction: () => {
-              router.push("/import");
-            },
+        steps={firstRunSteps({
+          push: (href) => {
+            router.push(href);
           },
-          {
-            id: "interview",
-            icon: "msg",
-            title: "Interview someone who knows the work",
-            body: "A ~15-minute AI-run session with an expert turns what only they know into staged claims, each linked to the words it came from.",
-            action: "Open Interviews",
-            needsAi: true,
-            onAction: () => {
-              router.push("/interviews");
-            },
-          },
-          {
-            id: "manual",
-            icon: "graph",
-            title: "Add the first entity by hand",
-            body: "Start on the canvas with one thing you care about — a system, a team, a process — and draw what it touches. No model key needed.",
-            action: "Open Explore",
-            onAction: () => {
-              router.push("/explore");
-            },
-          },
-        ]}
+        })}
       />
     );
   }
