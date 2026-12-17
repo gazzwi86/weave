@@ -5075,10 +5075,13 @@
       color: var(--text-muted);
       padding: 5px 6px 5px 12px;
       align-items: center;
-      gap: 12px;
+      gap: 6px;
     }
     .exp-canvas.mode3d .nav-3d {
       display: flex;
+    }
+    .nav-3d span {
+      margin-right: 6px;
     }
     .nav-3d button {
       padding: 6px 10px;
@@ -7307,10 +7310,30 @@
                   id="graph3d"
                   aria-label="3D strata view"
                 ></div>
-                <div class="glass nav-3d">
+                <div
+                  class="glass nav-3d"
+                  role="group"
+                  aria-label="3D graph navigation"
+                >
                   <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
-                  <button type="button" onclick="resetGraph3DView()">
-                    Reset view
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    title="Zoom out"
+                    onclick="zoomGraph3D(1 / 0.8)"
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    title="Zoom in"
+                    onclick="zoomGraph3D(0.8)"
+                  >
+                    +
+                  </button>
+                  <button type="button" onclick="fitGraph3D()">
+                    Fit graph
                   </button>
                 </div>
 
@@ -24734,8 +24757,10 @@ WHERE {
         data: -255,
       }; /* stratum band centres */
       const W4C_GAP = 26; /* shelf spacing within a band */
-      const W4C_S = 0.5; /* 2D px → 3D units */
-      const W4C_ZS = 1.5; /* within-shelf depth from the 2D y spread */
+      const W4C_X_SCALE = 0.68; /* 2D x → 3D shelf width */
+      const W4C_Z_SCALE = 1.05; /* 2D y → 3D shelf depth */
+      const W4C_RAIL_WIDTH = 840;
+      const W4C_RAIL_DEPTH = 440;
       const w4cKindsIn = (sid) =>
         Object.keys(KINDS).filter((k) => KINDS[k].stratum === sid);
       function w4cShelfY(kind) {
@@ -24745,6 +24770,7 @@ WHERE {
         return W4C_BAND[sid] - (i - (ks.length - 1) / 2) * W4C_GAP;
       }
       let w4cRails = null;
+      let graph3DBounds = null;
 
       function w4cCssVar(v) {
         return getComputedStyle(document.documentElement)
@@ -24820,9 +24846,9 @@ WHERE {
         });
         const nodes = NODES.map((n) => {
           const st = KINDS[n.kind].stratum;
-          const x = (n.x - 620) * W4C_S,
+          const x = (n.x - 620) * W4C_X_SCALE,
             y = w4cShelfY(n.kind),
-            z = (n.y - zc[st]) * W4C_S * W4C_ZS;
+            z = (n.y - zc[st]) * W4C_Z_SCALE;
           return {
             id: n.id,
             kind: n.kind,
@@ -24973,6 +24999,7 @@ WHERE {
         /* rails treatment: one outline rail + right-edge label per kind shelf, stratum name at each
        band's upper-left — no fills, no grids. Kept per-kind so filters can dim individual rails. */
         w4cRails = {};
+        const shelves = new THREE.Group();
         Object.entries(STRATA).forEach(([sid, s]) => {
           const ks = w4cKindsIn(sid),
             span = (ks.length - 1) * W4C_GAP;
@@ -24983,24 +25010,35 @@ WHERE {
           );
           sl.material.opacity = 0.6;
           sl.position.set(
-            -350 - sl.scale.x / 2 - 6,
+            -W4C_RAIL_WIDTH / 2 - sl.scale.x / 2 - 24,
             W4C_BAND[sid] + span / 2 + 18,
             0,
           );
-          graph3d.scene().add(sl);
+          shelves.add(sl);
           ks.forEach((kid) => {
             const k = KINDS[kid];
             const g = new THREE.Group();
-            const rail = w4cRailRect(640, 320, new THREE.Color(k.color), 0.3);
+            const rail = w4cRailRect(
+              W4C_RAIL_WIDTH,
+              W4C_RAIL_DEPTH,
+              new THREE.Color(k.color),
+              0.3,
+            );
             const lbl = w4cTextSprite(k.label, k.color, 10);
             lbl.material.opacity = 0.8;
-            lbl.position.set(330 + lbl.scale.x / 2 + 6, 2, 0);
+            lbl.position.set(W4C_RAIL_WIDTH / 2 + lbl.scale.x / 2 + 16, 2, 0);
             g.add(rail, lbl);
             g.position.y = w4cShelfY(kid);
-            graph3d.scene().add(g);
+            shelves.add(g);
             w4cRails[kid] = { rail, lbl };
           });
         });
+        graph3d.scene().add(shelves);
+        graph3DBounds = new THREE.Box3().setFromObject(shelves);
+        graph3d.graphData().nodes.forEach(({ x, y, z }) => {
+          graph3DBounds.expandByPoint(new THREE.Vector3(x, y, z));
+        });
+        graph3DBounds.expandByScalar(24);
       }
       function w4cRefresh3DStyles() {
         if (!graph3d) return;
@@ -25065,18 +25103,52 @@ WHERE {
                 : null,
           );
         w4cAddRails();
-        resetGraph3DView();
+        fitGraph3D();
       }
-      function resetGraph3DView() {
-        const { clientWidth, clientHeight } = document.getElementById("graph3d");
-        const scale = Math.max(
-          1,
-          (1.1 * clientHeight) / Math.max(1, clientWidth),
+      function zoomGraph3D(factor) {
+        const camera = graph3d.camera();
+        const controls = graph3d.controls();
+        const offset = camera.position.clone().sub(controls.target);
+        offset.setLength(
+          THREE.MathUtils.clamp(
+            offset.length() * factor,
+            Math.max(camera.near * 4, controls.minDistance),
+            Math.min(camera.far * 0.65, controls.maxDistance),
+          ),
         );
-        graph3d.cameraPosition(
-          { x: 400 * scale, y: 290 * scale, z: 880 * scale },
-          { x: 0, y: 0, z: 0 },
-        );
+        graph3d.cameraPosition(offset.add(controls.target), controls.target);
+      }
+      function fitGraph3D() {
+        const { clientWidth: width, clientHeight: height } =
+          document.getElementById("graph3d");
+        if (!width || !height) return;
+
+        const center = graph3DBounds.getCenter(new THREE.Vector3());
+        const back = new THREE.Vector3(400, 290, 880).normalize();
+        const camera = graph3d.camera();
+        const right = camera.up.clone().cross(back).normalize();
+        const up = back.clone().cross(right);
+        const vFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        const horizontal = vFov * (width / height) * Math.max(0.7, 1 - 96 / width);
+        const vertical = vFov * Math.max(0.7, 1 - 128 / height);
+        const { min, max } = graph3DBounds;
+        let distance = camera.near;
+
+        // Fit the corners in camera space, accounting for their depth.
+        for (const x of [min.x, max.x]) {
+          for (const y of [min.y, max.y]) {
+            for (const z of [min.z, max.z]) {
+              const corner = new THREE.Vector3(x, y, z).sub(center);
+              const depth = corner.dot(back);
+              distance = Math.max(
+                distance,
+                depth + Math.abs(corner.dot(right)) / horizontal,
+                depth + Math.abs(corner.dot(up)) / vertical,
+              );
+            }
+          }
+        }
+        graph3d.cameraPosition(back.multiplyScalar(distance).add(center), center);
       }
       function enter3D() {
         mode3d = true;
