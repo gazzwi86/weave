@@ -5065,22 +5065,42 @@
       border-radius: 8px;
       padding: 5px 10px;
     }
-    .hint-3d {
+    .nav-3d {
       position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: 86px;
+      right: 16px;
+      bottom: 16px;
       z-index: 22;
       display: none;
-      font-size: var(--text-md);
+      font-size: var(--text-sm);
       color: var(--text-muted);
-      padding: 7px 14px;
+      padding: 5px 6px 5px 12px;
       align-items: center;
-      gap: 8px;
-      pointer-events: none;
+      gap: 12px;
     }
-    .exp-canvas.mode3d .hint-3d {
+    .exp-canvas.mode3d .nav-3d {
       display: flex;
+    }
+    .nav-3d button {
+      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--raised);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .nav-3d button:hover,
+    .nav-3d button:focus-visible {
+      border-color: var(--accent);
+    }
+    @media (max-width: 760px) {
+      .nav-3d span {
+        display: none;
+      }
+      .nav-3d {
+        padding: 5px;
+      }
     }
     /* wave6c: canvas first-load — hide the graph while it builds, spinner with a minimum dwell, then fade in */
     .canvas-loader {
@@ -6392,13 +6412,24 @@
       line-height: 1.5;
       color: var(--text-muted);
     }
-    /* mock-ahead: no dual 2D/3D hint text to reconcile — Graph3D.tsx is the only mode in app,
-     so there's no second "voice" this would need to defer to
-     (app/src/ui/organisms/graph-canvas/Graph3D.tsx). */
-    .exp-canvas.mode3d .hint-3d {
-      display: none;
+    @media (max-width: 1050px) {
+      .exp-canvas.mode3d .exp-inspector-empty {
+        display: none;
+      }
+      .exp-canvas.mode3d .seg-wrap {
+        left: auto;
+        right: 16px;
+        transform: none;
+      }
+      .exp-canvas.mode3d .legend {
+        max-height: 38vh;
+      }
     }
-
+    @media (max-width: 720px) {
+      .exp-canvas.mode3d .seg-wrap {
+        top: 82px;
+      }
+    }
     /* impl-sync 2026-08-07: LegendPanel sits bottom-left in app (`absolute bottom-4
      left-4`, ExploreTemplate.tsx). An override here pinned it top-left for a
      legend/ask-bar swap that never landed, while its own comment said the app did
@@ -7276,8 +7307,11 @@
                   id="graph3d"
                   aria-label="3D strata view"
                 ></div>
-                <div class="glass hint-3d" id="hint-3d">
-                  Click a node to inspect · drag to orbit
+                <div class="glass nav-3d">
+                  <span>Drag to orbit · right-drag to pan · scroll to zoom</span>
+                  <button type="button" onclick="resetGraph3DView()">
+                    Reset view
+                  </button>
                 </div>
 
                 <!-- wave6c: first-load spinner — the graph stays hidden until built, then fades in -->
@@ -24701,7 +24735,7 @@ WHERE {
       }; /* stratum band centres */
       const W4C_GAP = 26; /* shelf spacing within a band */
       const W4C_S = 0.5; /* 2D px → 3D units */
-      const W4C_ZS = 0.8; /* within-shelf depth from the 2D y spread */
+      const W4C_ZS = 1.5; /* within-shelf depth from the 2D y spread */
       const w4cKindsIn = (sid) =>
         Object.keys(KINDS).filter((k) => KINDS[k].stratum === sid);
       function w4cShelfY(kind) {
@@ -24868,7 +24902,7 @@ WHERE {
             opacity: dim ? 0.12 : 0.95,
           }),
         );
-        const s = (n.kind === "domain" ? 1.45 : 1) * (sel ? 1.8 : 1);
+        const s = (n.kind === "domain" ? 1.8 : 1.3) * (sel ? 1.8 : 1);
         mesh.scale.set(s, s, s);
         g.add(mesh);
         if (n.kind === "domain" || sel) {
@@ -24876,9 +24910,9 @@ WHERE {
           const spr = w4cTextSprite(
             nmap[n.id].name,
             sel ? "#7DE9FC" : "#EDE9FE",
-            7,
+            10,
           );
-          spr.position.y = sel ? 16 : 12;
+          spr.position.y = sel ? 23 : 16;
           if (!dim) g.add(spr);
         }
         return g;
@@ -24945,7 +24979,7 @@ WHERE {
           const sl = w4cTextSprite(
             s.label.toUpperCase(),
             w4cCssVar(s.color),
-            12,
+            15,
           );
           sl.material.opacity = 0.6;
           sl.position.set(
@@ -24957,8 +24991,8 @@ WHERE {
           ks.forEach((kid) => {
             const k = KINDS[kid];
             const g = new THREE.Group();
-            const rail = w4cRailRect(640, 250, new THREE.Color(k.color), 0.3);
-            const lbl = w4cTextSprite(k.label, k.color, 8);
+            const rail = w4cRailRect(640, 320, new THREE.Color(k.color), 0.3);
+            const lbl = w4cTextSprite(k.label, k.color, 10);
             lbl.material.opacity = 0.8;
             lbl.position.set(330 + lbl.scale.x / 2 + 6, 2, 0);
             g.add(rail, lbl);
@@ -25031,11 +25065,18 @@ WHERE {
                 : null,
           );
         w4cAddRails();
-        graph3d.cameraPosition({
-          x: 120,
-          y: 360,
-          z: 700,
-        }); /* pulled back — shelf bands span higher than the old 4 planes */
+        resetGraph3DView();
+      }
+      function resetGraph3DView() {
+        const { clientWidth, clientHeight } = document.getElementById("graph3d");
+        const scale = Math.max(
+          1,
+          (1.1 * clientHeight) / Math.max(1, clientWidth),
+        );
+        graph3d.cameraPosition(
+          { x: 400 * scale, y: 290 * scale, z: 880 * scale },
+          { x: 0, y: 0, z: 0 },
+        );
       }
       function enter3D() {
         mode3d = true;
