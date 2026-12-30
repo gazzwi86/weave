@@ -36,7 +36,7 @@ nobody runs is decoration. Any dependent external (for example S3-compatible
 storage for an exporter test) gets the same treatment: a real, disposable
 instance in CI, not a mock that diverges from production. GitHub Actions
 `services:` containers cannot override a command, so an image that needs one
-(`minio/minio` needs `server /data`) starts as a plain `docker run` step
+(MinIO needs `server /data`) starts as a plain `docker run` step
 instead. The step mirrors whatever `docker-compose.yml` does for local dev
 rather than reinventing it.
 
@@ -104,6 +104,11 @@ jobs:
       - name: Apply migrations
         working-directory: app
         run: pnpm migrate
+
+      # DB-gated tests assert against seeded data, not an empty schema.
+      - name: Seed demo data
+        working-directory: app
+        run: pnpm seed
 
       - name: Gate
         working-directory: app

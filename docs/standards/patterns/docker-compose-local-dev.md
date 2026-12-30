@@ -54,7 +54,7 @@ services:
       retries: 20
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: weave
@@ -69,7 +69,7 @@ services:
 
   # One-shot: creates the export bucket so the deterministic exporter has somewhere to land.
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:RELEASE.2026-12-26T00-00-00Z@sha256:20164e69395ae07edfb81e9a5160cda33e36e86cdfabba6f11b7c3b8e5b5c8af
     depends_on:
       minio: { condition: service_healthy }
     entrypoint: >
