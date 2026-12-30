@@ -62,7 +62,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
         id: string;
       };
 
-      const S = "https://ont.bellbird.coffee/system/mcp-probe-machine";
+      const S = "https://ont.bellbird.coffee/component/mcp-probe-machine";
       const P = "https://www.w3.org/2000/01/rdf-schema#label";
       const staged = await client.callTool({
         name: "propose_mutations",
@@ -71,7 +71,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
           changes: [
             {
               entity: "MCP probe machine",
-              kind: "system",
+              kind: "component",
               note: "staged by the MCP round-trip test",
               triples: [
                 {

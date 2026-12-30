@@ -106,12 +106,12 @@ test("a minted token speaks MCP: read, stage a write, never merge", async ({
         changes: [
           {
             entity: "E2E smoke",
-            kind: "system",
+            kind: "component",
             note: "e2e: one staged triple, review-gated",
             triples: [
               {
                 op: "add",
-                s: "https://ont.bellbird.coffee/system/e2e-smoke",
+                s: "https://ont.bellbird.coffee/component/e2e-smoke",
                 p: "http://www.w3.org/2000/01/rdf-schema#comment",
                 o: { type: "literal", value: "staged by the MCP e2e smoke" },
               },

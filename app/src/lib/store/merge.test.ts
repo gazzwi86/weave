@@ -234,6 +234,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
         },
         tx,
       );
+      // The merge takes accepted changes only (acceptedDelta); a pending change is
+      // carried to a follow-up and never reaches main. Accept it the way a reviewer
+      // would, or the merge has nothing to replay and DERIVED_GRAPH is never touched.
+      await tx.query(
+        `UPDATE proposal_change SET status = 'accepted' WHERE proposal_id = $1`,
+        [ID],
+      );
       // Seed the same quad in DERIVED_GRAPH, as a real derivation run would
       // have (run.ts writes derived_fact rows into main-graph runs' preview
       // graph too) — this is what merging the identical fact must clear.
