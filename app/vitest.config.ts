@@ -54,6 +54,13 @@ export default defineConfig({
           globals: true,
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}", "test/**/*.test.{ts,tsx}"],
+          // With DATABASE_URL set (CI's quality job) the DB-backed suites run too,
+          // each inside its own long rolled-back transaction against ONE shared
+          // database. Run in parallel, two files interning the same new terms in
+          // different statements deadlock (seen in merge.test.ts in CI). One file
+          // at a time is the CLAUDE.md rule for a shared database. Without a
+          // database (the local default) the project stays parallel.
+          fileParallelism: !process.env.DATABASE_URL,
         },
         resolve: { alias: aliases },
       },
