@@ -1508,67 +1508,43 @@
                         "type": "string"
                       },
                       "agentExecutable": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "boolean",
+                          "null"
                         ]
                       },
                       "humanOnly": {
-                        "anyOf": [
-                          {
-                            "type": "boolean"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "boolean",
+                          "null"
                         ]
                       },
                       "reason": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "weave:humanOnlyReason"
+                        "description": "weave:humanOnlyReason",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "escalatesTo": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "Escalation target's IRI"
+                        "description": "Escalation target's IRI",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "escalatesToLabel": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "escalationWindow": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "ISO 8601 duration, e.g. PT4H"
+                        "description": "ISO 8601 duration, e.g. PT4H",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -4300,15 +4276,11 @@
                             "description": "true when resultPath is an sh:inversePath"
                           },
                           "value": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "sh:value — null for min-count/has-value"
+                            "description": "sh:value — null for min-count/has-value",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "resultSeverity": {
                             "type": "string",
@@ -4513,15 +4485,11 @@
                             "description": "RFC-2119 keyword → SHACL severity"
                           },
                           "shape": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Enforcing SHACL shape id, null = recorded only"
+                            "description": "Enforcing SHACL shape id, null = recorded only",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "modelledAs": {
                             "description": "Graph node id this statement is modelled as",
@@ -4645,13 +4613,9 @@
                             }
                           },
                           "applicable": {
-                            "anyOf": [
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "boolean",
+                              "null"
                             ]
                           }
                         },
@@ -5477,13 +5441,9 @@
                         "type": "string"
                       },
                       "email": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "initials": {
@@ -5579,13 +5539,9 @@
                       "type": "string"
                     },
                     "email": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "initials": {
@@ -5853,7 +5809,7 @@
                   "email": {
                     "type": "string",
                     "format": "email",
-                    "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
                   "role": {
                     "type": "string",
@@ -6602,15 +6558,11 @@
                           "type": "object",
                           "properties": {
                             "selected": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "Null while no connected provider offers a model"
+                              "description": "Null while no connected provider offers a model",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "options": {
                               "type": "array",
@@ -6641,15 +6593,11 @@
                           "type": "object",
                           "properties": {
                             "selected": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "description": "Null while no connected provider offers a model"
+                              "description": "Null while no connected provider offers a model",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "options": {
                               "type": "array",
@@ -6695,23 +6643,15 @@
                             "type": "string"
                           },
                           "inputUsdPerMTok": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "outputUsdPerMTok": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           }
                         },
@@ -7542,23 +7482,15 @@
                             ]
                           },
                           "error": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "proposalId": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "createdAt": {
@@ -7915,13 +7847,9 @@
                         "type": "string"
                       },
                       "lastUsedAt": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
+                        "type": [
+                          "string",
+                          "null"
                         ]
                       },
                       "revoked": {
@@ -8118,13 +8046,9 @@
                             "type": "string"
                           },
                           "finishedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "status": {
@@ -8136,13 +8060,9 @@
                             ]
                           },
                           "failureReason": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "findings": {
@@ -8170,46 +8090,30 @@
                                   "description": "Short machine-derived description of the finding"
                                 },
                                 "quote": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "description": "Rationale quote (contradiction findings only)"
+                                  "description": "Rationale quote (contradiction findings only)",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 },
                                 "wikiPath": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "description": "Wiki page the quote came from"
+                                  "description": "Wiki page the quote came from",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 },
                                 "sentence": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ],
-                                  "description": "Plain-language rendering — renderClaimSentence or a mechanical template"
+                                  "description": "Plain-language rendering — renderClaimSentence or a mechanical template",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
                                 },
                                 "dismissedAt": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
+                                  "type": [
+                                    "string",
+                                    "null"
                                   ]
                                 }
                               },
@@ -8306,46 +8210,30 @@
                       "description": "Short machine-derived description of the finding"
                     },
                     "quote": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Rationale quote (contradiction findings only)"
+                      "description": "Rationale quote (contradiction findings only)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "wikiPath": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Wiki page the quote came from"
+                      "description": "Wiki page the quote came from",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "sentence": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Plain-language rendering — renderClaimSentence or a mechanical template"
+                      "description": "Plain-language rendering — renderClaimSentence or a mechanical template",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "dismissedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     }
                   },
@@ -8488,43 +8376,27 @@
                             "type": "boolean"
                           },
                           "severity": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "quote": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "bodyHash": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           }
                         },
@@ -8632,23 +8504,15 @@
                             "type": "string"
                           },
                           "oIri": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "oLabel": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "catches": {
@@ -8848,45 +8712,29 @@
                             "type": "string"
                           },
                           "finishedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "iterations": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "derived": {
-                            "anyOf": [
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "number",
+                              "null"
                             ]
                           },
                           "detail": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "description": "Capped/degraded/failed reason; null on a clean run"
+                            "description": "Capped/degraded/failed reason; null on a clean run",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -8973,45 +8821,29 @@
                       "type": "string"
                     },
                     "finishedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "iterations": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "number",
+                        "null"
                       ]
                     },
                     "derived": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "number",
+                        "null"
                       ]
                     },
                     "detail": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "description": "Capped/degraded/failed reason; null on a clean run"
+                      "description": "Capped/degraded/failed reason; null on a clean run",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "facts": {
                       "type": "array",
@@ -9124,13 +8956,9 @@
                             ]
                           },
                           "bodyHash": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "sentence": {
@@ -9140,13 +8968,9 @@
                             "type": "boolean"
                           },
                           "monotonicDetail": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           }
                         },
@@ -9508,23 +9332,15 @@
                           "type": "string"
                         },
                         "axiomIri": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "axiomLabel": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "null"
-                            }
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         },
                         "staleRule": {
@@ -9648,26 +9464,18 @@
                             "type": "boolean"
                           },
                           "source": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "enforceable": {
                             "type": "boolean"
                           },
                           "inertReason": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           }
                         },
@@ -9754,26 +9562,18 @@
                       "type": "boolean"
                     },
                     "source": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "enforceable": {
                       "type": "boolean"
                     },
                     "inertReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     }
                   },
@@ -9864,13 +9664,9 @@
                   },
                   "source": {
                     "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   }
                 },
@@ -9924,26 +9720,18 @@
                       "type": "boolean"
                     },
                     "source": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "enforceable": {
                       "type": "boolean"
                     },
                     "inertReason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     }
                   },
@@ -10054,13 +9842,9 @@
                   },
                   "source": {
                     "default": null,
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "enabled": {
@@ -10327,13 +10111,9 @@
                               "type": "string"
                             },
                             "finishedAt": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "status": {
@@ -10345,13 +10125,9 @@
                               ]
                             },
                             "failureReason": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
+                              "type": [
+                                "string",
+                                "null"
                               ]
                             },
                             "cards": {
@@ -11219,13 +10995,9 @@
                       "const": "complete"
                     },
                     "wikiDraft": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     }
                   },
