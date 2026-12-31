@@ -225,10 +225,16 @@ export const CardExpandedWithTicks: Story = {
     await expect(canvas.getByText("Till Sync is governed")).not.toHaveClass(
       "line-through",
     );
+    // Let the dialog finish closing first. Its native `close` event is queued,
+    // and if it lands after the next uncheck reopens the modal, ConfirmModal's
+    // onClose shuts the new one straight away.
+    await waitFor(() => {
+      expect(body.queryByRole("dialog")).not.toBeInTheDocument();
+    });
 
     // Uncheck again and confirm — now it excludes.
     await userEvent.click(canvas.getByLabelText('Keep "Till Sync is governed"'));
-    await userEvent.click(body.getByRole("button", { name: "Exclude" }));
+    await userEvent.click(await body.findByRole("button", { name: "Exclude" }));
     await expect(
       canvas.getByRole("button", { name: /Apply 1 facts as one proposal/ }),
     ).toBeInTheDocument();

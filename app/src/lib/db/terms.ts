@@ -159,6 +159,12 @@ function idOrThrow(ids: ReadonlyMap<string, string>, t: TermTuple): string {
   return id;
 }
 
+/** Code-unit order, so every process sorts keys identically (no locale). */
+function byKey(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /**
  * Get-or-create, concurrency-safe. `INSERT ... ON CONFLICT DO NOTHING` can return
  * nothing for a row a concurrent transaction committed *while* this statement ran:
@@ -174,7 +180,12 @@ function idOrThrow(ids: ReadonlyMap<string, string>, t: TermTuple): string {
 async function resolveTuples(x: Executor, tuples: TermTuple[]): Promise<string[]> {
   const unique = [...new Map(tuples.map((t) => [keyOf(t), t])).values()];
   const ids = await runTermQuery(x, SELECT_TERMS, unique);
-  let missing = unique.filter((t) => !ids.has(keyOf(t)));
+  // Sorted by key so every concurrent writer inserts new terms in the same order:
+  // two transactions inserting overlapping keys in opposite orders each wait on
+  // the other's uncommitted unique key, which Postgres reports as a deadlock.
+  let missing = unique
+    .filter((t) => !ids.has(keyOf(t)))
+    .sort((a, b) => byKey(keyOf(a), keyOf(b)));
   if (missing.length > 0) {
     for (const [k, v] of await runTermQuery(x, INSERT_TERMS, missing)) ids.set(k, v);
     missing = missing.filter((t) => !ids.has(keyOf(t)));

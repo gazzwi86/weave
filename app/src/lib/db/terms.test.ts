@@ -1,8 +1,8 @@
 // @vitest-environment node
-import type { PoolClient } from "pg";
+import type { PoolClient, QueryResult } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getPool } from "./pool";
+import { getPool, type Executor } from "./pool";
 import {
   datatypeIris,
   internTerm,
@@ -118,6 +118,44 @@ describe("toTerm", () => {
       value: "3",
       datatype: "urn:d",
     });
+  });
+});
+
+describe("internTerms insert order", () => {
+  /*
+   * Two transactions that insert overlapping new terms in different orders
+   * deadlock on each other's uncommitted unique keys. Inserting in one canonical
+   * order (by `keyOf`) gives every writer the same lock order, which is what
+   * Postgres needs to avoid the cycle. Observed as "deadlock detected" when the
+   * DB-backed suites ran in parallel in CI.
+   */
+  it("inserts missing terms sorted by key, whatever the input order", async () => {
+    const inserted: string[][] = [];
+    const x: Executor = {
+      query: (sql: string, params?: readonly unknown[]) => {
+        const lexicals = (params?.[1] ?? []) as string[];
+        if (sql.includes("INSERT INTO term")) {
+          inserted.push([...lexicals]);
+          const rows = lexicals.map((lexical, i) => ({
+            id: String(i + 1),
+            kind: 0,
+            lexical,
+            datatype_id: null,
+            lang: null,
+          }));
+          return Promise.resolve({ rows } as unknown as QueryResult<never>);
+        }
+        return Promise.resolve({ rows: [] } as unknown as QueryResult<never>);
+      },
+    };
+    const iris = ["urn:c", "urn:a", "urn:b"].map((value): Term => ({
+      kind: "iri",
+      value,
+    }));
+    const ids = await internTerms(x, iris);
+    expect(inserted).toEqual([["urn:a", "urn:b", "urn:c"]]);
+    // Ids still come back in input order.
+    expect(ids).toEqual(["3", "1", "2"]);
   });
 });
 
