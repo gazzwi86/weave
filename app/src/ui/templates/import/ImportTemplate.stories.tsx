@@ -141,13 +141,15 @@ export const EmptyQueue: Story = {
   },
 };
 
-/** A READER: below `stage` — the dropzone and file upload are visible, disabled,
+/** A READER: below `stage` — the format panel and file upload are visible, disabled,
  * and name who to ask. Accept/Reject stay live-shaped since this fixture has no
  * `merge` gate; the Steward-only tier is covered separately below. */
 export const GatedForReader: Story = {
   args: { gates: { stage: GATE_REASONS.stage } },
   play: async ({ canvas }) => {
-    const dropzone = canvas.getByText(/Drop files/).closest("button");
+    // The format panel replaced the clickable dropzone (22402cc); it is inert
+    // and gated, same as the unit test asserts.
+    const dropzone = canvas.getByText(/not supported yet/).closest("[aria-disabled]");
     await expect(dropzone).toHaveAttribute("aria-disabled", "true");
     // The dropzone AND every pending/failed upload row each render their own
     // PermissionNote off the same `stage` reason (per-row `stageGate`) — a
