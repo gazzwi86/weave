@@ -72,6 +72,11 @@ function urlOf(input: RequestInfo | URL): string {
 function stubFetch() {
   window.fetch = (input: RequestInfo | URL) => {
     const url = urlOf(input);
+    // useGates (via the panel) reads the caller's role from /api/v1/members and
+    // expects an array. No member row means "role unknown", which gates nothing.
+    if (url.includes("/api/v1/members")) {
+      return Promise.resolve(new Response(JSON.stringify([])));
+    }
     if (url.endsWith("/run")) {
       return Promise.resolve(new Response(JSON.stringify(RESULTS)));
     }

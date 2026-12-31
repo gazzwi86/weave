@@ -200,7 +200,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await bootstrap(getPool(), store);
       const report = await validateGraph(getPool(), store, MAIN);
 
-      expect(report.stats.shapes).toBe(5);
+      expect(report.stats.shapes).toBe(7);
       expect(report.conforms).toBe(false);
 
       // The oracle. `weave:Task` has 4 members and inverse `bellbird:assignment` covers
@@ -217,9 +217,9 @@ describe.skipIf(!process.env.DATABASE_URL)(
 
       // Every seeded shape's path is applicable (asserted somewhere in the graph) —
       // the golden fixture (__fixtures__/seeded-report.golden.json) is the record of
-      // exactly which 6 violations and 1 warning that produces; three of the five
-      // shapes report targets with zero findings (the data already satisfies them),
-      // not because their path is unapplied.
+      // exactly which 7 violations and 1 warning that produces. A shape that reports
+      // targets with zero findings does so because the data already satisfies it,
+      // not because its path is unapplied.
       expect(report.shapes.every((s) => s.applicable === true)).toBe(true);
       expect(report.stats.violations).toBeGreaterThan(report.stats.warnings);
       for (const s of report.shapes) expect(s.targets).toBeGreaterThan(0);

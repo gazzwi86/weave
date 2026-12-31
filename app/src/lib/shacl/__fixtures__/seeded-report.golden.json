@@ -63,6 +63,16 @@
       "resultMessage": "Every component must have a domain or an actor accountable for it."
     },
     {
+      "focusNode": "https://ont.bellbird.coffee/goal/wastage-under-4pct",
+      "inversePath": true,
+      "resultMessage": "Every goal must have a named owner accountable for delivering it.",
+      "resultPath": "https://ont.bellbird.coffee/owns",
+      "resultSeverity": "Violation",
+      "sourceConstraintComponent": "sh:MinCountConstraintComponent",
+      "sourceShape": "https://ont.bellbird.coffee/GoalOwnerShape",
+      "value": null
+    },
+    {
       "focusNode": "https://ont.bellbird.coffee/task/accrue-loyalty-points",
       "resultPath": "https://ont.bellbird.coffee/assignment",
       "inversePath": true,
@@ -93,6 +103,18 @@
       "applicable": true
     },
     {
+      "applicable": true,
+      "id": "https://ont.bellbird.coffee/DomainOwnerShape",
+      "severity": "Violation",
+      "targets": 3
+    },
+    {
+      "applicable": true,
+      "id": "https://ont.bellbird.coffee/GoalOwnerShape",
+      "severity": "Violation",
+      "targets": 2
+    },
+    {
       "id": "https://ont.bellbird.coffee/ProcessOwnerShape",
       "severity": "Warning",
       "targets": 4,
@@ -106,8 +128,8 @@
     }
   ],
   "stats": {
-    "shapes": 5,
-    "violations": 6,
+    "shapes": 7,
+    "violations": 7,
     "warnings": 1,
     "info": 0
   }

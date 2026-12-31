@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectProblem, jsonReq, sseEvents } from "@/lib/api/test-utils";
 import { ModelUnavailableError, NoModelKeyError } from "@/lib/ai/complete";
@@ -89,6 +89,14 @@ describe("POST /api/v1/ask", () => {
   beforeEach(() => {
     complete.mockReset();
     toolNames.length = 0;
+    // The honest-empty contract needs the empty in-process store. With
+    // DATABASE_URL set (CI's quality job) `guardedQuery` forks the worker and
+    // reads the seeded graph instead, so every query returns rows. Unset it here
+    // so this suite tests the loop, not the seed.
+    vi.stubEnv("DATABASE_URL", undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("offers the model exactly the tools the prompt declared, and streams each step", async () => {

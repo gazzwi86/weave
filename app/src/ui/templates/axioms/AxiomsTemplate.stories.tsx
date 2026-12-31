@@ -273,7 +273,12 @@ export const CheckDrawerNoModelKey: Story = {
     await untilVisible(() => body.getByRole("dialog"));
     const drawer = within(body.getByRole("dialog"));
     await expect(drawer.getByText(/Connect a model key to draft a shape/)).toBeVisible();
-    await expect(drawer.getByRole("button", { name: "Draft with AI" })).toBeDisabled();
+    // aria-disabled, not `disabled`: the button stays in the tab order so a
+    // keyboard user reaches the explanation (CheckDrawer.tsx).
+    await expect(drawer.getByRole("button", { name: "Draft with AI" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     // The form itself stays usable with no model key — form-first authoring.
     await expect(drawer.getByLabelText("Shape name")).toBeEnabled();
   },

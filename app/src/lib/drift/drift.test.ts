@@ -9,7 +9,7 @@
  * and the business glossary has exactly one orphaned term (`term/cupping`).
  */
 import type { PoolClient } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getPool } from "../db/pool";
 
@@ -30,8 +30,16 @@ describe.skipIf(!process.env.DATABASE_URL)("drift mechanical checks (Postgres)",
   });
 
   it("finds no stale nodes at the default 90-day threshold (seed dates are all recent)", async () => {
-    const findings = await checkStale(90, tx);
-    expect(findings).toEqual([]);
+    // The seed's `weave:updated` values are calendar-relative ("Jul 10"), so this
+    // only holds near the date the seed was written. Pin the clock there, or the
+    // test rots ~90 days after every seed edit.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-11T00:00:00Z") });
+    try {
+      const findings = await checkStale(90, tx);
+      expect(findings).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("finds the 37 nodes seeded with no description", async () => {

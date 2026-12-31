@@ -186,8 +186,19 @@ describe.skipIf(!process.env.DATABASE_URL)("reason/store (Postgres)", () => {
   });
 
   it("lists axioms filtered by kind and enabled", async () => {
+    // The seed carries derivation axioms of its own, so assert the filter, not an
+    // exact list: the enabled test rule is in, a disabled one is out, and nothing
+    // of another kind or state slips through.
+    await tx.query(
+      `INSERT INTO axiom (iri, kind, label, graph, enabled, created_by)
+       VALUES ($1, 'derivation', 'disabled test rule', 'urn:weave:policy:test', FALSE, 'test')`,
+      ["urn:weave:axiom:test-off"],
+    );
     const rows = await listAxioms({ kind: "derivation", enabled: true }, tx);
-    expect(rows.map((r) => r.iri)).toEqual(["urn:weave:axiom:test"]);
+    const iris = rows.map((r) => r.iri);
+    expect(iris).toContain("urn:weave:axiom:test");
+    expect(iris).not.toContain("urn:weave:axiom:test-off");
+    expect(rows.every((r) => r.kind === "derivation" && r.enabled)).toBe(true);
   });
 
   it("filters conclusions named by axiom_exception before insert", async () => {

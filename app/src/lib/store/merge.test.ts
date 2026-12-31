@@ -234,6 +234,13 @@ describe.skipIf(!process.env.DATABASE_URL)(
         },
         tx,
       );
+      // The merge takes accepted changes only (acceptedDelta); a pending change is
+      // carried to a follow-up and never reaches main. Accept it the way a reviewer
+      // would, or the merge has nothing to replay and DERIVED_GRAPH is never touched.
+      await tx.query(
+        `UPDATE proposal_change SET status = 'accepted' WHERE proposal_id = $1`,
+        [ID],
+      );
       // Seed the same quad in DERIVED_GRAPH, as a real derivation run would
       // have (run.ts writes derived_fact rows into main-graph runs' preview
       // graph too) — this is what merging the identical fact must clear.
@@ -250,25 +257,20 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await getPool().end();
     });
 
+    // Every count is scoped to this probe's subjects: DERIVED_GRAPH and main are
+    // shared with the seed and with suites that commit reasoner runs, so a whole-
+    // graph count measures everyone else's quads too.
+    const probe = (g: string, s: string) =>
+      matchQuads(tx, { g: iri(g), s: iri(s) }, { limit: 10, offset: 0 });
+
     it("removes a merged quad from DERIVED_GRAPH", async () => {
-      const before = await matchQuads(
-        tx,
-        { g: iri(DERIVED_GRAPH) },
-        { limit: 10, offset: 0 },
-      );
-      expect(before.total).toBe(1);
+      expect((await probe(DERIVED_GRAPH, `${S}/1`)).total).toBe(1);
 
       const result = await mergeProposal(ID, MERGER, {}, tx);
       expect(result?.merged).toBe(true);
 
-      const after = await matchQuads(
-        tx,
-        { g: iri(DERIVED_GRAPH) },
-        { limit: 10, offset: 0 },
-      );
-      expect(after.total).toBe(0);
-      const main = await matchQuads(tx, { g: iri(MAIN_GRAPH) }, { limit: 10, offset: 0 });
-      expect(main.total).toBeGreaterThanOrEqual(1);
+      expect((await probe(DERIVED_GRAPH, `${S}/1`)).total).toBe(0);
+      expect((await probe(MAIN_GRAPH, `${S}/1`)).total).toBe(1);
     });
 
     it("leaves an unrelated DERIVED_GRAPH quad alone", async () => {
@@ -276,12 +278,8 @@ describe.skipIf(!process.env.DATABASE_URL)(
         { s: iri(`${S}/unrelated`), p: iri(P), o: lit("still pending") },
       ]);
       await mergeProposal(ID, MERGER, {}, tx);
-      const after = await matchQuads(
-        tx,
-        { g: iri(DERIVED_GRAPH) },
-        { limit: 10, offset: 0 },
-      );
-      expect(after.total).toBe(1);
+      expect((await probe(DERIVED_GRAPH, `${S}/unrelated`)).total).toBe(1);
+      expect((await probe(DERIVED_GRAPH, `${S}/1`)).total).toBe(0);
     });
   },
 );

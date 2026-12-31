@@ -90,24 +90,33 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       # GitHub Actions service containers can't override a command, and the
-      # official minio/minio image needs `server /data` to start — so MinIO runs
-      # as a plain background container instead of a `services:` entry. Mirrors
-      # docker-compose.yml's minio + minio-init.
+      # MinIO image needs `server /data` to start — so MinIO runs as a plain
+      # background container instead of a `services:` entry. Mirrors
+      # docker-compose.yml's minio + minio-init, same pinned images: minio/minio
+      # and minio/mc were pulled from Docker Hub in Sept 2026, pgsty/* is the
+      # community fork built from the same Dockerfile (mc + curl bundled).
       - name: Start MinIO
         run: |
           docker run -d --name minio -p 9000:9000 \
             -e MINIO_ROOT_USER=weave -e MINIO_ROOT_PASSWORD=weavesecret \
-            minio/minio:latest server /data
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372 server /data
           timeout 30 sh -c 'until curl -sf http://localhost:9000/minio/health/live; do sleep 1; done'
 
       - name: Create export bucket
         run: |
-          docker run --rm --network host --entrypoint sh minio/mc:latest \
+          docker run --rm --network host --entrypoint sh pgsty/mc:RELEASE.2026-12-26T00-00-00Z@sha256:20164e69395ae07edfb81e9a5160cda33e36e86cdfabba6f11b7c3b8e5b5c8af \
             -c "mc alias set local http://localhost:9000 weave weavesecret && mc mb --ignore-existing local/weave-exports"
 
       - name: Apply migrations
         working-directory: app
         run: pnpm migrate
+
+      # The DB-gated suites (drift, history, shacl, mcp roundtrip, ...) assert
+      # against the seeded Bellbird data, not an empty schema. Same seed the
+      # compose `seed` one-shot loads for the e2e job.
+      - name: Seed demo data
+        working-directory: app
+        run: pnpm seed
 
       # `pnpm gate` needs semgrep for the custom-rules sast step, so the install
       # comes first. The gate is the SAME command a developer runs locally — CI is
