@@ -138,6 +138,11 @@ const PROOF: ProofResponse = {
 function fetchStub(): typeof fetch {
   return (input) => {
     const url = urlOf(input);
+    // useGates (via the panel) reads the caller's role from /api/v1/members and
+    // expects an array. No member row means "role unknown", which gates nothing.
+    if (url.includes("/api/v1/members")) {
+      return Promise.resolve(jsonResponse([]));
+    }
     if (url.includes("/proof")) {
       return Promise.resolve(jsonResponse(PROOF));
     }
